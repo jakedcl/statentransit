@@ -1,0 +1,68 @@
+export type TrackingState =
+  | "live"
+  | "stale"
+  | "not_monitored"
+  | "cancelled"
+  | "no_scheduled_service";
+
+export type SchedulePunctuality = "early" | "on_time" | "late" | null;
+
+export interface StopArrival {
+  lineRef: string;
+  routeShortName: string;
+  destinationName: string;
+  expectedArrivalTime: string | null;
+  aimedArrivalTime: string | null;
+  minutesAway: number | null;
+  distanceFromStopMeters: number | null;
+  numberOfStopsAway: number | null;
+  proximityText: string | null;
+  occupancy: {
+    summary?: string;
+    passengerCount?: number;
+    capacity?: number;
+    loadFactor?: string;
+  } | null;
+  trackingState: TrackingState;
+  vehicleRecordedAtTime: string | null;
+  vehicleRef: string | null;
+  schedulePunctuality: SchedulePunctuality;
+  scheduleDeltaMinutes: number | null;
+  observationAgeSeconds: number | null;
+}
+
+export interface ServiceAlert {
+  situationId: string;
+  summary: string;
+  description: string;
+  affectedLineRefs: string[];
+}
+
+export interface StopMonitoringPayload {
+  stopCode: string;
+  responseTimestamp: string;
+  fetchedAt: string;
+  arrivals: StopArrival[];
+  alerts: ServiceAlert[];
+}
+
+export interface VehiclePosition {
+  vehicleRef: string | null;
+  routeShortName: string;
+  destinationName: string;
+  currentStopName: string | null;
+  numberOfStopsAway: number | null;
+  distanceFromStopMeters: number | null;
+  proximityText: string | null;
+  occupancy: StopArrival["occupancy"];
+  trackingState: TrackingState;
+  observationAgeSeconds: number | null;
+}
+
+export interface VehicleMonitoringPayload {
+  lineRef: string;
+  responseTimestamp: string;
+  fetchedAt: string;
+  vehicles: VehiclePosition[];
+  alerts: ServiceAlert[];
+}

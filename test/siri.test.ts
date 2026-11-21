@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  parseStopMonitoringResponse,
+  parseVehicleMonitoringResponse,
+} from "../src/mta/parse-siri";
+
+function loadFixture(name: string): unknown {
+  const file = path.join(import.meta.dirname, "fixtures", name);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+describe("parseStopMonitoringResponse", () => {
+  it("parses Victory Blvd fixture with SIM3C and schedule delta", () => {
+    const body = loadFixture("stop-monitoring-200535-v2.json");
+    const result = parseStopMonitoringResponse(body, "200535");
+
+    expect(result.arrivals.length).toBeGreaterThan(0);
+    const sim3c = result.arrivals.find((a) => a.routeShortName === "SIM3C");
+    expect(sim3c).toBeDefined();
+    expect(sim3c?.numberOfStopsAway).toBe(11);
+    expect(sim3c?.minutesAway).not.toBeNull();
+    expect(sim3c?.schedulePunctuality).toBeTruthy();
+    expect(sim3c?.observationAgeSeconds).not.toBeNull();
+  });
+
+  it("deduplicates service alerts by situation id", () => {
+    const body = loadFixture("stop-monitoring-203614.json");
+    const result = parseStopMonitoringResponse(body, "203614");
+    const ids = result.alerts.map((a) => a.situationId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(result.alerts.length).toBeGreaterThan(0);
+  });
+});
+
+describe("parseVehicleMonitoringResponse", () => {
+  it("parses SIM3C vehicles with next stop metadata", () => {
+    const body = loadFixture("vehicle-monitoring-SIM3C.json");
+    const result = parseVehicleMonitoringResponse(body);
+
+    expect(result.lineRef).toContain("SIM3C");
+    expect(result.vehicles.length).toBeGreaterThan(0);
+    expect(result.vehicles[0]?.currentStopName).toBeTruthy();
+    expect(result.vehicles[0]?.observationAgeSeconds).not.toBeNull();
+  });
+});

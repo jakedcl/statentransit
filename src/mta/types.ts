@@ -1,0 +1,136 @@
+export type TrackingState =
+  | "live"
+  | "stale"
+  | "not_monitored"
+  | "cancelled"
+  | "no_scheduled_service";
+
+export type SchedulePunctuality = "early" | "on_time" | "late" | null;
+
+export interface NormalizedOccupancy {
+  summary?: string;
+  passengerCount?: number;
+  capacity?: number;
+  loadFactor?: string;
+}
+
+export interface StopArrival {
+  lineRef: string;
+  routeShortName: string;
+  destinationName: string;
+  expectedArrivalTime: string | null;
+  aimedArrivalTime: string | null;
+  minutesAway: number | null;
+  distanceFromStopMeters: number | null;
+  numberOfStopsAway: number | null;
+  proximityText: string | null;
+  occupancy: NormalizedOccupancy | null;
+  trackingState: TrackingState;
+  vehicleRecordedAtTime: string | null;
+  vehicleRef: string | null;
+  monitored: boolean;
+  progressStatus: string[];
+  schedulePunctuality: SchedulePunctuality;
+  scheduleDeltaMinutes: number | null;
+  observationAgeSeconds: number | null;
+}
+
+export interface ServiceAlert {
+  situationId: string;
+  summary: string;
+  description: string;
+  creationTime: string | null;
+  publicationStart: string | null;
+  publicationEnd: string | null;
+  affectedLineRefs: string[];
+}
+
+export interface StopMonitoringPayload {
+  stopCode: string;
+  responseTimestamp: string;
+  fetchedAt: string;
+  cacheAgeSeconds: number | null;
+  arrivals: StopArrival[];
+  alerts: ServiceAlert[];
+}
+
+export interface VehiclePosition {
+  vehicleRef: string | null;
+  lineRef: string;
+  routeShortName: string;
+  destinationName: string;
+  lat: number;
+  lon: number;
+  bearing: number | null;
+  recordedAtTime: string | null;
+  trackingState: TrackingState;
+  occupancy: NormalizedOccupancy | null;
+  currentStopName: string | null;
+  numberOfStopsAway: number | null;
+  distanceFromStopMeters: number | null;
+  proximityText: string | null;
+  observationAgeSeconds: number | null;
+}
+
+export interface VehicleMonitoringPayload {
+  lineRef: string;
+  responseTimestamp: string;
+  fetchedAt: string;
+  cacheAgeSeconds: number | null;
+  vehicles: VehiclePosition[];
+  alerts: ServiceAlert[];
+}
+
+export interface RouteShapePoint {
+  lat: number;
+  lon: number;
+}
+
+export interface RouteDirectionShape {
+  id: string;
+  name: string;
+  polylines: RouteShapePoint[][];
+  stopIds: string[];
+}
+
+export interface RouteMapPayload {
+  lineRef: string;
+  routeShortName: string;
+  responseTimestamp: string;
+  fetchedAt: string;
+  directions: RouteDirectionShape[];
+  stops: Array<{
+    id: string;
+    code: string;
+    name: string;
+    lat: number;
+    lon: number;
+  }>;
+  vehicles: VehiclePosition[];
+  alerts: ServiceAlert[];
+}
+
+export interface StopInfoPayload {
+  id: string;
+  code: string;
+  name: string;
+  lat: number;
+  lon: number;
+  direction: string | null;
+  routes: Array<{
+    id: string;
+    shortName: string;
+    longName: string;
+    color: string | null;
+    textColor: string | null;
+  }>;
+}
+
+export interface AgencyRoute {
+  id: string;
+  shortName: string;
+  longName: string;
+  color: string | null;
+  textColor: string | null;
+  agencyId: string;
+}

@@ -1,0 +1,291 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1f14;
+  --panel: #122a1d;
+  --panel-2: #1a3526;
+  --text: #edf6ef;
+  --muted: #9fb5a6;
+  --accent: #5fd38d;
+  --warn: #e8b060;
+  --danger: #f08080;
+  --line: #294636;
+  --radius: 14px;
+  font-family:
+    system-ui,
+  -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(circle at top, #173827 0%, var(--bg) 55%);
+  color: var(--text);
+}
+
+body {
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+
+.site-header {
+  padding: 1rem 1rem 0.25rem;
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  z-index: 10;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.brand h1 {
+  margin: 0.1rem 0 0;
+  font-size: 1.4rem;
+}
+
+.brand h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.empty {
+  margin: 0.75rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.punct-late {
+  color: var(--warn);
+}
+
+.punct-early {
+  color: var(--accent);
+}
+
+.footer-meta {
+  margin-top: 0.75rem;
+}
+
+.status-banner {
+  margin: 0.75rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: var(--panel-2);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.main {
+  padding: 0.5rem 1rem 1.25rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.section-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.route-shortcuts {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+
+.route-pill {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.route-pill.active {
+  border-color: var(--accent);
+  color: #0a1e13;
+  background: var(--accent);
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+}
+
+.card h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.card .meta {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toggle {
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.arrival-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.arrival {
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 0.55rem 0.65rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.arrival-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.route-badge {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.minutes {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.subtle {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.state-cancelled {
+  color: var(--danger);
+}
+
+.state-stale,
+.state-not_monitored {
+  color: var(--warn);
+}
+
+.alert-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.alert {
+  padding: 0.6rem 0.7rem;
+  border-radius: 10px;
+  background: #2b2314;
+  border: 1px solid #4e3f23;
+  font-size: 0.82rem;
+}
+
+#route-map {
+  height: min(52vh, 420px);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+
+.nav-btn {
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.65rem 0.4rem;
+  font-weight: 600;
+}
+
+.nav-btn.active {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.search-input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 0.75rem 0.85rem;
+  font-size: 1rem;
+}
+
+.search-results {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.search-result {
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+}
+
+.vehicle-chip {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+  margin: 0.15rem 0.2rem 0 0;
+}
