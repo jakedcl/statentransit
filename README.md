@@ -24,10 +24,11 @@ Never commit `.dev.vars`.
 
 ## Deploy (manual)
 
+`wrangler.jsonc` runs `npm run build:client` before `wrangler deploy` / `wrangler preview`, so the static UI is always fresh.
+
 ```bash
-npm run build
 wrangler secret put MTA_BUSTIME_API_KEY
-wrangler deploy
+npx wrangler deploy
 ```
 
 ## Scripts
