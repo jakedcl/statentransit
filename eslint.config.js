@@ -20,6 +20,11 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ["dist/**", "node_modules/**", "worker-configuration.d.ts"],
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      ".wrangler/**",
+      "worker-configuration.d.ts",
+    ],
   },
 );
