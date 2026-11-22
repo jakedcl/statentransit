@@ -1,0 +1,209 @@
+import { Hono } from "hono";
+import { cachedFetch } from "../mta/cache";
+import {
+  buildAgencyRoutesUrl,
+  buildStopInfoUrl,
+  buildStopMonitoringUrl,
+  buildVehicleMonitoringUrl,
+  fetchMtaJson,
+  normalizeLineRef,
+} from "../mta/client";
+import { loadFixture, usingFixtureMode } from "../mta/load-fixture";
+import {
+  parseAgencyRoutes,
+  parseStopMonitoringResponse,
+  parseVehicleMonitoringResponse,
+} from "../mta/parse-siri";
+import { parseStopInfoResponse } from "../mta/route-shape";
+import { gtfsSchedule } from "../gtfs/schedule-data";
+import { computeAllRouteStatuses } from "../gtfs/route-status";
+import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
+
+export type AppEnv = {
+  Bindings: {
+    MTA_BUSTIME_API_KEY?: string;
+    ASSETS: Fetcher;
+  };
+};
+
+const api = new Hono<AppEnv>();
+
+api.get("/health", (c) =>
+  c.json({
+    ok: true,
+    fixtureMode: usingFixtureMode(c.env),
+    timezone: "America/New_York",
+  }),
+);
+
+api.get("/routes/status", (c) => {
+  const now = c.req.query("at")
+    ? new Date(c.req.query("at")!)
+    : new Date();
+  const routes = computeAllRouteStatuses(now);
+  return c.json({
+    timezone: "America/New_York",
+    asOf: now.toISOString(),
+    scheduleBuiltAt: gtfsSchedule.builtAt,
+    routes,
+  });
+});
+
+api.get("/stops/:stopId/monitoring", async (c) => {
+  const stopId = c.req.param("stopId").replace(/\D/g, "");
+  const monitoringRef = `MTA_${stopId}`;
+  const useV2 = c.req.query("cancellation") !== "0";
+  const url = buildStopMonitoringUrl(monitoringRef, useV2);
+  const fixtureKey = `${url.pathname}:${monitoringRef}`;
+
+  const cacheRequest = new Request(c.req.url);
+  const response = await cachedFetch(cacheRequest, async () => {
+    const { data, source, fetchedAt } = await fetchMtaJson(
+      c.env,
+      url,
+      fixtureKey,
+      loadFixture,
+    );
+    const parsed = parseStopMonitoringResponse(data, stopId);
+    const payload: StopMonitoringPayload = {
+      stopCode: stopId,
+      responseTimestamp: parsed.responseTimestamp,
+      fetchedAt,
+      cacheAgeSeconds: null,
+      arrivals: parsed.arrivals,
+      alerts: parsed.alerts,
+    };
+    return jsonResponse(payload, { "X-Data-Source": source });
+  });
+
+  return response;
+});
+
+api.get("/stops/:stopId", async (c) => {
+  const stopId = c.req.param("stopId").replace(/\D/g, "");
+  const monitoringRef = `MTA_${stopId}`;
+  const url = buildStopInfoUrl(monitoringRef);
+  const fixtureKey = url.pathname;
+
+  const cacheRequest = new Request(c.req.url);
+  return cachedFetch(cacheRequest, async () => {
+    const { data, source, fetchedAt } = await fetchMtaJson(
+      c.env,
+      url,
+      fixtureKey,
+      loadFixture,
+    );
+    const payload = parseStopInfoResponse(data, fetchedAt);
+    return jsonResponse(payload, { "X-Data-Source": source });
+  });
+});
+
+api.get("/routes/:routeRef/vehicles", async (c) => {
+  const routeRef = decodeURIComponent(c.req.param("routeRef"));
+  const lineRef = normalizeLineRef(routeRef);
+  const url = buildVehicleMonitoringUrl(lineRef);
+  const fixtureKey = `${url.pathname}:${lineRef}`;
+
+  const cacheRequest = new Request(c.req.url);
+  return cachedFetch(cacheRequest, async () => {
+    try {
+      const { data, source, fetchedAt } = await fetchMtaJson(
+        c.env,
+        url,
+        fixtureKey,
+        loadFixture,
+      );
+      const parsed = parseVehicleMonitoringResponse(data);
+      const payload: VehicleMonitoringPayload = {
+        lineRef: parsed.lineRef || lineRef,
+        responseTimestamp: parsed.responseTimestamp,
+        fetchedAt,
+        cacheAgeSeconds: null,
+        vehicles: parsed.vehicles,
+        alerts: parsed.alerts,
+      };
+      return jsonResponse(payload, { "X-Data-Source": source });
+    } catch (err) {
+      if (!usingFixtureMode(c.env)) throw err;
+      const fetchedAt = new Date().toISOString();
+      const payload: VehicleMonitoringPayload = {
+        lineRef,
+        responseTimestamp: fetchedAt,
+        fetchedAt,
+        cacheAgeSeconds: null,
+        vehicles: [],
+        alerts: [],
+      };
+      return jsonResponse(payload, { "X-Data-Source": "fixture-empty" });
+    }
+  });
+});
+
+api.get("/agencies/:agencyId/routes", async (c) => {
+  const agencyId = decodeURIComponent(c.req.param("agencyId"));
+  const url = buildAgencyRoutesUrl(agencyId);
+  const query = c.req.query("q")?.toLowerCase().trim();
+
+  const cacheRequest = new Request(c.req.url);
+  return cachedFetch(cacheRequest, async () => {
+    if (usingFixtureMode(c.env)) {
+      const simRoutes: AgencyRoute[] = [
+        "SIM3",
+        "SIM3C",
+        "SIM31",
+        "SIM33",
+        "SIM33C",
+        "SIM34",
+        "SIM35",
+      ].map((shortName) => ({
+        id: `MTA NYCT_${shortName}`,
+        shortName,
+        longName: `${shortName} (fixture)`,
+        color: "00933C",
+        textColor: "FFFFFF",
+        agencyId: "MTA NYCT",
+      }));
+      const filtered = query
+        ? simRoutes.filter(
+            (r) =>
+              r.shortName.toLowerCase().includes(query) ||
+              r.longName.toLowerCase().includes(query),
+          )
+        : simRoutes;
+      return jsonResponse({ routes: filtered, fetchedAt: new Date().toISOString() });
+    }
+
+    const { data, source, fetchedAt } = await fetchMtaJson(
+      c.env,
+      url,
+      url.pathname,
+      loadFixture,
+    );
+    let routes = parseAgencyRoutes(data);
+    if (query) {
+      routes = routes.filter(
+        (r) =>
+          r.shortName.toLowerCase().includes(query) ||
+          r.longName.toLowerCase().includes(query) ||
+          r.id.toLowerCase().includes(query),
+      );
+    }
+    return jsonResponse({ routes, fetchedAt }, { "X-Data-Source": source });
+  });
+});
+
+function jsonResponse(
+  body: unknown,
+  extraHeaders?: Record<string, string>,
+): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "public, max-age=25",
+  });
+  if (extraHeaders) {
+    for (const [k, v] of Object.entries(extraHeaders)) headers.set(k, v);
+  }
+  return new Response(JSON.stringify(body), { headers });
+}
+
+export { api };

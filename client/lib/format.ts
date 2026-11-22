@@ -1,0 +1,77 @@
+import type { SchedulePunctuality, StopArrival } from "./types";
+
+export function formatMinutes(min: number | null): string {
+  if (min === null) return "—";
+  if (min <= 0) return "Due";
+  return `${min} min`;
+}
+
+export function punctualityLabel(
+  p: SchedulePunctuality,
+  delta: number | null,
+): string | null {
+  if (!p) return null;
+  if (p === "on_time") return "On time";
+  if (p === "late" && delta != null) return `${delta} min late`;
+  if (p === "early" && delta != null) return `${delta} min early`;
+  return null;
+}
+
+export function formatOccupancyFrom(
+  o: StopArrival["occupancy"],
+): string | null {
+  if (!o) return null;
+  if (
+    typeof o.passengerCount === "number" &&
+    typeof o.capacity === "number"
+  ) {
+    return `${o.passengerCount} / ${o.capacity}`;
+  }
+  return o.summary ?? o.loadFactor ?? null;
+}
+
+export function formatOccupancy(arrival: StopArrival): string | null {
+  const o = arrival.occupancy;
+  if (!o) return null;
+  if (
+    typeof o.passengerCount === "number" &&
+    typeof o.capacity === "number"
+  ) {
+    return `${o.passengerCount} / ${o.capacity}`;
+  }
+  return o.summary ?? o.loadFactor ?? null;
+}
+
+export function formatObservationAge(seconds: number | null): string {
+  if (seconds === null) return "Update time unknown";
+  if (seconds < 60) return `Updated ${seconds}s ago`;
+  return `Updated ${Math.round(seconds / 60)}m ago`;
+}
+
+export function formatNyTime(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(d);
+}
+
+export function isExpressRoute(shortName: string): boolean {
+  return /^SIM/i.test(shortName) || /^[XB]M/i.test(shortName) || /^X\d/i.test(shortName);
+}
+
+export function milesFromMeters(m: number | null): string | null {
+  if (m === null) return null;
+  if (m < 1600) return `${m} m`;
+  return `${(m / 1609).toFixed(1)} mi`;
+}
+
+export function stopsAwayLabel(n: number | null, proximity: string | null): string {
+  if (n === null && !proximity) return "";
+  if (n === 0 || proximity === "approaching") return "Approaching";
+  if (n !== null && n > 0) return `${n} stops away`;
+  return proximity ?? "";
+}
