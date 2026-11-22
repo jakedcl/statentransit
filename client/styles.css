@@ -659,10 +659,23 @@ button:focus-visible,
   gap: 0.55rem;
 }
 
-.route-page-title {
+.route-page-live {
   margin: 0;
-  font-size: clamp(1.05rem, 4.5vw, 1.25rem);
-  font-weight: 900;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .btn-back {

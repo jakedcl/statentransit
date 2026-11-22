@@ -23,6 +23,7 @@ export function RoutePage() {
   }, [routeId]);
 
   const empty = !loading && !error && data && data.vehicles.length === 0;
+  const liveCount = data?.vehicles.length ?? 0;
 
   return (
     <section class="route-page" aria-busy={loading}>
@@ -31,8 +32,13 @@ export function RoutePage() {
           ←
         </Link>
         <div class="route-page-header-main">
+          <h1 class="sr-only">Route {routeId}</h1>
           <RouteBullet route={routeId} large />
-          <h1 class="route-page-title">{routeId}</h1>
+          {liveCount > 0 ? (
+            <p class="route-page-live" aria-live="polite">
+              {liveCount} {liveCount === 1 ? "bus" : "buses"} live
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
