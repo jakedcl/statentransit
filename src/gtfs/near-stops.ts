@@ -1,5 +1,6 @@
 import type { CommuteDirection } from "../../config/favorites";
 import { stopEligibleForNearMe } from "../../config/borough";
+import { walkMinutesForDistance } from "../../config/walking";
 import type { GtfsScheduleBundle } from "./schedule-data";
 
 export type GeoStop = {
@@ -17,7 +18,6 @@ export type NearestStopResult = {
 };
 
 const METERS_PER_MILE = 1609.344;
-const WALK_SPEED_M_PER_MIN = 80;
 
 export function haversineMeters(
   lat1: number,
@@ -35,7 +35,7 @@ export function haversineMeters(
 }
 
 export function walkMinutesFromMeters(meters: number): number {
-  return Math.max(1, Math.round(meters / WALK_SPEED_M_PER_MIN));
+  return walkMinutesForDistance(meters);
 }
 
 export function formatDistanceImperial(meters: number): string {
