@@ -16,17 +16,25 @@ const STREET_ABBREVS: Record<string, string> = {
 };
 
 function titleWord(word: string): string {
-  if (!word) return word;
-  if (/^\d+$/.test(word)) return word;
-  const low = word.toLowerCase();
+  const cleaned = word.replace(/^["']+|["']+$/g, "");
+  if (!cleaned) return cleaned;
+  if (/^\d+$/.test(cleaned)) return cleaned;
+  const low = cleaned.toLowerCase();
   if (STREET_ABBREVS[low]) return STREET_ABBREVS[low];
   return low.charAt(0).toUpperCase() + low.slice(1);
+}
+
+function stripQuotes(s: string): string {
+  return s
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/["']/g, "");
 }
 
 /** Title-case MTA stop/location strings (6 AV/W 15 ST → 6 Av / W 15 St). */
 export function titleCaseMtaLabel(raw: string | null | undefined): string {
   if (!raw?.trim()) return "—";
-  const segments = raw.trim().split("/");
+  const segments = stripQuotes(raw).split("/");
   return segments
     .map((seg) =>
       seg

@@ -11,6 +11,9 @@ describe("titleCaseMtaLabel", () => {
     expect(titleCaseMtaLabel("WATCHOGUE RD/FREDERICK ST")).toBe(
       "Watchogue Rd / Frederick St",
     );
+    expect(titleCaseMtaLabel('"victory Blvd / Perry Av"')).toBe(
+      "Victory Blvd / Perry Av",
+    );
   });
 });
 

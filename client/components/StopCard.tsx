@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { formatNyTime, isExpressRoute } from "../lib/format";
+import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
 import { AlertBanner } from "./AlertBanner";
@@ -12,9 +13,13 @@ import type { RouteStatusItem } from "../lib/types";
 export function StopCard({
   favorite,
   direction,
+  highlightRoute,
+  embedded,
 }: {
   favorite: StopFavorite;
   direction?: CommuteDirection;
+  highlightRoute?: string;
+  embedded?: boolean;
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const [routeStatus, setRouteStatus] = useState<
@@ -48,39 +53,74 @@ export function StopCard({
     if (favorite.showLocalToggle && !showLocals) {
       list = list.filter((a) => isExpressRoute(a.routeShortName));
     }
+    if (highlightRoute) {
+      list = list.filter((a) => a.routeShortName === highlightRoute);
+    }
     return list;
-  }, [data, favorite.showLocalToggle, showLocals]);
+  }, [data, favorite.showLocalToggle, showLocals, highlightRoute]);
 
-  const byRoute = useMemo(() => groupByRoute(arrivals), [arrivals]);
+  const byRoute = useMemo(
+    () => groupByRoute(arrivals, highlightRoute),
+    [arrivals, highlightRoute],
+  );
 
   const untrackedRunning = useMemo(() => {
-    if (!favorite.expressRoutes?.length) return [];
+    const routes = highlightRoute
+      ? [highlightRoute]
+      : (favorite.expressRoutes ?? []);
+    if (!routes.length) return [];
     const present = new Set(arrivals.map((a) => a.routeShortName));
-    return favorite.expressRoutes.filter((route) => {
+    return routes.filter((route) => {
       if (present.has(route)) return false;
       return routeStatus[route]?.running === true;
     });
-  }, [arrivals, favorite.expressRoutes, routeStatus]);
+  }, [arrivals, favorite.expressRoutes, routeStatus, highlightRoute]);
 
   const emptyMessage = emptyState(data, arrivals, untrackedRunning, error);
   const nextScheduled = nextAimedTime(arrivals);
 
+  const displayLabel = titleCaseMtaLabel(favorite.label);
+
   return (
-    <section class="stop-card" aria-busy={loading}>
-      <header class="stop-card-header">
-        <div>
-          <h2 class="stop-title">{favorite.label}</h2>
-          <p class="stop-sub">{favorite.subtitle}</p>
+    <section
+      class={`stop-card ${embedded ? "stop-card--embedded" : ""}`}
+      aria-busy={loading}
+    >
+      {embedded ? (
+        <div class="stop-card-embedded-bar">
+          {highlightRoute ? (
+            <p class="stop-sub stop-sub--compact">
+              Watching <strong>{highlightRoute}</strong>
+            </p>
+          ) : (
+            <p class="stop-sub stop-sub--compact">{favorite.subtitle}</p>
+          )}
+          <button
+            type="button"
+            class="btn-chunky btn-chunky--ghost"
+            onClick={refresh}
+            disabled={loading}
+            aria-label="Refresh"
+          >
+            {loading ? "…" : "↻"}
+          </button>
         </div>
-        <button
-          type="button"
-          class="btn-chunky btn-chunky--ghost"
-          onClick={refresh}
-          disabled={loading}
-        >
-          {loading ? "…" : "↻"}
-        </button>
-      </header>
+      ) : (
+        <header class="stop-card-header">
+          <div>
+            <h2 class="stop-title">{displayLabel}</h2>
+            <p class="stop-sub">{favorite.subtitle}</p>
+          </div>
+          <button
+            type="button"
+            class="btn-chunky btn-chunky--ghost"
+            onClick={refresh}
+            disabled={loading}
+          >
+            {loading ? "…" : "↻"}
+          </button>
+        </header>
+      )}
 
       {favorite.showLocalToggle ? (
         <button
@@ -130,14 +170,25 @@ export function StopCard({
   );
 }
 
-function groupByRoute(arrivals: StopArrival[]): Array<[string, StopArrival[]]> {
+function groupByRoute(
+  arrivals: StopArrival[],
+  primaryRoute?: string,
+): Array<[string, StopArrival[]]> {
   const map = new Map<string, StopArrival[]>();
   for (const a of arrivals) {
     const list = map.get(a.routeShortName) ?? [];
     list.push(a);
     map.set(a.routeShortName, list);
   }
-  return [...map.entries()];
+  const entries = [...map.entries()];
+  if (primaryRoute) {
+    entries.sort((a, b) => {
+      if (a[0] === primaryRoute) return -1;
+      if (b[0] === primaryRoute) return 1;
+      return 0;
+    });
+  }
+  return entries;
 }
 
 function nextAimedTime(arrivals: StopArrival[]): string | null {

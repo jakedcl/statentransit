@@ -206,43 +206,82 @@ button:focus-visible,
   box-shadow: var(--shadow);
 }
 
-.near-me-results {
+.near-me-pills {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 0.75rem;
+  max-width: 100%;
 }
 
-.near-me-card {
-  background: var(--surface);
-  border-radius: var(--radius-xl);
-  padding: 0.85rem 1rem;
-  border: 3px solid #fff;
-  box-shadow: var(--shadow);
+.near-me-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.3rem 0.7rem 0.3rem 0.35rem;
+  border-radius: 999px;
+  text-decoration: none;
+  background: #fff;
+  border: 2px solid #dce8fb;
+  box-shadow: var(--shadow-soft);
 }
 
-.near-me-card-head {
+.near-me-pill .route-bullet {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.near-me-pill-text {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.near-me-pill-walk {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.stop-page-title {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(0.95rem, 4vw, 1.1rem);
+  font-weight: 900;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.stop-page .route-page-header {
   margin-bottom: 0.35rem;
 }
 
-.near-me-route {
+.stop-card--embedded {
+  background: var(--surface);
+  border-radius: var(--radius-xl);
+  padding: 0.75rem 0.85rem 1rem;
+  border: 3px solid #fff;
+  box-shadow: var(--shadow-soft);
+}
+
+.stop-card-embedded-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.stop-sub--compact {
   margin: 0;
-  font-weight: 900;
-  color: var(--mta-blue);
-  font-size: 1.05rem;
-}
-
-.near-me-stop {
-  margin: 0.15rem 0 0;
-  font-weight: 800;
-  font-size: 0.9rem;
-}
-
-.near-me-walk {
-  margin: 0.2rem 0 0;
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: #6b7a94;
+  flex: 1;
+  min-width: 0;
 }
 
 .shortcuts-section {
