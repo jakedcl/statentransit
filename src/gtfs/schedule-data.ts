@@ -42,6 +42,14 @@ export type GtfsScheduleBundle = {
       lastDeparture: string;
     }>
   >;
+  stops?: Record<string, GeoStop>;
+  routeDirectionStops?: Record<string, Record<string, string[]>>;
+};
+
+export type GeoStop = {
+  name: string;
+  lat: number;
+  lon: number;
 };
 
 export const gtfsSchedule = raw as GtfsScheduleBundle;

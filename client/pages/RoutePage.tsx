@@ -23,30 +23,46 @@ export function RoutePage() {
   }, [routeId]);
 
   const empty = !loading && !error && data && data.vehicles.length === 0;
+  const liveCount = data?.vehicles.length ?? 0;
 
   return (
-    <section class="stop-card route-page">
-      <header class="stop-card-header">
-        <div class="route-page-hero">
+    <section class="route-page" aria-busy={loading}>
+      <header class="route-page-header">
+        <Link href="/" class="btn-back" aria-label="Back to home">
+          ←
+        </Link>
+        <div class="route-page-header-main">
+          <h1 class="sr-only">Route {routeId}</h1>
           <RouteBullet route={routeId} large />
-          <h2 class="stop-title">Live buses</h2>
+          {liveCount > 0 ? (
+            <p class="route-page-live" aria-live="polite">
+              {liveCount} {liveCount === 1 ? "bus" : "buses"} live
+            </p>
+          ) : null}
         </div>
-        <button type="button" class="btn-chunky btn-chunky--ghost" onClick={refresh}>
-          ↻
+        <button
+          type="button"
+          class="btn-chunky btn-chunky--ghost btn-refresh"
+          onClick={refresh}
+          disabled={loading}
+          aria-label="Refresh"
+        >
+          {loading ? "…" : "↻"}
         </button>
       </header>
-      <p class="back-home">
-        <Link href="/">← Home</Link>
-      </p>
 
-      {loading && !data ? <p class="state-friendly">Looking for buses…</p> : null}
+      {loading && !data ? (
+        <p class="state-friendly state-slot">Looking for buses…</p>
+      ) : null}
 
       {error && !data ? (
-        <p class="state-friendly">Couldn’t load {routeId}. Try again soon.</p>
+        <p class="state-friendly state-slot">
+          Couldn’t load {routeId}. Try again soon.
+        </p>
       ) : null}
 
       {empty ? (
-        <div class="state-empty">
+        <div class="state-empty state-slot">
           <p class="state-empty-title">No buses right now</p>
           <p class="state-empty-sub">
             {routeId} might be off-peak or not running today.
@@ -56,7 +72,9 @@ export function RoutePage() {
         data && <VehicleList vehicles={data.vehicles} routeId={routeId} />
       )}
 
-      {data ? <AlertBanner alerts={data.alerts} lineFilter={[routeId]} /> : null}
+      {data ? (
+        <AlertBanner alerts={data.alerts} lineFilter={[routeId]} />
+      ) : null}
     </section>
   );
 }

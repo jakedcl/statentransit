@@ -7,6 +7,7 @@ import {
   punctualityLabel,
   stopsAwayLabel,
 } from "../lib/format";
+import { shortHeadsign } from "../lib/mta-label";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { RouteBullet } from "./RouteBullet";
 
@@ -38,7 +39,7 @@ export function RouteAtStop({
             <span class="hero-unit">min</span>
           </div>
         </div>
-        <p class="route-dest">{trimDest(next.destinationName)}</p>
+        <p class="route-dest">{shortHeadsign(next.destinationName)}</p>
         <OccupancyMeter occupancy={next.occupancy} />
         {then ? (
           <p class="then-line">
@@ -93,11 +94,4 @@ function heroMinutes(min: number | null): string {
   if (min === null) return "—";
   if (min <= 0) return "0";
   return String(min);
-}
-
-function trimDest(name: string): string {
-  const short = name
-    .replace(/^MIDTOWN/i, "Midtown")
-    .replace(/^PT RCHMND/i, "Pt Richmond");
-  return short.length > 42 ? `${short.slice(0, 40)}…` : short;
 }

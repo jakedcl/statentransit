@@ -63,4 +63,10 @@ The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/
 
 Defaults live in `config/favorites.ts`, not in server logic.
 
-**API:** `GET /api/routes/status` — GTFS-backed running / not-running for shortcut routes (America/New_York).
+**API**
+
+- `GET /api/routes/status?direction=to_city|from_city` — schedule window per GTFS direction
+- `GET /api/routes/nearby?lat=&lon=&direction=` — nearest stop per **running** favorite route (no location stored)
+- `GET /api/gtfs/geo` — stop coordinates + per-route stop lists (cached)
+
+Home has a **To the city / From the city** toggle (defaults by time of day, remembered in `localStorage`) and a **Near me** button (geolocation on tap only).

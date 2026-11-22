@@ -1,4 +1,4 @@
-import { DEFAULT_ROUTE_SHORTCUTS } from "@config/favorites";
+import { DEFAULT_ROUTE_SHORTCUTS, type CommuteDirection } from "@config/favorites";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Link } from "wouter";
 import { fetchRoutesStatus } from "../lib/api";
@@ -6,20 +6,20 @@ import { shortcutScheduleLabel } from "../lib/route-status-label";
 import type { RouteStatusItem } from "../lib/types";
 import { RouteBullet } from "./RouteBullet";
 
-export function RouteShortcuts() {
+export function RouteShortcuts({ direction }: { direction: CommuteDirection }) {
   const [statusByRoute, setStatusByRoute] = useState<
     Record<string, RouteStatusItem>
   >({});
 
   useEffect(() => {
-    void fetchRoutesStatus()
+    void fetchRoutesStatus(direction)
       .then((payload) => {
         const map: Record<string, RouteStatusItem> = {};
         for (const r of payload.routes) map[r.shortName] = r;
         setStatusByRoute(map);
       })
       .catch(() => undefined);
-  }, []);
+  }, [direction]);
 
   const orderedRoutes = useMemo(() => {
     const list = [...DEFAULT_ROUTE_SHORTCUTS];

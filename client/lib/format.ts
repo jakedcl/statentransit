@@ -1,4 +1,5 @@
 import type { SchedulePunctuality, StopArrival } from "./types";
+import { titleCaseMtaLabel } from "./mta-label";
 
 export function formatMinutes(min: number | null): string {
   if (min === null) return "—";
@@ -65,7 +66,7 @@ export function isExpressRoute(shortName: string): boolean {
 
 export function milesFromMeters(m: number | null): string | null {
   if (m === null) return null;
-  if (m < 1600) return `${m} m`;
+  if (m < 1600) return `${Math.round(m * 3.28084)} ft`;
   return `${(m / 1609).toFixed(1)} mi`;
 }
 
@@ -75,3 +76,18 @@ export function stopsAwayLabel(n: number | null, proximity: string | null): stri
   if (n !== null && n > 0) return `${n} stops away`;
   return proximity ?? "";
 }
+
+/** Friendly status for vehicle rows (feet/miles, approaching, stops away). */
+export function vehicleProximityLabel(v: {
+  numberOfStopsAway: number | null;
+  distanceFromStopMeters: number | null;
+  proximityText: string | null;
+}): string {
+  const stopLabel = stopsAwayLabel(v.numberOfStopsAway, v.proximityText);
+  if (stopLabel) return stopLabel;
+  const dist = milesFromMeters(v.distanceFromStopMeters);
+  if (dist) return dist;
+  return "—";
+}
+
+export { titleCaseMtaLabel };

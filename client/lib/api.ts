@@ -1,4 +1,6 @@
+import type { CommuteDirection } from "@config/favorites";
 import type {
+  NearbyRoutesPayload,
   RoutesStatusPayload,
   StopMonitoringPayload,
   VehicleMonitoringPayload,
@@ -28,6 +30,22 @@ export async function fetchHealth(): Promise<{ fixtureMode: boolean }> {
   return getJson("/api/health");
 }
 
-export async function fetchRoutesStatus(): Promise<RoutesStatusPayload> {
-  return getJson("/api/routes/status");
+export async function fetchRoutesStatus(
+  direction?: CommuteDirection,
+): Promise<RoutesStatusPayload> {
+  const q = direction ? `?direction=${direction}` : "";
+  return getJson(`/api/routes/status${q}`);
+}
+
+export async function fetchNearbyRoutes(
+  lat: number,
+  lon: number,
+  direction: CommuteDirection,
+): Promise<NearbyRoutesPayload> {
+  const params = new URLSearchParams({
+    lat: String(lat),
+    lon: String(lon),
+    direction,
+  });
+  return getJson(`/api/routes/nearby?${params}`);
 }

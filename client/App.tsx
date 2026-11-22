@@ -5,7 +5,7 @@ import { StopPage } from "./pages/StopPage";
 
 export function App() {
   return (
-    <div class="app-shell">
+    <div class="app-frame">
       <header class="site-header">
         <div class="brand">
           <p class="eyebrow">MTA bus arrivals</p>
@@ -15,16 +15,18 @@ export function App() {
         </div>
       </header>
       <main class="main" id="main">
-        <Switch>
-          <Route path="/" component={HomePage} />
-          <Route path="/stop/:id" component={StopPage} />
-          <Route path="/route/:id" component={RoutePage} />
-          <Route>
-            <p class="state-friendly">
-              That page isn’t here. Try <a href="/">Home</a>.
-            </p>
-          </Route>
-        </Switch>
+        <div class="main-inner">
+          <Switch>
+            <Route path="/" component={HomePage} />
+            <Route path="/stop/:id" component={StopPage} />
+            <Route path="/route/:id" component={RoutePage} />
+            <Route>
+              <p class="state-friendly">
+                That page isn’t here. Try <a href="/">Home</a>.
+              </p>
+            </Route>
+          </Switch>
+        </div>
       </main>
     </div>
   );
