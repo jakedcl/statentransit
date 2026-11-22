@@ -1,15 +1,30 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { StopFavorite } from "@config/favorites";
-import { fetchStopMonitoring } from "../lib/api";
+import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { formatNyTime, isExpressRoute } from "../lib/format";
 import type { StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
 import { AlertBanner } from "./AlertBanner";
 import { RouteAtStop } from "./RouteAtStop";
+import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
+import type { RouteStatusItem } from "../lib/types";
 
 export function StopCard({ favorite }: { favorite: StopFavorite }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
+  const [routeStatus, setRouteStatus] = useState<
+    Record<string, RouteStatusItem>
+  >({});
   const [showLocals, setShowLocals] = useState(false);
+
+  useEffect(() => {
+    void fetchRoutesStatus()
+      .then((status) => {
+        const map: Record<string, RouteStatusItem> = {};
+        for (const r of status.routes) map[r.shortName] = r;
+        setRouteStatus(map);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const { loading, error, refresh } = usePolling(async () => {
     const payload = await fetchStopMonitoring(favorite.stopId);
@@ -32,7 +47,16 @@ export function StopCard({ favorite }: { favorite: StopFavorite }) {
 
   const byRoute = useMemo(() => groupByRoute(arrivals), [arrivals]);
 
-  const emptyMessage = emptyState(data, arrivals, error);
+  const untrackedRunning = useMemo(() => {
+    if (!favorite.expressRoutes?.length) return [];
+    const present = new Set(arrivals.map((a) => a.routeShortName));
+    return favorite.expressRoutes.filter((route) => {
+      if (present.has(route)) return false;
+      return routeStatus[route]?.running === true;
+    });
+  }, [arrivals, favorite.expressRoutes, routeStatus]);
+
+  const emptyMessage = emptyState(data, arrivals, untrackedRunning, error);
   const nextScheduled = nextAimedTime(arrivals);
 
   return (
@@ -84,6 +108,9 @@ export function StopCard({ favorite }: { favorite: StopFavorite }) {
         </div>
       ) : (
         <div class="stop-routes">
+          {untrackedRunning.map((route) => (
+            <RouteUntrackedAtStop key={`untracked-${route}`} route={route} />
+          ))}
           {byRoute.map(([route, list]) => (
             <RouteAtStop key={route} route={route} arrivals={list} />
           ))}
@@ -124,10 +151,12 @@ function nextAimedTime(arrivals: StopArrival[]): string | null {
 function emptyState(
   data: StopMonitoringPayload | null,
   arrivals: StopArrival[],
+  untrackedRunning: string[],
   error: string | null,
 ): string | null {
   if (!data && !error) return null;
   if (!data) return null;
+  if (arrivals.length === 0 && untrackedRunning.length > 0) return null;
   if (arrivals.length === 0) {
     return "Express buses may be off-peak or not running on this day.";
   }

@@ -66,3 +66,18 @@ export interface VehicleMonitoringPayload {
   vehicles: VehiclePosition[];
   alerts: ServiceAlert[];
 }
+
+export type RouteStatusItem = {
+  shortName: string;
+  running: boolean;
+  firstBusLabel: string | null;
+  todayFirstMinutes: number | null;
+  todayLastMinutes: number | null;
+};
+
+export type RoutesStatusPayload = {
+  timezone: string;
+  asOf: string;
+  scheduleBuiltAt: string;
+  routes: RouteStatusItem[];
+};

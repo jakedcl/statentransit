@@ -1,4 +1,8 @@
-import type { StopMonitoringPayload, VehicleMonitoringPayload } from "./types";
+import type {
+  RoutesStatusPayload,
+  StopMonitoringPayload,
+  VehicleMonitoringPayload,
+} from "./types";
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path, { headers: { Accept: "application/json" } });
@@ -22,4 +26,8 @@ export async function fetchRouteVehicles(
 
 export async function fetchHealth(): Promise<{ fixtureMode: boolean }> {
   return getJson("/api/health");
+}
+
+export async function fetchRoutesStatus(): Promise<RoutesStatusPayload> {
+  return getJson("/api/routes/status");
 }

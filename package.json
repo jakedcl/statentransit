@@ -9,12 +9,12 @@
     "cf-types": "wrangler types",
     "dev": "npm run build:client && wrangler dev",
     "lint": "eslint .",
+    "gtfs:build": "node scripts/gtfs-build.mjs",
     "test": "vitest run",
     "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json"
   },
   "dependencies": {
     "hono": "^4.10.4",
-    "playwright": "^1.65.1",
     "preact": "^10.27.2",
     "wouter": "^3.7.1"
   },
@@ -24,6 +24,7 @@
     "@preact/preset-vite": "^2.10.2",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
+    "playwright": "^1.65.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.2",

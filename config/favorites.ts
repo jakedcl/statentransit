@@ -4,6 +4,8 @@ export interface StopFavorite {
   stopId: string;
   label: string;
   subtitle: string;
+  /** Express SIM rows to surface when schedule says running but live feed is empty */
+  expressRoutes?: string[];
   /** Prefer express (SIM/BM/X) rows before locals; optional toggle for S* locals */
   showLocalToggle?: boolean;
 }
@@ -13,12 +15,14 @@ export const DEFAULT_STOP_FAVORITES: StopFavorite[] = [
     stopId: "200535",
     label: "Victory Blvd / Mountainview Ave",
     subtitle: "Toward Manhattan · SIM3, SIM3C, SIM34 + locals",
+    expressRoutes: ["SIM3", "SIM3C", "SIM34"],
     showLocalToggle: true,
   },
   {
     stopId: "203614",
     label: "Schmidts Ln / Slosson Av",
     subtitle: "Toward Manhattan · SIM31, SIM32, SIM33, SIM33C",
+    expressRoutes: ["SIM31", "SIM33", "SIM33C"],
   },
 ];
 

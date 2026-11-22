@@ -15,6 +15,8 @@ import {
   parseVehicleMonitoringResponse,
 } from "../mta/parse-siri";
 import { parseStopInfoResponse } from "../mta/route-shape";
+import { gtfsSchedule } from "../gtfs/schedule-data";
+import { computeAllRouteStatuses } from "../gtfs/route-status";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 
 export type AppEnv = {
@@ -33,6 +35,19 @@ api.get("/health", (c) =>
     timezone: "America/New_York",
   }),
 );
+
+api.get("/routes/status", (c) => {
+  const now = c.req.query("at")
+    ? new Date(c.req.query("at")!)
+    : new Date();
+  const routes = computeAllRouteStatuses(now);
+  return c.json({
+    timezone: "America/New_York",
+    asOf: now.toISOString(),
+    scheduleBuiltAt: gtfsSchedule.builtAt,
+    routes,
+  });
+});
 
 api.get("/stops/:stopId/monitoring", async (c) => {
   const stopId = c.req.param("stopId").replace(/\D/g, "");

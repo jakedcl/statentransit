@@ -38,8 +38,22 @@ npx wrangler deploy
 | `npm run dev` | Build client + `wrangler dev` |
 | `npm run build` | Production client build + `wrangler types` |
 | `npm run typecheck` | Worker + client TypeScript |
-| `npm test` | SIRI parser tests against fixtures |
+| `npm test` | SIRI + GTFS schedule logic tests |
+| `npm run gtfs:build` | Download [Staten Island GTFS](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip) and regenerate `src/data/gtfs-schedule.json` (favorite SIM routes only) |
 | `npm run lint` | ESLint |
+
+### Refreshing static schedules
+
+SIM express schedules come from MTA’s Staten Island static GTFS (`gtfs_si.zip`). They are **not** fetched at runtime.
+
+When MTA publishes a new feed (or you change `config/favorites.ts` routes):
+
+```bash
+npm run gtfs:build
+git add src/data/gtfs-schedule.json
+```
+
+The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/api/routes/status` is useful for tests.
 
 ## Routes
 
@@ -48,3 +62,5 @@ npx wrangler deploy
 - `/route/:id` — live vehicles, e.g. `/route/SIM3C`
 
 Defaults live in `config/favorites.ts`, not in server logic.
+
+**API:** `GET /api/routes/status` — GTFS-backed running / not-running for shortcut routes (America/New_York).

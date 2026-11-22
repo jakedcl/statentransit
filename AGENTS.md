@@ -6,6 +6,7 @@ Phone-friendly NYC bus arrivals on Cloudflare Workers. The browser only talks to
 
 - `npm ci` then `npm run dev` — fixture mode without a key (uses `test/fixtures/`)
 - `npm run lint` / `npm run typecheck` / `npm test` / `npm run build`
+- `npm run gtfs:build` — refresh committed `src/data/gtfs-schedule.json` from MTA `gtfs_si.zip`
 - Deploy (human): set `wrangler secret put MTA_BUSTIME_API_KEY`, then `npm run build && wrangler deploy`
 
 ## Layout
