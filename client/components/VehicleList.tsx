@@ -1,39 +1,72 @@
-import {
-  formatObservationAge,
-  formatOccupancyFrom,
-  milesFromMeters,
-  stopsAwayLabel,
-} from "../lib/format";
+import { useState } from "preact/hooks";
+import { milesFromMeters, stopsAwayLabel } from "../lib/format";
 import type { VehiclePosition } from "../lib/types";
+import { OccupancyMeter } from "./OccupancyMeter";
+import { RouteBullet } from "./RouteBullet";
 
-export function VehicleList({ vehicles }: { vehicles: VehiclePosition[] }) {
+export function VehicleList({
+  vehicles,
+  routeId,
+}: {
+  vehicles: VehiclePosition[];
+  routeId: string;
+}) {
   if (!vehicles.length) {
-    return <p class="empty">No buses on the map for this route right now.</p>;
+    return null;
   }
 
   return (
-    <ul class="arrival-list">
+    <ul class="bus-list">
       {vehicles.map((v) => (
-        <li key={v.vehicleRef ?? `${v.currentStopName}-${v.destinationName}`} class="arrival">
-          <div class="arrival-top">
-            <span class="route-badge">{v.routeShortName}</span>
-            <span class="minutes">{v.destinationName}</span>
-          </div>
-          <p class="subtle">
-            Next: {v.currentStopName ?? "—"}
-          </p>
-          <p class="subtle">
-            {stopsAwayLabel(v.numberOfStopsAway, v.proximityText)}
-            {v.distanceFromStopMeters != null
-              ? ` · ${milesFromMeters(v.distanceFromStopMeters)}`
-              : ""}
-          </p>
-          {formatOccupancyFrom(v.occupancy) ? (
-            <p class="subtle">Riders: {formatOccupancyFrom(v.occupancy)}</p>
-          ) : null}
-          <p class="subtle">{formatObservationAge(v.observationAgeSeconds)}</p>
-        </li>
+        <BusRow
+          key={v.vehicleRef ?? `${v.currentStopName}-${v.destinationName}`}
+          vehicle={v}
+          routeId={routeId}
+        />
       ))}
     </ul>
   );
+}
+
+function BusRow({ vehicle, routeId }: { vehicle: VehiclePosition; routeId: string }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <li class="bus-row">
+      <button
+        type="button"
+        class="bus-row-btn"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <div class="bus-row-top">
+          <RouteBullet route={vehicle.routeShortName || routeId} large />
+          <span class="bus-row-dest">{shortDest(vehicle.destinationName)}</span>
+        </div>
+        <p class="bus-row-next">
+          At <strong>{vehicle.currentStopName ?? "—"}</strong>
+        </p>
+        <OccupancyMeter occupancy={vehicle.occupancy} />
+        {vehicle.proximityText || vehicle.numberOfStopsAway != null ? (
+          <p class="bus-row-meta">
+            {stopsAwayLabel(vehicle.numberOfStopsAway, vehicle.proximityText)}
+            {vehicle.distanceFromStopMeters != null
+              ? ` · ${milesFromMeters(vehicle.distanceFromStopMeters)}`
+              : ""}
+          </p>
+        ) : null}
+      </button>
+      {open ? (
+        <p class="chip chip-inline">
+          {vehicle.trackingState !== "live"
+            ? vehicle.trackingState.replaceAll("_", " ")
+            : "Live tracking"}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+function shortDest(name: string): string {
+  return name.length > 36 ? `${name.slice(0, 34)}…` : name;
 }

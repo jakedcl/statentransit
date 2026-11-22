@@ -16,7 +16,7 @@ export function HomePage() {
   return (
     <>
       {fixtureMode ? (
-        <p class="status-banner">Demo mode: showing recorded MTA fixtures.</p>
+        <p class="demo-banner">Demo mode — recorded MTA data</p>
       ) : null}
       <RouteShortcuts />
       {DEFAULT_STOP_FAVORITES.map((stop) => (

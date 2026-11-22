@@ -1,11 +1,11 @@
 import { useMemo, useState } from "preact/hooks";
 import type { StopFavorite } from "@config/favorites";
 import { fetchStopMonitoring } from "../lib/api";
-import { isExpressRoute } from "../lib/format";
-import type { StopMonitoringPayload } from "../lib/types";
+import { formatNyTime, isExpressRoute } from "../lib/format";
+import type { StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
-import { ArrivalRow } from "./ArrivalRow";
-import { AlertList } from "./AlertList";
+import { AlertBanner } from "./AlertBanner";
+import { RouteAtStop } from "./RouteAtStop";
 
 export function StopCard({ favorite }: { favorite: StopFavorite }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
@@ -30,66 +30,106 @@ export function StopCard({ favorite }: { favorite: StopFavorite }) {
     return list;
   }, [data, favorite.showLocalToggle, showLocals]);
 
+  const byRoute = useMemo(() => groupByRoute(arrivals), [arrivals]);
+
   const emptyMessage = emptyState(data, arrivals, error);
+  const nextScheduled = nextAimedTime(arrivals);
 
   return (
-    <section class="card">
-      <div class="row-between">
+    <section class="stop-card" aria-busy={loading}>
+      <header class="stop-card-header">
         <div>
-          <h2>{favorite.label}</h2>
-          <p class="meta">{favorite.subtitle}</p>
+          <h2 class="stop-title">{favorite.label}</h2>
+          <p class="stop-sub">{favorite.subtitle}</p>
         </div>
-        <button type="button" class="toggle" onClick={refresh} disabled={loading}>
-          Refresh
+        <button
+          type="button"
+          class="btn-chunky btn-chunky--ghost"
+          onClick={refresh}
+          disabled={loading}
+        >
+          {loading ? "…" : "↻"}
         </button>
-      </div>
+      </header>
 
       {favorite.showLocalToggle ? (
         <button
           type="button"
-          class="toggle"
+          class="btn-chunky btn-chunky--soft"
           onClick={() => setShowLocals((v) => !v)}
         >
-          {showLocals ? "Hide local buses" : "Show S61/S62/S66 locals"}
+          {showLocals ? "Hide local buses" : "Show S61 / S62 / S66"}
         </button>
       ) : null}
 
+      {loading && !data ? (
+        <p class="state-friendly">Looking for buses…</p>
+      ) : null}
+
       {error && !data ? (
-        <p class="empty">Could not reach MTA right now. Try again shortly.</p>
+        <p class="state-friendly">
+          Hmm, MTA didn’t answer. Pull to refresh in a moment.
+        </p>
       ) : null}
 
       {emptyMessage ? (
-        <p class="empty">{emptyMessage}</p>
+        <div class="state-empty">
+          <p class="state-empty-title">No buses right now</p>
+          <p class="state-empty-sub">{emptyMessage}</p>
+          {nextScheduled ? (
+            <p class="state-empty-next">
+              Next scheduled around <strong>{formatNyTime(nextScheduled)}</strong>
+            </p>
+          ) : null}
+        </div>
       ) : (
-        <ul class="arrival-list">
-          {arrivals.map((a) => (
-            <ArrivalRow key={`${a.lineRef}-${a.vehicleRef}-${a.expectedArrivalTime}`} arrival={a} />
+        <div class="stop-routes">
+          {byRoute.map(([route, list]) => (
+            <RouteAtStop key={route} route={route} arrivals={list} />
           ))}
-        </ul>
+        </div>
       )}
 
       {data ? (
-        <AlertList alerts={data.alerts} lineFilter={lineRefs} />
-      ) : null}
-
-      {data ? (
-        <p class="subtle footer-meta">
-          Response {new Date(data.responseTimestamp).toLocaleString("en-US", { timeZone: "America/New_York" })}
-        </p>
+        <AlertBanner alerts={data.alerts} lineFilter={lineRefs} />
       ) : null}
     </section>
   );
 }
 
+function groupByRoute(arrivals: StopArrival[]): Array<[string, StopArrival[]]> {
+  const map = new Map<string, StopArrival[]>();
+  for (const a of arrivals) {
+    const list = map.get(a.routeShortName) ?? [];
+    list.push(a);
+    map.set(a.routeShortName, list);
+  }
+  return [...map.entries()];
+}
+
+function nextAimedTime(arrivals: StopArrival[]): string | null {
+  let best: string | null = null;
+  let bestMs = Infinity;
+  for (const a of arrivals) {
+    if (!a.aimedArrivalTime) continue;
+    const ms = new Date(a.aimedArrivalTime).getTime();
+    if (ms < bestMs) {
+      bestMs = ms;
+      best = a.aimedArrivalTime;
+    }
+  }
+  return best;
+}
+
 function emptyState(
   data: StopMonitoringPayload | null,
-  arrivals: StopMonitoringPayload["arrivals"],
+  arrivals: StopArrival[],
   error: string | null,
 ): string | null {
   if (!data && !error) return null;
   if (!data) return null;
   if (arrivals.length === 0) {
-    return "No buses scheduled right now for this stop.";
+    return "Express buses may be off-peak or not running on this day.";
   }
   if (
     arrivals.every(
@@ -98,7 +138,7 @@ function emptyState(
         a.trackingState === "cancelled",
     )
   ) {
-    return "No buses scheduled right now for this stop.";
+    return "Nothing is being tracked for this stop at the moment.";
   }
   return null;
 }

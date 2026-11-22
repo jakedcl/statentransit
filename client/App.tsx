@@ -8,18 +8,22 @@ export function App() {
     <div class="app-shell">
       <header class="site-header">
         <div class="brand">
-          <p class="eyebrow">NYC bus arrivals</p>
+          <p class="eyebrow">MTA bus arrivals</p>
           <h1>
             <a href="/">Staten Transit</a>
           </h1>
         </div>
       </header>
-      <main class="main">
+      <main class="main" id="main">
         <Switch>
           <Route path="/" component={HomePage} />
           <Route path="/stop/:id" component={StopPage} />
           <Route path="/route/:id" component={RoutePage} />
-          <Route>404 — use Home or /stop/:id or /route/:id</Route>
+          <Route>
+            <p class="state-friendly">
+              That page isn’t here. Try <a href="/">Home</a>.
+            </p>
+          </Route>
         </Switch>
       </main>
     </div>
