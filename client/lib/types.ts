@@ -50,6 +50,8 @@ export interface VehiclePosition {
   vehicleRef: string | null;
   routeShortName: string;
   destinationName: string;
+  lat?: number | null;
+  lon?: number | null;
   currentStopName: string | null;
   numberOfStopsAway: number | null;
   distanceFromStopMeters: number | null;
@@ -104,6 +106,11 @@ export type NearbyRoutesPayload = {
   results: NearbyStopResult[];
   hint?: NearbyDirectionHint;
   userOnStatenIsland?: boolean;
+};
+
+export type BusAlertsPayload = {
+  fetchedAt: string;
+  alerts: ServiceAlert[];
 };
 
 export type GtfsGeoBundle = {

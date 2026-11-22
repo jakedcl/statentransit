@@ -1,5 +1,6 @@
-import type { CommuteDirection } from "@config/favorites";
+import { DEFAULT_ROUTE_SHORTCUTS, type CommuteDirection } from "@config/favorites";
 import type {
+  BusAlertsPayload,
   NearbyRoutesPayload,
   RoutesStatusPayload,
   StopMonitoringPayload,
@@ -48,4 +49,11 @@ export async function fetchNearbyRoutes(
     direction,
   });
   return getJson(`/api/routes/nearby?${params}`);
+}
+
+export async function fetchBusAlerts(
+  routes: string[] = [...DEFAULT_ROUTE_SHORTCUTS],
+): Promise<BusAlertsPayload> {
+  const params = new URLSearchParams({ routes: routes.join(",") });
+  return getJson(`/api/alerts?${params}`);
 }

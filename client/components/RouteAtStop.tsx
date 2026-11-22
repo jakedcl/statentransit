@@ -8,21 +8,30 @@ import {
   stopsAwayLabel,
 } from "../lib/format";
 import { shortHeadsign } from "../lib/mta-label";
+import { leaveInMinutes, leaveNowLabel } from "@config/walking";
+import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { RouteBullet } from "./RouteBullet";
 
 export function RouteAtStop({
   route,
   arrivals,
+  walkMinutes,
 }: {
   route: string;
   arrivals: StopArrival[];
+  walkMinutes?: number | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const next = arrivals[0];
   const then = arrivals[1];
 
   if (!next) return null;
+
+  const leaveIn =
+    walkMinutes != null ? leaveInMinutes(next.minutesAway, walkMinutes) : null;
+  const leaveLabel = leaveNowLabel(leaveIn);
+  const showLeave = leaveLabel != null;
 
   return (
     <article class="route-at-stop">
@@ -34,13 +43,33 @@ export function RouteAtStop({
       >
         <div class="route-at-stop-head">
           <RouteBullet route={route} large />
-          <div class="hero-minutes" aria-live="polite">
-            {heroMinutes(next.minutesAway)}
-            <span class="hero-unit">min</span>
-          </div>
+          {showLeave ? (
+            <p class="hero-leave" aria-live="polite">
+              {leaveLabel}
+            </p>
+          ) : (
+            <div class="hero-minutes" aria-live="polite">
+              {heroMinutes(next.minutesAway)}
+              <span class="hero-unit">min</span>
+            </div>
+          )}
         </div>
         <p class="route-dest">{shortHeadsign(next.destinationName)}</p>
-        <OccupancyMeter occupancy={next.occupancy} />
+        {showLeave && next.minutesAway != null ? (
+          <p class="hero-bus-sub">
+            Bus in <strong>{heroMinutes(next.minutesAway)}</strong> min
+            {walkMinutes != null ? (
+              <>
+                {" "}
+                · {walkMinutes} min walk
+              </>
+            ) : null}
+          </p>
+        ) : null}
+        <div class="route-occ-row">
+          <OccupancyMeter occupancy={next.occupancy} />
+          <CrowdingBadge occupancy={next.occupancy} compact />
+        </div>
         {then ? (
           <p class="then-line">
             then <strong>{formatMinutes(then.minutesAway)}</strong>

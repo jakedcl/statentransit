@@ -14,7 +14,10 @@ export function AlertBanner({
     ? alerts.filter((a) =>
         a.affectedLineRefs.some((ref) =>
           lineFilter.some(
-            (line) => ref.endsWith(`_${line}`) || ref.includes(line),
+            (line) =>
+              ref.toUpperCase() === line.toUpperCase() ||
+              ref.endsWith(`_${line}`) ||
+              ref.includes(`_${line}`),
           ),
         ),
       )

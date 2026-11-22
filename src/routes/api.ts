@@ -19,7 +19,15 @@ import {
   isOnStatenIsland,
   nearMeLocationHint,
 } from "../../config/borough";
-import { GTFS_DIRECTION_ID, type CommuteDirection } from "../../config/favorites";
+import {
+  DEFAULT_ROUTE_SHORTCUTS,
+  GTFS_DIRECTION_ID,
+  type CommuteDirection,
+} from "../../config/favorites";
+import {
+  filterAlertsForRoutes,
+  parseGtfsBusAlerts,
+} from "../mta/gtfs-alerts";
 import {
   findNearestStopsForRoutes,
   formatDistanceImperial,
@@ -62,6 +70,59 @@ api.get("/routes/status", (c) => {
     scheduleBuiltAt: gtfsSchedule.builtAt,
     direction: commute ?? "all",
     routes,
+  });
+});
+
+const BUS_ALERTS_JSON =
+  "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fbus-alerts.json";
+const BUS_ALERTS_CACHE_KEY = "https://statentransit.internal/cache/bus-gtfs-alerts";
+
+api.get("/alerts", async (c) => {
+  const routeList =
+    c.req
+      .query("routes")
+      ?.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean) ?? [...DEFAULT_ROUTE_SHORTCUTS];
+
+  const cacheRequest = new Request(BUS_ALERTS_CACHE_KEY);
+  const cached = await cachedFetch(
+    cacheRequest,
+    async () => {
+      const res = await fetch(BUS_ALERTS_JSON);
+      if (!res.ok) {
+        return new Response(JSON.stringify({ alerts: [], fetchedAt: null }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const data: unknown = await res.json();
+      const alerts = parseGtfsBusAlerts(data);
+      return new Response(
+        JSON.stringify({ fetchedAt: new Date().toISOString(), alerts }),
+        {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=60",
+          },
+        },
+      );
+    },
+    60,
+  );
+
+  if (!cached.ok) {
+    return c.json({ fetchedAt: new Date().toISOString(), alerts: [] });
+  }
+
+  const payload = (await cached.json()) as {
+    fetchedAt: string;
+    alerts: import("../mta/types").ServiceAlert[];
+  };
+  const alerts = filterAlertsForRoutes(payload.alerts, routeList);
+  return c.json({
+    fetchedAt: payload.fetchedAt,
+    alerts,
   });
 });
 

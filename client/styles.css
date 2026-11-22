@@ -477,6 +477,137 @@ button:focus-visible,
   min-width: 0;
 }
 
+.hero-leave {
+  margin: 0;
+  font-size: clamp(1.4rem, 6vw, 1.85rem);
+  font-weight: 900;
+  color: var(--mta-blue);
+  line-height: 1.1;
+}
+
+.hero-bus-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.route-occ-row,
+.bus-row-occ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.crowding-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  background: #fff3cd;
+  color: #7a4b00;
+  border: 1px solid #f0d78c;
+}
+
+.crowding-badge--compact {
+  font-size: 0.65rem;
+  padding: 0.08rem 0.35rem;
+}
+
+.route-map-wrap {
+  width: 100%;
+  min-height: min(52vh, 420px);
+  height: min(52vh, 420px);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+  box-shadow: var(--shadow-soft);
+  z-index: 0;
+}
+
+.route-view-toggle {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.route-view-tab {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 2px solid var(--mta-blue);
+  background: #fff;
+  color: var(--mta-blue);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.route-view-tab--active {
+  background: var(--mta-blue);
+  color: #fff;
+}
+
+.shortcut-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 5.5rem;
+}
+
+.shortcut-alert {
+  width: 100%;
+}
+
+.shortcut-alert-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.25rem 0.35rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: #fff8e6;
+  color: #6b4a00;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shortcut-alert-icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #f5b700;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+}
+
+.shortcut-alert-detail {
+  margin-top: 0.25rem;
+  padding: 0.35rem;
+  font-size: 0.62rem;
+  background: #fff;
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.shortcut-alert-more {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-weight: 800;
+  color: var(--mta-blue);
+}
+
 .hero-minutes {
   font-size: clamp(2.25rem, 16vw, 3.6rem);
   font-weight: 900;

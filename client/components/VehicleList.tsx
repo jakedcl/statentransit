@@ -8,6 +8,7 @@ import {
   vehicleProgressScore,
 } from "../lib/mta-label";
 import type { VehiclePosition } from "../lib/types";
+import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 
 export function VehicleList({
@@ -82,7 +83,10 @@ function BusRowCompact({ vehicle }: { vehicle: VehiclePosition }) {
       >
         <span class="bus-row-compact-loc">{location}</span>
         <span class="bus-row-compact-mid">{status}</span>
-        <OccupancyMeter occupancy={vehicle.occupancy} compact />
+        <span class="bus-row-occ">
+          <OccupancyMeter occupancy={vehicle.occupancy} compact />
+          <CrowdingBadge occupancy={vehicle.occupancy} compact />
+        </span>
       </button>
       {open ? (
         <div class="bus-row-compact-detail">

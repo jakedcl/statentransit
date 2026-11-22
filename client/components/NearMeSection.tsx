@@ -2,6 +2,7 @@ import type { CommuteDirection } from "@config/favorites";
 import { useState } from "preact/hooks";
 import { fetchNearbyRoutes } from "../lib/api";
 import type { NearbyStopResult } from "../lib/types";
+import { saveNearMeWalkContext, saveUserLocation } from "../lib/user-location";
 import { NearMePill } from "./NearMePill";
 
 type NearMeState =
@@ -36,6 +37,7 @@ export function NearMeSection({
     setState({ phase: "loading" });
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        saveUserLocation(pos.coords.latitude, pos.coords.longitude);
         void fetchNearbyRoutes(
           pos.coords.latitude,
           pos.coords.longitude,
@@ -58,6 +60,7 @@ export function NearMeSection({
               });
               return;
             }
+            saveNearMeWalkContext(payload.results);
             setState({ phase: "results", results: payload.results });
           })
           .catch(() => {
