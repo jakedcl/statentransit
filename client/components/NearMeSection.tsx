@@ -9,12 +9,19 @@ type NearMeState =
   | { phase: "loading" }
   | { phase: "denied"; message: string }
   | { phase: "results"; results: NearbyStopResult[] }
-  | { phase: "empty"; message: string };
+  | { phase: "empty"; message: string }
+  | {
+      phase: "hint";
+      message: string;
+      switchTo: CommuteDirection;
+    };
 
 export function NearMeSection({
   direction,
+  onSwitchDirection,
 }: {
   direction: CommuteDirection;
+  onSwitchDirection: (next: CommuteDirection) => void;
 }) {
   const [state, setState] = useState<NearMeState>({ phase: "idle" });
 
@@ -35,6 +42,14 @@ export function NearMeSection({
           direction,
         )
           .then((payload) => {
+            if (payload.hint?.kind === "switch_direction") {
+              setState({
+                phase: "hint",
+                message: payload.hint.message,
+                switchTo: payload.hint.suggestedDirection,
+              });
+              return;
+            }
             if (!payload.results.length) {
               setState({
                 phase: "empty",
@@ -79,6 +94,18 @@ export function NearMeSection({
       ) : null}
       {state.phase === "empty" ? (
         <p class="state-friendly">{state.message}</p>
+      ) : null}
+      {state.phase === "hint" ? (
+        <div class="near-me-hint">
+          <p class="state-friendly">{state.message}</p>
+          <button
+            type="button"
+            class="btn-chunky btn-chunky--ghost near-me-switch-btn"
+            onClick={() => onSwitchDirection(state.switchTo)}
+          >
+            {state.switchTo === "to_city" ? "To the city" : "From the city"}
+          </button>
+        </div>
       ) : null}
       {state.phase === "results" ? (
         <div class="near-me-pills" role="list">

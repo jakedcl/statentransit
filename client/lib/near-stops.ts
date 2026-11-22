@@ -1,5 +1,6 @@
 import type { CommuteDirection } from "@config/favorites";
 import { GTFS_DIRECTION_ID } from "@config/favorites";
+import { stopEligibleForNearMe } from "@config/borough";
 import { haversineMeters, walkMinutesFromMeters } from "./geo";
 import type { GtfsGeoBundle, NearbyStopResult } from "./types";
 
@@ -17,6 +18,7 @@ export function findNearestStopForRoute(
   for (const stopId of stopIds) {
     const stop = geo.stops[stopId];
     if (!stop) continue;
+    if (!stopEligibleForNearMe(commute, stop.lat, stop.lon)) continue;
     const distanceMeters = haversineMeters(lat, lon, stop.lat, stop.lon);
     if (!best || distanceMeters < best.distanceMeters) {
       best = {

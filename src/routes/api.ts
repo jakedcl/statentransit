@@ -15,6 +15,10 @@ import {
   parseVehicleMonitoringResponse,
 } from "../mta/parse-siri";
 import { parseStopInfoResponse } from "../mta/route-shape";
+import {
+  isOnStatenIsland,
+  nearMeLocationHint,
+} from "../../config/borough";
 import { GTFS_DIRECTION_ID, type CommuteDirection } from "../../config/favorites";
 import {
   findNearestStopsForRoutes,
@@ -79,6 +83,17 @@ api.get("/routes/nearby", (c) => {
   }
 
   const now = new Date();
+  const hint = nearMeLocationHint(commute, lat, lon);
+  if (hint) {
+    return c.json({
+      direction: commute,
+      asOf: now.toISOString(),
+      results: [],
+      hint,
+      userOnStatenIsland: isOnStatenIsland(lat, lon),
+    });
+  }
+
   const statuses = computeAllRouteStatuses(now, commute);
   const running = statuses
     .filter((r) => r.running)
@@ -90,6 +105,7 @@ api.get("/routes/nearby", (c) => {
     directionId,
     lat,
     lon,
+    commute,
   ).map((row) => ({
     ...row,
     distanceLabel: formatDistanceImperial(row.distanceMeters),
@@ -99,6 +115,7 @@ api.get("/routes/nearby", (c) => {
     direction: commute,
     asOf: now.toISOString(),
     results: nearest,
+    userOnStatenIsland: isOnStatenIsland(lat, lon),
   });
 });
 

@@ -25,7 +25,11 @@ export function HomePage() {
       ) : null}
       <DirectionToggle value={direction} onChange={setDirection} />
       <RouteShortcuts direction={direction} />
-      <NearMeSection key={direction} direction={direction} />
+      <NearMeSection
+        key={direction}
+        direction={direction}
+        onSwitchDirection={setDirection}
+      />
       {stops.map((stop) => (
         <StopCard
           key={`${direction}-${stop.stopId}`}

@@ -1,3 +1,5 @@
+import type { CommuteDirection } from "../../config/favorites";
+import { stopEligibleForNearMe } from "../../config/borough";
 import type { GtfsScheduleBundle } from "./schedule-data";
 
 export type GeoStop = {
@@ -47,6 +49,7 @@ export function findNearestStopForRoute(
   directionId: 0 | 1,
   lat: number,
   lon: number,
+  commute?: CommuteDirection,
 ): NearestStopResult | null {
   const lists = bundle.routeDirectionStops?.[routeShortName];
   const stopIds = lists?.[String(directionId)] ?? lists?.[directionId];
@@ -56,6 +59,12 @@ export function findNearestStopForRoute(
   for (const stopId of stopIds) {
     const stop = bundle.stops[stopId];
     if (!stop) continue;
+    if (
+      commute &&
+      !stopEligibleForNearMe(commute, stop.lat, stop.lon)
+    ) {
+      continue;
+    }
     const distanceMeters = haversineMeters(lat, lon, stop.lat, stop.lon);
     if (!best || distanceMeters < best.distanceMeters) {
       best = {
@@ -76,10 +85,18 @@ export function findNearestStopsForRoutes(
   directionId: 0 | 1,
   lat: number,
   lon: number,
+  commute?: CommuteDirection,
 ): NearestStopResult[] {
   const results: NearestStopResult[] = [];
   for (const route of routeShortNames) {
-    const hit = findNearestStopForRoute(bundle, route, directionId, lat, lon);
+    const hit = findNearestStopForRoute(
+      bundle,
+      route,
+      directionId,
+      lat,
+      lon,
+      commute,
+    );
     if (hit) results.push(hit);
   }
   return results.sort((a, b) => a.distanceMeters - b.distanceMeters);

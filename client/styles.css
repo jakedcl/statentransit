@@ -199,6 +199,18 @@ button:focus-visible,
   width: 100%;
 }
 
+.near-me-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.near-me-switch-btn {
+  width: 100%;
+}
+
 .btn-chunky--primary {
   background: var(--mta-blue);
   color: #fff;

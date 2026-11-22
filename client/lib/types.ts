@@ -92,10 +92,18 @@ export type NearbyStopResult = {
   distanceLabel?: string;
 };
 
+export type NearbyDirectionHint = {
+  kind: "switch_direction";
+  message: string;
+  suggestedDirection: "to_city" | "from_city";
+};
+
 export type NearbyRoutesPayload = {
   direction: string;
   asOf: string;
   results: NearbyStopResult[];
+  hint?: NearbyDirectionHint;
+  userOnStatenIsland?: boolean;
 };
 
 export type GtfsGeoBundle = {
