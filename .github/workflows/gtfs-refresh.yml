@@ -1,0 +1,36 @@
+name: Refresh GTFS schedule
+
+on:
+  schedule:
+    - cron: "0 14 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run gtfs:build
+
+      - name: Open PR when schedule data changed
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: refresh GTFS schedule"
+          title: "Refresh GTFS schedule"
+          body: |
+            Monthly scheduled refresh of `src/data/gtfs-schedule.json` from MTA `gtfs_si.zip`.
+
+            CI should pass on this branch before merge (squash by hand; do not auto-merge).
+          branch: chores/gtfs-schedule-refresh
+          delete-branch: true
