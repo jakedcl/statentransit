@@ -79,5 +79,26 @@ export type RoutesStatusPayload = {
   timezone: string;
   asOf: string;
   scheduleBuiltAt: string;
+  direction?: string;
   routes: RouteStatusItem[];
+};
+
+export type NearbyStopResult = {
+  routeShortName: string;
+  stopId: string;
+  stopName: string;
+  distanceMeters: number;
+  walkMinutes: number;
+  distanceLabel?: string;
+};
+
+export type NearbyRoutesPayload = {
+  direction: string;
+  asOf: string;
+  results: NearbyStopResult[];
+};
+
+export type GtfsGeoBundle = {
+  stops: Record<string, { name: string; lat: number; lon: number }>;
+  routeDirectionStops: Record<string, Record<string, string[]>>;
 };

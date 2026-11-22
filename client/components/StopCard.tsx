@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { StopFavorite } from "@config/favorites";
+import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { formatNyTime, isExpressRoute } from "../lib/format";
 import type { StopArrival, StopMonitoringPayload } from "../lib/types";
@@ -9,7 +9,13 @@ import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import type { RouteStatusItem } from "../lib/types";
 
-export function StopCard({ favorite }: { favorite: StopFavorite }) {
+export function StopCard({
+  favorite,
+  direction,
+}: {
+  favorite: StopFavorite;
+  direction?: CommuteDirection;
+}) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const [routeStatus, setRouteStatus] = useState<
     Record<string, RouteStatusItem>
@@ -17,14 +23,14 @@ export function StopCard({ favorite }: { favorite: StopFavorite }) {
   const [showLocals, setShowLocals] = useState(false);
 
   useEffect(() => {
-    void fetchRoutesStatus()
+    void fetchRoutesStatus(direction)
       .then((status) => {
         const map: Record<string, RouteStatusItem> = {};
         for (const r of status.routes) map[r.shortName] = r;
         setRouteStatus(map);
       })
       .catch(() => undefined);
-  }, []);
+  }, [direction]);
 
   const { loading, error, refresh } = usePolling(async () => {
     const payload = await fetchStopMonitoring(favorite.stopId);

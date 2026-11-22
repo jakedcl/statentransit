@@ -162,6 +162,43 @@ function main() {
     }
   }
 
+  function normStopCode(stop_id) {
+    const digits = stop_id.replace(/\D/g, "");
+    return digits.length >= 4 ? digits : stop_id;
+  }
+
+  const stopIndex = {};
+  for (const s of stops) {
+    const code = normStopCode(s.stop_id);
+    stopIndex[code] = {
+      name: s.stop_name,
+      lat: Number(s.stop_lat),
+      lon: Number(s.stop_lon),
+    };
+  }
+
+  const routeDirectionStops = {};
+  for (const short of FAVORITE_ROUTES) {
+    routeDirectionStops[short] = { 0: new Set(), 1: new Set() };
+  }
+  for (const line of stopTimesRaw.split("\n")) {
+    if (!line || line.startsWith("trip_id")) continue;
+    const cols = line.split(",");
+    const trip_id = cols[0];
+    const stop_id = cols[3];
+    if (!tripIds.has(trip_id)) continue;
+    const meta = tripMeta.get(trip_id);
+    if (!meta) continue;
+    const code = normStopCode(stop_id);
+    if (!stopIndex[code]) continue;
+    routeDirectionStops[meta.routeShortName][meta.directionId].add(code);
+  }
+  for (const short of FAVORITE_ROUTES) {
+    for (const d of [0, 1]) {
+      routeDirectionStops[short][d] = [...routeDirectionStops[short][d]].sort();
+    }
+  }
+
   const calendars = {};
   for (const c of calendar) {
     calendars[c.service_id] = {
@@ -189,6 +226,8 @@ function main() {
     })),
     routes: windowsByRoute,
     stopDepartures: stopFirstByStop,
+    stops: stopIndex,
+    routeDirectionStops,
   };
 
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });

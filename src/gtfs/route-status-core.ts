@@ -136,6 +136,7 @@ export function computeRouteStatusFromBundle(
   bundle: GtfsScheduleBundle,
   shortName: string,
   now: Date = new Date(),
+  directionId?: number,
 ): RouteStatus {
   const route = bundle.routes[shortName];
   if (!route) {
@@ -148,9 +149,14 @@ export function computeRouteStatusFromBundle(
     };
   }
 
+  const routeWindows =
+    directionId === undefined
+      ? route.windows
+      : route.windows.filter((w) => w.directionId === directionId);
+
   const { ymd, weekday, minutes: nowMinutes } = nyParts(now);
   const todayServices = activeServiceIdsForDate(bundle, ymd, weekday);
-  const todayWindows = windowsForActiveService(route.windows, todayServices);
+  const todayWindows = windowsForActiveService(routeWindows, todayServices);
   const span = serviceSpanMinutes(todayWindows);
 
   if (span && nowMinutes >= span.first && nowMinutes <= span.last) {
@@ -178,7 +184,7 @@ export function computeRouteStatusFromBundle(
     const dayYmd = dateAddDaysYmd(ymd, dayOffset);
     const dayWeekday = weekdayShortForYmd(dayYmd);
     const services = activeServiceIdsForDate(bundle, dayYmd, dayWeekday);
-    const wins = windowsForActiveService(route.windows, services);
+    const wins = windowsForActiveService(routeWindows, services);
     const nextSpan = serviceSpanMinutes(wins);
     if (!nextSpan) continue;
 
@@ -209,6 +215,9 @@ export function computeAllRouteStatusesFromBundle(
   bundle: GtfsScheduleBundle,
   shortNames: string[],
   now: Date = new Date(),
+  directionId?: number,
 ): RouteStatus[] {
-  return shortNames.map((s) => computeRouteStatusFromBundle(bundle, s, now));
+  return shortNames.map((s) =>
+    computeRouteStatusFromBundle(bundle, s, now, directionId),
+  );
 }

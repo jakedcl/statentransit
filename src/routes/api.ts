@@ -15,6 +15,11 @@ import {
   parseVehicleMonitoringResponse,
 } from "../mta/parse-siri";
 import { parseStopInfoResponse } from "../mta/route-shape";
+import { GTFS_DIRECTION_ID, type CommuteDirection } from "../../config/favorites";
+import {
+  findNearestStopsForRoutes,
+  formatDistanceImperial,
+} from "../gtfs/near-stops";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
@@ -36,16 +41,64 @@ api.get("/health", (c) =>
   }),
 );
 
+function parseCommuteDirection(raw: string | undefined): CommuteDirection | undefined {
+  if (raw === "to_city" || raw === "from_city") return raw;
+  return undefined;
+}
+
 api.get("/routes/status", (c) => {
   const now = c.req.query("at")
     ? new Date(c.req.query("at")!)
     : new Date();
-  const routes = computeAllRouteStatuses(now);
+  const commute = parseCommuteDirection(c.req.query("direction"));
+  const routes = computeAllRouteStatuses(now, commute);
   return c.json({
     timezone: "America/New_York",
     asOf: now.toISOString(),
     scheduleBuiltAt: gtfsSchedule.builtAt,
+    direction: commute ?? "all",
     routes,
+  });
+});
+
+api.get("/gtfs/geo", (c) => {
+  c.header("Cache-Control", "public, max-age=86400");
+  return c.json({
+    stops: gtfsSchedule.stops ?? {},
+    routeDirectionStops: gtfsSchedule.routeDirectionStops ?? {},
+  });
+});
+
+api.get("/routes/nearby", (c) => {
+  const lat = Number(c.req.query("lat"));
+  const lon = Number(c.req.query("lon"));
+  const commute =
+    parseCommuteDirection(c.req.query("direction")) ?? "to_city";
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return c.json({ error: "lat and lon required" }, 400);
+  }
+
+  const now = new Date();
+  const statuses = computeAllRouteStatuses(now, commute);
+  const running = statuses
+    .filter((r) => r.running)
+    .map((r) => r.shortName);
+  const directionId = GTFS_DIRECTION_ID[commute];
+  const nearest = findNearestStopsForRoutes(
+    gtfsSchedule,
+    running,
+    directionId,
+    lat,
+    lon,
+  ).map((row) => ({
+    ...row,
+    distanceLabel: formatDistanceImperial(row.distanceMeters),
+  }));
+
+  return c.json({
+    direction: commute,
+    asOf: now.toISOString(),
+    results: nearest,
   });
 });
 
