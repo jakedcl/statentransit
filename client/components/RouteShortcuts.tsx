@@ -1,14 +1,19 @@
 import { DEFAULT_ROUTE_SHORTCUTS, type CommuteDirection } from "@config/favorites";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Link } from "wouter";
-import { fetchRoutesStatus } from "../lib/api";
+import { fetchBusAlerts, fetchRoutesStatus } from "../lib/api";
+import type { ServiceAlert } from "../lib/types";
 import { shortcutScheduleLabel } from "../lib/route-status-label";
 import type { RouteStatusItem } from "../lib/types";
 import { RouteBullet } from "./RouteBullet";
+import { ShortcutAlertPill } from "./ShortcutAlertPill";
 
 export function RouteShortcuts({ direction }: { direction: CommuteDirection }) {
   const [statusByRoute, setStatusByRoute] = useState<
     Record<string, RouteStatusItem>
+  >({});
+  const [alertsByRoute, setAlertsByRoute] = useState<
+    Record<string, ServiceAlert[]>
   >({});
 
   useEffect(() => {
@@ -17,6 +22,20 @@ export function RouteShortcuts({ direction }: { direction: CommuteDirection }) {
         const map: Record<string, RouteStatusItem> = {};
         for (const r of payload.routes) map[r.shortName] = r;
         setStatusByRoute(map);
+      })
+      .catch(() => undefined);
+    void fetchBusAlerts()
+      .then((payload) => {
+        const map: Record<string, ServiceAlert[]> = {};
+        for (const alert of payload.alerts) {
+          for (const route of alert.affectedLineRefs) {
+            const key = route.toUpperCase();
+            const bucket = map[key] ?? [];
+            bucket.push(alert);
+            map[key] = bucket;
+          }
+        }
+        setAlertsByRoute(map);
       })
       .catch(() => undefined);
   }, [direction]);
@@ -41,15 +60,20 @@ export function RouteShortcuts({ direction }: { direction: CommuteDirection }) {
           const sub = running
             ? null
             : shortcutScheduleLabel(status?.firstBusLabel ?? null);
+          const routeAlerts = alertsByRoute[route] ?? [];
           return (
-            <Link
-              key={route}
-              href={`/route/${route}`}
-              class={`shortcut-link ${running ? "shortcut-link--active" : "shortcut-link--idle"}`}
-            >
-              <RouteBullet route={route} large running={running} />
-              {sub ? <span class="shortcut-sub">{sub}</span> : null}
-            </Link>
+            <span key={route} class="shortcut-cell">
+              <Link
+                href={`/route/${route}`}
+                class={`shortcut-link ${running ? "shortcut-link--active" : "shortcut-link--idle"}`}
+              >
+                <RouteBullet route={route} large running={running} />
+                {sub ? <span class="shortcut-sub">{sub}</span> : null}
+              </Link>
+              {routeAlerts.length ? (
+                <ShortcutAlertPill route={route} alerts={routeAlerts} />
+              ) : null}
+            </span>
           );
         })}
       </div>
