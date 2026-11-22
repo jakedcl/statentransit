@@ -1,72 +1,102 @@
-import { useState } from "preact/hooks";
-import { milesFromMeters, stopsAwayLabel } from "../lib/format";
+import { useMemo, useState } from "preact/hooks";
+import { formatObservationAge, vehicleProximityLabel } from "../lib/format";
+import {
+  headsignGroupKey,
+  sectionHeadingForDest,
+  shortHeadsign,
+  titleCaseMtaLabel,
+  vehicleProgressScore,
+} from "../lib/mta-label";
 import type { VehiclePosition } from "../lib/types";
 import { OccupancyMeter } from "./OccupancyMeter";
-import { RouteBullet } from "./RouteBullet";
 
 export function VehicleList({
   vehicles,
-  routeId,
 }: {
   vehicles: VehiclePosition[];
   routeId: string;
 }) {
-  if (!vehicles.length) {
-    return null;
-  }
+  const groups = useMemo(() => groupAndSortVehicles(vehicles), [vehicles]);
+  const showSectionHeadings = groups.length > 1;
+
+  if (!vehicles.length) return null;
 
   return (
-    <ul class="bus-list">
-      {vehicles.map((v) => (
-        <BusRow
-          key={v.vehicleRef ?? `${v.currentStopName}-${v.destinationName}`}
-          vehicle={v}
-          routeId={routeId}
-        />
+    <div class="bus-groups">
+      {groups.map((group) => (
+        <section key={group.key} class="bus-group">
+          {showSectionHeadings ? (
+            <h3 class="bus-group-title">
+              {sectionHeadingForDest(group.sampleDestination)}
+            </h3>
+          ) : null}
+          <ul class="bus-list bus-list--compact">
+            {group.vehicles.map((v) => (
+              <BusRowCompact
+                key={v.vehicleRef ?? `${v.currentStopName}-${v.observationAgeSeconds}`}
+                vehicle={v}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
-function BusRow({ vehicle, routeId }: { vehicle: VehiclePosition; routeId: string }) {
+function groupAndSortVehicles(vehicles: VehiclePosition[]) {
+  const map = new Map<string, { sampleDestination: string; vehicles: VehiclePosition[] }>();
+  for (const v of vehicles) {
+    const key = headsignGroupKey(v.destinationName);
+    const bucket = map.get(key) ?? {
+      sampleDestination: v.destinationName,
+      vehicles: [],
+    };
+    bucket.vehicles.push(v);
+    map.set(key, bucket);
+  }
+  const groups = [...map.values()].map((g) => ({
+    key: headsignGroupKey(g.sampleDestination),
+    sampleDestination: g.sampleDestination,
+    short: shortHeadsign(g.sampleDestination),
+    vehicles: [...g.vehicles].sort(
+      (a, b) => vehicleProgressScore(a) - vehicleProgressScore(b),
+    ),
+  }));
+  groups.sort((a, b) => a.short.localeCompare(b.short));
+  return groups;
+}
+
+function BusRowCompact({ vehicle }: { vehicle: VehiclePosition }) {
   const [open, setOpen] = useState(false);
+  const location = titleCaseMtaLabel(vehicle.currentStopName);
+  const status = vehicleProximityLabel(vehicle);
 
   return (
-    <li class="bus-row">
+    <li class="bus-row bus-row--compact">
       <button
         type="button"
-        class="bus-row-btn"
+        class="bus-row-compact-btn"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        <div class="bus-row-top">
-          <RouteBullet route={vehicle.routeShortName || routeId} large />
-          <span class="bus-row-dest">{shortDest(vehicle.destinationName)}</span>
-        </div>
-        <p class="bus-row-next">
-          At <strong>{vehicle.currentStopName ?? "—"}</strong>
-        </p>
-        <OccupancyMeter occupancy={vehicle.occupancy} />
-        {vehicle.proximityText || vehicle.numberOfStopsAway != null ? (
-          <p class="bus-row-meta">
-            {stopsAwayLabel(vehicle.numberOfStopsAway, vehicle.proximityText)}
-            {vehicle.distanceFromStopMeters != null
-              ? ` · ${milesFromMeters(vehicle.distanceFromStopMeters)}`
-              : ""}
-          </p>
-        ) : null}
+        <span class="bus-row-compact-loc">{location}</span>
+        <span class="bus-row-compact-mid">{status}</span>
+        <OccupancyMeter occupancy={vehicle.occupancy} compact />
       </button>
       {open ? (
-        <p class="chip chip-inline">
-          {vehicle.trackingState !== "live"
-            ? vehicle.trackingState.replaceAll("_", " ")
-            : "Live tracking"}
-        </p>
+        <div class="bus-row-compact-detail">
+          <p class="bus-row-detail-line">
+            {shortHeadsign(vehicle.destinationName)}
+          </p>
+          <p class="bus-row-detail-line">
+            {formatObservationAge(vehicle.observationAgeSeconds)}
+            {vehicle.trackingState !== "live"
+              ? ` · ${vehicle.trackingState.replaceAll("_", " ")}`
+              : " · Live"}
+          </p>
+        </div>
       ) : null}
     </li>
   );
-}
-
-function shortDest(name: string): string {
-  return name.length > 36 ? `${name.slice(0, 34)}…` : name;
 }

@@ -1,0 +1,36 @@
+import { test, expect } from "@playwright/test";
+
+async function assertNoHorizontalOverflow(page: import("@playwright/test").Page) {
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+}
+
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`home has no horizontal overflow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await page.evaluate(() =>
+      localStorage.setItem("statentransit.commuteDirection", "to_city"),
+    );
+    await page.reload();
+    await page.waitForSelector(".direction-toggle");
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test(`route page has no horizontal overflow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/route/SIM3C");
+    await page.waitForSelector(".route-page-header");
+    await assertNoHorizontalOverflow(page);
+  });
+}

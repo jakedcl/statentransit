@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { fetchStopMonitoring } from "../lib/api";
 import { formatDistanceImperial, walkMinutesFromMeters } from "../lib/geo";
+import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { NearbyStopResult, StopArrival } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
 import { RouteAtStop } from "./RouteAtStop";
@@ -27,7 +28,7 @@ export function NearMeRouteCard({ hit }: { hit: NearbyStopResult }) {
     <article class="near-me-card">
       <header class="near-me-card-head">
         <p class="near-me-route">{hit.routeShortName}</p>
-        <p class="near-me-stop">{hit.stopName}</p>
+        <p class="near-me-stop">{titleCaseMtaLabel(hit.stopName)}</p>
         <p class="near-me-walk">
           ~{walkMin} min walk · {distance}
         </p>
