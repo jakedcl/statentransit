@@ -12,3 +12,7 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      - dependency-name: typescript
+        versions:
+          - ">=7"
