@@ -27,7 +27,7 @@
     "@preact/preset-vite": "^2.10.2",
     "@types/leaflet": "^1.9.22",
     "eslint": "^9.39.1",
-    "globals": "^16.5.0",
+    "globals": "^17.14.0",
     "playwright": "^1.65.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.4",
