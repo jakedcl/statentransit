@@ -20,4 +20,4 @@ Phone-friendly NYC bus arrivals on Cloudflare Workers. The browser only talks to
 
 - No secrets in git, logs, or client bundles.
 - Generic API: any stop ID or route LineRef; commute defaults only in `config/favorites.ts`.
-- Squash-merge; no `Co-authored-by` lines. Do not merge unless Jake says so.
+- Squash-merge. Do not merge unless Jake says so.
