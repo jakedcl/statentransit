@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
-import { Link } from "wouter";
 import type { ServiceAlert } from "../lib/types";
+import { alertPillLabel } from "../lib/alert-label";
+import { AlertSheet } from "./AlertSheet";
 
 export function ShortcutAlertPill({
   route,
@@ -10,33 +11,28 @@ export function ShortcutAlertPill({
   alerts: ServiceAlert[];
 }) {
   const [open, setOpen] = useState(false);
-  const summary = alerts[0]?.summary ?? "Service alert";
-  const short =
-    summary.length > 64 ? `${summary.slice(0, 61)}…` : summary;
+  const label = alertPillLabel(alerts);
 
   return (
-    <div class="shortcut-alert">
+    <>
       <button
         type="button"
-        class="shortcut-alert-btn"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
+        class="alert-pill shortcut-alert-pill"
+        onClick={() => setOpen(true)}
+        aria-label={`${label}. Show service alert details.`}
       >
-        <span class="shortcut-alert-icon" aria-hidden="true">
+        <span class="alert-pill-icon" aria-hidden="true">
           !
         </span>
-        {short}
+        <span class="alert-pill-text">{label}</span>
       </button>
       {open ? (
-        <div class="shortcut-alert-detail">
-          {alerts.map((a) => (
-            <p key={a.situationId}>{a.summary}</p>
-          ))}
-          <Link href={`/route/${route}`} class="shortcut-alert-more">
-            On route page →
-          </Link>
-        </div>
+        <AlertSheet
+          alerts={alerts}
+          route={route}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
-    </div>
+    </>
   );
 }
