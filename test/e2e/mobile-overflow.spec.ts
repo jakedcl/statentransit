@@ -80,8 +80,8 @@ test("header and plan CTA links have distinct text and background colors", async
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.waitForSelector(".site-nav-link[href='/plan']");
-  await expectFgDiffersFromBg(page, ".site-nav-link[aria-current='page']");
+  await page.waitForSelector("a.nav-pill[href='/plan']");
+  await expectFgDiffersFromBg(page, ".nav-pill--active");
   await expectFgDiffersFromBg(page, "a.plan-trip-link");
 });
 
@@ -89,8 +89,8 @@ test("header nav marks the active page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.goto("/");
-  const arrivals = page.locator(".site-nav-link[href='/']");
-  const plan = page.locator(".site-nav-link[href='/plan']");
+  const arrivals = page.locator("a.nav-pill[href='/']");
+  const plan = page.locator("a.nav-pill[href='/plan']");
   await expect(arrivals).toHaveAttribute("aria-current", "page");
   await expect(plan).not.toHaveAttribute("aria-current", "page");
 

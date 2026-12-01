@@ -48,7 +48,7 @@ test("network map loads shapes and mocked buses", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/map");
   await page.waitForSelector(".network-map-host");
-  await expect(page.locator(".site-nav-link[href='/map']")).toHaveAttribute(
+  await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
     "aria-current",
     "page",
   );

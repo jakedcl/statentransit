@@ -4,7 +4,7 @@ import { RoutePage } from "./pages/RoutePage";
 import { StopPage } from "./pages/StopPage";
 import { TripPlannerPage } from "./pages/TripPlannerPage";
 import { NetworkMapPage } from "./pages/NetworkMapPage";
-import { SiteNav } from "./components/SiteNav";
+import { Header } from "./components/ui/Header";
 import { useLocation } from "wouter";
 
 export function App() {
@@ -13,15 +13,7 @@ export function App() {
 
   return (
     <div class={`app-frame${mapMode ? " app-frame--map" : ""}`}>
-      <header class="site-header">
-        <div class="brand">
-          <p class="eyebrow">MTA bus arrivals</p>
-          <h1>
-            <a href="/">Staten Transit</a>
-          </h1>
-          <SiteNav />
-        </div>
-      </header>
+      <Header />
       <main class="main" id="main">
         <div class={mapMode ? "main-inner main-inner--map" : "main-inner"}>
           <Switch>
