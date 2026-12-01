@@ -19,22 +19,14 @@ export async function resolvePlaceAt(
   lon: number,
 ): Promise<StartLocationResolve> {
   try {
-    const payload = await fetchNearbyRoutes(lat, lon, "to_city");
-    if (payload.userOnStatenIsland === false) {
-      return {
-        ok: false,
-        reason: "unsupported",
-        message:
-          "You’re outside Staten Island. Enter a start address on Staten Island.",
-      };
-    }
+    const payload = await fetchNearbyRoutes(lat, lon, "from_city");
     const label = payload.placeLabel?.trim() || "Current location";
     return {
       ok: true,
       lat,
       lon,
       label,
-      userOnStatenIsland: true,
+      userOnStatenIsland: payload.userOnStatenIsland === true,
     };
   } catch {
     return {

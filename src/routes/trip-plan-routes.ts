@@ -10,6 +10,7 @@ import {
   TRIP_ORIGIN_WALK_MAX_MILES,
   type TripPlanCandidate,
 } from "../../config/trip-planner";
+import { isInNycServiceArea } from "../../config/nyc-area";
 import { filterArrivalsToScope } from "../../config/scope";
 import { cachedFetch } from "../mta/cache";
 import {
@@ -69,6 +70,19 @@ trip.get("/plan", async (c) => {
     !Number.isFinite(endLon)
   ) {
     return c.json({ error: "startLat, startLon, endLat, endLon required" }, 400);
+  }
+  if (
+    !isInNycServiceArea(startLat, startLon) ||
+    !isInNycServiceArea(endLat, endLon)
+  ) {
+    return c.json(
+      {
+        error: "out_of_service_area",
+        message:
+          "Start and destination must be within the NYC service area (Manhattan, Brooklyn, Staten Island).",
+      },
+      400,
+    );
   }
 
   const now = c.req.query("at") ? new Date(c.req.query("at")!) : new Date();

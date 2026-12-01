@@ -12,8 +12,6 @@ import {
 const GRAND_CENTRAL = { lat: 40.7527, lon: -73.9772 };
 const ST_GEORGE = { lat: 40.6437, lon: -74.0735 };
 const VICTORY = { lat: 40.6256, lon: -74.1139 };
-const SAWYER = { lat: 40.617394, lon: -74.126424 };
-
 const manhattanBoard: TripPlannerBundle = {
   stops: {
     gc: { name: "Grand Central area", lat: 40.7522, lon: -73.9772 },
