@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "preact/compat";
-import { NETWORK_MAP_ROUTE_SHORT_NAMES, NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
+import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { fetchNetworkMap, fetchNetworkVehicles } from "../lib/api";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
@@ -42,7 +42,7 @@ export function NetworkMapPage() {
 
   const routes = useMemo(() => {
     if (mapData) return Object.keys(mapData.routes).sort();
-    return [...NETWORK_MAP_ROUTE_SHORT_NAMES];
+    return [];
   }, [mapData]);
 
   const toggleRoute = (route: string) => {
@@ -86,6 +86,11 @@ export function NetworkMapPage() {
           setHidden(new Set());
         }}
         onClearSolo={() => setSoloRoute(null)}
+        onShowAll={() => {
+          setHidden(new Set());
+          setSoloRoute(null);
+        }}
+        onHideAll={() => setHidden(new Set(routes))}
       />
 
       {mapError ? (

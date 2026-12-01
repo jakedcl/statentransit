@@ -27,6 +27,12 @@ function vehicle(partial: Partial<VehiclePosition>): VehiclePosition {
 }
 
 describe("toCompactVehicle", () => {
+  it("drops non-SIM routes", () => {
+    expect(
+      toCompactVehicle(vehicle({ routeShortName: "S61" })),
+    ).toBeNull();
+  });
+
   it("drops stale and coordinate-less vehicles", () => {
     expect(toCompactVehicle(vehicle({ lat: NaN }))).toBeNull();
     expect(

@@ -22,15 +22,16 @@ const FAVORITE_ROUTES = [
 const FAVORITE_STOPS = ["200535", "203614"];
 const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
+/** Must match config/network-map.ts NETWORK_MAP_ROUTE_PREFIX */
+const NETWORK_MAP_ROUTE_PREFIX = "SIM";
 
 /** Keep point strings compact for mobile payloads. */
 function roundCoord(n) {
   return Math.round(Number(n) * 1e4) / 1e4;
 }
 
-function simplifyPolyline(points) {
+function simplifyPolyline(points, { minStep = 0.00022, maxPoints = 160 } = {}) {
   if (!points.length) return [];
-  const minStep = 0.00022;
   const out = [];
   let last = null;
   for (const p of points) {
@@ -45,7 +46,16 @@ function simplifyPolyline(points) {
       last = { lat, lon };
     }
   }
-  return out;
+  if (out.length <= maxPoints) return out;
+  const stride = Math.ceil(out.length / maxPoints);
+  return out.filter((_, i) => i % stride === 0 || i === out.length - 1);
+}
+
+function shapeHash(coords) {
+  return createHash("sha1")
+    .update(coords.map((c) => `${c[0]},${c[1]}`).join("|"))
+    .digest("hex")
+    .slice(0, 10);
 }
 
 /** RFC-style CSV rows (handles quoted fields and commas in stop names). */
@@ -341,6 +351,93 @@ function main() {
     routeDirectionPatterns: patternsOut,
   };
 
+  const networkRouteShorts = routes
+    .map((r) => r.route_short_name)
+    .filter((short) => short.startsWith(NETWORK_MAP_ROUTE_PREFIX))
+    .sort();
+
+  const networkRouteIdByShort = new Map();
+  for (const r of routes) {
+    if (networkRouteShorts.includes(r.route_short_name)) {
+      networkRouteIdByShort.set(r.route_short_name, r.route_id);
+    }
+  }
+
+  const networkTripMeta = new Map();
+  const networkTripIds = new Set();
+  for (const t of trips) {
+    const short = [...networkRouteIdByShort.entries()].find(
+      ([, id]) => id === t.route_id,
+    )?.[0];
+    if (!short) continue;
+    networkTripIds.add(t.trip_id);
+    networkTripMeta.set(t.trip_id, {
+      routeShortName: short,
+      directionId: Number(t.direction_id) || 0,
+    });
+  }
+
+  const networkStopsByTrip = new Map();
+  for (const row of stopTimes) {
+    if (!networkTripIds.has(row.trip_id)) continue;
+    const seq = Number(row.stop_sequence) || 0;
+    const code = normStopCode(row.stop_id);
+    let list = networkStopsByTrip.get(row.trip_id);
+    if (!list) {
+      list = [];
+      networkStopsByTrip.set(row.trip_id, list);
+    }
+    list.push({ seq, code });
+  }
+  for (const [, list] of networkStopsByTrip) {
+    list.sort((a, b) => a.seq - b.seq);
+  }
+
+  const networkRouteDirectionPatterns = {};
+  for (const short of networkRouteShorts) {
+    networkRouteDirectionPatterns[short] = { 0: new Map(), 1: new Map() };
+  }
+
+  for (const [trip_id, seqRows] of networkStopsByTrip) {
+    const meta = networkTripMeta.get(trip_id);
+    if (!meta) continue;
+    const stopIds = [];
+    for (const row of seqRows) {
+      if (!stopIndex[row.code]) continue;
+      if (stopIds.at(-1) === row.code) continue;
+      stopIds.push(row.code);
+    }
+    if (stopIds.length < 2) continue;
+    const key = patternKey(stopIds);
+    const bucket =
+      networkRouteDirectionPatterns[meta.routeShortName][meta.directionId];
+    const existing = bucket.get(key);
+    if (!existing || stopIds.length > existing.stopIds.length) {
+      bucket.set(key, { stopIds });
+    }
+  }
+
+  const networkRouteDirectionStops = {};
+  for (const short of networkRouteShorts) {
+    networkRouteDirectionStops[short] = { 0: [], 1: [] };
+    for (const d of [0, 1]) {
+      const patterns = [...networkRouteDirectionPatterns[short][d].values()].sort(
+        (a, b) => b.stopIds.length - a.stopIds.length,
+      );
+      const seen = new Set();
+      const union = [];
+      for (const p of patterns) {
+        for (const id of p.stopIds) {
+          if (!seen.has(id)) {
+            seen.add(id);
+            union.push(id);
+          }
+        }
+      }
+      networkRouteDirectionStops[short][d] = union;
+    }
+  }
+
   const shapesById = new Map();
   for (const row of shapes) {
     const id = row.shape_id;
@@ -362,7 +459,9 @@ function main() {
 
   const bestShapeByRouteDir = new Map();
   for (const t of trips) {
-    const short = [...routeIdByShort.entries()].find(([, id]) => id === t.route_id)?.[0];
+    const short = [...networkRouteIdByShort.entries()].find(
+      ([, id]) => id === t.route_id,
+    )?.[0];
     if (!short || !t.shape_id) continue;
     const dir = Number(t.direction_id) || 0;
     const key = `${short}:${dir}`;
@@ -373,28 +472,38 @@ function main() {
     }
   }
 
+  const shapeCatalog = {};
+  const stopCatalog = {};
   const networkRoutes = {};
-  for (const short of FAVORITE_ROUTES) {
+
+  for (const short of networkRouteShorts) {
     const directions = [];
     for (const directionId of [0, 1]) {
       const pick = bestShapeByRouteDir.get(`${short}:${directionId}`);
       const raw = pick ? (shapesById.get(pick.shapeId) ?? []) : [];
-      const shape = simplifyPolyline(raw);
-      const stopIds = routeDirectionStops[short]?.[directionId] ?? [];
-      const routeStops = stopIds
-        .map((id) => {
-          const meta = stopIndex[id];
-          if (!meta) return null;
-          return {
-            id,
-            name: meta.name,
-            lat: roundCoord(meta.lat),
-            lon: roundCoord(meta.lon),
-          };
-        })
-        .filter(Boolean);
-      if (shape.length || routeStops.length) {
-        directions.push({ directionId, shape, stops: routeStops });
+      const simplified = simplifyPolyline(raw, {
+        minStep: 0.00032,
+        maxPoints: 140,
+      });
+      let shapeRef = null;
+      if (simplified.length >= 2) {
+        shapeRef = shapeHash(simplified);
+        if (!shapeCatalog[shapeRef]) shapeCatalog[shapeRef] = simplified;
+      }
+      const stopIds = networkRouteDirectionStops[short]?.[directionId] ?? [];
+      for (const id of stopIds) {
+        if (stopCatalog[id]) continue;
+        const meta = stopIndex[id];
+        if (meta) {
+          stopCatalog[id] = [
+            meta.name,
+            roundCoord(meta.lat),
+            roundCoord(meta.lon),
+          ];
+        }
+      }
+      if (shapeRef || stopIds.length) {
+        directions.push({ directionId, shapeRef, stopIds });
       }
     }
     if (directions.length) networkRoutes[short] = { directions };
@@ -403,6 +512,9 @@ function main() {
   const networkMap = {
     builtAt: new Date().toISOString(),
     sourceUrl: GTFS_URL,
+    routeCount: Object.keys(networkRoutes).length,
+    shapes: shapeCatalog,
+    stops: stopCatalog,
     routes: networkRoutes,
   };
 

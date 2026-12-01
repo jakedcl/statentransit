@@ -1,6 +1,6 @@
 import type { VehiclePosition } from "./types";
 import {
-  NETWORK_MAP_ROUTE_SHORT_NAMES,
+  matchesNetworkMapRoute,
   NETWORK_VEHICLE_STALE_SECONDS,
 } from "../../config/network-map";
 
@@ -20,12 +20,7 @@ export function toCompactVehicle(v: VehiclePosition): CompactNetworkVehicle | nu
   }
   const route = v.routeShortName?.trim();
   if (!route) return null;
-  if (
-    NETWORK_MAP_ROUTE_SHORT_NAMES.length &&
-    !NETWORK_MAP_ROUTE_SHORT_NAMES.includes(route)
-  ) {
-    return null;
-  }
+  if (!matchesNetworkMapRoute(route)) return null;
   const age = v.observationAgeSeconds;
   if (age != null && age > NETWORK_VEHICLE_STALE_SECONDS) return null;
   if (v.trackingState === "cancelled" || v.trackingState === "no_scheduled_service") {

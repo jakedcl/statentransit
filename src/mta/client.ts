@@ -25,6 +25,17 @@ export function buildVehicleMonitoringUrl(lineRef: string): URL {
   return url;
 }
 
+/** Agency-wide vehicle feed; filter client-side by route prefix. */
+export function buildVehicleMonitoringOperatorUrl(
+  operatorRef: string,
+): URL {
+  const url = new URL("/api/siri/vehicle-monitoring.json", BUSTIME_ORIGIN);
+  url.searchParams.set("version", "2");
+  url.searchParams.set("OperatorRef", operatorRef);
+  url.searchParams.set("VehicleMonitoringDetailLevel", "minimum");
+  return url;
+}
+
 export function buildStopInfoUrl(stopId: string): URL {
   const id = stopId.startsWith("MTA_") ? stopId : `MTA_${stopId}`;
   return new URL(`/api/where/stop/${id}.json`, BUSTIME_ORIGIN);

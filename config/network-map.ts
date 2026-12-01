@@ -1,15 +1,25 @@
-import { DEFAULT_ROUTE_SHORTCUTS } from "./favorites";
-
-/** Routes shown on the network map (defaults match express favorites). */
-export const NETWORK_MAP_ROUTE_SHORT_NAMES = [...DEFAULT_ROUTE_SHORTCUTS] as string[];
+/** GTFS `route_short_name` prefix for routes on the network map (Staten Island SIM today). */
+export const NETWORK_MAP_ROUTE_PREFIX = "SIM";
 
 export const NETWORK_MAP_AGENCY_ID = "MTA NYCT";
 
+/** SIRI OperatorRef for agency-wide vehicle feed (MTA Bus Time docs). */
+export const NETWORK_VEHICLE_OPERATOR_REF = "MTA";
+
 /** Worker Cache API TTL for bundled vehicle positions (seconds). */
-export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 12;
+export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 15;
 
 /** Client poll interval while tab is visible (milliseconds). */
 export const NETWORK_VEHICLES_POLL_MS = 20_000;
 
 /** Drop bus markers older than this (seconds since SIRI observation). */
 export const NETWORK_VEHICLE_STALE_SECONDS = 180;
+
+/** Stagger between batched per-line VM calls when the operator feed is unavailable. */
+export const NETWORK_VEHICLE_BATCH_STAGGER_MS = 120;
+
+export const NETWORK_VEHICLE_BATCH_SIZE = 4;
+
+export function matchesNetworkMapRoute(shortName: string): boolean {
+  return shortName.startsWith(NETWORK_MAP_ROUTE_PREFIX);
+}

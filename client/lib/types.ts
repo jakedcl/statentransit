@@ -155,21 +155,19 @@ export type TripPlanOption = {
   pathStopIds: string[];
 };
 
-export type NetworkMapStop = {
-  id: string;
-  name: string;
-  lat: number;
-  lon: number;
-};
-
 export type NetworkMapDirection = {
   directionId: number;
-  shape: [number, number][];
-  stops: NetworkMapStop[];
+  shapeRef: string | null;
+  stopIds: string[];
 };
+
+export type NetworkMapStopEntry = [string, number, number];
 
 export type NetworkMapData = {
   builtAt: string;
+  routeCount?: number;
+  shapes: Record<string, [number, number][]>;
+  stops: Record<string, NetworkMapStopEntry>;
   routes: Record<
     string,
     {
@@ -194,6 +192,8 @@ export type NetworkVehiclesPayload = {
   source: string;
   routes: string[];
   vehicles: CompactNetworkVehicle[];
+  upstreamCalls?: number;
+  fetchMode?: "operator" | "batched-lines";
   partialErrors?: string[];
 };
 

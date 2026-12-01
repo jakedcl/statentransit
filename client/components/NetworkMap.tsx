@@ -80,26 +80,33 @@ export default function NetworkMap({
         const color = routeMapColor(shortName);
         const seenStops = new Set<string>();
         for (const dir of route.directions) {
-          if (dir.shape.length >= 2) {
+          const shape =
+            dir.shapeRef && data.shapes[dir.shapeRef]
+              ? data.shapes[dir.shapeRef]
+              : null;
+          if (shape && shape.length >= 2) {
             const line = L.polyline(
-              dir.shape.map(([lat, lon]) => [lat, lon] as [number, number]),
+              shape.map(([lat, lon]) => [lat, lon] as [number, number]),
               { color, weight: 4, opacity: 0.88, lineCap: "round", lineJoin: "round" },
             );
             line.addTo(entry.group);
             entry.lineLayers.push(line);
           }
-          for (const stop of dir.stops) {
-            if (seenStops.has(stop.id)) continue;
-            seenStops.add(stop.id);
-            const dot = L.circleMarker([stop.lat, stop.lon], {
+          for (const stopId of dir.stopIds) {
+            if (seenStops.has(stopId)) continue;
+            seenStops.add(stopId);
+            const row = data.stops[stopId];
+            if (!row) continue;
+            const [name, lat, lon] = row;
+            const dot = L.circleMarker([lat, lon], {
               radius: 4,
               color,
               weight: 1,
               fillColor: color,
               fillOpacity: 0.95,
             });
-            dot.on("click", () => onStopPick({ id: stop.id, name: stop.name }));
-            dot.bindTooltip(stop.name, { direction: "top", opacity: 0.95 });
+            dot.on("click", () => onStopPick({ id: stopId, name }));
+            dot.bindTooltip(name, { direction: "top", opacity: 0.95 });
             dot.addTo(entry.group);
             entry.stopLayers.push(dot);
           }

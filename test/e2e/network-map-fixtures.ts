@@ -1,22 +1,31 @@
 export const MOCK_NETWORK_MAP = {
   builtAt: "2020-01-01T00:00:00.000Z",
+  routeCount: 2,
+  shapes: {
+    sim3c0: [
+      [40.612, -74.074],
+      [40.645, -74.085],
+    ],
+  },
+  stops: {
+    "200535": ["Hylan Blvd / Richmond Ave", 40.612, -74.074],
+  },
   routes: {
     SIM3C: {
       directions: [
         {
           directionId: 0,
-          shape: [
-            [40.612, -74.074],
-            [40.645, -74.085],
-          ],
-          stops: [
-            {
-              id: "200535",
-              name: "Hylan Blvd / Richmond Ave",
-              lat: 40.612,
-              lon: -74.074,
-            },
-          ],
+          shapeRef: "sim3c0",
+          stopIds: ["200535"],
+        },
+      ],
+    },
+    SIM3: {
+      directions: [
+        {
+          directionId: 0,
+          shapeRef: "sim3c0",
+          stopIds: ["200535"],
         },
       ],
     },
@@ -27,6 +36,8 @@ export const MOCK_NETWORK_VEHICLES_EMPTY = {
   asOf: new Date().toISOString(),
   fetchedAt: new Date().toISOString(),
   source: "fixture",
-  routes: ["SIM3C"],
+  routes: ["SIM3C", "SIM3"],
+  upstreamCalls: 1,
+  fetchMode: "operator",
   vehicles: [],
 };
