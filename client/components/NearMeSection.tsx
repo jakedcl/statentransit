@@ -20,9 +20,11 @@ type NearMeState =
 export function NearMeSection({
   direction,
   onSwitchDirection,
+  onLocationKnown,
 }: {
   direction: CommuteDirection;
   onSwitchDirection: (next: CommuteDirection) => void;
+  onLocationKnown?: (lat: number, lon: number) => void;
 }) {
   const [state, setState] = useState<NearMeState>({ phase: "idle" });
 
@@ -38,6 +40,7 @@ export function NearMeSection({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         saveUserLocation(pos.coords.latitude, pos.coords.longitude);
+        onLocationKnown?.(pos.coords.latitude, pos.coords.longitude);
         void fetchNearbyRoutes(
           pos.coords.latitude,
           pos.coords.longitude,
