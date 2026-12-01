@@ -1,20 +1,38 @@
-import { Hono } from "hono";
+import type { Context } from "hono";
 import { autocompleteStops } from "../../config/stop-autocomplete";
 import {
   fetchGeosearch,
   geocodeCacheKey,
 } from "../mta/geosearch";
+import { fetchNominatimSearch } from "../mta/nominatim-search";
 import { cachedFetch } from "../mta/cache";
 import { isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp } from "../security/rate-limit";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import type { AppEnv } from "./api";
 
-const geocode = new Hono<AppEnv>();
+type GeoCtx = Context<AppEnv>;
 
-geocode.get("/", async (c) => {
+async function resolveGeocodeResults(query: string) {
+  try {
+    const results = await fetchGeosearch(query);
+    if (results.length) return results;
+  } catch {
+    /* fallback */
+  }
+  return fetchNominatimSearch(query);
+}
+
+async function geocodeSearchHandler(c: GeoCtx) {
   if (!isAllowedBrowserRequest(c.req.raw)) {
-    return c.json({ error: "forbidden" }, 403);
+    return c.json(
+      {
+        error: "forbidden",
+        message: "This geocode request was blocked (origin not allowed).",
+        results: [],
+      },
+      403,
+    );
   }
   const limited = await rateLimitByIp(c.req.raw, {
     limit: 40,
@@ -22,7 +40,15 @@ geocode.get("/", async (c) => {
     namespace: "geocode",
   });
   if (!limited.ok) {
-    return c.json({ error: "rate_limited", retryAfter: limited.retryAfter }, 429);
+    return c.json(
+      {
+        error: "rate_limited",
+        retryAfter: limited.retryAfter,
+        message: "Too many lookups. Wait a moment, or pick a GTFS stop name.",
+        results: [],
+      },
+      429,
+    );
   }
 
   const q = c.req.query("q")?.trim() ?? "";
@@ -35,7 +61,7 @@ geocode.get("/", async (c) => {
     const response = await cachedFetch(
       cacheRequest,
       async () => {
-        const results = await fetchGeosearch(q);
+        const results = await resolveGeocodeResults(q);
         return new Response(JSON.stringify({ results }), {
           headers: {
             "Content-Type": "application/json; charset=utf-8",
@@ -45,25 +71,26 @@ geocode.get("/", async (c) => {
       },
       3600,
     );
-    return response;
+    const payload = (await response.json()) as { results: unknown[] };
+    return c.json({ results: payload.results ?? [] });
   } catch {
     return c.json(
       {
         error: "geocoder_unavailable",
         message:
-          "NYC Geosearch is down right now. Try a GTFS stop name from the suggestions, or use my location.",
+          "Address lookup failed. Try a stop name from suggestions or use my location.",
         results: [],
       },
       502,
     );
   }
-});
+}
 
-geocode.get("/stops", (c) => {
+function geocodeStopsHandler(c: GeoCtx) {
   c.header("Cache-Control", "public, max-age=86400");
   const q = c.req.query("q") ?? "";
   const results = autocompleteStops(gtfsSchedule.stops ?? {}, q);
   return c.json({ results });
-});
+}
 
-export { geocode };
+export { geocodeSearchHandler, geocodeStopsHandler };

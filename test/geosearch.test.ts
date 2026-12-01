@@ -7,5 +7,6 @@ describe("geocodeCacheKey", () => {
       geocodeCacheKey("pearl st"),
     );
     expect(geocodeCacheKey("pearl st")).toContain("pearl%20st");
+    expect(geocodeCacheKey("pearl st")).toContain("/geocode/v2/");
   });
 });

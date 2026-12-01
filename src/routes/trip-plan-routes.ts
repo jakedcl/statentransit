@@ -95,7 +95,8 @@ trip.get("/plan", async (c) => {
       limits: {
         walkRadiusMiles: 0.5,
         monitoredBoardStops: MONITOR_BOARD_STOPS,
-        note: "No SIM express stop pairs within ½ mile of both ends while routes are in service.",
+        note:
+          "No SIM express stop pairs within ½ mile of both ends while routes are in service. Ferry terminals and some neighborhoods may be farther than ½ mi from SIM stops — try a nearer intersection or a GTFS stop name.",
       },
     });
   }

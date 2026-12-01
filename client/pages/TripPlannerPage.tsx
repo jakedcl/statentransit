@@ -53,17 +53,26 @@ export function TripPlannerPage() {
       return;
     }
     const t = window.setTimeout(() => {
-      void Promise.all([
-        fetchStopSuggestions(q),
-        fetchGeocodeSearch(q),
-      ]).then(([stops, geo]) => {
-        setGeoWarning(geo.message ?? null);
+      void (async () => {
+        const [stops, geo] = await Promise.all([
+          fetchStopSuggestions(q),
+          fetchGeocodeSearch(q),
+        ]);
+        const warn =
+          geo.error === "forbidden"
+            ? "Address lookup blocked. Use a stop name or my location."
+            : geo.error === "rate_limited"
+              ? geo.message
+              : geo.error === "geocoder_unavailable" || geo.error === "network"
+                ? geo.message
+                : null;
+        setGeoWarning(warn ?? null);
         const merged = [
           ...stops.map((s) => ({ ...s, source: "stop" as const })),
           ...geo.results,
         ];
         setSuggestions(merged.slice(0, 10));
-      });
+      })();
     }, 250);
     return () => window.clearTimeout(t);
   }, [startQuery, endQuery, activeField]);
