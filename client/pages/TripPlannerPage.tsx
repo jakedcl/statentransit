@@ -248,7 +248,7 @@ export function TripPlannerPage() {
       {options.length ? (
         <div class="trip-results" role="list">
           {options.map((opt) => (
-            <article
+            <div
               key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
               class={`trip-card${selected === opt ? " trip-card--selected" : ""}`}
               role="listitem"
@@ -285,7 +285,7 @@ export function TripPlannerPage() {
                   ) : null}
                 </div>
               </button>
-            </article>
+            </div>
           ))}
         </div>
       ) : null}
