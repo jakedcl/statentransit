@@ -40,7 +40,10 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
-import { geocode } from "./geocode-routes";
+import {
+  geocodeSearchHandler,
+  geocodeStopsHandler,
+} from "./geocode-routes";
 import { trip } from "./trip-plan-routes";
 
 export type AppEnv = {
@@ -142,7 +145,8 @@ api.get("/gtfs/geo", (c) => {
   });
 });
 
-api.route("/geocode", geocode);
+api.get("/geocode", geocodeSearchHandler);
+api.get("/geocode/stops", geocodeStopsHandler);
 api.route("/trip", trip);
 
 async function cachedPlaceLabel(lat: number, lon: number): Promise<{

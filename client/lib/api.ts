@@ -63,33 +63,43 @@ export async function fetchBusAlerts(
 
 export async function fetchGeocodeSearch(
   q: string,
-): Promise<{ results: GeocodeResult[]; message?: string }> {
+): Promise<{ results: GeocodeResult[]; message?: string; error?: string }> {
   const params = new URLSearchParams({ q });
-  const response = await fetch(`/api/geocode?${params}`, {
-    headers: { Accept: "application/json" },
-  });
-  const body = (await response.json()) as {
-    results?: GeocodeResult[];
-    message?: string;
-    error?: string;
-  };
-  if (!response.ok && body.error !== "geocoder_unavailable") {
-    throw new Error(`API ${response.status}`);
+  try {
+    const response = await fetch(`/api/geocode?${params}`, {
+      headers: { Accept: "application/json" },
+    });
+    const body = (await response.json()) as {
+      results?: GeocodeResult[];
+      message?: string;
+      error?: string;
+    };
+    return {
+      results: body.results ?? [],
+      message: body.message,
+      error: body.error,
+    };
+  } catch {
+    return {
+      results: [],
+      error: "network",
+      message: "Couldn’t reach address lookup. GTFS stop names still work.",
+    };
   }
-  return {
-    results: body.results ?? [],
-    message: body.message,
-  };
 }
 
 export async function fetchStopSuggestions(
   q: string,
 ): Promise<StopSuggestion[]> {
   const params = new URLSearchParams({ q });
-  const payload = await getJson<{ results: StopSuggestion[] }>(
-    `/api/geocode/stops?${params}`,
-  );
-  return payload.results;
+  try {
+    const payload = await getJson<{ results: StopSuggestion[] }>(
+      `/api/geocode/stops?${params}`,
+    );
+    return payload.results;
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchTripPlan(
