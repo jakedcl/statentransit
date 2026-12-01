@@ -18,11 +18,13 @@ function addressLikeQuery(query: string): boolean {
   );
 }
 
+function coordKey(lat: number, lon: number): string {
+  return `${lat.toFixed(4)}:${lon.toFixed(4)}`;
+}
+
 function dedupeKey(item: TripPlannerSuggestion): string {
   if (item.kind === "stop") return `stop:${item.stopId}`;
-  const lat = item.lat.toFixed(4);
-  const lon = item.lon.toFixed(4);
-  return `addr:${item.label.toLowerCase()}:${lat}:${lon}`;
+  return `addr:${item.label.toLowerCase()}`;
 }
 
 export function mergeTripSuggestions(
@@ -46,11 +48,14 @@ export function mergeTripSuggestions(
     : [...stopItems, ...addressItems];
 
   const seen = new Set<string>();
+  const seenCoords = new Set<string>();
   const out: TripPlannerSuggestion[] = [];
   for (const item of ordered) {
     const key = dedupeKey(item);
-    if (seen.has(key)) continue;
+    const place = coordKey(item.lat, item.lon);
+    if (seen.has(key) || seenCoords.has(place)) continue;
     seen.add(key);
+    seenCoords.add(place);
     out.push(item);
     if (out.length >= limit) break;
   }

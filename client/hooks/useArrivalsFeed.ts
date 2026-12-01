@@ -7,6 +7,7 @@ import {
   saveNearMeWalkContext,
   saveUserLocation,
 } from "../lib/user-location";
+import { useOnlineStatus } from "./useOnlineStatus";
 import { useVisiblePolling } from "./useVisiblePolling";
 
 const NEARBY_POLL_MS = 30_000;
@@ -26,25 +27,12 @@ export function useArrivalsFeed() {
   );
   const [commute, setCommute] = useState<CommuteDirection | null>(null);
   const [stops, setStops] = useState<NearbySimStop[]>([]);
-  const [offline, setOffline] = useState(
-    () => typeof navigator !== "undefined" && !navigator.onLine,
-  );
+  const offline = useOnlineStatus();
 
   useEffect(() => {
     void fetchHealth()
       .then((h) => setFixtureMode(h.fixtureMode))
       .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    const onOnline = () => setOffline(false);
-    const onOffline = () => setOffline(true);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
   }, []);
 
   useEffect(() => {

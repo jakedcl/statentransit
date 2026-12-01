@@ -1,16 +1,16 @@
 import { test, expect } from "@playwright/test";
 
-test("trip planner shows mocked address and stop suggestions", async ({
+test("where-to from arrivals opens planner and plans on first suggestion", async ({
   page,
 }) => {
-  await page.route("**/api/geocode/stops*", async (route) => {
+  await page.route(/\/api\/geocode\/stops/, async (route) => {
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
         results: [
           {
             stopId: "404942",
-            name: "E 23 St / Broadway",
+            name: "E 23 ST / BROADWAY",
             lat: 40.74,
             lon: -73.99,
             routes: ["SIM3C", "SIM3"],
@@ -19,7 +19,125 @@ test("trip planner shows mocked address and stop suggestions", async ({
       }),
     });
   });
-  await page.route("**/api/geocode?*", async (route) => {
+  await page.route(/\/api\/geocode\?/, async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        results: [
+          {
+            label: "33 SAWYER AVENUE, Staten Island, NY, USA",
+            lat: 40.63367,
+            lon: -74.1156,
+            source: "geosearch",
+          },
+        ],
+      }),
+    });
+  });
+  await page.route("**/api/routes/nearby*", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        direction: "to_city",
+        asOf: new Date().toISOString(),
+        results: [],
+        placeLabel: "Saint George, Staten Island",
+        userOnStatenIsland: true,
+      }),
+    });
+  });
+  await page.route("**/api/trip/plan?*", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        asOf: new Date().toISOString(),
+        options: [
+          {
+            routeShortName: "SIM3",
+            walkToMinutes: 8,
+            walkFromMinutes: 10,
+            stopCount: 14,
+            boardStopName: "5 AV/W 40 ST",
+            alightStopName: "VICTORY BLVD/WESTCOTT BLVD",
+            waitMinutes: 5,
+            rideMinutesEstimate: 30,
+            totalMinutesEstimate: 53,
+            nextArrivals: [{ routeShortName: "SIM3", minutesAway: 5, destinationName: "MIDTOWN via 6 AV" }],
+            pathCoords: [],
+            pathStopIds: [],
+            directionId: 1,
+            patternId: "x",
+            boardStopId: "1",
+            alightStopId: "2",
+            boardLat: 40.75,
+            boardLon: -73.98,
+            alightLat: 40.62,
+            alightLon: -74.12,
+          },
+        ],
+        limits: { destWalkMaxMiles: 0.4, monitoredBoardStops: 5 },
+      }),
+    });
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({
+        lat: 40.643,
+        lon: -74.074,
+        at: new Date().toISOString(),
+      }),
+    );
+  });
+
+  await page.route("**/api/stops/nearby**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        asOf: new Date().toISOString(),
+        commute: "to_city",
+        stops: [],
+      }),
+    });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("#where-to").click();
+  await expect(page).toHaveURL(/\/plan\?to=1/);
+  await page.locator("#trip-end").fill("33 sawyer");
+  await expect(page.locator(".plan-suggestions")).toBeVisible({
+    timeout: 5000,
+  });
+  await expect(
+    page.getByRole("option", { name: /33 Sawyer Avenue/i }),
+  ).toBeVisible();
+  await page.getByRole("option", { name: /33 Sawyer Avenue/i }).click();
+  await expect(page.locator(".plan-result")).toContainText("SIM3", {
+    timeout: 5000,
+  });
+  await expect(page.getByRole("button", { name: /Plan trip/i })).toHaveCount(0);
+});
+
+test("trip planner shows title-case flat suggestions", async ({ page }) => {
+  await page.route(/\/api\/geocode\/stops/, async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        results: [
+          {
+            stopId: "404942",
+            name: "E 23 ST / BROADWAY",
+            lat: 40.74,
+            lon: -73.99,
+            routes: ["SIM3C"],
+          },
+        ],
+      }),
+    });
+  });
+  await page.route(/\/api\/geocode\?/, async (route) => {
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
@@ -51,21 +169,17 @@ test("trip planner shows mocked address and stop suggestions", async ({
   await page.goto("/plan");
   await page.locator("#trip-end").click();
   await page.locator("#trip-end").fill("33 sawyer");
-  await expect(page.locator(".trip-suggestions")).toBeVisible({
+  await expect(page.locator(".plan-suggestions")).toBeVisible({
     timeout: 5000,
   });
-  const mains = page.locator(".trip-suggestion-main");
-  const count = await mains.count();
-  expect(count).toBeGreaterThan(0);
-  for (let i = 0; i < count; i++) {
-    await expect(mains.nth(i)).not.toHaveText("");
-  }
-  await expect(page.getByRole("button", { name: /SAWYER AVENUE/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /E 23 St/i })).toBeVisible();
-  await expect(page.locator(".trip-suggestion-tag", { hasText: "Address" })).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: /33 Sawyer Avenue/i }),
+  ).toBeVisible();
+  await expect(page.getByRole("option", { name: /E 23 St/i })).toBeVisible();
+  await expect(page.locator(".trip-suggestion-tag")).toHaveCount(0);
 });
 
-test("trip planner start shows place label from geolocation", async ({
+test("trip planner start shows short place label from geolocation", async ({
   page,
   context,
   browserName,
@@ -96,46 +210,33 @@ test("trip planner start shows place label from geolocation", async ({
   await expect(page.locator("#trip-start")).toHaveValue(/Saint George/i, {
     timeout: 8000,
   });
-  await expect(page.getByRole("button", { name: "Use my location" })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole("button", { name: "Use my current location" }),
+  ).toBeVisible();
 });
 
-test("trip planner accepts Manhattan geolocation as start", async ({
-  page,
-  context,
-  browserName,
-}) => {
-  test.skip(
-    browserName !== "chromium",
-    "Geolocation mock is chromium-focused",
-  );
-  await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({
-    latitude: 40.7396,
-    longitude: -73.9897,
-  });
+test("no route shows state block", async ({ page }) => {
   await page.route("**/api/routes/nearby*", async (route) => {
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
-        direction: "from_city",
+        direction: "to_city",
         asOf: new Date().toISOString(),
         results: [],
-        placeLabel: "Flatiron District, Manhattan",
-        userOnStatenIsland: false,
+        placeLabel: "Saint George, Staten Island",
+        userOnStatenIsland: true,
       }),
     });
   });
-  await page.route("**/api/geocode?*", async (route) => {
+  await page.route(/\/api\/geocode\?/, async (route) => {
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
         results: [
           {
-            label: "33 SAWYER AVENUE, Staten Island, NY, USA",
-            lat: 40.617394,
-            lon: -74.126424,
+            label: "1 LIBERTY ST, Manhattan, NY, USA",
+            lat: 40.709,
+            lon: -74.011,
             source: "geosearch",
           },
         ],
@@ -147,46 +248,61 @@ test("trip planner accepts Manhattan geolocation as start", async ({
       contentType: "application/json",
       body: JSON.stringify({
         asOf: new Date().toISOString(),
-        options: [
-          {
-            routeShortName: "SIM3",
-            walkToMinutes: 8,
-            walkFromMinutes: 10,
-            stopCount: 14,
-            boardStopName: "5 AV/W 40 ST",
-            alightStopName: "VICTORY BLVD/WESTCOTT BLVD",
-            waitMinutes: 5,
-            rideMinutesEstimate: 30,
-            totalMinutesEstimate: 53,
-            nextArrivals: [],
-            pathCoords: [],
-            pathStopIds: [],
-            directionId: 1,
-            patternId: "x",
-            boardStopId: "1",
-            alightStopId: "2",
-            boardLat: 40.75,
-            boardLon: -73.98,
-            alightLat: 40.62,
-            alightLon: -74.12,
-          },
-        ],
-        limits: { destWalkMaxMiles: 0.4, monitoredBoardStops: 5 },
+        options: [],
+        message: "No good direct SIM route to this destination",
+        limits: { monitoredBoardStops: 5 },
       }),
     });
   });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({
+        lat: 40.643,
+        lon: -74.074,
+        at: new Date().toISOString(),
+      }),
+    );
+  });
   await page.goto("/plan");
-  await expect(page.locator("#trip-start")).toHaveValue(/Flatiron/i, {
-    timeout: 8000,
+  await page.locator("#trip-end").fill("liberty");
+  await page.getByRole("option", { name: /Liberty St/i }).click();
+  await expect(page.locator(".state-block")).toContainText(
+    /No good direct SIM route/i,
+    { timeout: 8000 },
+  );
+});
+
+test("offline banner on plan page", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", {
+      get: () => false,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event("offline"));
   });
-  await expect(
-    page.getByText(/outside Staten Island/i),
-  ).toHaveCount(0);
-  await page.locator("#trip-end").fill("33 sawyer");
-  await page.getByRole("button", { name: /SAWYER AVENUE/i }).click();
-  await page.getByRole("button", { name: /Plan trip/i }).click();
-  await expect(page.locator(".trip-card")).toContainText("SIM3", {
-    timeout: 5000,
+  await page.route("**/api/routes/nearby*", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        direction: "to_city",
+        asOf: new Date().toISOString(),
+        results: [],
+        placeLabel: "Saint George, Staten Island",
+        userOnStatenIsland: true,
+      }),
+    });
   });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({
+        lat: 40.643,
+        lon: -74.074,
+        at: new Date().toISOString(),
+      }),
+    );
+  });
+  await page.goto("/plan");
+  await expect(page.locator(".ui-banner")).toContainText(/offline/i);
 });

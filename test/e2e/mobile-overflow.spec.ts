@@ -95,7 +95,7 @@ for (const size of [
   }) => {
     await page.setViewportSize(size);
     await page.goto("/plan");
-    await page.waitForSelector(".trip-planner-title");
+    await page.waitForSelector(".plan-page");
     await assertNoHorizontalOverflow(page);
   });
 
