@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { expectFgDiffersFromBg } from "./link-contrast";
+import {
+  MOCK_NETWORK_MAP,
+  MOCK_NETWORK_VEHICLES_EMPTY,
+} from "./network-map-fixtures";
 
 async function assertNoHorizontalOverflow(page: import("@playwright/test").Page) {
   const metrics = await page.evaluate(() => ({
@@ -44,6 +48,29 @@ for (const size of [
     await page.setViewportSize(size);
     await page.goto("/plan");
     await page.waitForSelector(".trip-planner-title");
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test(`network map has no horizontal overflow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.route("**/api/network/map", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_NETWORK_MAP),
+      }),
+    );
+    await page.route("**/api/vehicles", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_NETWORK_VEHICLES_EMPTY),
+      }),
+    );
+    await page.setViewportSize(size);
+    await page.goto("/map");
+    await page.waitForSelector(".network-map-host");
     await assertNoHorizontalOverflow(page);
   });
 }

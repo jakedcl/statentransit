@@ -166,6 +166,48 @@ export type TripPlanOption = {
   pathStopIds: string[];
 };
 
+export type NetworkMapDirection = {
+  directionId: number;
+  shapeRef: string | null;
+  stopIds: string[];
+};
+
+export type NetworkMapStopEntry = [string, number, number];
+
+export type NetworkMapData = {
+  builtAt: string;
+  routeCount?: number;
+  shapes: Record<string, [number, number][]>;
+  stops: Record<string, NetworkMapStopEntry>;
+  routes: Record<
+    string,
+    {
+      directions: NetworkMapDirection[];
+    }
+  >;
+};
+
+export type CompactNetworkVehicle = {
+  route: string;
+  direction: string | null;
+  lat: number;
+  lon: number;
+  bearing: number | null;
+  occupancy: string | null;
+  id: string | null;
+};
+
+export type NetworkVehiclesPayload = {
+  asOf: string;
+  fetchedAt: string;
+  source: string;
+  routes: string[];
+  vehicles: CompactNetworkVehicle[];
+  upstreamCalls?: number;
+  fetchMode?: "operator" | "batched-lines";
+  partialErrors?: string[];
+};
+
 export type TripPlanPayload = {
   asOf: string;
   scheduleBuiltAt?: string;

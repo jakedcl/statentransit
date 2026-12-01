@@ -278,15 +278,16 @@ export function parseVehicleMonitoringResponse(body: unknown): {
   const responseTimestamp =
     firstString(delivery?.ResponseTimestamp) ?? new Date().toISOString();
 
-  const vehicleDelivery = asArray(
+  const vehicleDeliveries = asArray(
     delivery?.VehicleMonitoringDelivery as JsonValue,
-  )[0];
-  const activities = asArray(vehicleDelivery?.VehicleActivity);
+  );
 
   let lineRef = "";
   const vehicles: VehiclePosition[] = [];
 
-  for (const activity of activities) {
+  for (const vehicleDelivery of vehicleDeliveries) {
+    const activities = asArray(vehicleDelivery?.VehicleActivity);
+    for (const activity of activities) {
     const journey = asObject(activity.MonitoredVehicleJourney);
     if (!journey) continue;
     const thisLine = firstString(journey.LineRef);
@@ -327,6 +328,7 @@ export function parseVehicleMonitoringResponse(body: unknown): {
         responseTimestamp,
       ),
     });
+    }
   }
 
   const alerts = parseSituationExchange(delivery?.SituationExchangeDelivery);

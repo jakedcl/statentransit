@@ -6,6 +6,8 @@ import type {
   RoutesStatusPayload,
   StopMonitoringPayload,
   StopSuggestion,
+  NetworkMapData,
+  NetworkVehiclesPayload,
   TripPlanPayload,
   VehicleMonitoringPayload,
 } from "./types";
@@ -100,6 +102,14 @@ export async function fetchStopSuggestions(
   } catch {
     return [];
   }
+}
+
+export async function fetchNetworkMap(): Promise<NetworkMapData> {
+  return getJson("/api/network/map");
+}
+
+export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
+  return getJson("/api/vehicles");
 }
 
 export async function fetchTripPlan(

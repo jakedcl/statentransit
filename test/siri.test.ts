@@ -44,4 +44,12 @@ describe("parseVehicleMonitoringResponse", () => {
     expect(result.vehicles[0]?.currentStopName).toBeTruthy();
     expect(result.vehicles[0]?.observationAgeSeconds).not.toBeNull();
   });
+
+  it("aggregates all operator VehicleMonitoringDelivery blocks", () => {
+    const body = loadFixture("vehicle-monitoring-operator-MTA.json");
+    const result = parseVehicleMonitoringResponse(body);
+    const shortNames = result.vehicles.map((v) => v.routeShortName);
+    expect(shortNames).toContain("SIM3C");
+    expect(shortNames).toContain("SIM31");
+  });
 });

@@ -1358,3 +1358,275 @@ a.plan-trip-link .plan-trip-sub {
 .trip-error {
   margin-top: 0.75rem;
 }
+
+.app-frame--map .main {
+  padding: 0;
+}
+
+.main-inner--map {
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+
+.network-map-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 7.5rem);
+  width: 100%;
+  position: relative;
+}
+
+.network-map-status {
+  padding: 0.65rem var(--pad-x) 0.35rem;
+  background: linear-gradient(180deg, #f5f8ff 0%, transparent 100%);
+}
+
+.network-map-status-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--mta-blue-dark);
+}
+
+.network-map-status-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.network-map-legend {
+  padding: 0 var(--pad-x) 0.5rem;
+}
+
+.network-map-legend-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.network-map-legend-btn {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  border: 2px solid #dce8fb;
+  background: #fff;
+  color: var(--mta-blue-dark);
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+
+.network-map-chips-scroll {
+  max-height: 42vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 0.25rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.network-map-chip-group {
+  margin-bottom: 0.45rem;
+}
+
+.network-map-chip-group-label {
+  margin: 0 0 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.network-map-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.network-map-chip {
+  min-height: 36px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+
+.network-map-chip--off {
+  opacity: 0.75;
+  box-shadow: none;
+}
+
+.network-map-chip--solo {
+  box-shadow: 0 0 0 2px var(--mta-yellow), var(--shadow);
+}
+
+.network-map-solo-clear {
+  margin: 0 0 0.4rem;
+  padding: 0.2rem 0.5rem;
+  border: none;
+  background: transparent;
+  color: var(--mta-blue);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.network-map-host {
+  flex: 1;
+  min-height: min(58vh, 480px);
+  width: 100%;
+  border-top: 3px solid #fff;
+  border-bottom: 3px solid #fff;
+  box-shadow: var(--shadow-soft);
+}
+
+.network-map-host .leaflet-container {
+  height: 100%;
+  width: 100%;
+  font-family: inherit;
+}
+
+.network-bus-marker {
+  background: transparent;
+  border: none;
+}
+
+.network-bus-marker-root {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+
+.network-bus-marker-disc {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bus-color, var(--mta-blue));
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 20, 60, 0.38);
+}
+
+.network-bus-marker-label {
+  color: #fff;
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.network-bus-marker-label--tight {
+  font-size: 0.44rem;
+  letter-spacing: -0.04em;
+}
+
+.network-bus-marker-bearing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+.network-bus-marker-bearing::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -3px;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-bottom: 5px solid #fff;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+
+.network-map-error,
+.network-map-feed-hint {
+  margin: 0.5rem var(--pad-x);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.map-stop-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.map-stop-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: rgba(11, 31, 61, 0.45);
+  cursor: pointer;
+}
+
+.map-stop-sheet-panel {
+  position: relative;
+  width: min(100%, 430px);
+  max-height: min(72dvh, 520px);
+  overflow: auto;
+  margin: 0 auto;
+  padding: 0.75rem var(--pad-x) calc(1rem + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -8px 28px rgba(0, 57, 166, 0.2);
+}
+
+.map-stop-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.map-stop-sheet-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: #fff;
+  font-size: 1rem;
+  font-weight: 900;
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+}
+
+.btn-text {
+  margin-top: 0.25rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--mta-blue);
+  font-weight: 800;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+}

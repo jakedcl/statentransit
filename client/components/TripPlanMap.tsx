@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { ensureLeafletCss } from "../lib/leaflet-css";
 import type { TripPlanOption } from "../lib/types";
 
 export default function TripPlanMap({
@@ -97,14 +98,4 @@ export default function TripPlanMap({
   }, [start, end, option]);
 
   return <div class="trip-plan-map" ref={hostRef} aria-label="Trip map" />;
-}
-
-function ensureLeafletCss() {
-  const id = "leaflet-css";
-  if (document.getElementById(id)) return;
-  const link = document.createElement("link");
-  link.id = id;
-  link.rel = "stylesheet";
-  link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-  document.head.appendChild(link);
 }

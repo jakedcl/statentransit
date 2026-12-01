@@ -1,0 +1,29 @@
+import data from "../data/gtfs-network-map.json";
+
+export type NetworkMapDirection = {
+  directionId: number;
+  shapeRef: string | null;
+  stopIds: string[];
+};
+
+export type NetworkMapRoute = {
+  directions: NetworkMapDirection[];
+};
+
+/** Stop catalog values: [name, lat, lon] */
+export type NetworkMapStopEntry = [string, number, number];
+
+export type NetworkMapData = {
+  builtAt: string;
+  sourceUrl: string;
+  routeCount: number;
+  shapes: Record<string, [number, number][]>;
+  stops: Record<string, NetworkMapStopEntry>;
+  routes: Record<string, NetworkMapRoute>;
+};
+
+export function networkMapRouteList(data: NetworkMapData): string[] {
+  return Object.keys(data.routes).sort();
+}
+
+export const networkMapData = data as unknown as NetworkMapData;

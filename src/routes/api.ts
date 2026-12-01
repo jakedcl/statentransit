@@ -45,6 +45,7 @@ import {
   geocodeSearchHandler,
   geocodeStopsHandler,
 } from "./geocode-routes";
+import { networkMapHandler, networkVehiclesHandler } from "./network-routes";
 import { trip } from "./trip-plan-routes";
 
 export type AppEnv = {
@@ -149,6 +150,9 @@ api.get("/gtfs/geo", (c) => {
 api.get("/geocode", geocodeSearchHandler);
 api.get("/geocode/stops", geocodeStopsHandler);
 api.route("/trip", trip);
+
+api.get("/network/map", networkMapHandler);
+api.get("/vehicles", networkVehiclesHandler);
 
 async function cachedPlaceLabel(lat: number, lon: number): Promise<{
   label: string;
