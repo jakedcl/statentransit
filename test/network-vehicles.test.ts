@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildNetworkVehiclesResponse } from "../src/mta/network-vehicles";
+import { networkMapData, networkMapRouteList } from "../src/gtfs/network-map-data";
+import {
+  batchedLinesForNetworkMap,
+  buildNetworkVehiclesResponse,
+} from "../src/mta/network-vehicles";
 import { loadFixture } from "../src/mta/load-fixture";
 import { parseVehicleMonitoringResponse } from "../src/mta/parse-siri";
 import {
@@ -45,6 +49,15 @@ describe("network vehicle bundle parsing", () => {
   });
 });
 
+describe("batchedLinesForNetworkMap", () => {
+  it("includes every SIM route on the map, not commute shortcuts only", () => {
+    const lines = batchedLinesForNetworkMap({});
+    const mapRoutes = networkMapRouteList(networkMapData);
+    expect(lines.length).toBe(mapRoutes.length);
+    expect(lines.length).toBeGreaterThan(7);
+  });
+});
+
 describe("buildNetworkVehiclesResponse", () => {
   it("returns JSON 200 in fixture mode with operator feed", async () => {
     const res = await buildNetworkVehiclesResponse({}, 15);
@@ -56,9 +69,9 @@ describe("buildNetworkVehiclesResponse", () => {
       feedStatus: string;
     };
     expect(body.vehicles.length).toBeGreaterThan(0);
-    expect(body.fetchMode).toBe("operator");
+    expect(["operator", "operator-then-batched"]).toContain(body.fetchMode);
     expect(body.feedStatus).toBe("ok");
-    expect(body.upstreamCalls).toBe(1);
+    expect(body.upstreamCalls).toBeGreaterThanOrEqual(1);
   });
 
   it("falls back to batched lines when operator feed is empty", async () => {
@@ -99,6 +112,8 @@ describe("buildNetworkVehiclesResponse", () => {
     expect(body.debug?.usedBatchedFallback).toBe(true);
     expect(body.vehicles.length).toBeGreaterThan(0);
     expect(body.upstreamCalls).toBeGreaterThan(1);
+    const mapCount = networkMapRouteList(networkMapData).length;
+    expect(body.upstreamCalls).toBeGreaterThanOrEqual(mapCount);
     spy.mockRestore();
   });
 

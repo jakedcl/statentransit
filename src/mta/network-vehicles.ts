@@ -1,10 +1,9 @@
-import { DEFAULT_ROUTE_SHORTCUTS } from "../../config/favorites";
 import {
   matchesNetworkMapRoute,
   NETWORK_MAP_AGENCY_ID,
   NETWORK_VEHICLE_BATCH_SIZE,
   NETWORK_VEHICLE_BATCH_STAGGER_MS,
-  NETWORK_VEHICLE_OPERATOR_REF,
+  NETWORK_VEHICLE_OPERATOR_REFS,
   NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS,
 } from "../../config/network-map";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
@@ -28,7 +27,7 @@ import {
 } from "./compact-vehicles";
 import type { MtaEnv } from "./client";
 
-const BUNDLE_CACHE_URL = "https://statentransit.internal/cache/network-vehicles-v4";
+const BUNDLE_CACHE_URL = "https://statentransit.internal/cache/network-vehicles-v5";
 
 export type NetworkVehiclesFeedStatus =
   | "ok"
@@ -39,6 +38,7 @@ export type NetworkVehiclesFeedStatus =
 export type NetworkVehiclesDebug = CompactFilterDebug & {
   operatorVehicleCount: number;
   usedBatchedFallback: boolean;
+  batchedLinesRequested: number;
   vehiclesByRoute: Record<string, number>;
 };
 
@@ -70,13 +70,21 @@ export async function fetchNetworkVehicles(
   const cacheRequest = new Request(BUNDLE_CACHE_URL);
   return cachedFetch(
     cacheRequest,
-  async () => buildNetworkVehiclesResponse(env, ttlSeconds),
+    async () => buildNetworkVehiclesResponse(env, ttlSeconds),
     ttlSeconds,
   );
 }
 
 function configuredRoutes(): string[] {
   return networkMapRouteList(networkMapData);
+}
+
+/** All SIM routes on the network map (not Jake's 7-route commute shortcuts). */
+export function batchedLinesForNetworkMap(env: MtaEnv): string[] {
+  if (usingFixtureMode(env)) {
+    return configuredRoutes().filter(matchesNetworkMapRoute);
+  }
+  return configuredRoutes().filter(matchesNetworkMapRoute);
 }
 
 function sleep(ms: number): Promise<void> {
@@ -89,15 +97,12 @@ function simNetworkInService(now = new Date()): boolean {
   );
 }
 
-function batchedFallbackLines(env: MtaEnv, now = new Date()): string[] {
-  if (usingFixtureMode(env)) {
-    return configuredRoutes().filter(matchesNetworkMapRoute);
-  }
-  const running = computeAllRouteStatuses(now)
-    .filter((r) => r.running && matchesNetworkMapRoute(r.shortName))
-    .map((r) => r.shortName);
-  if (running.length > 0) return running;
-  return [...DEFAULT_ROUTE_SHORTCUTS];
+function routesMissingFromVehicles(
+  vehicles: CompactNetworkVehicle[],
+  lines: string[],
+): string[] {
+  const have = new Set(vehicles.map((v) => v.route));
+  return lines.filter((line) => !have.has(line));
 }
 
 function mergeFetchSources(
@@ -127,13 +132,44 @@ async function fetchOperatorVehicles(
   vehicles: CompactNetworkVehicle[];
   source: "live" | "fixture";
   filterDebug: CompactFilterDebug;
+  upstreamCalls: number;
 }> {
-  const url = buildVehicleMonitoringOperatorUrl(NETWORK_VEHICLE_OPERATOR_REF);
-  const fixtureKey = `${url.pathname}:operator=${NETWORK_VEHICLE_OPERATOR_REF}`;
-  const { data, source } = await fetchMtaJson(env, url, fixtureKey, loadFixture);
-  const parsed = parseVehicleMonitoringResponse(data);
-  const { vehicles, debug } = compactVehiclesWithDebug(parsed.vehicles);
-  return { vehicles, source, filterDebug: debug };
+  let best: {
+    vehicles: CompactNetworkVehicle[];
+    source: "live" | "fixture";
+    filterDebug: CompactFilterDebug;
+  } | null = null;
+  let upstreamCalls = 0;
+
+  for (const operatorRef of NETWORK_VEHICLE_OPERATOR_REFS) {
+    const url = buildVehicleMonitoringOperatorUrl(operatorRef);
+    const fixtureKey = `${url.pathname}:operator=${operatorRef}`;
+    upstreamCalls++;
+    try {
+      const { data, source } = await fetchMtaJson(
+        env,
+        url,
+        fixtureKey,
+        loadFixture,
+      );
+      const parsed = parseVehicleMonitoringResponse(data);
+      const { vehicles, debug } = compactVehiclesWithDebug(parsed.vehicles);
+      if (!best || vehicles.length > best.vehicles.length) {
+        best = { vehicles, source, filterDebug: debug };
+      }
+      if (vehicles.length > 0 && operatorRef === NETWORK_VEHICLE_OPERATOR_REFS[0]) {
+        break;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  if (!best) {
+    throw new Error("operator_vehicle_feed_unavailable");
+  }
+
+  return { ...best, upstreamCalls };
 }
 
 async function fetchBatchedLineVehicles(
@@ -208,7 +244,7 @@ async function fetchBatchedLineVehicles(
 
 async function loadNetworkVehicleFeed(
   env: MtaEnv,
-  now: Date,
+  _now: Date,
 ): Promise<{
   vehicles: CompactNetworkVehicle[];
   source: NetworkVehiclesPayload["source"];
@@ -217,22 +253,30 @@ async function loadNetworkVehicleFeed(
   partialErrors: string[];
   operatorFailed: boolean;
   usedBatchedFallback: boolean;
+  batchedLinesRequested: number;
   filterDebug: CompactFilterDebug;
 }> {
+  const mapLines = batchedLinesForNetworkMap(env);
+
   try {
     const operator = await fetchOperatorVehicles(env);
     let vehicles = operator.vehicles;
     let source: NetworkVehiclesPayload["source"] = operator.source;
-    let upstreamCalls = 1;
+    let upstreamCalls = operator.upstreamCalls;
     let fetchMode: NetworkVehiclesPayload["fetchMode"] = "operator";
     let partialErrors: string[] = [];
     let usedBatchedFallback = false;
+    let batchedLinesRequested = 0;
 
-    if (vehicles.length === 0) {
+    const missing = routesMissingFromVehicles(vehicles, mapLines);
+    const linesToFetch =
+      vehicles.length === 0 ? mapLines : missing.length > 0 ? missing : [];
+
+    if (linesToFetch.length > 0) {
       usedBatchedFallback = true;
-      const lines = batchedFallbackLines(env, now);
-      const batched = await fetchBatchedLineVehicles(env, lines);
-      vehicles = batched.vehicles;
+      batchedLinesRequested = linesToFetch.length;
+      const batched = await fetchBatchedLineVehicles(env, linesToFetch);
+      vehicles = mergeCompactVehicles([vehicles, batched.vehicles]);
       upstreamCalls += batched.upstreamCalls;
       partialErrors = batched.partialErrors;
       fetchMode = "operator-then-batched";
@@ -247,11 +291,11 @@ async function loadNetworkVehicleFeed(
       partialErrors,
       operatorFailed: false,
       usedBatchedFallback,
+      batchedLinesRequested,
       filterDebug: operator.filterDebug,
     };
   } catch {
-    const lines = batchedFallbackLines(env, now);
-    const batched = await fetchBatchedLineVehicles(env, lines);
+    const batched = await fetchBatchedLineVehicles(env, mapLines);
     return {
       vehicles: batched.vehicles,
       source: batched.source,
@@ -259,7 +303,8 @@ async function loadNetworkVehicleFeed(
       fetchMode: "batched-lines",
       partialErrors: batched.partialErrors,
       operatorFailed: true,
-      usedBatchedFallback: false,
+      usedBatchedFallback: true,
+      batchedLinesRequested: mapLines.length,
       filterDebug: {
         rawCount: 0,
         acceptedCount: 0,
@@ -287,6 +332,7 @@ export async function buildNetworkVehiclesResponse(
     partialErrors,
     operatorFailed,
     usedBatchedFallback,
+    batchedLinesRequested,
     filterDebug,
   } = await loadNetworkVehicleFeed(env, now);
 
@@ -319,6 +365,7 @@ export async function buildNetworkVehiclesResponse(
       ...filterDebug,
       operatorVehicleCount: filterDebug.acceptedCount,
       usedBatchedFallback,
+      batchedLinesRequested,
       vehiclesByRoute: countVehiclesByRoute(vehicles),
     };
   }
