@@ -285,6 +285,26 @@ button:focus-visible,
   text-decoration: none;
 }
 
+a.plan-trip-link,
+a.plan-trip-link:visited,
+a.plan-trip-link:hover,
+a.plan-trip-link:active,
+a.plan-trip-link:focus {
+  color: #fff;
+  text-decoration: none;
+  background: var(--mta-blue);
+}
+
+a.plan-trip-link:hover,
+a.plan-trip-link:active {
+  background: var(--mta-blue-dark);
+}
+
+a.plan-trip-link .plan-trip-label,
+a.plan-trip-link .plan-trip-sub {
+  color: #fff;
+}
+
 .plan-trip-cta {
   margin: 0 0 1rem;
 }
@@ -293,13 +313,14 @@ button:focus-visible,
   font-size: 1.05rem;
   font-weight: 900;
   line-height: 1.2;
+  color: #fff;
 }
 
 .plan-trip-sub {
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.2;
-  opacity: 0.92;
+  color: rgba(255, 255, 255, 0.95);
 }
 
 .near-me-pills {
@@ -1106,10 +1127,45 @@ button:focus-visible,
 
 .site-nav {
   display: flex;
-  gap: 0.85rem;
-  margin-top: 0.35rem;
-  font-size: 0.88rem;
-  font-weight: 800;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  align-items: center;
+}
+
+.site-header .site-nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  line-height: 1.2;
+  text-decoration: none;
+  color: var(--mta-blue);
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 6px rgba(0, 20, 60, 0.2);
+}
+
+.site-header .site-nav-link:visited,
+.site-header .site-nav-link:hover,
+.site-header .site-nav-link:active,
+.site-header .site-nav-link:focus {
+  color: var(--mta-blue-dark);
+  text-decoration: none;
+}
+
+.site-header .site-nav-link:hover,
+.site-header .site-nav-link:active {
+  background: #fff;
+}
+
+.site-header .site-nav-link:focus-visible {
+  outline: 3px solid var(--mta-yellow);
+  outline-offset: 2px;
 }
 
 .trip-planner-title {

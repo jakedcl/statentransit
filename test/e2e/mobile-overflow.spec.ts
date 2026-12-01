@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expectFgDiffersFromBg } from "./link-contrast";
 
 async function assertNoHorizontalOverflow(page: import("@playwright/test").Page) {
   const metrics = await page.evaluate(() => ({
@@ -46,3 +47,13 @@ for (const size of [
     await assertNoHorizontalOverflow(page);
   });
 }
+
+test("header and plan CTA links have distinct text and background colors", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.waitForSelector(".site-nav-link[href='/plan']");
+  await expectFgDiffersFromBg(page, ".site-nav-link[href='/plan']");
+  await expectFgDiffersFromBg(page, "a.plan-trip-link");
+});

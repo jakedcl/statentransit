@@ -14,8 +14,12 @@ export function App() {
             <a href="/">Staten Transit</a>
           </h1>
           <nav class="site-nav" aria-label="Site">
-            <a href="/">Arrivals</a>
-            <a href="/plan">Plan trip</a>
+            <a href="/" class="site-nav-link">
+              Arrivals
+            </a>
+            <a href="/plan" class="site-nav-link">
+              Plan trip
+            </a>
           </nav>
         </div>
       </header>
