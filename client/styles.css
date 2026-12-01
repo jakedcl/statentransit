@@ -1141,26 +1141,40 @@ a.plan-trip-link .plan-trip-sub {
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
   font-size: 0.82rem;
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.2;
   text-decoration: none;
-  color: var(--mta-blue);
-  background: rgba(255, 255, 255, 0.94);
-  border: 2px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 2px 6px rgba(0, 20, 60, 0.2);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: none;
 }
 
-.site-header .site-nav-link:visited,
-.site-header .site-nav-link:hover,
-.site-header .site-nav-link:active,
-.site-header .site-nav-link:focus {
-  color: var(--mta-blue-dark);
+.site-header .site-nav-link[aria-current="page"] {
+  color: var(--mta-blue);
+  font-weight: 900;
+  background: #fff;
+  border-color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 20, 60, 0.22);
+}
+
+.site-header .site-nav-link:visited {
   text-decoration: none;
 }
 
-.site-header .site-nav-link:hover,
-.site-header .site-nav-link:active {
-  background: #fff;
+.site-header .site-nav-link:not([aria-current="page"]):hover,
+.site-header .site-nav-link:not([aria-current="page"]):active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.32);
+  text-decoration: none;
+}
+
+.site-header .site-nav-link[aria-current="page"]:visited,
+.site-header .site-nav-link[aria-current="page"]:hover,
+.site-header .site-nav-link[aria-current="page"]:active,
+.site-header .site-nav-link[aria-current="page"]:focus {
+  color: var(--mta-blue-dark);
+  text-decoration: none;
 }
 
 .site-header .site-nav-link:focus-visible {

@@ -3,6 +3,7 @@ import { HomePage } from "./pages/Home";
 import { RoutePage } from "./pages/RoutePage";
 import { StopPage } from "./pages/StopPage";
 import { TripPlannerPage } from "./pages/TripPlannerPage";
+import { SiteNav } from "./components/SiteNav";
 
 export function App() {
   return (
@@ -13,14 +14,7 @@ export function App() {
           <h1>
             <a href="/">Staten Transit</a>
           </h1>
-          <nav class="site-nav" aria-label="Site">
-            <a href="/" class="site-nav-link">
-              Arrivals
-            </a>
-            <a href="/plan" class="site-nav-link">
-              Plan trip
-            </a>
-          </nav>
+          <SiteNav />
         </div>
       </header>
       <main class="main" id="main">
