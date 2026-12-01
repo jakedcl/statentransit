@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { nearMeLocationHint } from "../config/borough";
 import {
   commuteDirectionForLocation,
   directionToggleMismatch,
@@ -43,5 +44,22 @@ describe("directionToggleMismatch", () => {
     expect(
       directionToggleMismatch("from_city", MANHATTAN.lat, MANHATTAN.lon),
     ).toBeNull();
+  });
+
+  it("matches Near me API hint direction (home pill is the only switch UI)", () => {
+    const cases: Array<{
+      direction: "to_city" | "from_city";
+      lat: number;
+      lon: number;
+    }> = [
+      { direction: "to_city", ...MANHATTAN },
+      { direction: "from_city", ...SI },
+    ];
+    for (const row of cases) {
+      const toggle = directionToggleMismatch(row.direction, row.lat, row.lon);
+      const near = nearMeLocationHint(row.direction, row.lat, row.lon);
+      expect(toggle).not.toBeNull();
+      expect(near?.suggestedDirection).toBe(toggle?.suggestedDirection);
+    }
   });
 });

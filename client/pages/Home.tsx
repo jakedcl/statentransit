@@ -45,7 +45,6 @@ export function HomePage() {
       <NearMeSection
         key={direction}
         direction={direction}
-        onSwitchDirection={setDirection}
         onLocationKnown={setDirectionFromLocation}
       />
       {stops.map((stop) => (
