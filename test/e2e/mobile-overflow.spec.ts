@@ -22,6 +22,9 @@ for (const size of [
     );
     await page.reload();
     await page.waitForSelector(".direction-toggle");
+    const planLink = page.locator('a.plan-trip-link[href="/plan"]');
+    await expect(planLink).toBeVisible();
+    await expect(planLink).toContainText("Plan a trip");
     await assertNoHorizontalOverflow(page);
   });
 
