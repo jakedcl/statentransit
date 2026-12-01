@@ -1,3 +1,4 @@
+import { DEFAULT_ROUTE_SHORTCUTS } from "../../config/favorites";
 import {
   matchesNetworkMapRoute,
   NETWORK_MAP_AGENCY_ID,
@@ -22,7 +23,7 @@ import {
 } from "./compact-vehicles";
 import type { MtaEnv } from "./client";
 
-const BUNDLE_CACHE_URL = "https://statentransit.internal/cache/network-vehicles-v2";
+const BUNDLE_CACHE_URL = "https://statentransit.internal/cache/network-vehicles-v3";
 
 export type NetworkVehiclesPayload = {
   asOf: string;
@@ -32,6 +33,7 @@ export type NetworkVehiclesPayload = {
   vehicles: CompactNetworkVehicle[];
   upstreamCalls: number;
   fetchMode: "operator" | "batched-lines";
+  feedStatus?: "ok" | "operator_failed" | "partial";
   partialErrors?: string[];
 };
 
@@ -53,6 +55,13 @@ function configuredRoutes(): string[] {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function batchedFallbackLines(env: MtaEnv): string[] {
+  if (usingFixtureMode(env)) {
+    return configuredRoutes().filter(matchesNetworkMapRoute);
+  }
+  return [...DEFAULT_ROUTE_SHORTCUTS];
 }
 
 async function fetchOperatorVehicles(
@@ -138,51 +147,56 @@ async function fetchBatchedLineVehicles(
   };
 }
 
-async function buildNetworkVehiclesResponse(
+export async function buildNetworkVehiclesResponse(
   env: MtaEnv,
   ttlSeconds: number,
 ): Promise<Response> {
   const fetchedAt = new Date().toISOString();
   const routes = configuredRoutes();
 
-  let vehicles: CompactNetworkVehicle[] = [];
-  let source: NetworkVehiclesPayload["source"] = "fixture";
-  let upstreamCalls = 0;
-  let fetchMode: NetworkVehiclesPayload["fetchMode"] = "operator";
-  let partialErrors: string[] | undefined;
+  let payload: Pick<
+    NetworkVehiclesPayload,
+  | "vehicles"
+  | "source"
+  | "upstreamCalls"
+  | "fetchMode"
+  | "feedStatus"
+  | "partialErrors"
+  >;
 
   try {
     const operator = await fetchOperatorVehicles(env);
-    vehicles = operator.vehicles;
-    source = operator.source;
-    upstreamCalls = 1;
-    fetchMode = "operator";
+    payload = {
+      vehicles: operator.vehicles,
+      source: operator.source,
+      upstreamCalls: 1,
+      fetchMode: "operator",
+      feedStatus: "ok",
+    };
   } catch {
-    /* batched fallback */
-  }
-
-  if (vehicles.length === 0) {
-    fetchMode = "batched-lines";
-    const activeLines = routes.filter(matchesNetworkMapRoute);
-    const batched = await fetchBatchedLineVehicles(env, activeLines);
-    vehicles = batched.vehicles;
-    source = batched.source;
-    upstreamCalls = batched.upstreamCalls;
-    if (batched.partialErrors.length) partialErrors = batched.partialErrors;
+    const lines = batchedFallbackLines(env);
+    const batched = await fetchBatchedLineVehicles(env, lines);
+    payload = {
+      vehicles: batched.vehicles,
+      source: batched.source,
+      upstreamCalls: batched.upstreamCalls,
+      fetchMode: "batched-lines",
+      feedStatus: batched.partialErrors.length ? "partial" : "operator_failed",
+      ...(batched.partialErrors.length
+        ? { partialErrors: batched.partialErrors }
+        : {}),
+    };
   }
 
   const body: NetworkVehiclesPayload = {
     asOf: fetchedAt,
     fetchedAt,
-    source,
     routes,
-    vehicles,
-    upstreamCalls,
-    fetchMode,
-    ...(partialErrors?.length ? { partialErrors } : {}),
+    ...payload,
   };
 
   return new Response(JSON.stringify(body), {
+    status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": `public, max-age=${ttlSeconds}`,

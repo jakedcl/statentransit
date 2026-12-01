@@ -48,9 +48,30 @@ export async function networkMapHandler(c: NetCtx) {
 export async function networkVehiclesHandler(c: NetCtx) {
   const blocked = await gateNetworkApi(c);
   if (blocked) return blocked;
-  const response = await fetchNetworkVehicles(c.env, NETWORK_VEHICLES_CACHE_TTL_SECONDS);
-  const headers = new Headers(response.headers);
-  const hit = response.headers.get("X-Cache");
-  if (hit) headers.set("X-Cache", hit);
-  return new Response(response.body, { status: response.status, headers });
+  try {
+    const response = await fetchNetworkVehicles(
+      c.env,
+      NETWORK_VEHICLES_CACHE_TTL_SECONDS,
+    );
+    const headers = new Headers(response.headers);
+    const hit = response.headers.get("X-Cache");
+    if (hit) headers.set("X-Cache", hit);
+    return new Response(response.body, { status: response.status, headers });
+  } catch {
+    return c.json(
+      {
+        asOf: new Date().toISOString(),
+        fetchedAt: new Date().toISOString(),
+        source: "live",
+        routes: [],
+        vehicles: [],
+        upstreamCalls: 0,
+        fetchMode: "operator",
+        feedStatus: "operator_failed",
+        error: "feed_unavailable",
+        message: "Live bus positions are temporarily unavailable.",
+      },
+      200,
+    );
+  }
 }
