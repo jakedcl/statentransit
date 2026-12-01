@@ -5,10 +5,7 @@ import { formatNyTime, isExpressRoute } from "../lib/format";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
-import {
-  nearestStopIdFromWalk,
-  walkMinutesForStop,
-} from "../lib/user-location";
+import { walkMinutesForStop } from "../lib/user-location";
 import { AlertBanner } from "./AlertBanner";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
@@ -84,12 +81,7 @@ export function StopCard({
   const nextScheduled = nextAimedTime(arrivals);
 
   const displayLabel = titleCaseMtaLabel(favorite.label);
-  const nearestStopId = nearestStopIdFromWalk();
-  const walkMinutes = embedded
-    ? walkMinutesForStop(favorite.stopId)
-    : nearestStopId === favorite.stopId
-      ? walkMinutesForStop(favorite.stopId)
-      : null;
+  const walkMinutes = walkMinutesForStop(favorite.stopId);
 
   return (
     <section
@@ -120,6 +112,9 @@ export function StopCard({
           <div>
             <h2 class="stop-title">{displayLabel}</h2>
             <p class="stop-sub">{favorite.subtitle}</p>
+            {walkMinutes != null ? (
+              <p class="stop-walk-hint">{walkMinutes} min walk</p>
+            ) : null}
           </div>
           <button
             type="button"

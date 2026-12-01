@@ -2,23 +2,22 @@ import type { CommuteDirection } from "@config/favorites";
 import { directionToggleMismatch } from "@config/direction-location";
 import { useState } from "preact/hooks";
 import { fetchNearbyRoutes } from "../lib/api";
-import type { NearbyStopResult } from "../lib/types";
 import { saveNearMeWalkContext, saveUserLocation } from "../lib/user-location";
-import { NearMePill } from "./NearMePill";
 
 type NearMeState =
   | { phase: "idle" }
   | { phase: "loading" }
   | { phase: "denied"; message: string }
-  | { phase: "results"; results: NearbyStopResult[] }
   | { phase: "empty"; message: string };
 
 export function NearMeSection({
   direction,
   onLocationKnown,
+  onWalkContextUpdated,
 }: {
   direction: CommuteDirection;
   onLocationKnown?: (lat: number, lon: number) => void;
+  onWalkContextUpdated?: () => void;
 }) {
   const [state, setState] = useState<NearMeState>({ phase: "idle" });
   const [placeLabel, setPlaceLabel] = useState<string | null>(null);
@@ -64,7 +63,8 @@ export function NearMeSection({
               return;
             }
             saveNearMeWalkContext(payload.results);
-            setState({ phase: "results", results: payload.results });
+            onWalkContextUpdated?.();
+            setState({ phase: "idle" });
           })
           .catch(() => {
             setPlaceLabel(null);
@@ -118,13 +118,6 @@ export function NearMeSection({
       ) : null}
       {state.phase === "empty" ? (
         <p class="state-friendly">{state.message}</p>
-      ) : null}
-      {state.phase === "results" ? (
-        <div class="near-me-pills" role="list">
-          {state.results.map((hit) => (
-            <NearMePill key={hit.routeShortName} hit={hit} />
-          ))}
-        </div>
       ) : null}
     </section>
   );
