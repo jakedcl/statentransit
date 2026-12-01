@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
-import { formatNyTime, isExpressRoute } from "../lib/format";
+import { isInRouteScope } from "@config/scope";
+import { formatNyTime } from "../lib/format";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
@@ -26,8 +27,6 @@ export function StopCard({
   const [routeStatus, setRouteStatus] = useState<
     Record<string, RouteStatusItem>
   >({});
-  const [showLocals, setShowLocals] = useState(false);
-
   useEffect(() => {
     void fetchRoutesStatus(direction)
       .then((status) => {
@@ -50,15 +49,12 @@ export function StopCard({
 
   const arrivals = useMemo(() => {
     if (!data) return [];
-    let list = data.arrivals;
-    if (favorite.showLocalToggle && !showLocals) {
-      list = list.filter((a) => isExpressRoute(a.routeShortName));
-    }
+    let list = data.arrivals.filter((a) => isInRouteScope(a.routeShortName));
     if (highlightRoute) {
       list = list.filter((a) => a.routeShortName === highlightRoute);
     }
     return list;
-  }, [data, favorite.showLocalToggle, showLocals, highlightRoute]);
+  }, [data, highlightRoute]);
 
   const byRoute = useMemo(
     () => groupByRoute(arrivals, highlightRoute),
@@ -66,9 +62,8 @@ export function StopCard({
   );
 
   const untrackedRunning = useMemo(() => {
-    const routes = highlightRoute
-      ? [highlightRoute]
-      : (favorite.expressRoutes ?? []);
+    const routes = (highlightRoute ? [highlightRoute] : favorite.expressRoutes ?? [])
+      .filter(isInRouteScope);
     if (!routes.length) return [];
     const present = new Set(arrivals.map((a) => a.routeShortName));
     return routes.filter((route) => {
@@ -82,6 +77,14 @@ export function StopCard({
 
   const displayLabel = titleCaseMtaLabel(favorite.label);
   const walkMinutes = walkMinutesForStop(favorite.stopId);
+
+  const hideCard =
+    !loading &&
+    !error &&
+    data &&
+    arrivals.length === 0 &&
+    untrackedRunning.length === 0;
+  if (hideCard) return null;
 
   return (
     <section
@@ -126,16 +129,6 @@ export function StopCard({
           </button>
         </header>
       )}
-
-      {favorite.showLocalToggle ? (
-        <button
-          type="button"
-          class="btn-chunky btn-chunky--soft"
-          onClick={() => setShowLocals((v) => !v)}
-        >
-          {showLocals ? "Hide local buses" : "Show S61 / S62 / S66"}
-        </button>
-      ) : null}
 
       {loading && !data ? (
         <p class="state-friendly">Looking for buses…</p>

@@ -135,6 +135,14 @@ export type StopSuggestion = {
   routes?: string[];
 };
 
+export type NearestScopedStop = {
+  stopId: string;
+  stopName: string;
+  distanceMeters: number;
+  walkMinutes: number;
+  routes: string[];
+};
+
 export type TripPlanOption = {
   routeShortName: string;
   directionId: 0 | 1;
@@ -143,6 +151,7 @@ export type TripPlanOption = {
   boardStopName: string;
   alightStopId: string;
   alightStopName: string;
+  stopCount?: number;
   walkToMinutes: number;
   walkFromMinutes: number;
   rideMinutesEstimate: number;
@@ -161,8 +170,13 @@ export type TripPlanPayload = {
   asOf: string;
   scheduleBuiltAt?: string;
   options: TripPlanOption[];
+  noGoodRoute?: boolean;
+  message?: string;
+  nearestDestinationStop?: NearestScopedStop | null;
   limits: {
-    walkRadiusMiles: number;
+    walkRadiusMiles?: number;
+    originWalkMaxMiles?: number;
+    destWalkMaxMiles?: number;
     monitoredBoardStops: number;
     waitSource?: string;
     rideTimeEstimate?: string;

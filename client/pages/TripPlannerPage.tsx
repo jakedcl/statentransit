@@ -181,9 +181,15 @@ export function TripPlannerPage() {
         setOptions(payload.options);
         setPhase(payload.options.length ? "results" : "idle");
         if (!payload.options.length) {
-          setError(
+          const base =
+            payload.message ??
             payload.limits.note ??
-              "No SIM express trips within ½ mile of both ends while routes are running.",
+            "No good direct SIM route to this destination";
+          const near = payload.nearestDestinationStop;
+          setError(
+            near
+              ? `${base} Nearest SIM stop: ${near.stopName} (${near.walkMinutes} min walk) — ${near.routes.slice(0, 4).join(", ")}`
+              : base,
           );
         }
       })
@@ -362,9 +368,14 @@ export function TripPlannerPage() {
                       : ""}
                   </p>
                   <p>
-                    <strong>Exit</strong> {opt.alightStopName} ·{" "}
-                    {opt.walkFromMinutes} min walk · ~{opt.rideMinutesEstimate}{" "}
-                    min ride
+                    <strong>Alight</strong> {opt.alightStopName} ·{" "}
+                    {opt.walkFromMinutes} min walk
+                  </p>
+                  <p>
+                    <strong>Ride</strong>{" "}
+                    {opt.stopCount != null
+                      ? `${opt.stopCount} stops · ~${opt.rideMinutesEstimate} min`
+                      : `~${opt.rideMinutesEstimate} min`}
                   </p>
                   {opt.totalMinutesEstimate != null ? (
                     <p class="trip-card-total">

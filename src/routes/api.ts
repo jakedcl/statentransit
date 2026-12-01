@@ -39,6 +39,7 @@ import {
 } from "../mta/reverse-geocode";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
+import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 import {
   geocodeSearchHandler,
@@ -203,7 +204,7 @@ api.get("/routes/nearby", async (c) => {
 
   const statuses = computeAllRouteStatuses(now, commute);
   const running = statuses
-    .filter((r) => r.running)
+    .filter((r) => r.running && isInRouteScope(r.shortName))
     .map((r) => r.shortName);
   const directionId = GTFS_DIRECTION_ID[commute];
   const nearest = findNearestStopsForRoutes(
@@ -243,12 +244,13 @@ api.get("/stops/:stopId/monitoring", async (c) => {
       loadFixture,
     );
     const parsed = parseStopMonitoringResponse(data, stopId);
+    const arrivals = filterArrivalsToScope(parsed.arrivals);
     const payload: StopMonitoringPayload = {
       stopCode: stopId,
       responseTimestamp: parsed.responseTimestamp,
       fetchedAt,
       cacheAgeSeconds: null,
-      arrivals: parsed.arrivals,
+      arrivals,
       alerts: parsed.alerts,
     };
     return jsonResponse(payload, { "X-Data-Source": source });

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { isOnStatenIsland } from "../config/borough";
 import { MANHATTAN_ROUTE_STOPS } from "../config/favorites";
-import { HALF_MILE_METERS } from "../config/geo";
 import {
   findTripPlanCandidates,
+  milesToMeters,
   pickBoardStopsForMonitoring,
   rankTripCandidates,
+  TRIP_ORIGIN_WALK_MAX_MILES,
 } from "../config/trip-planner";
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
 
@@ -29,10 +30,11 @@ describe("findTripPlanCandidates", () => {
       { runningByDirection: running },
     );
     expect(hits.length).toBeGreaterThan(0);
+    const maxOrigin = milesToMeters(TRIP_ORIGIN_WALK_MAX_MILES) + 1;
     for (const row of hits) {
-      expect(row.walkToMeters).toBeLessThanOrEqual(HALF_MILE_METERS + 1);
-      expect(row.walkFromMeters).toBeLessThanOrEqual(HALF_MILE_METERS + 1);
+      expect(row.walkToMeters).toBeLessThanOrEqual(maxOrigin);
       expect(row.alightIndex).toBeGreaterThan(row.boardIndex);
+      expect(row.stopCount).toBe(row.alightIndex - row.boardIndex);
     }
   });
 
@@ -51,7 +53,53 @@ describe("findTripPlanCandidates", () => {
 });
 
 describe("rankTripCandidates", () => {
-  it("prefers lower wait when walks are similar", () => {
+  it("prefers shorter destination walk over board wait", () => {
+    const wait = new Map<string, number | null>([["far", 1], ["near", 20]]);
+    const ranked = rankTripCandidates(
+      [
+        {
+          routeShortName: "SIM3",
+          directionId: 1,
+          patternId: "a",
+          boardStopId: "far",
+          boardStopName: "Far",
+          boardIndex: 0,
+          alightStopId: "x",
+          alightStopName: "X",
+          alightIndex: 4,
+          stopCount: 4,
+          walkToMeters: 100,
+          walkFromMeters: 800,
+          walkToMinutes: 3,
+          walkFromMinutes: 12,
+          rideMinutesEstimate: 10,
+          pathStopIds: [],
+        },
+        {
+          routeShortName: "SIM3C",
+          directionId: 1,
+          patternId: "b",
+          boardStopId: "near",
+          boardStopName: "Near",
+          boardIndex: 0,
+          alightStopId: "y",
+          alightStopName: "Y",
+          alightIndex: 4,
+          stopCount: 4,
+          walkToMeters: 200,
+          walkFromMeters: 200,
+          walkToMinutes: 4,
+          walkFromMinutes: 4,
+          rideMinutesEstimate: 10,
+          pathStopIds: [],
+        },
+      ],
+      wait,
+    );
+    expect(ranked[0].boardStopId).toBe("near");
+  });
+
+  it("prefers lower wait when destination walks match", () => {
     const base = {
       routeShortName: "SIM3",
       directionId: 1 as const,
@@ -64,6 +112,7 @@ describe("rankTripCandidates", () => {
       alightIndex: 5,
       walkToMeters: 100,
       walkFromMeters: 100,
+      stopCount: 5,
       walkToMinutes: 3,
       walkFromMinutes: 3,
       rideMinutesEstimate: 20,
@@ -76,7 +125,7 @@ describe("rankTripCandidates", () => {
     const ranked = rankTripCandidates(
       [
         base,
-        { ...base, boardStopId: "c", routeShortName: "SIM3C" },
+        { ...base, boardStopId: "c", routeShortName: "SIM3C", walkFromMeters: 100 },
       ],
       wait,
     );
