@@ -20,9 +20,7 @@ describe("routeMarkerLabel", () => {
 
 describe("routeMarkerLabelSizeClass", () => {
   it("tightens font class for 3+ character labels", () => {
-    expect(routeMarkerLabelSizeClass("33C")).toBe(
-      "network-bus-marker-label--tight",
-    );
+    expect(routeMarkerLabelSizeClass("33C")).toBe("bus-marker-code--tight");
     expect(routeMarkerLabelSizeClass("3C")).toBe("");
   });
 });

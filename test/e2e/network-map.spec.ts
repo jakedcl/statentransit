@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 
-test("network map loads shapes and mocked buses", async ({ page }) => {
+test("network map loads shapes, legend sheet, and mocked buses", async ({
+  page,
+}) => {
   await page.route("**/api/network/map", (route) =>
     route.fulfill({
       status: 200,
@@ -52,5 +54,12 @@ test("network map loads shapes and mocked buses", async ({ page }) => {
     "aria-current",
     "page",
   );
-  await expect(page.locator(".network-map-chip").first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Center map on your location" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Expand panel" }).click();
+  const toggle = page.locator(".map-line-toggle").first();
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
 });

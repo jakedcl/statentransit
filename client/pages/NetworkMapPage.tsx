@@ -1,10 +1,18 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "preact/compat";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "preact/compat";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { fetchNetworkMap, fetchNetworkVehicles } from "../lib/api";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
+import {
+  readHiddenNetworkRoutes,
+  writeHiddenNetworkRoutes,
+} from "../lib/network-map-hidden-routes";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
-import { NetworkMapLegend } from "../components/NetworkMapLegend";
-import { StopMapSheet } from "../components/StopMapSheet";
+import { Sheet } from "../components/ui/Sheet";
+import { IconButton } from "../components/ui/IconButton";
+import { IconLocate } from "../components/ui/Icons";
+import { MapLegend } from "../components/map/MapLegend";
+import { MapCard, type MapSelection } from "../components/map/MapCard";
+import type { NetworkMapHandle } from "../components/NetworkMap";
 
 const NetworkMap = lazy(() => import("../components/NetworkMap"));
 
@@ -14,15 +22,21 @@ function secondsAgo(ts: number | null): string | null {
   return `${s}s ago`;
 }
 
+function desktopDefaultLegendOpen(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(min-width: 1024px)").matches;
+}
+
 export function NetworkMapPage() {
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
-  const [soloRoute, setSoloRoute] = useState<string | null>(null);
-  const [selectedStop, setSelectedStop] = useState<{ id: string; name: string } | null>(
-    null,
-  );
+  const routesHydrated = useRef(false);
+  const [legendOpen, setLegendOpen] = useState(desktopDefaultLegendOpen);
+  const [selection, setSelection] = useState<MapSelection | null>(null);
+  const [locateMessage, setLocateMessage] = useState<string | null>(null);
+  const mapRef = useRef<NetworkMapHandle>(null);
 
   useEffect(() => {
     void fetchNetworkMap()
@@ -45,82 +59,138 @@ export function NetworkMapPage() {
     return [];
   }, [mapData]);
 
-  const toggleRoute = (route: string) => {
+  useEffect(() => {
+    if (!routes.length || routesHydrated.current) return;
+    routesHydrated.current = true;
+    setHidden(readHiddenNetworkRoutes(routes));
+  }, [routes]);
+
+  const toggleRoute = useCallback((route: string) => {
     setHidden((prev) => {
       const next = new Set(prev);
       if (next.has(route)) next.delete(route);
       else next.add(route);
+      writeHiddenNetworkRoutes(next);
       return next;
     });
-  };
+  }, []);
+
+  const showAllRoutes = useCallback(() => {
+    const next = new Set<string>();
+    writeHiddenNetworkRoutes(next);
+    setHidden(next);
+  }, []);
+
+  const hideAllRoutes = useCallback(() => {
+    const next = new Set(routes);
+    writeHiddenNetworkRoutes(next);
+    setHidden(next);
+  }, [routes]);
+
+  const selectedBusId = useMemo(() => {
+    if (!selection || selection.kind !== "bus") return null;
+    const v = selection.vehicle;
+    return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
+  }, [selection]);
 
   const updatedLabel = secondsAgo(lastUpdated);
+  const feedSummary =
+    vehiclesLoading && !lastUpdated
+      ? "Loading buses…"
+      : vehiclesError
+        ? "Live bus feed unavailable"
+        : updatedLabel
+          ? `Updated ${updatedLabel}`
+          : "Waiting for buses…";
+
+  const requestLocate = () => {
+    if (!navigator.geolocation) {
+      setLocateMessage("Location isn’t available in this browser.");
+      return;
+    }
+    setLocateMessage("Finding you…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        mapRef.current?.setUserLocation(latitude, longitude);
+        mapRef.current?.panTo(latitude, longitude);
+        setLocateMessage(null);
+      },
+      () => {
+        setLocateMessage("Turn on location to center the map.");
+        mapRef.current?.clearUserLocation();
+      },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
+    );
+  };
 
   return (
-    <section class="network-map-page" aria-label="SIM network map">
-      <header class="network-map-status">
-        <p class="network-map-status-title">Network map</p>
-        <p class="network-map-status-meta">
-          {vehiclesLoading && !lastUpdated
-            ? "Loading buses…"
-            : vehiclesError
-              ? "Live bus feed unavailable"
-              : updatedLabel
-                ? `Updated ${updatedLabel}`
-                : "Waiting for buses…"}
-        </p>
-        {vehiclesError ? (
-          <button type="button" class="btn-text" onClick={refresh}>
-            Retry
-          </button>
-        ) : null}
-      </header>
-
-      <NetworkMapLegend
-        routes={routes}
-        hidden={hidden}
-        soloRoute={soloRoute}
-        onToggle={toggleRoute}
-        onSolo={(route) => {
-          setSoloRoute(route);
-          setHidden(new Set());
-        }}
-        onClearSolo={() => setSoloRoute(null)}
-        onShowAll={() => {
-          setHidden(new Set());
-          setSoloRoute(null);
-        }}
-        onHideAll={() => setHidden(new Set(routes))}
-      />
-
+    <section class="map-page" aria-label="SIM network map">
       {mapError ? (
-        <p class="state-friendly network-map-error">{mapError}</p>
+        <p class="state-friendly map-page__error">{mapError}</p>
       ) : mapData ? (
-        <Suspense fallback={<p class="state-friendly">Loading map…</p>}>
+        <Suspense fallback={<p class="state-friendly map-page__error">Loading map…</p>}>
           <NetworkMap
+            ref={mapRef}
             data={mapData}
             vehicles={vehicles}
             hidden={hidden}
-            soloRoute={soloRoute}
-            onStopPick={setSelectedStop}
+            selectedBusId={selectedBusId}
+            onStopPick={(stop) => setSelection({ kind: "stop", id: stop.id, name: stop.name })}
+            onBusPick={(vehicle) => setSelection({ kind: "bus", vehicle })}
           />
         </Suspense>
       ) : (
-        <p class="state-friendly">Loading route shapes…</p>
+        <p class="state-friendly map-page__error">Loading route shapes…</p>
       )}
 
-      {vehiclesError && !vehicles.length ? (
-        <p class="network-map-feed-hint">
-          Route lines still show from schedule data; bus positions need the live feed.
+      <div class="map-page__locate">
+        <IconButton label="Center map on your location" onClick={requestLocate}>
+          <IconLocate />
+        </IconButton>
+      </div>
+
+      {locateMessage ? (
+        <p class="map-page__banner" role="status">
+          {locateMessage}
         </p>
       ) : null}
 
-      {selectedStop ? (
-        <StopMapSheet
-          stopId={selectedStop.id}
-          stopName={selectedStop.name}
-          onClose={() => setSelectedStop(null)}
-        />
+      {vehiclesError ? (
+        <p class="map-page__banner" role="status">
+          {feedSummary}{" "}
+          <button type="button" class="map-card__link" onClick={refresh}>
+            Retry
+          </button>
+        </p>
+      ) : null}
+
+      {!mapError && routes.length > 0 ? (
+        <Sheet
+          title="SIM routes"
+          summary={feedSummary}
+          expanded={legendOpen}
+          onToggle={() => setLegendOpen((open) => !open)}
+          class="map-sheet"
+        >
+          <MapLegend
+            routes={routes}
+            hidden={hidden}
+            onToggle={toggleRoute}
+            onShowAll={showAllRoutes}
+            onHideAll={hideAllRoutes}
+          />
+        </Sheet>
+      ) : null}
+
+      {selection ? (
+        <MapCard selection={selection} onClose={() => setSelection(null)} />
+      ) : null}
+
+      {vehiclesError && !vehicles.length ? (
+        <p class="map-page__banner">
+          Route lines still show from schedule data; bus positions need the live feed.
+        </p>
       ) : null}
     </section>
   );
