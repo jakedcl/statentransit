@@ -94,6 +94,22 @@ export type NearbyStopResult = {
   distanceLabel?: string;
 };
 
+export type NearbySimStop = {
+  stopId: string;
+  name: string;
+  lat: number;
+  lon: number;
+  walkMinutes: number;
+  distanceMeters: number;
+  directionLabel: string;
+};
+
+export type StopsNearbyPayload = {
+  asOf: string;
+  commute: import("@config/favorites").CommuteDirection;
+  stops: NearbySimStop[];
+};
+
 export type NearbyDirectionHint = {
   kind: "switch_direction";
   message: string;

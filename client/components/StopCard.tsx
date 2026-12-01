@@ -4,15 +4,139 @@ import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
 import { formatNyTime } from "../lib/format";
 import { titleCaseMtaLabel } from "../lib/mta-label";
-import type { StopArrival, StopMonitoringPayload } from "../lib/types";
+import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
 import { walkMinutesForStop } from "../lib/user-location";
 import { AlertBanner } from "./AlertBanner";
+import { AlertChip } from "./AlertChip";
+import { ArrivalRow } from "./ArrivalRow";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import type { RouteStatusItem } from "../lib/types";
 
+const MAX_ARRIVAL_ROWS = 3;
+
 export function StopCard({
+  favorite,
+  nearby,
+  direction,
+  highlightRoute,
+  embedded,
+}: {
+  favorite?: StopFavorite;
+  nearby?: NearbySimStop;
+  direction?: CommuteDirection;
+  highlightRoute?: string;
+  embedded?: boolean;
+}) {
+  if (nearby) {
+    return (
+      <NearbyStopCard stop={nearby} highlightRoute={highlightRoute} />
+    );
+  }
+  if (!favorite) return null;
+  return (
+    <FavoriteStopCard
+      favorite={favorite}
+      direction={direction}
+      highlightRoute={highlightRoute}
+      embedded={embedded}
+    />
+  );
+}
+
+function NearbyStopCard({
+  stop,
+  highlightRoute,
+}: {
+  stop: NearbySimStop;
+  highlightRoute?: string;
+}) {
+  const [data, setData] = useState<StopMonitoringPayload | null>(null);
+  const { loading, error, refresh } = usePolling(async () => {
+    const payload = await fetchStopMonitoring(stop.stopId);
+    setData(payload);
+  }, [stop.stopId]);
+
+  const arrivals = useMemo(() => {
+    if (!data) return [];
+    let list = data.arrivals.filter((a) => isInRouteScope(a.routeShortName));
+    if (highlightRoute) {
+      list = list.filter((a) => a.routeShortName === highlightRoute);
+    }
+    return list.slice(0, MAX_ARRIVAL_ROWS);
+  }, [data, highlightRoute]);
+
+  const lineRefs = useMemo(() => {
+    if (!data) return [];
+    return [...new Set(data.arrivals.map((a) => a.routeShortName))];
+  }, [data]);
+
+  const displayName = titleCaseMtaLabel(stop.name);
+  const walkMinutes = stop.walkMinutes ?? walkMinutesForStop(stop.stopId);
+
+  return (
+    <section class="stop-card stop-card--arrivals" aria-busy={loading}>
+      <header class="stop-card__head">
+        <div class="stop-card__titles">
+          <h2 class="stop-card__title">
+            <a href={`/stop/${stop.stopId}`} class="stop-card__title-link">
+              {displayName}
+            </a>
+          </h2>
+          <p class="stop-card__meta">
+            {stop.directionLabel}
+            {walkMinutes != null ? (
+              <>
+                {" "}
+                · {walkMinutes} min walk
+              </>
+            ) : null}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn stop-card__refresh"
+          onClick={refresh}
+          disabled={loading}
+          aria-label="Refresh arrivals"
+        >
+          {loading ? "…" : "↻"}
+        </button>
+      </header>
+
+      {loading && !data ? (
+        <ul class="arrivals-skeleton" aria-hidden="true">
+          <li />
+          <li />
+          <li />
+        </ul>
+      ) : null}
+
+      {error && !data ? (
+        <p class="state-block__msg">Couldn’t load arrivals. Try again shortly.</p>
+      ) : null}
+
+      {data && arrivals.length === 0 && !loading ? (
+        <p class="state-block__msg">No SIM buses showing right now.</p>
+      ) : null}
+
+      {arrivals.length > 0 ? (
+        <div class="stop-card__rows">
+          {arrivals.map((a) => (
+            <ArrivalRow key={`${a.routeShortName}-${a.vehicleRef ?? a.aimedArrivalTime}`} arrival={a} />
+          ))}
+        </div>
+      ) : null}
+
+      {data ? (
+        <AlertChip alerts={data.alerts} lineFilter={lineRefs} />
+      ) : null}
+    </section>
+  );
+}
+
+function FavoriteStopCard({
   favorite,
   direction,
   highlightRoute,

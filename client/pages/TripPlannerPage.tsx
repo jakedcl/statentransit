@@ -103,6 +103,15 @@ export function TripPlannerPage() {
   }, []);
 
   useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("to") !== "1") return;
+    setActiveField("end");
+    window.requestAnimationFrame(() => {
+      document.getElementById("trip-end")?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
     const q =
       activeField === "start"
         ? startQuery

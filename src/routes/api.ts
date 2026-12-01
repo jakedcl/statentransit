@@ -40,6 +40,7 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
+import { findNearbySimStops } from "../../config/nearby-sim-stops";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 import {
   geocodeSearchHandler,
@@ -182,6 +183,21 @@ async function cachedPlaceLabel(lat: number, lon: number): Promise<{
     source: "gtfs" | "nominatim";
   };
 }
+
+api.get("/stops/nearby", (c) => {
+  const lat = Number(c.req.query("lat"));
+  const lon = Number(c.req.query("lon"));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return c.json({ error: "lat and lon required" }, 400);
+  }
+  const now = new Date();
+  const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
+  return c.json({
+    asOf: now.toISOString(),
+    commute,
+    stops,
+  });
+});
 
 api.get("/routes/nearby", async (c) => {
   const lat = Number(c.req.query("lat"));

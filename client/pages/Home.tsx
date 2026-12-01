@@ -1,71 +1,99 @@
-import { stopFavoritesForDirection } from "@config/favorites";
-import { DirectionMismatchPill } from "../components/DirectionMismatchPill";
-import { DirectionToggle } from "../components/DirectionToggle";
-import { NearMeSection } from "../components/NearMeSection";
-import { RouteShortcuts } from "../components/RouteShortcuts";
 import { StopCard } from "../components/StopCard";
-import { useCommuteDirection } from "../hooks/useCommuteDirection";
-import { useEffect, useMemo, useState } from "preact/hooks";
-import { fetchHealth } from "../lib/api";
-import { sortFavoritesByWalk } from "../lib/user-location";
+import { ArrivalsMapStrip } from "../components/ArrivalsMapStrip";
+import { WhereToBar } from "../components/WhereToBar";
+import { Banner } from "../components/ui/Banner";
+import { Button } from "../components/ui/Button";
+import { StateBlock } from "../components/ui/StateBlock";
+import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 
 export function HomePage() {
-  const [fixtureMode, setFixtureMode] = useState(false);
   const {
-    direction,
-    setDirection,
-    applyDirectionFromStoredLocation,
-    setDirectionFromLocation,
-    directionMismatch,
-  } = useCommuteDirection();
-  const [walkSortTick, setWalkSortTick] = useState(0);
-  const stops = useMemo(
-    () => sortFavoritesByWalk(stopFavoritesForDirection(direction)),
-    [direction, walkSortTick],
-  );
-
-  useEffect(() => {
-    void fetchHealth()
-      .then((h) => setFixtureMode(h.fixtureMode))
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    applyDirectionFromStoredLocation();
-  }, [applyDirectionFromStoredLocation]);
+    fixtureMode,
+    geoPhase,
+    geoMessage,
+    commute,
+    stops,
+    offline,
+    nearbyLoading,
+    nearbyError,
+    refresh,
+    requestLocation,
+  } = useArrivalsFeed();
 
   return (
-    <>
+    <div class="arrivals-page">
       {fixtureMode ? (
-        <p class="demo-banner">Demo mode — recorded MTA data</p>
+        <Banner>Demo mode — recorded MTA data</Banner>
       ) : null}
-      <DirectionToggle value={direction} onChange={setDirection} />
-      {directionMismatch ? (
-        <DirectionMismatchPill
-          mismatch={directionMismatch}
-          onSwitch={setDirection}
+      {offline ? (
+        <Banner>
+          You’re offline — arrivals may be stale until you’re back online.
+        </Banner>
+      ) : null}
+
+      <ArrivalsMapStrip />
+      <WhereToBar />
+
+      {geoPhase === "locating" ? (
+        <div class="arrivals-status" aria-live="polite">
+          <p class="arrivals-status__text">Finding nearby stops…</p>
+          <ul class="arrivals-skeleton arrivals-skeleton--cards" aria-hidden="true">
+            <li />
+            <li />
+          </ul>
+        </div>
+      ) : null}
+
+      {geoPhase === "denied" || geoPhase === "unavailable" ? (
+        <StateBlock
+          message={
+            geoMessage ??
+            "Turn on location to see SIM stops within walking distance."
+          }
+          action={
+            geoPhase === "denied" ? (
+              <Button variant="secondary" onClick={requestLocation}>
+                Try location again
+              </Button>
+            ) : null
+          }
         />
       ) : null}
-      <RouteShortcuts direction={direction} />
-      <NearMeSection
-        key={direction}
-        direction={direction}
-        onLocationKnown={setDirectionFromLocation}
-        onWalkContextUpdated={() => setWalkSortTick((t) => t + 1)}
-      />
-      <div class="plan-trip-cta">
-        <a href="/plan" class="btn-chunky btn-chunky--secondary plan-trip-link">
-          <span class="plan-trip-label">Plan a trip</span>
-          <span class="plan-trip-sub">Pick a start and destination</span>
-        </a>
-      </div>
-      {stops.map((stop) => (
-        <StopCard
-          key={`${direction}-${stop.stopId}`}
-          favorite={stop}
-          direction={direction}
+
+      {nearbyError && geoPhase === "ready" ? (
+        <StateBlock
+          message="Couldn’t load nearby stops."
+          action={
+            <Button variant="secondary" onClick={refresh}>
+              Retry
+            </Button>
+          }
         />
-      ))}
-    </>
+      ) : null}
+
+      {geoPhase === "ready" &&
+      !nearbyLoading &&
+      !nearbyError &&
+      stops.length === 0 ? (
+        <StateBlock
+          message="No SIM stops within a half mile on your commute side."
+          action={
+            <a href="/plan" class="ui-btn ui-btn--secondary">
+              Plan a trip
+            </a>
+          }
+        />
+      ) : null}
+
+      {geoPhase === "ready" ? (
+        <ul class="arrivals-stop-list">
+          {stops.map((stop) => (
+            <li key={stop.stopId}>
+              <StopCard nearby={stop} direction={commute ?? undefined} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

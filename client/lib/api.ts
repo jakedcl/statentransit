@@ -3,6 +3,7 @@ import type {
   BusAlertsPayload,
   GeocodeResult,
   NearbyRoutesPayload,
+  StopsNearbyPayload,
   RoutesStatusPayload,
   StopMonitoringPayload,
   StopSuggestion,
@@ -54,6 +55,17 @@ export async function fetchNearbyRoutes(
     direction,
   });
   return getJson(`/api/routes/nearby?${params}`);
+}
+
+export async function fetchStopsNearby(
+  lat: number,
+  lon: number,
+): Promise<StopsNearbyPayload> {
+  const params = new URLSearchParams({
+    lat: String(lat),
+    lon: String(lon),
+  });
+  return getJson(`/api/stops/nearby?${params}`);
 }
 
 export async function fetchBusAlerts(
