@@ -28,10 +28,15 @@ import {
   filterAlertsForRoutes,
   parseGtfsBusAlerts,
 } from "../mta/gtfs-alerts";
+import { resolvePlaceLabel } from "../gtfs/place-label";
 import {
   findNearestStopsForRoutes,
   formatDistanceImperial,
 } from "../gtfs/near-stops";
+import {
+  fetchNominatimPlaceLabel,
+  placeLabelCacheKey,
+} from "../mta/reverse-geocode";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
@@ -134,7 +139,36 @@ api.get("/gtfs/geo", (c) => {
   });
 });
 
-api.get("/routes/nearby", (c) => {
+async function cachedPlaceLabel(lat: number, lon: number): Promise<{
+  label: string;
+  source: "gtfs" | "nominatim";
+}> {
+  const cacheRequest = new Request(placeLabelCacheKey(lat, lon));
+  const response = await cachedFetch(
+    cacheRequest,
+    async () => {
+      const resolved = await resolvePlaceLabel(
+        gtfsSchedule,
+        lat,
+        lon,
+        () => fetchNominatimPlaceLabel(lat, lon),
+      );
+      return new Response(JSON.stringify(resolved), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+        },
+      });
+    },
+    300,
+  );
+  return (await response.json()) as {
+    label: string;
+    source: "gtfs" | "nominatim";
+  };
+}
+
+api.get("/routes/nearby", async (c) => {
   const lat = Number(c.req.query("lat"));
   const lon = Number(c.req.query("lon"));
   const commute =
@@ -144,6 +178,7 @@ api.get("/routes/nearby", (c) => {
   }
 
   const now = new Date();
+  const place = await cachedPlaceLabel(lat, lon);
   const hint = nearMeLocationHint(commute, lat, lon);
   if (hint) {
     return c.json({
@@ -152,6 +187,7 @@ api.get("/routes/nearby", (c) => {
       results: [],
       hint,
       userOnStatenIsland: isOnStatenIsland(lat, lon),
+      placeLabel: place.label,
     });
   }
 
@@ -177,6 +213,7 @@ api.get("/routes/nearby", (c) => {
     asOf: now.toISOString(),
     results: nearest,
     userOnStatenIsland: isOnStatenIsland(lat, lon),
+    placeLabel: place.label,
   });
 });
 

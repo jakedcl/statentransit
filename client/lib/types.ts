@@ -106,6 +106,7 @@ export type NearbyRoutesPayload = {
   results: NearbyStopResult[];
   hint?: NearbyDirectionHint;
   userOnStatenIsland?: boolean;
+  placeLabel?: string;
 };
 
 export type BusAlertsPayload = {

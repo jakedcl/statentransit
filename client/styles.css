@@ -230,19 +230,34 @@ button:focus-visible,
   margin: 0 0 1rem;
 }
 
-.near-me-btn {
-  width: 100%;
-}
-
-.near-me-hint {
+.near-me-place {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.65rem;
-  margin-top: 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.55rem 0 0;
+  padding: 0.35rem 0.5rem;
+  border-radius: 999px;
+  background: #e8f0ff;
+  border: 2px solid var(--mta-blue);
+  color: var(--mta-blue-dark);
+  font-size: clamp(0.68rem, 2.9vw, 0.8rem);
+  font-weight: 800;
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.near-me-switch-btn {
+.near-me-place-pin {
+  flex-shrink: 0;
+}
+
+.near-me-denied {
+  margin-top: 0.5rem;
+}
+
+.near-me-btn {
   width: 100%;
 }
 
