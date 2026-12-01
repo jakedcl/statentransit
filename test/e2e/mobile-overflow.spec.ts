@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expectFgDiffersFromBg } from "./link-contrast";
 
 async function assertNoHorizontalOverflow(page: import("@playwright/test").Page) {
   const metrics = await page.evaluate(() => ({
@@ -22,6 +23,9 @@ for (const size of [
     );
     await page.reload();
     await page.waitForSelector(".direction-toggle");
+    const planLink = page.locator('a.plan-trip-link[href="/plan"]');
+    await expect(planLink).toBeVisible();
+    await expect(planLink).toContainText("Plan a trip");
     await assertNoHorizontalOverflow(page);
   });
 
@@ -33,4 +37,23 @@ for (const size of [
     await page.waitForSelector(".route-page-header");
     await assertNoHorizontalOverflow(page);
   });
+
+  test(`trip planner has no horizontal overflow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/plan");
+    await page.waitForSelector(".trip-planner-title");
+    await assertNoHorizontalOverflow(page);
+  });
 }
+
+test("header and plan CTA links have distinct text and background colors", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.waitForSelector(".site-nav-link[href='/plan']");
+  await expectFgDiffersFromBg(page, ".site-nav-link[href='/plan']");
+  await expectFgDiffersFromBg(page, "a.plan-trip-link");
+});

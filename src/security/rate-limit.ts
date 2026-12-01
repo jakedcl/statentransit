@@ -1,0 +1,43 @@
+type Bucket = { count: number };
+
+export async function rateLimitByIp(
+  request: Request,
+  opts: { limit: number; windowSeconds: number; namespace: string },
+): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
+  const ip =
+    request.headers.get("CF-Connecting-IP") ??
+    request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ??
+    "unknown";
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - (now % opts.windowSeconds);
+  const cacheKey = `https://statentransit.internal/ratelimit/${opts.namespace}/${ip}/${windowStart}`;
+
+  const cacheRequest = new Request(cacheKey);
+  const cache = caches.default;
+  const prior = await cache.match(cacheRequest);
+  let bucket: Bucket = { count: 0 };
+  if (prior) {
+    try {
+      bucket = (await prior.json()) as Bucket;
+    } catch {
+      bucket = { count: 0 };
+    }
+  }
+
+  bucket.count += 1;
+  if (bucket.count > opts.limit) {
+    return { ok: false, retryAfter: opts.windowSeconds - (now - windowStart) };
+  }
+
+  await cache.put(
+    cacheRequest,
+    new Response(JSON.stringify(bucket), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": `max-age=${opts.windowSeconds}`,
+      },
+    }),
+  );
+
+  return { ok: true };
+}

@@ -3,6 +3,7 @@
  * Downloads MTA Staten Island GTFS and emits compact schedule JSON for favorite routes.
  * SIM express routes live in gtfs_si.zip (not MTABC).
  */
+import { createHash } from "node:crypto";
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,17 +22,58 @@ const FAVORITE_ROUTES = [
 const FAVORITE_STOPS = ["200535", "203614"];
 const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 
+/** RFC-style CSV rows (handles quoted fields and commas in stop names). */
 function parseCsv(text) {
-  const lines = text.trim().split("\n");
-  const headers = lines[0].split(",").map((h) => h.replace(/^\ufeff/, "").trim());
-  return lines.slice(1).map((line) => {
-    const cols = line.split(",");
+  const lines = text.trim().split(/\r?\n/);
+  if (!lines.length) return [];
+  const headers = parseCsvLine(lines[0]).map((h) => h.replace(/^\ufeff/, "").trim());
+  return lines.slice(1).filter(Boolean).map((line) => {
+    const cols = parseCsvLine(line);
     const row = {};
     headers.forEach((h, i) => {
       row[h] = (cols[i] ?? "").trim();
     });
     return row;
   });
+}
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      out.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function normStopCode(stop_id) {
+  const digits = String(stop_id).replace(/\D/g, "");
+  return digits.length >= 4 ? digits : String(stop_id);
+}
+
+function patternKey(stopIds) {
+  return createHash("sha1").update(stopIds.join("|")).digest("hex").slice(0, 10);
 }
 
 function main() {
@@ -49,6 +91,7 @@ function main() {
   );
   const trips = parseCsv(readFileSync(join(gtfsDir, "trips.txt"), "utf8"));
   const stops = parseCsv(readFileSync(join(gtfsDir, "stops.txt"), "utf8"));
+  const stopTimes = parseCsv(readFileSync(join(gtfsDir, "stop_times.txt"), "utf8"));
 
   const routeIdByShort = new Map();
   for (const r of routes) {
@@ -70,16 +113,29 @@ function main() {
     });
   }
 
+  const stopsByTrip = new Map();
+  for (const row of stopTimes) {
+    if (!tripIds.has(row.trip_id)) continue;
+    const seq = Number(row.stop_sequence) || 0;
+    const code = normStopCode(row.stop_id);
+    let list = stopsByTrip.get(row.trip_id);
+    if (!list) {
+      list = [];
+      stopsByTrip.set(row.trip_id, list);
+    }
+    list.push({ seq, code });
+  }
+  for (const [, list] of stopsByTrip) {
+    list.sort((a, b) => a.seq - b.seq);
+  }
+
   const tripBounds = new Map();
   const stopBounds = new Map();
-  const stopTimesRaw = readFileSync(join(gtfsDir, "stop_times.txt"), "utf8");
-  for (const line of stopTimesRaw.split("\n")) {
-    if (!line || line.startsWith("trip_id")) continue;
-    const cols = line.split(",");
-    const trip_id = cols[0];
-    const departure_time = cols[2];
-    const stop_id = cols[3];
+  for (const row of stopTimes) {
+    const trip_id = row.trip_id;
     if (!tripIds.has(trip_id)) continue;
+    const departure_time = row.departure_time;
+    const stop_id = row.stop_id;
     let bounds = tripBounds.get(trip_id);
     if (!bounds) {
       bounds = { first: departure_time, last: departure_time };
@@ -89,8 +145,7 @@ function main() {
       if (departure_time > bounds.last) bounds.last = departure_time;
     }
 
-    const stopDigits = stop_id.replace(/\D/g, "");
-    const stopCode = stopDigits.length >= 5 ? stopDigits : stop_id;
+    const stopCode = normStopCode(stop_id);
     if (FAVORITE_STOPS.includes(stopCode)) {
       const meta = tripMeta.get(trip_id);
       if (!meta) continue;
@@ -162,11 +217,6 @@ function main() {
     }
   }
 
-  function normStopCode(stop_id) {
-    const digits = stop_id.replace(/\D/g, "");
-    return digits.length >= 4 ? digits : stop_id;
-  }
-
   const stopIndex = {};
   for (const s of stops) {
     const code = normStopCode(s.stop_id);
@@ -177,25 +227,53 @@ function main() {
     };
   }
 
-  const routeDirectionStops = {};
+  const routeDirectionPatterns = {};
   for (const short of FAVORITE_ROUTES) {
-    routeDirectionStops[short] = { 0: new Set(), 1: new Set() };
+    routeDirectionPatterns[short] = { 0: new Map(), 1: new Map() };
   }
-  for (const line of stopTimesRaw.split("\n")) {
-    if (!line || line.startsWith("trip_id")) continue;
-    const cols = line.split(",");
-    const trip_id = cols[0];
-    const stop_id = cols[3];
-    if (!tripIds.has(trip_id)) continue;
+
+  for (const [trip_id, seqRows] of stopsByTrip) {
     const meta = tripMeta.get(trip_id);
     if (!meta) continue;
-    const code = normStopCode(stop_id);
-    if (!stopIndex[code]) continue;
-    routeDirectionStops[meta.routeShortName][meta.directionId].add(code);
+    const stopIds = [];
+    for (const row of seqRows) {
+      if (!stopIndex[row.code]) continue;
+      if (stopIds.at(-1) === row.code) continue;
+      stopIds.push(row.code);
+    }
+    if (stopIds.length < 2) continue;
+    const key = patternKey(stopIds);
+    const bucket = routeDirectionPatterns[meta.routeShortName][meta.directionId];
+  const existing = bucket.get(key);
+    if (!existing || stopIds.length > existing.stopIds.length) {
+      bucket.set(key, { patternId: key, stopIds });
+    }
   }
+
+  const routeDirectionStops = {};
+  const patternsOut = {};
   for (const short of FAVORITE_ROUTES) {
+    routeDirectionStops[short] = { 0: [], 1: [] };
+    patternsOut[short] = { 0: [], 1: [] };
     for (const d of [0, 1]) {
-      routeDirectionStops[short][d] = [...routeDirectionStops[short][d]].sort();
+      const patterns = [...routeDirectionPatterns[short][d].values()].sort(
+        (a, b) => b.stopIds.length - a.stopIds.length,
+      );
+      patternsOut[short][d] = patterns.map((p) => ({
+        patternId: p.patternId,
+        stopIds: p.stopIds,
+      }));
+      const seen = new Set();
+      const union = [];
+      for (const p of patterns) {
+        for (const id of p.stopIds) {
+          if (!seen.has(id)) {
+            seen.add(id);
+            union.push(id);
+          }
+        }
+      }
+      routeDirectionStops[short][d] = union;
     }
   }
 
@@ -228,6 +306,7 @@ function main() {
     stopDepartures: stopFirstByStop,
     stops: stopIndex,
     routeDirectionStops,
+    routeDirectionPatterns: patternsOut,
   };
 
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });

@@ -47,6 +47,12 @@ export function HomePage() {
         direction={direction}
         onLocationKnown={setDirectionFromLocation}
       />
+      <div class="plan-trip-cta">
+        <a href="/plan" class="btn-chunky btn-chunky--secondary plan-trip-link">
+          <span class="plan-trip-label">Plan a trip</span>
+          <span class="plan-trip-sub">Pick a start and destination</span>
+        </a>
+      </div>
       {stops.map((stop) => (
         <StopCard
           key={`${direction}-${stop.stopId}`}

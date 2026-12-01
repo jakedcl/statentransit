@@ -1,9 +1,12 @@
 import { DEFAULT_ROUTE_SHORTCUTS, type CommuteDirection } from "@config/favorites";
 import type {
   BusAlertsPayload,
+  GeocodeResult,
   NearbyRoutesPayload,
   RoutesStatusPayload,
   StopMonitoringPayload,
+  StopSuggestion,
+  TripPlanPayload,
   VehicleMonitoringPayload,
 } from "./types";
 
@@ -56,4 +59,50 @@ export async function fetchBusAlerts(
 ): Promise<BusAlertsPayload> {
   const params = new URLSearchParams({ routes: routes.join(",") });
   return getJson(`/api/alerts?${params}`);
+}
+
+export async function fetchGeocodeSearch(
+  q: string,
+): Promise<{ results: GeocodeResult[]; message?: string }> {
+  const params = new URLSearchParams({ q });
+  const response = await fetch(`/api/geocode?${params}`, {
+    headers: { Accept: "application/json" },
+  });
+  const body = (await response.json()) as {
+    results?: GeocodeResult[];
+    message?: string;
+    error?: string;
+  };
+  if (!response.ok && body.error !== "geocoder_unavailable") {
+    throw new Error(`API ${response.status}`);
+  }
+  return {
+    results: body.results ?? [],
+    message: body.message,
+  };
+}
+
+export async function fetchStopSuggestions(
+  q: string,
+): Promise<StopSuggestion[]> {
+  const params = new URLSearchParams({ q });
+  const payload = await getJson<{ results: StopSuggestion[] }>(
+    `/api/geocode/stops?${params}`,
+  );
+  return payload.results;
+}
+
+export async function fetchTripPlan(
+  startLat: number,
+  startLon: number,
+  endLat: number,
+  endLon: number,
+): Promise<TripPlanPayload> {
+  const params = new URLSearchParams({
+    startLat: String(startLat),
+    startLon: String(startLon),
+    endLat: String(endLat),
+    endLon: String(endLon),
+  });
+  return getJson(`/api/trip/plan?${params}`);
 }
