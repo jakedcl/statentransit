@@ -17,7 +17,7 @@
   "dependencies": {
     "hono": "^4.13.23",
     "leaflet": "^1.9.4",
-    "preact": "^10.27.2",
+    "preact": "^11.2.0",
     "wouter": "^3.7.1"
   },
   "devDependencies": {
