@@ -27,6 +27,7 @@ export function NearMeSection({
   onLocationKnown?: (lat: number, lon: number) => void;
 }) {
   const [state, setState] = useState<NearMeState>({ phase: "idle" });
+  const [placeLabel, setPlaceLabel] = useState<string | null>(null);
 
   const onNearMe = () => {
     if (!navigator.geolocation) {
@@ -37,6 +38,7 @@ export function NearMeSection({
       return;
     }
     setState({ phase: "loading" });
+    setPlaceLabel(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         saveUserLocation(pos.coords.latitude, pos.coords.longitude);
@@ -47,6 +49,7 @@ export function NearMeSection({
           direction,
         )
           .then((payload) => {
+            if (payload.placeLabel) setPlaceLabel(payload.placeLabel);
             if (payload.hint?.kind === "switch_direction") {
               setState({
                 phase: "hint",
@@ -67,6 +70,7 @@ export function NearMeSection({
             setState({ phase: "results", results: payload.results });
           })
           .catch(() => {
+            setPlaceLabel(null);
             setState({
               phase: "denied",
               message: "Couldn’t look up nearby stops. Try again in a moment.",
@@ -74,6 +78,7 @@ export function NearMeSection({
           });
       },
       (err) => {
+        setPlaceLabel(null);
         const message =
           err.code === err.PERMISSION_DENIED
             ? "Location is off. Turn it on in settings, then tap Near me again."
@@ -95,8 +100,24 @@ export function NearMeSection({
         {state.phase === "loading" ? "Finding buses…" : "Near me"}
       </button>
 
+      {state.phase === "loading" ? (
+        <p class="near-me-place" aria-live="polite">
+          <span class="near-me-place-pin" aria-hidden="true">
+            📍
+          </span>
+          Finding where you are…
+        </p>
+      ) : null}
+      {placeLabel ? (
+        <p class="near-me-place" aria-live="polite">
+          <span class="near-me-place-pin" aria-hidden="true">
+            📍
+          </span>
+          {placeLabel}
+        </p>
+      ) : null}
       {state.phase === "denied" ? (
-        <p class="state-friendly">{state.message}</p>
+        <p class="state-friendly near-me-denied">{state.message}</p>
       ) : null}
       {state.phase === "empty" ? (
         <p class="state-friendly">{state.message}</p>
