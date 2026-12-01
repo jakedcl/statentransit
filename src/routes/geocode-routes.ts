@@ -86,10 +86,24 @@ async function geocodeSearchHandler(c: GeoCtx) {
   }
 }
 
+function routesServingStop(stopId: string): string[] {
+  const found = new Set<string>();
+  const byRoute = gtfsSchedule.routeDirectionStops ?? {};
+  for (const [shortName, dirs] of Object.entries(byRoute)) {
+    for (const ids of Object.values(dirs)) {
+      if (ids.includes(stopId)) found.add(shortName);
+    }
+  }
+  return [...found].sort();
+}
+
 function geocodeStopsHandler(c: GeoCtx) {
   c.header("Cache-Control", "public, max-age=86400");
   const q = c.req.query("q") ?? "";
-  const results = autocompleteStops(gtfsSchedule.stops ?? {}, q);
+  const results = autocompleteStops(gtfsSchedule.stops ?? {}, q).map((row) => ({
+    ...row,
+    routes: routesServingStop(row.stopId),
+  }));
   return c.json({ results });
 }
 

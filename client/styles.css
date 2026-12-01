@@ -1183,8 +1183,47 @@ a.plan-trip-link .plan-trip-sub {
   box-shadow: var(--shadow-soft);
 }
 
-.trip-locate-btn {
-  align-self: flex-start;
+.trip-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.trip-input--with-pin {
+  padding-right: 3rem;
+}
+
+.trip-pin-btn {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.trip-pin-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.trip-locate-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.btn-pill-chunky {
+  min-height: 44px;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  font-size: 0.92rem;
 }
 
 .trip-swap-row {
@@ -1194,7 +1233,7 @@ a.plan-trip-link .plan-trip-sub {
 }
 
 .trip-swap-btn {
-  min-width: 7rem;
+  min-width: 7.5rem;
 }
 
 .trip-suggestions {
@@ -1207,22 +1246,51 @@ a.plan-trip-link .plan-trip-sub {
 }
 
 .trip-suggestion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
   width: 100%;
+  min-height: 44px;
   text-align: left;
   border: 0;
   border-bottom: 1px solid #e2ebfb;
   background: #fff;
-  padding: 0.65rem 0.85rem;
+  padding: 0.55rem 0.85rem;
   font-weight: 700;
   cursor: pointer;
 }
 
+.trip-suggestion-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.trip-suggestion-main {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.92rem;
+  line-height: 1.25;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .trip-suggestion-tag {
-  display: inline-block;
-  margin-right: 0.35rem;
-  font-size: 0.7rem;
+  flex-shrink: 0;
+  font-size: 0.68rem;
   font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--mta-blue);
+}
+
+.trip-suggestion-meta {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--muted);
+  padding-left: 0.1rem;
 }
 
 .trip-plan-btn {

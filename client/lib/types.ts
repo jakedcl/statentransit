@@ -124,6 +124,7 @@ export type GeocodeResult = {
   lat: number;
   lon: number;
   layer?: string;
+  source?: "geosearch" | "nominatim";
 };
 
 export type StopSuggestion = {
@@ -131,6 +132,7 @@ export type StopSuggestion = {
   name: string;
   lat: number;
   lon: number;
+  routes?: string[];
 };
 
 export type TripPlanOption = {
