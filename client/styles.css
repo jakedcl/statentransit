@@ -191,6 +191,41 @@ button:focus-visible,
   box-shadow: var(--shadow-soft);
 }
 
+.direction-mismatch-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-height: 2rem;
+  margin: -0.35rem 0 0.85rem;
+  padding: 0.3rem 0.55rem 0.3rem 0.65rem;
+  border: 2px solid var(--mta-blue);
+  border-radius: 999px;
+  background: #e8f0ff;
+  color: var(--mta-blue-dark);
+  font-size: clamp(0.62rem, 2.8vw, 0.75rem);
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  text-align: left;
+}
+
+.direction-mismatch-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.direction-mismatch-action {
+  flex-shrink: 0;
+  font-weight: 900;
+  color: var(--mta-blue);
+}
+
 .near-me-section {
   margin: 0 0 1rem;
 }
