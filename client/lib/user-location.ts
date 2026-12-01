@@ -1,3 +1,4 @@
+import type { StopFavorite } from "@config/favorites";
 import type { NearbyStopResult } from "./types";
 
 const LOCATION_KEY = "statentransit.userLocation";
@@ -66,17 +67,23 @@ export function readWalkByStop(): WalkByStop {
   return safeRead<WalkByStop>(WALK_KEY) ?? {};
 }
 
-export function nearestStopIdFromWalk(): string | null {
-  const map = readWalkByStop();
-  let best: { stopId: string; distance: number } | null = null;
-  for (const [stopId, row] of Object.entries(map)) {
-    if (!best || row.distanceMeters < best.distance) {
-      best = { stopId, distance: row.distanceMeters };
-    }
-  }
-  return best?.stopId ?? null;
-}
-
 export function walkMinutesForStop(stopId: string): number | null {
   return readWalkByStop()[stopId]?.walkMinutes ?? null;
+}
+
+export function sortFavoritesByWalkDistance(
+  stops: StopFavorite[],
+  walkByStop: WalkByStop,
+): StopFavorite[] {
+  if (!Object.keys(walkByStop).length) return stops;
+  return [...stops].sort((a, b) => {
+    const da = walkByStop[a.stopId]?.distanceMeters ?? Number.POSITIVE_INFINITY;
+    const db = walkByStop[b.stopId]?.distanceMeters ?? Number.POSITIVE_INFINITY;
+    if (da !== db) return da - db;
+    return a.label.localeCompare(b.label);
+  });
+}
+
+export function sortFavoritesByWalk(stops: StopFavorite[]): StopFavorite[] {
+  return sortFavoritesByWalkDistance(stops, readWalkByStop());
 }
