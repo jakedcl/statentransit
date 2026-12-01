@@ -25,6 +25,15 @@ test("network map loads shapes and mocked buses", async ({ page }) => {
         occupancy: null,
         id: "bus-1",
       },
+      {
+        route: "SIM33C",
+        direction: "Midtown",
+        lat: 40.615,
+        lon: -74.08,
+        bearing: null,
+        occupancy: null,
+        id: "bus-2",
+      },
     ],
   };
 

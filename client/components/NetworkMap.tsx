@@ -1,7 +1,25 @@
 import { useEffect, useRef } from "preact/hooks";
 import { routeMapColor } from "@config/route-palette";
+import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
+
+const BUS_MARKER_SIZE = 28;
+const BUS_MARKER_ANCHOR = BUS_MARKER_SIZE / 2;
+
+function busDivIcon(L: typeof import("leaflet"), v: CompactNetworkVehicle) {
+  const color = routeMapColor(v.route);
+  return L.divIcon({
+    className: "network-bus-marker",
+    html: buildNetworkBusMarkerHtml({
+      routeShort: v.route,
+      color,
+      bearing: v.bearing,
+    }),
+    iconSize: [BUS_MARKER_SIZE, BUS_MARKER_SIZE],
+    iconAnchor: [BUS_MARKER_ANCHOR, BUS_MARKER_ANCHOR],
+  });
+}
 
 type RouteLayers = {
   group: import("leaflet").LayerGroup;
@@ -32,7 +50,16 @@ export default function NetworkMap({
   const mapRef = useRef<import("leaflet").Map | null>(null);
   const routeLayersRef = useRef<Map<string, RouteLayers>>(new Map());
   const busMarkersRef = useRef<
-    Map<string, { marker: import("leaflet").Marker; lat: number; lon: number }>
+    Map<
+      string,
+      {
+        marker: import("leaflet").Marker;
+        lat: number;
+        lon: number;
+        route: string;
+        bearing: number | null;
+      }
+    >
   >(new Map());
   const animRef = useRef<number | null>(null);
 
@@ -152,25 +179,35 @@ export default function NetworkMap({
       for (const v of vehicles) {
         if (hidden.has(v.route)) continue;
         if (soloRoute && soloRoute !== v.route) continue;
-        const color = routeMapColor(v.route);
         const id = v.id ?? `${v.route}:${v.lat}:${v.lon}`;
         activeIds.add(id);
         const latLng: [number, number] = [v.lat, v.lon];
         const existing = markers.get(id);
         if (!existing) {
-          const icon = L.divIcon({
-            className: "network-bus-marker",
-            html: `<span class="network-bus-marker-inner" style="background:${color}">${v.route}</span>`,
-            iconSize: [36, 22],
-            iconAnchor: [18, 11],
+          const marker = L.marker(latLng, {
+            icon: busDivIcon(L, v),
+            zIndexOffset: 800,
           });
-          const marker = L.marker(latLng, { icon, zIndexOffset: 800 });
           marker.addTo(map);
-          markers.set(id, { marker, lat: v.lat, lon: v.lon });
+          markers.set(id, {
+            marker,
+            lat: v.lat,
+            lon: v.lon,
+            route: v.route,
+            bearing: v.bearing,
+          });
           continue;
         }
 
         const entry = existing;
+        if (
+          entry.route !== v.route ||
+          entry.bearing !== v.bearing
+        ) {
+          entry.marker.setIcon(busDivIcon(L, v));
+          entry.route = v.route;
+          entry.bearing = v.bearing;
+        }
         const from: [number, number] = [entry.lat, entry.lon];
         const to = latLng;
         if (from[0] === to[0] && from[1] === to[1]) continue;
