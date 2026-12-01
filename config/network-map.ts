@@ -9,6 +9,9 @@ export const NETWORK_VEHICLE_OPERATOR_REF = "MTA";
 /** Worker Cache API TTL for bundled vehicle positions (seconds). */
 export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 15;
 
+/** Do not cache a zero-vehicle bundle longer than this (seconds). */
+export const NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS = 5;
+
 /** Client poll interval while tab is visible (milliseconds). */
 export const NETWORK_VEHICLES_POLL_MS = 20_000;
 

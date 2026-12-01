@@ -12,7 +12,8 @@ export const FIXTURE_MAP: Record<string, string> = {
   "/api/siri/vehicle-monitoring.json:MTA NYCT_SIM33C": "vehicle-monitoring-SIM3C",
   "/api/siri/vehicle-monitoring.json:MTA NYCT_SIM34": "vehicle-monitoring-SIM3C",
   "/api/siri/vehicle-monitoring.json:MTA NYCT_SIM35": "vehicle-monitoring-SIM3C",
-  "/api/siri/vehicle-monitoring.json:operator=MTA": "vehicle-monitoring-SIM3C",
+  "/api/siri/vehicle-monitoring.json:operator=MTA":
+    "vehicle-monitoring-operator-MTA",
   "/api/where/stop/MTA_200535.json": "stop-200535",
   "/api/where/stop/MTA_203614.json": "stop-200535",
   "/api/where/stops-for-route/MTA NYCT_SIM3C.json": "stops-for-route-SIM3C",

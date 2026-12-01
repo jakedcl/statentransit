@@ -32,7 +32,6 @@ export function buildVehicleMonitoringOperatorUrl(
   const url = new URL("/api/siri/vehicle-monitoring.json", BUSTIME_ORIGIN);
   url.searchParams.set("version", "2");
   url.searchParams.set("OperatorRef", operatorRef);
-  url.searchParams.set("VehicleMonitoringDetailLevel", "minimum");
   return url;
 }
 

@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { NETWORK_VEHICLES_CACHE_TTL_SECONDS } from "../../config/network-map";
 import { networkMapData } from "../gtfs/network-map-data";
 import { fetchNetworkVehicles } from "../mta/network-vehicles";
-import { isAllowedBrowserRequest } from "../security/origin";
+import { isAllowedAppHost, isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp } from "../security/rate-limit";
 import type { AppEnv } from "./api";
 
@@ -45,6 +45,18 @@ export async function networkMapHandler(c: NetCtx) {
   });
 }
 
+function networkVehiclesDebugEnabled(request: Request): boolean {
+  const url = new URL(request.url);
+  if (url.searchParams.get("debug") !== "1") return false;
+  const origin = request.headers.get("Origin");
+  if (!origin) return false;
+  try {
+    return isAllowedAppHost(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
 export async function networkVehiclesHandler(c: NetCtx) {
   const blocked = await gateNetworkApi(c);
   if (blocked) return blocked;
@@ -52,6 +64,7 @@ export async function networkVehiclesHandler(c: NetCtx) {
     const response = await fetchNetworkVehicles(
       c.env,
       NETWORK_VEHICLES_CACHE_TTL_SECONDS,
+      { debug: networkVehiclesDebugEnabled(c.req.raw) },
     );
     const headers = new Headers(response.headers);
     const hit = response.headers.get("X-Cache");
