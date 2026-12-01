@@ -44,6 +44,10 @@ export type GtfsScheduleBundle = {
   >;
   stops?: Record<string, GeoStop>;
   routeDirectionStops?: Record<string, Record<string, string[]>>;
+  routeDirectionPatterns?: Record<
+    string,
+    Record<string, Array<{ patternId: string; stopIds: string[] }>>
+  >;
 };
 
 export type GeoStop = {

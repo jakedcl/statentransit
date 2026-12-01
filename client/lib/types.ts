@@ -118,3 +118,52 @@ export type GtfsGeoBundle = {
   stops: Record<string, { name: string; lat: number; lon: number }>;
   routeDirectionStops: Record<string, Record<string, string[]>>;
 };
+
+export type GeocodeResult = {
+  label: string;
+  lat: number;
+  lon: number;
+  layer?: string;
+};
+
+export type StopSuggestion = {
+  stopId: string;
+  name: string;
+  lat: number;
+  lon: number;
+};
+
+export type TripPlanOption = {
+  routeShortName: string;
+  directionId: 0 | 1;
+  patternId: string;
+  boardStopId: string;
+  boardStopName: string;
+  alightStopId: string;
+  alightStopName: string;
+  walkToMinutes: number;
+  walkFromMinutes: number;
+  rideMinutesEstimate: number;
+  waitMinutes: number | null;
+  totalMinutesEstimate: number | null;
+  nextArrivals: StopArrival[];
+  boardLat: number;
+  boardLon: number;
+  alightLat: number;
+  alightLon: number;
+  pathCoords: Array<{ lat: number; lon: number; name: string }>;
+  pathStopIds: string[];
+};
+
+export type TripPlanPayload = {
+  asOf: string;
+  scheduleBuiltAt?: string;
+  options: TripPlanOption[];
+  limits: {
+    walkRadiusMiles: number;
+    monitoredBoardStops: number;
+    waitSource?: string;
+    rideTimeEstimate?: string;
+    note?: string;
+  };
+};

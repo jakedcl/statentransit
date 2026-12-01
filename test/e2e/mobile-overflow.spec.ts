@@ -33,4 +33,13 @@ for (const size of [
     await page.waitForSelector(".route-page-header");
     await assertNoHorizontalOverflow(page);
   });
+
+  test(`trip planner has no horizontal overflow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.goto("/plan");
+    await page.waitForSelector(".trip-planner-title");
+    await assertNoHorizontalOverflow(page);
+  });
 }

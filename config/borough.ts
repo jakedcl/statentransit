@@ -1,10 +1,13 @@
 import type { CommuteDirection } from "./favorites";
 
-/** Rough Staten Island bounding box (excludes Manhattan/Brooklyn pickup corridors). */
+/**
+ * Staten Island bounding box (excludes Manhattan express pickup corridors).
+ * Longitude east of ~-74.055 is Brooklyn/Manhattan, not Staten Island.
+ */
 const SI_LAT_MIN = 40.498;
 const SI_LAT_MAX = 40.652;
 const SI_LON_MIN = -74.255;
-const SI_LON_MAX = -74.02;
+const SI_LON_MAX = -74.055;
 
 export function isOnStatenIsland(lat: number, lon: number): boolean {
   return (
