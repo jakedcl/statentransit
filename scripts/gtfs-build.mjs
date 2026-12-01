@@ -21,6 +21,32 @@ const FAVORITE_ROUTES = [
 ];
 const FAVORITE_STOPS = ["200535", "203614"];
 const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
+const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
+
+/** Keep point strings compact for mobile payloads. */
+function roundCoord(n) {
+  return Math.round(Number(n) * 1e4) / 1e4;
+}
+
+function simplifyPolyline(points) {
+  if (!points.length) return [];
+  const minStep = 0.00022;
+  const out = [];
+  let last = null;
+  for (const p of points) {
+    const lat = roundCoord(p.lat);
+    const lon = roundCoord(p.lon);
+    if (
+      !last ||
+      Math.abs(lat - last.lat) > minStep ||
+      Math.abs(lon - last.lon) > minStep
+    ) {
+      out.push([lat, lon]);
+      last = { lat, lon };
+    }
+  }
+  return out;
+}
 
 /** RFC-style CSV rows (handles quoted fields and commas in stop names). */
 function parseCsv(text) {
@@ -92,6 +118,12 @@ function main() {
   const trips = parseCsv(readFileSync(join(gtfsDir, "trips.txt"), "utf8"));
   const stops = parseCsv(readFileSync(join(gtfsDir, "stops.txt"), "utf8"));
   const stopTimes = parseCsv(readFileSync(join(gtfsDir, "stop_times.txt"), "utf8"));
+  let shapes = [];
+  try {
+    shapes = parseCsv(readFileSync(join(gtfsDir, "shapes.txt"), "utf8"));
+  } catch {
+    console.warn("shapes.txt missing — network map polylines will be empty");
+  }
 
   const routeIdByShort = new Map();
   for (const r of routes) {
@@ -309,9 +341,78 @@ function main() {
     routeDirectionPatterns: patternsOut,
   };
 
+  const shapesById = new Map();
+  for (const row of shapes) {
+    const id = row.shape_id;
+    if (!id) continue;
+    let list = shapesById.get(id);
+    if (!list) {
+      list = [];
+      shapesById.set(id, list);
+    }
+    list.push({
+      seq: Number(row.shape_pt_sequence) || 0,
+      lat: Number(row.shape_pt_lat),
+      lon: Number(row.shape_pt_lon),
+    });
+  }
+  for (const [, list] of shapesById) {
+    list.sort((a, b) => a.seq - b.seq);
+  }
+
+  const bestShapeByRouteDir = new Map();
+  for (const t of trips) {
+    const short = [...routeIdByShort.entries()].find(([, id]) => id === t.route_id)?.[0];
+    if (!short || !t.shape_id) continue;
+    const dir = Number(t.direction_id) || 0;
+    const key = `${short}:${dir}`;
+    const len = shapesById.get(t.shape_id)?.length ?? 0;
+    const prev = bestShapeByRouteDir.get(key);
+    if (!prev || len > prev.len) {
+      bestShapeByRouteDir.set(key, { shapeId: t.shape_id, len });
+    }
+  }
+
+  const networkRoutes = {};
+  for (const short of FAVORITE_ROUTES) {
+    const directions = [];
+    for (const directionId of [0, 1]) {
+      const pick = bestShapeByRouteDir.get(`${short}:${directionId}`);
+      const raw = pick ? (shapesById.get(pick.shapeId) ?? []) : [];
+      const shape = simplifyPolyline(raw);
+      const stopIds = routeDirectionStops[short]?.[directionId] ?? [];
+      const routeStops = stopIds
+        .map((id) => {
+          const meta = stopIndex[id];
+          if (!meta) return null;
+          return {
+            id,
+            name: meta.name,
+            lat: roundCoord(meta.lat),
+            lon: roundCoord(meta.lon),
+          };
+        })
+        .filter(Boolean);
+      if (shape.length || routeStops.length) {
+        directions.push({ directionId, shape, stops: routeStops });
+      }
+    }
+    if (directions.length) networkRoutes[short] = { directions };
+  }
+
+  const networkMap = {
+    builtAt: new Date().toISOString(),
+    sourceUrl: GTFS_URL,
+    routes: networkRoutes,
+  };
+
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });
   writeFileSync(OUT_PATH, JSON.stringify(output));
   console.log(`Wrote ${OUT_PATH} (${(JSON.stringify(output).length / 1024).toFixed(1)} KiB)`);
+  writeFileSync(NETWORK_MAP_PATH, JSON.stringify(networkMap));
+  console.log(
+    `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(networkMap).length / 1024).toFixed(1)} KiB)`,
+  );
 
   rmSync(work, { recursive: true, force: true });
 }

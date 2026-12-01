@@ -44,7 +44,12 @@ import {
   geocodeSearchHandler,
   geocodeStopsHandler,
 } from "./geocode-routes";
+import { network } from "./network-routes";
 import { trip } from "./trip-plan-routes";
+import {
+  NETWORK_VEHICLES_CACHE_TTL_SECONDS,
+} from "../../config/network-map";
+import { fetchNetworkVehicles } from "../mta/network-vehicles";
 
 export type AppEnv = {
   Bindings: {
@@ -148,6 +153,13 @@ api.get("/gtfs/geo", (c) => {
 api.get("/geocode", geocodeSearchHandler);
 api.get("/geocode/stops", geocodeStopsHandler);
 api.route("/trip", trip);
+api.route("/network", network);
+
+api.get("/vehicles", async (c) => {
+  const response = await fetchNetworkVehicles(c.env, NETWORK_VEHICLES_CACHE_TTL_SECONDS);
+  const headers = new Headers(response.headers);
+  return new Response(response.body, { status: response.status, headers });
+});
 
 async function cachedPlaceLabel(lat: number, lon: number): Promise<{
   label: string;
