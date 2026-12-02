@@ -18,7 +18,6 @@ import {
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
 import {
-  geolocationFailureMessage,
   readCurrentPosition,
   resolvePlaceAt,
 } from "../lib/trip-start-location";
@@ -42,6 +41,8 @@ function isReady(point: Endpoint): boolean {
 }
 
 type StartLocatePhase = "idle" | "loading" | "ready" | "denied";
+type TripField = "start" | "end";
+type TripSearch = { field: TripField; query: string };
 
 const MAX_OPTIONS = 3;
 
@@ -53,133 +54,110 @@ export function TripPlannerPage() {
   const [endQuery, setEndQuery] = useState("");
   const [startManual, setStartManual] = useState(false);
   const [startLocate, setStartLocate] = useState<StartLocatePhase>("idle");
-  const [suggestions, setSuggestions] = useState<TripPlannerSuggestion[]>([]);
-  const [activeField, setActiveField] = useState<"start" | "end" | null>(null);
+  const [search, setSearch] = useState<TripSearch | null>(null);
+  const [searchResult, setSearchResult] = useState<{
+    search: TripSearch;
+    items: TripPlannerSuggestion[];
+  } | null>(null);
+  const [activeField, setActiveField] = useState<TripField | null>(null);
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
   >("idle");
   const [noRouteDetail, setNoRouteDetail] = useState<string | null>(null);
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
-  const [, setGeoWarning] = useState<string | null>(null);
-  const planningRef = useRef(false);
+  const locationRequest = useRef(0);
+  const planRequest = useRef(0);
 
-  const applyLocatedStart = useCallback(async (lat: number, lon: number) => {
-    setStartLocate("loading");
-    const resolved = await resolvePlaceAt(lat, lon);
-    if (!resolved.ok) {
-      setStartLocate(resolved.reason === "permission" ? "denied" : "idle");
-      if (resolved.reason === "permission") {
+  const locateStart = useCallback(
+    async (stored = readUserLocation()) => {
+      const request = ++locationRequest.current;
+      const previousFocus = document.activeElement;
+      const focusField = (field: TripField) => {
+        if (document.activeElement === previousFocus) {
+          document.getElementById(`trip-${field}`)?.focus();
+        }
+      };
+
+      setStartLocate("loading");
+      setSearch((current) => (current?.field === "start" ? null : current));
+      try {
+        const { latitude: lat, longitude: lon } = stored
+          ? { latitude: stored.lat, longitude: stored.lon }
+          : (await readCurrentPosition()).coords;
+        if (request !== locationRequest.current) return;
+        const resolved = await resolvePlaceAt(lat, lon);
+        if (request !== locationRequest.current) return;
+        if (!resolved.ok) {
+          setStartLocate("idle");
+          focusField("start");
+          return;
+        }
+        saveUserLocation(lat, lon);
+        const label = shortPlaceLabel(resolved.label);
+        setStart({ label, lat, lon });
+        setStartQuery(label);
+        setStartManual(false);
+        setStartLocate("ready");
+        focusField("end");
+      } catch {
+        if (request !== locationRequest.current) return;
+        setStartLocate("denied");
         setStart(emptyEndpoint());
         setStartQuery("");
         setStartManual(true);
-        window.requestAnimationFrame(() => {
-          document.getElementById("trip-start")?.focus();
+        focusField("start");
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void locateStart();
+    return () => {
+      locationRequest.current += 1;
+    };
+  }, [locateStart]);
+
+  useEffect(() => {
+    if (!search || search.query.trim().length < 2) return;
+    const { query } = search;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      const [stops, geo] = await Promise.all([
+        fetchStopSuggestions(query),
+        fetchGeocodeSearch(query),
+      ]);
+      if (current) {
+        setSearchResult({
+          search,
+          items: mergeTripSuggestions(query, stops, geo.results, 8),
         });
       }
-      return;
-    }
-    saveUserLocation(lat, lon);
-    const label = shortPlaceLabel(resolved.label);
-    setStart({ label, lat, lon });
-    setStartQuery(label);
-    setStartManual(false);
-    setStartLocate("ready");
-  }, []);
-
-  const locateStart = useCallback(async () => {
-    setStartLocate("loading");
-    try {
-      const pos = await readCurrentPosition();
-      await applyLocatedStart(pos.coords.latitude, pos.coords.longitude);
-    } catch (err) {
-      setStartLocate("denied");
-      setStart(emptyEndpoint());
-      setStartQuery("");
-      setStartManual(true);
-      if (err instanceof GeolocationPositionError) {
-        setGeoWarning(geolocationFailureMessage(err));
-      } else {
-        setGeoWarning(
-          "This browser can’t share location. Type a start address.",
-        );
-      }
-      window.requestAnimationFrame(() => {
-        document.getElementById("trip-start")?.focus();
-      });
-    }
-  }, [applyLocatedStart]);
-
-  useEffect(() => {
-    const stored = readUserLocation();
-    if (stored) void applyLocatedStart(stored.lat, stored.lon);
-    else void locateStart();
-  }, [applyLocatedStart, locateStart]);
-
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      if (startLocate === "denied") {
-        document.getElementById("trip-start")?.focus();
-        return;
-      }
-      document.getElementById("trip-end")?.focus();
-    });
-  }, [startLocate]);
-
-  useEffect(() => {
-    const field =
-      activeField ??
-      (endQuery.trim().length >= 2
-        ? "end"
-        : startQuery.trim().length >= 2
-          ? "start"
-          : null);
-    const q =
-      field === "start" ? startQuery : field === "end" ? endQuery : "";
-    if (q.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      void (async () => {
-        const [stops, geo] = await Promise.all([
-          fetchStopSuggestions(q),
-          fetchGeocodeSearch(q),
-        ]);
-        const warn =
-          geo.error === "forbidden"
-            ? "Address lookup blocked. Use a stop name or my location."
-            : geo.error === "rate_limited"
-              ? geo.message
-              : geo.error === "geocoder_unavailable" || geo.error === "network"
-                ? geo.message
-                : null;
-        setGeoWarning(warn ?? null);
-        setSuggestions(mergeTripSuggestions(q, stops, geo.results, 8));
-      })();
     }, 250);
-    return () => window.clearTimeout(t);
-  }, [startQuery, endQuery, activeField]);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [search]);
 
-  const suggestionField =
-    activeField ??
-    (endQuery.trim().length >= 2
-      ? "end"
-      : startQuery.trim().length >= 2
-        ? "start"
-        : null);
+  const suggestionField = search?.field;
+  const suggestions = searchResult?.search === search ? searchResult.items : [];
 
   const runPlan = useCallback(
-  async (from: Endpoint, to: Endpoint) => {
-      if (!isReady(from) || !isReady(to)) return;
-      if (planningRef.current) return;
-      planningRef.current = true;
-      setPhase("loading");
+    async (from: Endpoint, to: Endpoint) => {
+      const request = ++planRequest.current;
       setNoRouteDetail(null);
       setSelected(null);
       setOptions([]);
+      if (!isReady(from) || !isReady(to)) {
+        setPhase("idle");
+        return;
+      }
+      setPhase("loading");
       try {
         const payload = await fetchTripPlan(from.lat, from.lon, to.lat, to.lon);
+        if (request !== planRequest.current) return;
         const sorted = [...payload.options]
           .sort(
             (a, b) =>
@@ -203,66 +181,66 @@ export function TripPlannerPage() {
           );
         }
       } catch {
+        if (request !== planRequest.current) return;
         setPhase("error");
         setNoRouteDetail("Couldn’t plan this trip. Try again in a moment.");
-      } finally {
-        planningRef.current = false;
       }
     },
     [],
   );
 
-  const applySuggestion = useCallback(
-    (field: "start" | "end", item: TripPlannerSuggestion) => {
-      const label = suggestionDisplayLabel(item);
-      const point = { label, lat: item.lat, lon: item.lon };
-      const nextStart = field === "start" ? point : start;
-      const nextEnd = field === "end" ? point : end;
-      if (field === "start") {
-        setStart(point);
-        setStartQuery(label);
-        setStartManual(true);
-        setStartLocate("idle");
-      } else {
-        setEnd(point);
-        setEndQuery(label);
-      }
-      setActiveField(null);
-      setSuggestions([]);
-      if (isReady(nextStart) && isReady(nextEnd)) {
-        void runPlan(nextStart, nextEnd);
-      } else if (field === "end") {
-        document.getElementById("trip-end")?.blur();
-      }
-    },
-    [end, runPlan, start],
-  );
+  useEffect(() => {
+    void runPlan(start, end);
+    return () => {
+      planRequest.current += 1;
+    };
+  }, [end, runPlan, start]);
+
+  const applySuggestion = (field: TripField, item: TripPlannerSuggestion) => {
+    const label = suggestionDisplayLabel(item);
+    const point = { label, lat: item.lat, lon: item.lon };
+    if (field === "start") {
+      locationRequest.current += 1;
+      setStart(point);
+      setStartQuery(label);
+      setStartManual(true);
+      setStartLocate("idle");
+    } else {
+      setEnd(point);
+      setEndQuery(label);
+      if (!isReady(start)) document.getElementById("trip-end")?.blur();
+    }
+    setActiveField(null);
+    setSearch(null);
+  };
 
   const onFieldKeyDown = (
-    field: "start" | "end",
+    field: TripField,
     e: { key: string; preventDefault(): void },
   ): void => {
-    if (
-      e.key !== "Enter" ||
-      !suggestions.length ||
-      (activeField !== field && suggestionField !== field)
-    ) {
+    if (e.key !== "Enter" || !suggestions.length || suggestionField !== field) {
       return;
     }
     e.preventDefault();
     applySuggestion(field, suggestions[0]!);
   };
 
+  const focusSearchField = (field: TripField) => {
+    setActiveField(field);
+    setSearch((current) => (current?.field === field ? current : null));
+  };
+
   const swap = () => {
     const ns = end;
     const ne = start;
+    locationRequest.current += 1;
+    setSearch(null);
     setStart(ns);
     setEnd(ne);
     setStartQuery(ns.label);
     setEndQuery(ne.label);
     setStartManual(isReady(ns));
-    if (!isReady(ns)) setStartLocate("idle");
-    if (isReady(ns) && isReady(ne)) void runPlan(ns, ne);
+    setStartLocate("idle");
   };
 
   const startInputValue =
@@ -296,23 +274,20 @@ export function TripPlannerPage() {
               placeholder="Address or bus stop"
               icon={<IconLocate />}
               iconLabel="Use my current location"
-              onIconClick={() => void locateStart()}
+              onIconClick={() => void locateStart(null)}
               focused={activeField === "start"}
               aria-busy={startLocate === "loading"}
-              readOnly={
-                !startManual &&
-                startLocate !== "idle" &&
-                startLocate !== "denied"
-              }
               onInput={(v) => {
+                locationRequest.current += 1;
                 setStartManual(true);
                 setStartLocate("idle");
                 setStartQuery(v);
                 setStart(emptyEndpoint());
                 setActiveField("start");
+                setSearch({ field: "start", query: v });
               }}
               onFocus={() => {
-                setActiveField("start");
+                focusSearchField("start");
                 if (!startManual && isReady(start)) {
                   setStartQuery(start.label);
                   setStartManual(true);
@@ -328,13 +303,13 @@ export function TripPlannerPage() {
               placeholder="Where to?"
               icon={<IconSearch />}
               focused={activeField === "end"}
-              autoFocus={startLocate !== "denied"}
               onInput={(v) => {
                 setEndQuery(v);
                 setEnd(emptyEndpoint());
                 setActiveField("end");
+                setSearch({ field: "end", query: v });
               }}
-              onFocus={() => setActiveField("end")}
+              onFocus={() => focusSearchField("end")}
               onKeyDown={(e) => onFieldKeyDown("end", e)}
             />
           </div>
