@@ -21,6 +21,42 @@
   filter: saturate(0.15) contrast(0.9) brightness(1.08) hue-rotate(-8deg);
 }
 
+.network-stop-marker {
+  cursor: pointer;
+  background: transparent;
+  border: none;
+}
+
+.network-stop-marker__dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #4a6085;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.map-stop-arrivals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-height: min(40vh, 320px);
+  overflow-y: auto;
+}
+
+.map-stop-route {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.map-stop-arrival-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .map-page__map .leaflet-control-zoom {
   border: none;
   box-shadow: var(--shadow-1);

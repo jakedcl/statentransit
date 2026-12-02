@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import { fetchRouteVehicles } from "../lib/api";
+import { addLightBasemapTiles } from "../lib/leaflet-basemap";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import type { TripPlanOption } from "../lib/types";
 
@@ -31,11 +32,7 @@ export default function TripPlanMap({
       if (cancelled || !hostRef.current) return;
 
       const map = L.map(host, { zoomControl: true, attributionControl: true });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(map);
+      addLightBasemapTiles(L, map);
 
       const bounds = L.latLngBounds([]);
       const startLatLng: [number, number] = [start.lat, start.lon];

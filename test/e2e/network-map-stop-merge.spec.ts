@@ -1,0 +1,147 @@
+import { test, expect } from "@playwright/test";
+import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
+
+const MERGED_MAP = {
+  ...MOCK_NETWORK_MAP,
+  stops: {
+    "200535": ["Hylan Blvd / Richmond Ave", 40.612, -74.074],
+    "200536": ["Hylan Blvd / Richmond Ave", 40.61202, -74.07401],
+  },
+  routes: {
+    SIM3C: {
+      directions: [
+        { directionId: 0, shapeRef: "sim3c0", stopIds: ["200535"] },
+      ],
+    },
+    SIM3: {
+      directions: [
+        { directionId: 0, shapeRef: "sim3c0", stopIds: ["200536"] },
+      ],
+    },
+  },
+};
+
+test("merged stop cluster opens sheet with combined arrivals", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("statentransit.networkMap.hiddenRoutes");
+  });
+
+  await page.route("**/api/network/map", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MERGED_MAP),
+    }),
+  );
+
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        asOf: new Date().toISOString(),
+        fetchedAt: new Date().toISOString(),
+        source: "fixture",
+        routes: ["SIM3C", "SIM3"],
+        vehicles: [],
+      }),
+    }),
+  );
+
+  const mkArrivals = (route: string) => ({
+    asOf: new Date().toISOString(),
+    stopId: "x",
+    stopName: "Hylan Blvd / Richmond Ave",
+    arrivals: [
+      {
+        routeShortName: route,
+        minutesAway: route === "SIM3C" ? 3 : 7,
+        destinationName: "MIDTOWN",
+        vehicleRef: "v1",
+      },
+    ],
+    alerts: [],
+  });
+
+  await page.route("**/api/stops/200535/monitoring", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mkArrivals("SIM3C")),
+    }),
+  );
+  await page.route("**/api/stops/200536/monitoring", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mkArrivals("SIM3")),
+    }),
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mapLoaded = page.waitForResponse((r) =>
+    r.url().includes("/api/network/map"),
+  );
+  await page.goto("/map?zoom=14");
+  await mapLoaded;
+  await page.waitForSelector(".network-map-host.leaflet-container");
+
+  await page.waitForFunction(
+    () =>
+      typeof (window as unknown as { __buildNetworkStopClusters?: unknown })
+        .__buildNetworkStopClusters === "function" &&
+      (window as unknown as { __lastNetworkMapData?: unknown })
+        .__lastNetworkMapData != null,
+  );
+
+  const mergedIds = await page.evaluate(() => {
+    const w = window as unknown as {
+      __lastNetworkMapData?: Parameters<
+        NonNullable<typeof window.__buildNetworkStopClusters>
+      >[0];
+      __buildNetworkStopClusters?: (
+        data: NonNullable<typeof w.__lastNetworkMapData>,
+      ) => { stopIds: string[] }[];
+    };
+    const data = w.__lastNetworkMapData;
+    const build = w.__buildNetworkStopClusters;
+    if (!data || !build) return [];
+    const cluster = build(data).find((c) => c.stopIds.length > 1);
+    return cluster?.stopIds ?? [];
+  });
+
+  expect(mergedIds.sort()).toEqual(["200535", "200536"]);
+
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __lastNetworkMapData?: Parameters<
+        NonNullable<typeof window.__buildNetworkStopClusters>
+      >[0];
+      __buildNetworkStopClusters?: (
+        data: NonNullable<typeof w.__lastNetworkMapData>,
+      ) => { key: string; name: string; stopIds: string[] }[];
+      __openStopCluster?: (c: {
+        key: string;
+        name: string;
+        stopIds: string[];
+      }) => void;
+    };
+    const data = w.__lastNetworkMapData;
+    const build = w.__buildNetworkStopClusters;
+    const open = w.__openStopCluster;
+    if (!data || !build || !open) return;
+    const cluster = build(data).find((c) => c.stopIds.length > 1);
+    if (cluster) open(cluster);
+  });
+
+  await expect(page.locator(".map-card")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".map-card__title")).toContainText(/Hylan Blvd/i);
+  await expect(page.locator(".map-stop-route")).toHaveCount(2);
+
+  await page.screenshot({
+    path: "/opt/cursor/artifacts/map-stop-sheet-390.png",
+    fullPage: false,
+  });
+});

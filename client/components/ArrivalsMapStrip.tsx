@@ -3,10 +3,10 @@ import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import {
-  addMutedOsmTiles,
+  addLightBasemapTiles,
   clampMapToServiceArea,
   setInitialMapView,
-} from "../lib/leaflet-muted-map";
+} from "../lib/leaflet-basemap";
 import { fetchNetworkVehicles } from "../lib/api";
 import type { CompactNetworkVehicle, NearbySimStop } from "../lib/types";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
@@ -72,7 +72,7 @@ export function ArrivalsMapStrip({
           keyboard: false,
         });
         mapRef.current = map;
-        addMutedOsmTiles(L, map);
+        addLightBasemapTiles(L, map);
         clampMapToServiceArea(L, map);
         map.attributionControl.setPosition("bottomright");
       }

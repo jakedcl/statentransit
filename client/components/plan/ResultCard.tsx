@@ -1,8 +1,8 @@
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RouteBadge } from "../ui/RouteBadge";
 import { formatMinutes, formatNyTime } from "../../lib/format";
-import { titleCaseMtaLabel } from "../../lib/mta-label";
 import type { TripPlanOption } from "../../lib/types";
+import type { StopArrival } from "../../lib/types";
 
 function arriveLabel(totalMinutes: number | null): string {
   if (totalMinutes == null) return "Arrive time unknown";
@@ -10,22 +10,33 @@ function arriveLabel(totalMinutes: number | null): string {
   return `Arrive ${formatNyTime(when.toISOString())}`;
 }
 
-function liveFooter(opt: TripPlanOption): string {
-  const first = opt.nextArrivals[0];
-  if (first?.minutesAway != null) {
-    const wait =
-      opt.waitMinutes != null
-        ? formatMinutes(Math.round(opt.waitMinutes))
-        : formatMinutes(first.minutesAway);
-    const dest = first.destinationName
-      ? titleCaseMtaLabel(first.destinationName)
-      : null;
-    return dest ? `Live · Bus in ${wait} · ${dest}` : `Live · Bus in ${wait}`;
+function etaMinutes(option: TripPlanOption): number | null {
+  if (option.totalMinutesEstimate != null) {
+    return Math.round(option.totalMinutesEstimate);
   }
-  if (opt.waitMinutes != null) {
-    return `Live · Bus in ${formatMinutes(Math.round(opt.waitMinutes))}`;
+  const w = option.waitMinutes;
+  if (w != null) return Math.round(w);
+  const first = option.nextArrivals[0]?.minutesAway;
+  return first != null ? Math.round(first) : null;
+}
+
+function arrivalTime(a: StopArrival): string | null {
+  if (a.expectedArrivalTime) return formatNyTime(a.expectedArrivalTime);
+  if (a.minutesAway != null) {
+    return formatNyTime(
+      new Date(Date.now() + a.minutesAway * 60_000).toISOString(),
+    );
   }
-  return "Live · Check board when you arrive";
+  return null;
+}
+
+function liveFooter(option: TripPlanOption): string {
+  const times = option.nextArrivals
+    .slice(0, 2)
+    .map(arrivalTime)
+    .filter((t): t is string => Boolean(t));
+  if (!times.length) return "Live · Check board when you arrive";
+  return `Live · next ${times.join(", ")}`;
 }
 
 export function ResultCard({
@@ -37,10 +48,14 @@ export function ResultCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const mins = etaMinutes(option);
+  const rideMin =
+    option.rideMinutesEstimate > 0
+      ? Math.round(option.rideMinutesEstimate)
+      : null;
+
   return (
-    <article
-      class={`plan-result${selected ? " plan-result--selected" : ""}`}
-    >
+    <article class={`plan-result${selected ? " plan-result--selected" : ""}`}>
       <button
         type="button"
         class="plan-result__hit"
@@ -48,36 +63,33 @@ export function ResultCard({
         aria-pressed={selected}
       >
         <div class="plan-result__head">
-          <RouteBadge route={option.routeShortName} />
-          <span class="plan-result__arrive">
-            {arriveLabel(option.totalMinutesEstimate)}
-          </span>
+          <div class="plan-result__head-main">
+            <RouteBadge route={option.routeShortName} />
+            <span class="plan-result__arrive">
+              {arriveLabel(option.totalMinutesEstimate)}
+            </span>
+          </div>
+          {mins != null ? (
+            <span class="plan-result__mins-big" aria-label={`${mins} minutes`}>
+              {formatMinutes(mins)}
+            </span>
+          ) : null}
         </div>
         <ol class="plan-result__steps" aria-label="Trip steps">
           <li class="plan-result__step">
             <IconWalk class="plan-result__step-icon" />
-            <span>
-              Walk {option.walkToMinutes} min to{" "}
-              {titleCaseMtaLabel(option.boardStopName)}
-            </span>
+            <span>Walk {option.walkToMinutes} min · board here</span>
           </li>
           <li class="plan-result__step">
             <IconBus class="plan-result__step-icon" />
             <span>
-              Ride {option.routeShortName}
-              {option.stopCount != null
-                ? ` · ${option.stopCount} stops`
-                : ""}
-              {option.rideMinutesEstimate > 0
-                ? ` · ~${Math.round(option.rideMinutesEstimate)} min`
-                : ""}
+              Ride {rideMin != null ? `${rideMin} min` : option.routeShortName} ·
+              get off here
             </span>
           </li>
           <li class="plan-result__step">
             <IconWalk class="plan-result__step-icon" />
-            <span>
-              Walk {option.walkFromMinutes} min to destination
-            </span>
+            <span>Walk {option.walkFromMinutes} min to destination</span>
           </li>
         </ol>
         <p class="plan-result__live">{liveFooter(option)}</p>

@@ -61,7 +61,7 @@ export function TripPlannerPage() {
   const [noRouteDetail, setNoRouteDetail] = useState<string | null>(null);
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
-  const [geoWarning, setGeoWarning] = useState<string | null>(null);
+  const [, setGeoWarning] = useState<string | null>(null);
   const planningRef = useRef(false);
 
   const applyLocatedStart = useCallback(async (lat: number, lon: number) => {
@@ -180,7 +180,13 @@ export function TripPlannerPage() {
       setOptions([]);
       try {
         const payload = await fetchTripPlan(from.lat, from.lon, to.lat, to.lon);
-        const sorted = payload.options.slice(0, MAX_OPTIONS);
+        const sorted = [...payload.options]
+          .sort(
+            (a, b) =>
+              (a.totalMinutesEstimate ?? Number.POSITIVE_INFINITY) -
+              (b.totalMinutesEstimate ?? Number.POSITIVE_INFINITY),
+          )
+          .slice(0, MAX_OPTIONS);
         setOptions(sorted);
         if (sorted.length) {
           setSelected(sorted[0] ?? null);
@@ -281,36 +287,57 @@ export function TripPlannerPage() {
           </div>
         ) : null}
 
-        <div class="plan-form">
-          <SearchField
-            id="trip-start"
-            label="From"
-            value={startInputValue}
-            placeholder="Address or bus stop"
-            icon={<IconLocate />}
-            iconLabel="Use my current location"
-            onIconClick={() => void locateStart()}
-            focused={activeField === "start"}
-            aria-busy={startLocate === "loading"}
-            readOnly={
-              !startManual && startLocate !== "idle" && startLocate !== "denied"
-            }
-            onInput={(v) => {
-              setStartManual(true);
-              setStartLocate("idle");
-              setStartQuery(v);
-              setStart(emptyEndpoint());
-              setActiveField("start");
-            }}
-            onFocus={() => {
-              setActiveField("start");
-              if (!startManual && isReady(start)) {
-                setStartQuery(start.label);
-                setStartManual(true);
+        <div class="plan-fields-bar">
+          <div class="plan-fields">
+            <SearchField
+              id="trip-start"
+              label="From"
+              value={startInputValue}
+              placeholder="Address or bus stop"
+              icon={<IconLocate />}
+              iconLabel="Use my current location"
+              onIconClick={() => void locateStart()}
+              focused={activeField === "start"}
+              aria-busy={startLocate === "loading"}
+              readOnly={
+                !startManual &&
+                startLocate !== "idle" &&
+                startLocate !== "denied"
               }
-            }}
-            onKeyDown={(e) => onFieldKeyDown("start", e)}
-          />
+              onInput={(v) => {
+                setStartManual(true);
+                setStartLocate("idle");
+                setStartQuery(v);
+                setStart(emptyEndpoint());
+                setActiveField("start");
+              }}
+              onFocus={() => {
+                setActiveField("start");
+                if (!startManual && isReady(start)) {
+                  setStartQuery(start.label);
+                  setStartManual(true);
+                }
+              }}
+              onKeyDown={(e) => onFieldKeyDown("start", e)}
+            />
+
+            <SearchField
+              id="trip-end"
+              label="To"
+              value={endQuery}
+              placeholder="Where to?"
+              icon={<IconSearch />}
+              focused={activeField === "end"}
+              autoFocus={startLocate !== "denied"}
+              onInput={(v) => {
+                setEndQuery(v);
+                setEnd(emptyEndpoint());
+                setActiveField("end");
+              }}
+              onFocus={() => setActiveField("end")}
+              onKeyDown={(e) => onFieldKeyDown("end", e)}
+            />
+          </div>
 
           <div class="plan-swap">
             <IconButton
@@ -320,22 +347,6 @@ export function TripPlannerPage() {
               <IconSwap />
             </IconButton>
           </div>
-
-          <SearchField
-            id="trip-end"
-            label="To"
-            value={endQuery}
-            placeholder="Where to?"
-            icon={<IconSearch />}
-            focused={activeField === "end"}
-            onInput={(v) => {
-              setEndQuery(v);
-              setEnd(emptyEndpoint());
-              setActiveField("end");
-            }}
-            onFocus={() => setActiveField("end")}
-            onKeyDown={(e) => onFieldKeyDown("end", e)}
-          />
         </div>
 
         {suggestionField && suggestions.length ? (
@@ -361,7 +372,6 @@ export function TripPlannerPage() {
           </ul>
         ) : null}
 
-        {geoWarning ? <p class="plan-status">{geoWarning}</p> : null}
         {phase === "loading" ? (
           <p class="plan-status" aria-live="polite">
             Planning your trip…
@@ -370,10 +380,7 @@ export function TripPlannerPage() {
 
         {phase === "no-route" ? (
           <StateBlock
-            message={
-              noRouteDetail ??
-              "No good direct SIM route to this destination."
-            }
+            message="No direct SIM for this trip."
             action={
               <button
                 type="button"
@@ -381,10 +388,10 @@ export function TripPlannerPage() {
                 onClick={() => {
                   setPhase("idle");
                   setNoRouteDetail(null);
-                  document.getElementById("trip-end")?.focus();
+                  document.getElementById("trip-start")?.focus();
                 }}
               >
-                Try another destination
+                Change start
               </button>
             }
           />

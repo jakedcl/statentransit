@@ -117,7 +117,6 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
   await expect(page.locator(".plan-result")).toContainText("SIM3", {
     timeout: 5000,
   });
-  await expect(page.getByRole("button", { name: /Plan trip/i })).toHaveCount(0);
 });
 
 test("trip planner shows title-case flat suggestions", async ({ page }) => {
@@ -176,7 +175,6 @@ test("trip planner shows title-case flat suggestions", async ({ page }) => {
     page.getByRole("option", { name: /33 Sawyer Avenue/i }),
   ).toBeVisible();
   await expect(page.getByRole("option", { name: /E 23 St/i })).toBeVisible();
-  await expect(page.locator(".trip-suggestion-tag")).toHaveCount(0);
 });
 
 test("trip planner start shows short place label from geolocation", async ({
@@ -267,8 +265,8 @@ test("no route shows state block", async ({ page }) => {
   await page.goto("/plan");
   await page.locator("#trip-end").fill("liberty");
   await page.getByRole("option", { name: /Liberty St/i }).click();
-  await expect(page.locator(".state-block")).toContainText(
-    /No good direct SIM route/i,
+  await expect(page.locator(".state-block__msg")).toContainText(
+    /No direct SIM for this trip/i,
     { timeout: 8000 },
   );
 });

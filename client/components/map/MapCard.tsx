@@ -1,12 +1,11 @@
-import type { StopFavorite } from "@config/favorites";
 import type { CompactNetworkVehicle } from "../../lib/types";
-import { StopCard } from "../StopCard";
 import { RouteBadge } from "../ui/RouteBadge";
 import { IconButton } from "../ui/IconButton";
 import { IconX } from "../ui/Icons";
+import { MapMergedStopCard } from "./MapMergedStopCard";
 
 export type MapSelection =
-  | { kind: "stop"; id: string; name: string }
+  | { kind: "stop"; name: string; stopIds: string[]; key: string }
   | { kind: "bus"; vehicle: CompactNetworkVehicle };
 
 export function MapCard({
@@ -17,21 +16,12 @@ export function MapCard({
   onClose: () => void;
 }) {
   if (selection.kind === "stop") {
-    const favorite: StopFavorite = {
-      stopId: selection.id,
-      label: selection.name,
-      subtitle: "Live arrivals",
-    };
     return (
-      <aside class="map-card" aria-label={`Arrivals at ${selection.name}`}>
-        <header class="map-card__head">
-          <h2 class="map-card__title">{selection.name}</h2>
-          <IconButton label="Close selection" onClick={onClose}>
-            <IconX />
-          </IconButton>
-        </header>
-        <StopCard favorite={favorite} embedded />
-      </aside>
+      <MapMergedStopCard
+        name={selection.name}
+        stopIds={selection.stopIds}
+        onClose={onClose}
+      />
     );
   }
 

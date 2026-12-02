@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "preact/hooks";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import {
-  addMutedOsmTiles,
+  addLightBasemapTiles,
   addZoomControl,
   clampMapToServiceArea,
   setInitialMapView,
-} from "../lib/leaflet-muted-map";
+} from "../lib/leaflet-basemap";
 import type { VehiclePosition } from "../lib/types";
 import type { StoredUserLocation } from "../lib/user-location";
 
@@ -41,7 +41,7 @@ export default function RouteMap({
         attributionControl: true,
       });
       mapRef.current = map;
-      addMutedOsmTiles(L, map);
+      addLightBasemapTiles(L, map);
       addZoomControl(L, map);
       clampMapToServiceArea(L, map);
       setInitialMapView(map, {

@@ -9,6 +9,7 @@ export const MOCK_NETWORK_MAP = {
   },
   stops: {
     "200535": ["Hylan Blvd / Richmond Ave", 40.612, -74.074],
+    "200536": ["Hylan Blvd / Richmond Ave", 40.61202, -74.07401],
   },
   routes: {
     SIM3C: {
