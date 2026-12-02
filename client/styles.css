@@ -305,20 +305,6 @@ a.plan-trip-link .plan-trip-sub {
   line-height: 1.2;
   color: rgba(255, 255, 255, 0.95);
 }
-.stop-page-title {
-  flex: 1;
-  margin: 0;
-  min-width: 0;
-  font-size: clamp(0.95rem, 4vw, 1.1rem);
-  font-weight: 900;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.stop-page .route-page-header {
-  margin-bottom: 0.35rem;
-}
-
 .stop-card--embedded {
   background: var(--surface);
   border-radius: var(--radius-xl);
@@ -927,37 +913,6 @@ a.plan-trip-link .plan-trip-sub {
   font-weight: 800;
 }
 
-.route-page {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.route-page-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--surface);
-  border-radius: var(--radius-xl);
-  padding: 0.55rem 0.65rem;
-  border: 3px solid #fff;
-  box-shadow: var(--shadow-soft);
-}
-
-.route-page-header-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.route-page-live {
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--muted);
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -967,22 +922,6 @@ a.plan-trip-link .plan-trip-sub {
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-  border: 0;
-}
-
-.btn-back {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 999px;
-  background: #eef3ff;
-  color: var(--mta-blue);
-  font-weight: 900;
-  font-size: 1.2rem;
-  text-decoration: none;
   border: 0;
 }
 

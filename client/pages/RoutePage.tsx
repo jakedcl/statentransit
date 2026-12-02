@@ -45,7 +45,7 @@ export function RoutePage() {
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
 
   return (
-    <section class="detail-page route-page" aria-busy={loading}>
+    <section class="detail-page" aria-busy={loading}>
       <header class="detail-header">
         <Link href="/" class="detail-back" aria-label="Back to arrivals">
           ←
