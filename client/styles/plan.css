@@ -100,7 +100,8 @@
   gap: var(--s-3);
 }
 
-.plan-result {
+.plan-result,
+.plan-result-skeleton {
   margin: 0;
   border-radius: var(--r-md);
   overflow: hidden;

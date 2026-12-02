@@ -114,7 +114,7 @@ export function ResultCard({
 
 export function ResultCardSkeleton() {
   return (
-    <div class="plan-result" aria-hidden="true">
+    <div class="plan-result-skeleton" aria-hidden="true">
       <div class="plan-result__hit plan-result__hit--skeleton">
         <span class="plan-result__head">
           <span class="plan-result__head-main">
