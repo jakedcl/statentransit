@@ -3,7 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 const flatiron = { latitude: 40.741, longitude: -73.9897 };
 const college = { label: "College of Staten Island", lat: 40.608772, lon: -74.153263 };
-const campus = { label: "Campus Loop Road", lat: 40.6025, lon: -74.1500 };
+const campus = {
+  label: "Campus Loop Road at the College of Staten Island Main Entrance", lat: 40.6025, lon: -74.1500,
+};
 
 async function mockPlanner(page: Page) {
   await page.route("**/api/routes/nearby?*", (route) =>
@@ -59,6 +61,8 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await expect(to).toHaveAttribute("aria-controls", "plan-suggestions");
   await expect(from).toHaveAttribute("aria-expanded", "false");
   await expect(to).toHaveAttribute("aria-expanded", "true");
+  const swap = (await page.getByRole("button", { name: "Swap start and destination" }).boundingBox())!;
+  expect(swap.x + swap.width).toBeLessThanOrEqual(378);
   await expect(page.getByRole("status")).toHaveText("2 suggestions");
   await to.press("ArrowDown");
   await expect(to).toBeFocused();

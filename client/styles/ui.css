@@ -200,7 +200,7 @@
   font-family: var(--font);
   font-size: var(--fs-1);
   line-height: var(--lh-1);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-regular);
   color: var(--c-text);
   background: transparent;
   outline: none;
