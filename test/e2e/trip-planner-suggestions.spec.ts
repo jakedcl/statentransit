@@ -205,7 +205,7 @@ test("trip planner start shows short place label from geolocation", async ({
   });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/plan");
-  await expect(page.locator("#trip-start")).toHaveValue(/Saint George/i, {
+  await expect(page.locator("#trip-start")).toHaveValue("St George", {
     timeout: 8000,
   });
   await expect(
