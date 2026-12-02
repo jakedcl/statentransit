@@ -107,17 +107,17 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
   await page.locator("#where-to").click();
   await expect(page).toHaveURL(/\/plan\?to=1/);
   await page.locator("#trip-end").fill("33 sawyer");
-  await expect(page.locator(".plan-suggestions")).toBeVisible({
+  await expect(page.locator(".trip-suggestions")).toBeVisible({
     timeout: 5000,
   });
   await expect(
     page.getByRole("option", { name: /33 Sawyer Avenue/i }),
   ).toBeVisible();
   await page.getByRole("option", { name: /33 Sawyer Avenue/i }).click();
-  await expect(page.locator(".plan-result")).toContainText("SIM3", {
+  await expect(page.locator(".trip-card")).toContainText("SIM3", {
     timeout: 5000,
   });
-  await expect(page.getByRole("button", { name: /Plan trip/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Plan trip/i })).toBeVisible();
 });
 
 test("trip planner shows title-case flat suggestions", async ({ page }) => {
@@ -169,14 +169,14 @@ test("trip planner shows title-case flat suggestions", async ({ page }) => {
   await page.goto("/plan");
   await page.locator("#trip-end").click();
   await page.locator("#trip-end").fill("33 sawyer");
-  await expect(page.locator(".plan-suggestions")).toBeVisible({
+  await expect(page.locator(".trip-suggestions")).toBeVisible({
     timeout: 5000,
   });
   await expect(
     page.getByRole("option", { name: /33 Sawyer Avenue/i }),
   ).toBeVisible();
   await expect(page.getByRole("option", { name: /E 23 St/i })).toBeVisible();
-  await expect(page.locator(".trip-suggestion-tag")).toHaveCount(0);
+  await expect(page.locator(".trip-suggestion-tag")).toHaveCount(1);
 });
 
 test("trip planner start shows short place label from geolocation", async ({
@@ -267,7 +267,7 @@ test("no route shows state block", async ({ page }) => {
   await page.goto("/plan");
   await page.locator("#trip-end").fill("liberty");
   await page.getByRole("option", { name: /Liberty St/i }).click();
-  await expect(page.locator(".state-block")).toContainText(
+  await expect(page.locator(".trip-error")).toContainText(
     /No good direct SIM route/i,
     { timeout: 8000 },
   );

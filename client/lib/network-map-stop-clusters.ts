@@ -1,0 +1,113 @@
+import { haversineMeters } from "@config/geo";
+import type { NetworkMapData } from "./types";
+
+export type NetworkStopCluster = {
+  key: string;
+  name: string;
+  lat: number;
+  lon: number;
+  stopIds: string[];
+  routes: string[];
+};
+
+const MERGE_METERS = 35;
+
+function normalizeStopName(name: string): string {
+  return name.trim().toUpperCase().replace(/\s+/g, " ");
+}
+
+function namesCompatible(a: string, b: string): boolean {
+  const na = normalizeStopName(a);
+  const nb = normalizeStopName(b);
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+  return false;
+}
+
+export function buildNetworkStopClusters(
+  data: NetworkMapData,
+): NetworkStopCluster[] {
+  const points: {
+    id: string;
+    name: string;
+    lat: number;
+    lon: number;
+    routes: Set<string>;
+  }[] = [];
+
+  for (const [routeShort, route] of Object.entries(data.routes)) {
+    const seenOnRoute = new Set<string>();
+    for (const dir of route.directions) {
+      for (const stopId of dir.stopIds) {
+        if (seenOnRoute.has(stopId)) continue;
+        seenOnRoute.add(stopId);
+        const row = data.stops[stopId];
+        if (!row) continue;
+        const [name, lat, lon] = row;
+        let pt = points.find((p) => p.id === stopId);
+        if (!pt) {
+          pt = { id: stopId, name, lat, lon, routes: new Set() };
+          points.push(pt);
+        }
+        pt.routes.add(routeShort);
+      }
+    }
+  }
+
+  const clusters: NetworkStopCluster[] = [];
+
+  for (const pt of points) {
+    let cluster = clusters.find(
+      (c) =>
+        haversineMeters(c.lat, c.lon, pt.lat, pt.lon) <= MERGE_METERS &&
+        namesCompatible(c.name, pt.name),
+    );
+    if (!cluster) {
+      cluster = {
+        key: pt.id,
+        name: pt.name,
+        lat: pt.lat,
+        lon: pt.lon,
+        stopIds: [],
+        routes: [],
+      };
+      clusters.push(cluster);
+    }
+    if (!cluster.stopIds.includes(pt.id)) {
+      cluster.stopIds.push(pt.id);
+    }
+    for (const r of pt.routes) {
+      if (!cluster.routes.includes(r)) cluster.routes.push(r);
+    }
+    if (pt.name.length > cluster.name.length) cluster.name = pt.name;
+  }
+
+  for (const c of clusters) {
+    c.routes.sort();
+    c.stopIds.sort();
+    c.key = c.stopIds.join("+");
+    let latSum = 0;
+    let lonSum = 0;
+    for (const id of c.stopIds) {
+      const row = data.stops[id];
+      if (!row) continue;
+      latSum += row[1];
+      lonSum += row[2];
+    }
+    const n = c.stopIds.length || 1;
+    c.lat = latSum / n;
+    c.lon = lonSum / n;
+  }
+
+  return clusters;
+}
+
+export function stopMarkersVisible(
+  zoom: number,
+  totalRoutes: number,
+  hiddenCount: number,
+): boolean {
+  if (zoom >= 13) return true;
+  if (totalRoutes > 0 && hiddenCount >= totalRoutes - 1) return true;
+  return false;
+}

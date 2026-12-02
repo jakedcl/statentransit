@@ -13,6 +13,16 @@ import { IconLocate } from "../components/ui/Icons";
 import { MapLegend } from "../components/map/MapLegend";
 import { MapCard, type MapSelection } from "../components/map/MapCard";
 import type { NetworkMapHandle } from "../components/NetworkMap";
+import {
+  buildNetworkStopClusters,
+  type NetworkStopCluster,
+} from "../lib/network-map-stop-clusters";
+
+(
+  window as unknown as {
+    __buildNetworkStopClusters?: typeof buildNetworkStopClusters;
+  }
+).__buildNetworkStopClusters = buildNetworkStopClusters;
 
 const NetworkMap = lazy(() => import("../components/NetworkMap"));
 
@@ -40,7 +50,26 @@ export function NetworkMapPage() {
 
   useEffect(() => {
     void fetchNetworkMap()
-      .then(setMapData)
+      .then((data) => {
+        setMapData(data);
+        (
+          window as unknown as {
+            __lastNetworkMapData?: typeof data;
+            __openStopCluster?: (c: NetworkStopCluster) => void;
+          }
+        ).__lastNetworkMapData = data;
+        (
+          window as unknown as {
+            __openStopCluster?: (c: NetworkStopCluster) => void;
+          }
+        ).__openStopCluster = (cluster) =>
+          setSelection({
+            kind: "stop",
+            key: cluster.key,
+            name: cluster.name,
+            stopIds: cluster.stopIds,
+          });
+      })
       .catch(() => setMapError("Couldn’t load route shapes. Try again in a moment."));
   }, []);
 
@@ -136,7 +165,14 @@ export function NetworkMapPage() {
             vehicles={vehicles}
             hidden={hidden}
             selectedBusId={selectedBusId}
-            onStopPick={(stop) => setSelection({ kind: "stop", id: stop.id, name: stop.name })}
+            onStopPick={(stop) =>
+              setSelection({
+                kind: "stop",
+                key: stop.key,
+                name: stop.name,
+                stopIds: stop.stopIds,
+              })
+            }
             onBusPick={(vehicle) => setSelection({ kind: "bus", vehicle })}
           />
         </Suspense>

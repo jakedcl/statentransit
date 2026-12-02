@@ -6,18 +6,22 @@ export const SIM_MAP_BOUNDS: [[number, number], [number, number]] = [
   [NYC_SERVICE_BOUNDS.latMax, NYC_SERVICE_BOUNDS.lonMax],
 ];
 
-const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const CARTO_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
-export function addMutedOsmTiles(
+/** Light modern basemap (CARTO Positron) — OSM data, no API key. */
+export function addLightBasemapTiles(
   L: typeof import("leaflet"),
   map: import("leaflet").Map,
 ) {
-  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    className: "leaflet-tiles--muted",
-    attribution: OSM_ATTRIBUTION,
-  }).addTo(map);
+  return L.tileLayer(
+    "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    {
+      maxZoom: 20,
+      subdomains: "abcd",
+      attribution: CARTO_ATTRIBUTION,
+    },
+  ).addTo(map);
 }
 
 export function clampMapToServiceArea(

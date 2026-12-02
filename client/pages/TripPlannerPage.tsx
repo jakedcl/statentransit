@@ -1,11 +1,8 @@
 import { lazy, Suspense } from "preact/compat";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ResultCard } from "../components/plan/ResultCard";
 import { Banner } from "../components/ui/Banner";
-import { IconButton } from "../components/ui/IconButton";
-import { IconLocate, IconSearch, IconSwap } from "../components/ui/Icons";
-import { SearchField } from "../components/ui/SearchField";
-import { StateBlock } from "../components/ui/StateBlock";
+import { RouteBadge } from "../components/ui/RouteBadge";
+import { IconLocate } from "../components/ui/Icons";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import {
   fetchGeocodeSearch,
@@ -22,8 +19,10 @@ import {
   readCurrentPosition,
   resolvePlaceAt,
 } from "../lib/trip-start-location";
+import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { TripPlanOption } from "../lib/types";
 import { readUserLocation, saveUserLocation } from "../lib/user-location";
+import { Link } from "wouter";
 
 const TripPlanMap = lazy(() => import("../components/TripPlanMap"));
 
@@ -269,36 +268,58 @@ export function TripPlannerPage() {
   const showMap =
     selected && isReady(start) && isReady(end) && phase === "results";
 
-  return (
-    <div class="plan-shell">
-      <section class="plan-page" aria-label="Trip planner">
-        {offline ? (
-          <div class="plan-banner-slot">
-            <Banner>
-              You’re offline — trip planning may not work until you’re back
-              online.
-            </Banner>
-          </div>
-        ) : null}
+  const onPlan = () => {
+    if (!isReady(start) || !isReady(end)) {
+      setNoRouteDetail(
+        "Pick a start and destination (type, stop name, or locate pin).",
+      );
+      setPhase("idle");
+      return;
+    }
+    void runPlan(start, end);
+  };
 
-        <div class="plan-form">
-          <SearchField
+  const statusMessage =
+    phase === "no-route" || phase === "error" ? noRouteDetail : null;
+
+  return (
+    <section class="trip-planner" aria-labelledby="trip-planner-title">
+      {offline ? (
+        <div class="trip-offline-banner">
+          <Banner>
+            You’re offline — trip planning may not work until you’re back
+            online.
+          </Banner>
+        </div>
+      ) : null}
+
+      <h2 id="trip-planner-title" class="trip-planner-title">
+        SIM trip planner
+      </h2>
+      <p class="trip-planner-lede">
+        Direct SIM express only — no transfers. Waits use live buses, not a
+        timetable.
+      </p>
+
+      <div class="trip-field">
+        <label class="trip-label" for="trip-start">
+          Start
+        </label>
+        <div class="trip-start-row">
+          <input
             id="trip-start"
-            label="From"
+            class="trip-input"
             value={startInputValue}
-            placeholder="Address or bus stop"
-            icon={<IconLocate />}
-            iconLabel="Use my current location"
-            onIconClick={() => void locateStart()}
-            focused={activeField === "start"}
-            aria-busy={startLocate === "loading"}
             readOnly={
-              !startManual && startLocate !== "idle" && startLocate !== "denied"
+              !startManual &&
+              startLocate !== "idle" &&
+              startLocate !== "denied"
             }
-            onInput={(v) => {
+            aria-busy={startLocate === "loading"}
+            onInput={(e) => {
               setStartManual(true);
               setStartLocate("idle");
-              setStartQuery(v);
+              setStartQuery((e.target as HTMLInputElement).value);
               setStart(emptyEndpoint());
               setActiveField("start");
             }}
@@ -310,130 +331,152 @@ export function TripPlannerPage() {
               }
             }}
             onKeyDown={(e) => onFieldKeyDown("start", e)}
+            placeholder="Address or bus stop"
+            autocomplete="off"
           />
-
-          <div class="plan-swap">
-            <IconButton
-              label="Swap start and destination"
-              onClick={swap}
-            >
-              <IconSwap />
-            </IconButton>
-          </div>
-
-          <SearchField
-            id="trip-end"
-            label="To"
-            value={endQuery}
-            placeholder="Where to?"
-            icon={<IconSearch />}
-            focused={activeField === "end"}
-            onInput={(v) => {
-              setEndQuery(v);
-              setEnd(emptyEndpoint());
-              setActiveField("end");
-            }}
-            onFocus={() => setActiveField("end")}
-            onKeyDown={(e) => onFieldKeyDown("end", e)}
-          />
+          <button
+            type="button"
+            class="trip-locate-pin"
+            aria-label="Use my current location"
+            disabled={startLocate === "loading"}
+            onClick={() => void locateStart()}
+          >
+            <IconLocate />
+          </button>
         </div>
+      </div>
 
-        {suggestionField && suggestions.length ? (
-          <ul class="plan-suggestions" role="listbox">
-            {suggestions.map((item, index) => (
-              <li
-                key={
-                  item.kind === "stop"
-                    ? `stop-${item.stopId}`
-                    : `addr-${item.lat}-${item.lon}-${index}`
-                }
-              >
-                <button
-                  type="button"
-                  class="plan-suggestion"
-                  role="option"
-                  onClick={() => applySuggestion(suggestionField, item)}
-                >
-                  {suggestionDisplayLabel(item)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+      <div class="trip-swap-row">
+        <button
+          type="button"
+          class="btn-pill-chunky trip-swap-btn"
+          onClick={swap}
+          aria-label="Swap start and destination"
+        >
+          ⇅ Swap
+        </button>
+      </div>
 
-        {geoWarning ? <p class="plan-status">{geoWarning}</p> : null}
-        {phase === "loading" ? (
-          <p class="plan-status" aria-live="polite">
-            Planning your trip…
-          </p>
-        ) : null}
+      <div class="trip-field">
+        <label class="trip-label" for="trip-end">
+          Destination
+        </label>
+        <input
+          id="trip-end"
+          class="trip-input"
+          value={endQuery}
+          onInput={(e) => {
+            setEndQuery((e.target as HTMLInputElement).value);
+            setEnd(emptyEndpoint());
+            setActiveField("end");
+          }}
+          onFocus={() => setActiveField("end")}
+          onKeyDown={(e) => onFieldKeyDown("end", e)}
+          placeholder="Address or bus stop"
+          autocomplete="off"
+        />
+      </div>
 
-        {phase === "no-route" ? (
-          <StateBlock
-            message={
-              noRouteDetail ??
-              "No good direct SIM route to this destination."
-            }
-            action={
+      {suggestionField && suggestions.length ? (
+        <ul class="trip-suggestions" role="listbox">
+          {suggestions.map((item, index) => (
+            <li
+              key={
+                item.kind === "stop"
+                  ? `stop-${item.stopId}`
+                  : `addr-${item.lat}-${item.lon}-${index}`
+              }
+            >
               <button
                 type="button"
-                class="ui-btn ui-btn--secondary"
-                onClick={() => {
-                  setPhase("idle");
-                  setNoRouteDetail(null);
-                  document.getElementById("trip-end")?.focus();
-                }}
+                class="trip-suggestion"
+                role="option"
+                onClick={() => applySuggestion(suggestionField, item)}
               >
-                Try another destination
+                {item.kind === "stop" ? (
+                  <span class="trip-suggestion-tag">Stop</span>
+                ) : null}
+                {suggestionDisplayLabel(item)}
               </button>
-            }
-          />
-        ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
-        {phase === "error" && noRouteDetail ? (
-          <StateBlock
-            message={noRouteDetail}
-            action={
+      {geoWarning ? <p class="state-friendly">{geoWarning}</p> : null}
+
+      <button
+        type="button"
+        class="btn-chunky btn-chunky--primary trip-plan-btn"
+        onClick={onPlan}
+        disabled={phase === "loading"}
+      >
+        {phase === "loading" ? "Planning…" : "Plan trip"}
+      </button>
+
+      {statusMessage ? (
+        <p class="state-friendly trip-error" role="alert">
+          {statusMessage}
+        </p>
+      ) : null}
+
+      {options.length > 0 ? (
+        <div class="trip-results" role="list">
+          {options.map((opt) => (
+            <div
+              key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
+              class={`trip-card${selected === opt ? " trip-card--selected" : ""}`}
+              role="listitem"
+            >
               <button
                 type="button"
-                class="ui-btn ui-btn--secondary"
-                onClick={() => {
-                  if (isReady(start) && isReady(end)) {
-                    void runPlan(start, end);
-                  }
-                }}
+                class="trip-card-hit"
+                onClick={() => setSelected(opt)}
+                aria-pressed={selected === opt}
               >
-                Retry
+                <RouteBadge route={opt.routeShortName} />
+                <div class="trip-card-body">
+                  <p>
+                    <strong>Board</strong>{" "}
+                    {titleCaseMtaLabel(opt.boardStopName)} · {opt.walkToMinutes}{" "}
+                    min walk
+                  </p>
+                  <p>
+                    <strong>Next</strong>{" "}
+                    {opt.waitMinutes != null
+                      ? `${Math.round(opt.waitMinutes)} min`
+                      : "— live feed"}
+                    {opt.nextArrivals[0]?.destinationName
+                      ? ` · ${titleCaseMtaLabel(opt.nextArrivals[0].destinationName)}`
+                      : ""}
+                  </p>
+                  <p>
+                    <strong>Exit</strong>{" "}
+                    {titleCaseMtaLabel(opt.alightStopName)} ·{" "}
+                    {opt.walkFromMinutes} min walk · ~{opt.rideMinutesEstimate}{" "}
+                    min ride
+                  </p>
+                  {opt.totalMinutesEstimate != null ? (
+                    <p class="trip-card-total">
+                      ~{Math.round(opt.totalMinutesEstimate)} min door-to-door
+                    </p>
+                  ) : null}
+                </div>
               </button>
-            }
-          />
-        ) : null}
-
-        {options.length > 0 ? (
-          <div class="plan-results" role="list">
-            {options.map((opt) => (
-              <ResultCard
-                key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
-                option={opt}
-                selected={selected === opt}
-                onSelect={() => setSelected(opt)}
-              />
-            ))}
-          </div>
-        ) : null}
-      </section>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {showMap ? (
-        <Suspense
-          fallback={
-            <div class="plan-map-host" aria-busy="true">
-              <p class="plan-status">Loading map…</p>
-            </div>
-          }
-        >
+        <Suspense fallback={<p class="state-friendly">Loading map…</p>}>
           <TripPlanMap start={start} end={end} option={selected!} />
         </Suspense>
       ) : null}
-    </div>
+
+      <p class="trip-footnote">
+        <Link href="/">Back to arrivals</Link>
+      </p>
+    </section>
   );
 }

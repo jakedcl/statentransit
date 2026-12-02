@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildNetworkStopClusters,
+  stopMarkersVisible,
+} from "../client/lib/network-map-stop-clusters";
+import type { NetworkMapData } from "../client/lib/types";
+
+const data: NetworkMapData = {
+  builtAt: "x",
+  shapes: {},
+  stops: {
+    a: ["Hylan Blvd / Richmond Ave", 40.612, -74.074],
+    b: ["Hylan Blvd / Richmond Ave", 40.61202, -74.07401],
+    c: ["Victory Blvd", 40.615, -74.08],
+  },
+  routes: {
+    SIM3C: {
+      directions: [{ directionId: 0, shapeRef: "s1", stopIds: ["a"] }],
+    },
+    SIM3: {
+      directions: [{ directionId: 0, shapeRef: "s1", stopIds: ["b"] }],
+    },
+    SIM4: {
+      directions: [{ directionId: 0, shapeRef: "s2", stopIds: ["c"] }],
+    },
+  },
+};
+
+import { MOCK_NETWORK_MAP } from "./e2e/network-map-fixtures";
+
+const MERGED_FIXTURE = {
+  ...MOCK_NETWORK_MAP,
+  stops: {
+    "200535": ["Hylan Blvd / Richmond Ave", 40.612, -74.074],
+    "200536": ["Hylan Blvd / Richmond Ave", 40.61202, -74.07401],
+  },
+  routes: {
+    SIM3C: {
+      directions: [
+        { directionId: 0, shapeRef: "sim3c0", stopIds: ["200535"] as string[] },
+      ],
+    },
+    SIM3: {
+      directions: [
+        { directionId: 0, shapeRef: "sim3c0", stopIds: ["200536"] as string[] },
+      ],
+    },
+  },
+};
+
+describe("buildNetworkStopClusters", () => {
+  it("merges e2e fixture stops", () => {
+    const clusters = buildNetworkStopClusters(MERGED_FIXTURE as NetworkMapData);
+    expect(clusters.some((c) => c.stopIds.length === 2)).toBe(true);
+  });
+  it("merges coincident stops on different lines", () => {
+    const clusters = buildNetworkStopClusters(data);
+    const merged = clusters.find((c) => c.stopIds.length === 2);
+    expect(merged).toBeDefined();
+    expect(merged!.stopIds.sort()).toEqual(["a", "b"]);
+    expect(merged!.routes.sort()).toEqual(["SIM3", "SIM3C"]);
+    expect(clusters.some((c) => c.stopIds.includes("c"))).toBe(true);
+  });
+});
+
+describe("stopMarkersVisible", () => {
+  it("shows at zoom 13+", () => {
+    expect(stopMarkersVisible(13, 5, 0)).toBe(true);
+    expect(stopMarkersVisible(12, 5, 0)).toBe(false);
+  });
+
+  it("shows when only one line is visible", () => {
+    expect(stopMarkersVisible(11, 5, 4)).toBe(true);
+  });
+});
