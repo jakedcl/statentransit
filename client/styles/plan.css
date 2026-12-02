@@ -200,7 +200,7 @@
 }
 
 @media (min-width: 1024px) {
-  .app-frame--plan {
+  .app-frame.app-frame--plan {
     height: calc(100dvh - env(safe-area-inset-bottom, 0px));
     min-height: 0;
   }
