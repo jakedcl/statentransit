@@ -12,7 +12,7 @@ import {
   fetchStopSuggestions,
   fetchTripPlan,
 } from "../lib/api";
-import { shortPlaceLabel, suggestionDisplayLabel } from "../lib/plan-labels";
+import { locatedStartLabel, suggestionDisplayLabel } from "../lib/plan-labels";
 import {
   mergeTripSuggestions,
   type TripPlannerSuggestion,
@@ -54,6 +54,9 @@ export function TripPlannerPage() {
   const [startManual, setStartManual] = useState(false);
   const [startLocate, setStartLocate] = useState<StartLocatePhase>("idle");
   const [suggestions, setSuggestions] = useState<TripPlannerSuggestion[]>([]);
+  const [keyboardSuggestion, setKeyboardSuggestion] =
+    useState<TripPlannerSuggestion | null>(null);
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const [activeField, setActiveField] = useState<"start" | "end" | null>(null);
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
@@ -80,7 +83,7 @@ export function TripPlannerPage() {
       return;
     }
     saveUserLocation(lat, lon);
-    const label = shortPlaceLabel(resolved.label);
+    const label = locatedStartLabel(resolved.label);
     setStart({ label, lat, lon });
     setStartQuery(label);
     setStartManual(false);
@@ -155,7 +158,7 @@ export function TripPlannerPage() {
                 ? geo.message
                 : null;
         setGeoWarning(warn ?? null);
-        setSuggestions(mergeTripSuggestions(q, stops, geo.results, 8));
+        setSuggestions(mergeTripSuggestions(q, stops, geo.results));
       })();
     }, 250);
     return () => window.clearTimeout(t);
@@ -242,15 +245,29 @@ export function TripPlannerPage() {
     field: "start" | "end",
     e: { key: string; preventDefault(): void },
   ): void => {
-    if (
-      e.key !== "Enter" ||
-      !suggestions.length ||
-      (activeField !== field && suggestionField !== field)
-    ) {
-      return;
+    if (suggestionsDismissed || !suggestions.length || suggestionField !== field) return;
+    const activeIndex = keyboardSuggestion ? suggestions.indexOf(keyboardSuggestion) : -1;
+    switch (e.key) {
+      case "ArrowDown":
+      case "ArrowUp": {
+        e.preventDefault();
+        const last = suggestions.length - 1;
+        const next = e.key === "ArrowDown"
+          ? Math.min(activeIndex + 1, last)
+          : Math.max(0, (activeIndex === -1 ? suggestions.length : activeIndex) - 1);
+        setKeyboardSuggestion(suggestions[next]);
+        break;
+      }
+      case "Enter":
+        e.preventDefault();
+        applySuggestion(field, suggestions[Math.max(0, activeIndex)]);
+        break;
+      case "Escape":
+        e.preventDefault();
+        setKeyboardSuggestion(null);
+        setSuggestionsDismissed(true);
+        break;
     }
-    e.preventDefault();
-    applySuggestion(field, suggestions[0]!);
   };
 
   const swap = () => {
@@ -305,6 +322,7 @@ export function TripPlannerPage() {
                 startLocate !== "denied"
               }
               onInput={(v) => {
+                setSuggestionsDismissed(false);
                 setStartManual(true);
                 setStartLocate("idle");
                 setStartQuery(v);
@@ -330,6 +348,7 @@ export function TripPlannerPage() {
               focused={activeField === "end"}
               autoFocus={startLocate !== "denied"}
               onInput={(v) => {
+                setSuggestionsDismissed(false);
                 setEndQuery(v);
                 setEnd(emptyEndpoint());
                 setActiveField("end");
@@ -349,7 +368,7 @@ export function TripPlannerPage() {
           </div>
         </div>
 
-        {suggestionField && suggestions.length ? (
+        {suggestionField && suggestions.length && !suggestionsDismissed ? (
           <ul class="plan-suggestions" role="listbox">
             {suggestions.map((item, index) => (
               <li
@@ -363,6 +382,7 @@ export function TripPlannerPage() {
                   type="button"
                   class="plan-suggestion"
                   role="option"
+                  aria-selected={keyboardSuggestion === item}
                   onClick={() => applySuggestion(suggestionField, item)}
                 >
                   {suggestionDisplayLabel(item)}

@@ -69,6 +69,9 @@
   border: 0;
   border-bottom: 1px solid var(--c-line);
   text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--font);
   font-size: var(--fs-1);
   line-height: var(--lh-1);
@@ -82,7 +85,8 @@
   border-bottom: none;
 }
 
-.plan-suggestion:active {
+.plan-suggestion:active,
+.plan-suggestion[aria-selected="true"] {
   background: var(--c-accent-soft);
 }
 
