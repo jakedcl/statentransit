@@ -26,6 +26,7 @@ import type { TripPlanOption } from "../lib/types";
 import { readUserLocation, saveUserLocation } from "../lib/user-location";
 
 const TripPlanMap = lazy(() => import("../components/TripPlanMap"));
+const DESKTOP_QUERY = "(min-width: 1024px)";
 
 type Endpoint = {
   label: string;
@@ -46,6 +47,14 @@ type StartLocatePhase = "idle" | "loading" | "ready" | "denied";
 const MAX_OPTIONS = 3;
 
 export function TripPlannerPage() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const viewport = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => setDesktop(viewport.matches);
+    viewport.addEventListener("change", onChange);
+    onChange();
+    return () => viewport.removeEventListener("change", onChange);
+  }, []);
   const offline = useOnlineStatus();
   const [start, setStart] = useState<Endpoint>(emptyEndpoint());
   const [end, setEnd] = useState<Endpoint>(emptyEndpoint());
@@ -272,12 +281,12 @@ export function TripPlannerPage() {
         ? "Locating you…"
         : start.label || startQuery;
 
-  const showMap =
-    selected && isReady(start) && isReady(end) && phase === "results";
+  const mappedTrip = selected && isReady(start) && isReady(end) && phase === "results"
+    ? selected : null;
 
   return (
     <div class="plan-shell">
-      <section class="plan-page" aria-label="Trip planner">
+      <section class="plan-page plan-panel" aria-label="Trip planner">
         {offline ? (
           <div class="plan-banner-slot">
             <Banner>
@@ -430,7 +439,7 @@ export function TripPlannerPage() {
         ) : null}
       </section>
 
-      {showMap ? (
+      {desktop || mappedTrip ? (
         <Suspense
           fallback={
             <div class="plan-map-host" aria-busy="true">
@@ -438,7 +447,7 @@ export function TripPlannerPage() {
             </div>
           }
         >
-          <TripPlanMap start={start} end={end} option={selected!} />
+          <TripPlanMap start={start} end={end} option={mappedTrip} />
         </Suspense>
       ) : null}
     </div>
