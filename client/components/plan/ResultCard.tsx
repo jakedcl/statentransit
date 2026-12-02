@@ -1,43 +1,8 @@
+import { useId } from "preact/hooks";
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RouteBadge } from "../ui/RouteBadge";
-import { formatMinutes, formatNyTime } from "../../lib/format";
+import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
 import type { TripPlanOption } from "../../lib/types";
-import type { StopArrival } from "../../lib/types";
-
-function arriveLabel(totalMinutes: number | null): string {
-  if (totalMinutes == null) return "Arrive time unknown";
-  const when = new Date(Date.now() + totalMinutes * 60_000);
-  return `Arrive ${formatNyTime(when.toISOString())}`;
-}
-
-function etaMinutes(option: TripPlanOption): number | null {
-  if (option.totalMinutesEstimate != null) {
-    return Math.round(option.totalMinutesEstimate);
-  }
-  const w = option.waitMinutes;
-  if (w != null) return Math.round(w);
-  const first = option.nextArrivals[0]?.minutesAway;
-  return first != null ? Math.round(first) : null;
-}
-
-function arrivalTime(a: StopArrival): string | null {
-  if (a.expectedArrivalTime) return formatNyTime(a.expectedArrivalTime);
-  if (a.minutesAway != null) {
-    return formatNyTime(
-      new Date(Date.now() + a.minutesAway * 60_000).toISOString(),
-    );
-  }
-  return null;
-}
-
-function liveFooter(option: TripPlanOption): string {
-  const times = option.nextArrivals
-    .slice(0, 2)
-    .map(arrivalTime)
-    .filter((t): t is string => Boolean(t));
-  if (!times.length) return "Live · Check board when you arrive";
-  return `Live · next ${times.join(", ")}`;
-}
 
 export function ResultCard({
   option,
@@ -48,52 +13,131 @@ export function ResultCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const mins = etaMinutes(option);
-  const rideMin =
-    option.rideMinutesEstimate > 0
-      ? Math.round(option.rideMinutesEstimate)
-      : null;
+  const stepsId = useId();
+  const now = Date.now();
+  const wait = option.waitMinutes == null
+    ? null
+    : Math.max(0, Math.round(option.waitMinutes));
+  const arriveTime = option.totalMinutesEstimate == null
+    ? null
+    : formatNyTime(new Date(now + option.totalMinutesEstimate * 60_000).toISOString());
+  const liveArrivals = option.nextArrivals.filter((arrival) => arrival.trackingState === "live");
+  const live = liveArrivals.length > 0;
+  const service = live ? "Live" : "Scheduled";
+  const arrivals = live ? liveArrivals : option.nextArrivals.filter(
+    (arrival) => arrival.trackingState !== "cancelled" &&
+      arrival.trackingState !== "no_scheduled_service",
+  );
+  const times = arrivals.map((arrival) => {
+    if (!live) return formatNyTime(arrival.aimedArrivalTime);
+    if (arrival.expectedArrivalTime) return formatNyTime(arrival.expectedArrivalTime);
+    if (arrival.minutesAway == null) return "—";
+    return formatNyTime(new Date(now + arrival.minutesAway * 60_000).toISOString());
+  });
+  const nextTimes = [...new Set(times.filter((time) => time !== "—"))]
+    .slice(0, 2)
+    .map((time) => time.replace(/ [AP]M$/, ""));
+  const scheduledHeader = wait === null && arriveTime === null;
+  const departure = wait === null ? null : wait === 0
+    ? "leaves now"
+    : `leaves in ${wait} ${wait === 1 ? "minute" : "minutes"}`;
+  const label = [
+    option.routeShortName,
+    arriveTime && `arrives ${wait === null ? "about " : ""}${arriveTime}`,
+    departure,
+    service.toLowerCase(),
+  ].filter(Boolean).join(", ");
 
   return (
-    <article class={`plan-result${selected ? " plan-result--selected" : ""}`}>
+    <article class={`plan-result${selected ? " plan-result--selected" : ""}`} role="listitem">
       <button
         type="button"
         class="plan-result__hit"
         onClick={onSelect}
+        aria-label={label}
+        aria-describedby={stepsId}
         aria-pressed={selected}
       >
-        <div class="plan-result__head">
-          <div class="plan-result__head-main">
+        <span class="plan-result__head">
+          <span class="plan-result__head-main">
             <RouteBadge route={option.routeShortName} />
-            <span class="plan-result__arrive">
-              {arriveLabel(option.totalMinutesEstimate)}
-            </span>
-          </div>
-          {mins != null ? (
-            <span class="plan-result__mins-big" aria-label={`${mins} minutes`}>
-              {formatMinutes(mins)}
+            {arriveTime ? (
+              <span class="plan-result__arrive">
+                Arrive {wait === null ? "about " : ""}{arriveTime}
+              </span>
+            ) : scheduledHeader ? (
+              <span class="plan-result__arrive">Scheduled</span>
+            ) : null}
+          </span>
+          {wait === 0 ? (
+            <span class="plan-result__now">Now</span>
+          ) : wait !== null ? (
+            <span class="plan-result__departure">
+              <span class="plan-result__mins-big">{wait}</span>
+              <span class="plan-result__detail">min</span>
             </span>
           ) : null}
-        </div>
-        <ol class="plan-result__steps" aria-label="Trip steps">
-          <li class="plan-result__step">
+        </span>
+
+        <span class="plan-result__steps" id={stepsId}>
+          <span class="plan-result__step">
             <IconWalk class="plan-result__step-icon" />
-            <span>Walk {option.walkToMinutes} min · board here</span>
-          </li>
-          <li class="plan-result__step">
+            <span>
+              <span class="plan-result__stop">{titleCaseMtaLabel(option.boardStopName)}</span>
+              <span class="plan-result__detail">Walk {option.walkToMinutes} min · board here</span>
+            </span>
+          </span>
+          <span class="plan-result__step">
             <IconBus class="plan-result__step-icon" />
             <span>
-              Ride {rideMin != null ? `${rideMin} min` : option.routeShortName} ·
-              get off here
+              <span class="plan-result__stop">{titleCaseMtaLabel(option.alightStopName)}</span>
+              <span class="plan-result__detail">
+                Ride {Math.round(option.rideMinutesEstimate)} min · get off here
+              </span>
             </span>
-          </li>
-          <li class="plan-result__step">
+          </span>
+          <span class="plan-result__step">
             <IconWalk class="plan-result__step-icon" />
-            <span>Walk {option.walkFromMinutes} min to destination</span>
-          </li>
-        </ol>
-        <p class="plan-result__live">{liveFooter(option)}</p>
+            <span class="plan-result__detail">Walk {option.walkFromMinutes} min to destination</span>
+          </span>
+        </span>
+
+        {!scheduledHeader || live || nextTimes.length > 0 ? (
+          <span class={`plan-result__footer${live ? " plan-result__footer--live" : ""}`}>
+            {service}{nextTimes.length ? ` · next ${nextTimes.join(", ")}` : ""}
+          </span>
+        ) : null}
       </button>
+    </article>
+  );
+}
+
+export function ResultCardSkeleton() {
+  return (
+    <article class="plan-result" aria-hidden="true">
+      <div class="plan-result__hit plan-result__hit--skeleton">
+        <span class="plan-result__head">
+          <span class="plan-result__head-main">
+            <span class="plan-result__placeholder plan-result__placeholder--badge" />
+            <span class="plan-result__placeholder plan-result__placeholder--title" />
+          </span>
+          <span class="plan-result__placeholder plan-result__placeholder--wait" />
+        </span>
+        <span class="plan-result__steps">
+          {[0, 1, 2].map((step) => (
+            <span class="plan-result__step" key={step}>
+              <span class="plan-result__placeholder plan-result__placeholder--icon" />
+              <span>
+                {step < 2 ? <span class="plan-result__placeholder plan-result__placeholder--title" /> : null}
+                <span class="plan-result__placeholder plan-result__placeholder--detail" />
+              </span>
+            </span>
+          ))}
+        </span>
+        <span class="plan-result__footer">
+          <span class="plan-result__placeholder plan-result__placeholder--detail" />
+        </span>
+      </div>
     </article>
   );
 }

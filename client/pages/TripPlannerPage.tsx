@@ -1,7 +1,8 @@
 import { lazy, Suspense } from "preact/compat";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ResultCard } from "../components/plan/ResultCard";
+import { ResultCard, ResultCardSkeleton } from "../components/plan/ResultCard";
 import { Banner } from "../components/ui/Banner";
+import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { IconLocate, IconSearch, IconSwap } from "../components/ui/Icons";
 import { SearchField } from "../components/ui/SearchField";
@@ -58,7 +59,6 @@ export function TripPlannerPage() {
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
   >("idle");
-  const [noRouteDetail, setNoRouteDetail] = useState<string | null>(null);
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
   const [, setGeoWarning] = useState<string | null>(null);
@@ -170,12 +170,11 @@ export function TripPlannerPage() {
         : null);
 
   const runPlan = useCallback(
-  async (from: Endpoint, to: Endpoint) => {
+    async (from: Endpoint, to: Endpoint) => {
       if (!isReady(from) || !isReady(to)) return;
       if (planningRef.current) return;
       planningRef.current = true;
       setPhase("loading");
-      setNoRouteDetail(null);
       setSelected(null);
       setOptions([]);
       try {
@@ -188,23 +187,10 @@ export function TripPlannerPage() {
           )
           .slice(0, MAX_OPTIONS);
         setOptions(sorted);
-        if (sorted.length) {
-          setSelected(sorted[0] ?? null);
-          setPhase("results");
-        } else {
-          setPhase("no-route");
-          const base =
-            payload.message ?? payload.limits.note ?? "No good direct SIM route to this destination.";
-          const near = payload.nearestDestinationStop;
-          setNoRouteDetail(
-            near
-              ? `${base} Nearest SIM stop: ${near.stopName} (${near.walkMinutes} min walk) — ${near.routes.slice(0, 4).join(", ")}`
-              : base,
-          );
-        }
+        setSelected(sorted[0] ?? null);
+        setPhase(sorted.length ? "results" : "no-route");
       } catch {
         setPhase("error");
-        setNoRouteDetail("Couldn’t plan this trip. Try again in a moment.");
       } finally {
         planningRef.current = false;
       }
@@ -372,53 +358,42 @@ export function TripPlannerPage() {
           </ul>
         ) : null}
 
-        {phase === "loading" ? (
-          <p class="plan-status" aria-live="polite">
-            Planning your trip…
-          </p>
-        ) : null}
-
         {phase === "no-route" ? (
           <StateBlock
             message="No direct SIM for this trip."
             action={
-              <button
-                type="button"
-                class="ui-btn ui-btn--secondary"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setPhase("idle");
-                  setNoRouteDetail(null);
                   document.getElementById("trip-start")?.focus();
                 }}
               >
                 Change start
-              </button>
+              </Button>
             }
           />
         ) : null}
 
-        {phase === "error" && noRouteDetail ? (
+        {phase === "error" ? (
           <StateBlock
-            message={noRouteDetail}
+            message="Couldn’t plan this trip."
             action={
-              <button
-                type="button"
-                class="ui-btn ui-btn--secondary"
-                onClick={() => {
-                  if (isReady(start) && isReady(end)) {
-                    void runPlan(start, end);
-                  }
-                }}
-              >
+              <Button onClick={() => void runPlan(start, end)}>
                 Retry
-              </button>
+              </Button>
             }
           />
         ) : null}
 
-        {options.length > 0 ? (
-          <div class="plan-results" role="list">
-            {options.map((opt) => (
+        {phase === "loading" || options.length > 0 ? (
+          <div class="plan-results" role="list" aria-busy={phase === "loading"}>
+            {phase === "loading" ? (
+              <>
+                <ResultCardSkeleton />
+                <ResultCardSkeleton />
+              </>
+            ) : options.map((opt) => (
               <ResultCard
                 key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
                 option={opt}
