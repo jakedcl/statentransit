@@ -22,7 +22,11 @@ import {
   resolvePlaceAt,
 } from "../lib/trip-start-location";
 import type { TripPlanOption } from "../lib/types";
-import { readUserLocation, saveUserLocation } from "../lib/user-location";
+import {
+  readUserLocation,
+  saveUserLocation,
+  type StoredUserLocation,
+} from "../lib/user-location";
 
 const TripPlanMap = lazy(() => import("../components/TripPlanMap"));
 
@@ -70,11 +74,18 @@ export function TripPlannerPage() {
   const planRequest = useRef(0);
 
   const locateStart = useCallback(
-    async (stored = readUserLocation()) => {
+    async (
+      stored: StoredUserLocation | null,
+      source: "mount" | "destination-link" | "locate-button",
+    ) => {
       const request = ++locationRequest.current;
       const previousFocus = document.activeElement;
       const focusField = (field: TripField) => {
-        if (document.activeElement === previousFocus) {
+        // Disabling Locate while its request runs can move focus to the body.
+        if (
+          document.activeElement === previousFocus ||
+          (source === "locate-button" && document.activeElement === document.body)
+        ) {
           document.getElementById(`trip-${field}`)?.focus();
         }
       };
@@ -90,7 +101,7 @@ export function TripPlannerPage() {
         if (request !== locationRequest.current) return;
         if (!resolved.ok) {
           setStartLocate("idle");
-          focusField("start");
+          if (source !== "destination-link") focusField("start");
           return;
         }
         saveUserLocation(lat, lon);
@@ -106,14 +117,16 @@ export function TripPlannerPage() {
         setStart(emptyEndpoint());
         setStartQuery("");
         setStartManual(true);
-        focusField("start");
+        if (source !== "destination-link") focusField("start");
       }
     },
     [],
   );
 
   useEffect(() => {
-    void locateStart();
+    const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
+    if (fromDestinationLink) document.getElementById("trip-end")?.focus();
+    void locateStart(readUserLocation(), fromDestinationLink ? "destination-link" : "mount");
     return () => {
       locationRequest.current += 1;
     };
@@ -274,7 +287,7 @@ export function TripPlannerPage() {
               placeholder="Address or bus stop"
               icon={<IconLocate />}
               iconLabel="Use my current location"
-              onIconClick={() => void locateStart(null)}
+              onIconClick={() => void locateStart(null, "locate-button")}
               focused={activeField === "start"}
               aria-busy={startLocate === "loading"}
               onInput={(v) => {
