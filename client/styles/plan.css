@@ -242,6 +242,13 @@
   height: var(--s-6);
 }
 
+.plan-result__placeholder--title,
+.plan-result__placeholder--detail {
+  box-sizing: border-box;
+  padding-block: 2px;
+  background-clip: content-box;
+}
+
 .plan-result__placeholder--title {
   width: min(140px, 100%);
   height: var(--lh-1);
