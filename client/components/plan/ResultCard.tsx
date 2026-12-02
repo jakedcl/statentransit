@@ -55,7 +55,7 @@ export function ResultCard({
       : null;
 
   return (
-    <article class={`plan-result${selected ? " plan-result--selected" : ""}`}>
+    <div role="listitem" class={`plan-result${selected ? " plan-result--selected" : ""}`}>
       <button
         type="button"
         class="plan-result__hit"
@@ -94,6 +94,6 @@ export function ResultCard({
         </ol>
         <p class="plan-result__live">{liveFooter(option)}</p>
       </button>
-    </article>
+    </div>
   );
 }

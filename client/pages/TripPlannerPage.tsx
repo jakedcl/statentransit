@@ -17,13 +17,13 @@ import {
   mergeTripSuggestions,
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
-import {
-  geolocationFailureMessage,
-  readCurrentPosition,
-  resolvePlaceAt,
-} from "../lib/trip-start-location";
+import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
 import type { TripPlanOption } from "../lib/types";
-import { readUserLocation, saveUserLocation } from "../lib/user-location";
+import {
+  readUserLocation,
+  saveUserLocation,
+  type StoredUserLocation,
+} from "../lib/user-location";
 
 const TripPlanMap = lazy(() => import("../components/TripPlanMap"));
 
@@ -41,7 +41,9 @@ function isReady(point: Endpoint): boolean {
   return Number.isFinite(point.lat) && Number.isFinite(point.lon);
 }
 
-type StartLocatePhase = "idle" | "loading" | "ready" | "denied";
+type TripField = "start" | "end";
+type Lookup = { field: TripField; query: string };
+const SUGGESTIONS_ID = "plan-suggestions";
 
 const MAX_OPTIONS = 3;
 
@@ -51,123 +53,87 @@ export function TripPlannerPage() {
   const [end, setEnd] = useState<Endpoint>(emptyEndpoint());
   const [startQuery, setStartQuery] = useState("");
   const [endQuery, setEndQuery] = useState("");
-  const [startManual, setStartManual] = useState(false);
-  const [startLocate, setStartLocate] = useState<StartLocatePhase>("idle");
-  const [suggestions, setSuggestions] = useState<TripPlannerSuggestion[]>([]);
-  const [activeField, setActiveField] = useState<"start" | "end" | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [activeField, setActiveField] = useState<TripField | null>(null);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [response, setResponse] = useState<{ lookup: Lookup; items: TripPlannerSuggestion[] } | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
   >("idle");
   const [noRouteDetail, setNoRouteDetail] = useState<string | null>(null);
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
-  const [, setGeoWarning] = useState<string | null>(null);
+  const locationRequest = useRef(0);
   const planningRef = useRef(false);
 
-  const applyLocatedStart = useCallback(async (lat: number, lon: number) => {
-    setStartLocate("loading");
-    const resolved = await resolvePlaceAt(lat, lon);
-    if (!resolved.ok) {
-      setStartLocate(resolved.reason === "permission" ? "denied" : "idle");
-      if (resolved.reason === "permission") {
-        setStart(emptyEndpoint());
-        setStartQuery("");
-        setStartManual(true);
-        window.requestAnimationFrame(() => {
-          document.getElementById("trip-start")?.focus();
-        });
-      }
-      return;
+  const locateStart = useCallback(async (
+    stored: StoredUserLocation | null,
+    source: "initial" | "destination-link" | "button",
+  ) => {
+    const request = ++locationRequest.current;
+    const previousFocus = document.activeElement;
+    setLocating(true);
+    const position = stored ?? await readCurrentPosition()
+      .then(({ coords }) => ({ lat: coords.latitude, lon: coords.longitude }))
+      .catch(() => null);
+    if (request !== locationRequest.current) return;
+
+    const place = position ? await resolvePlaceAt(position.lat, position.lon) : null;
+    if (request !== locationRequest.current) return;
+    setLocating(false);
+
+    if (position && place?.ok) {
+      saveUserLocation(position.lat, position.lon);
+      const label = shortPlaceLabel(place.label);
+      setStart({ label, lat: position.lat, lon: position.lon });
+      setStartQuery(label);
     }
-    saveUserLocation(lat, lon);
-    const label = shortPlaceLabel(resolved.label);
-    setStart({ label, lat, lon });
-    setStartQuery(label);
-    setStartManual(false);
-    setStartLocate("ready");
+
+    if (document.activeElement === previousFocus ||
+      (source === "button" && document.activeElement === document.body)) {
+      const focus = place?.ok || source === "destination-link" ? "end" : "start";
+      document.getElementById(`trip-${focus}`)?.focus();
+    }
   }, []);
 
-  const locateStart = useCallback(async () => {
-    setStartLocate("loading");
-    try {
-      const pos = await readCurrentPosition();
-      await applyLocatedStart(pos.coords.latitude, pos.coords.longitude);
-    } catch (err) {
-      setStartLocate("denied");
-      setStart(emptyEndpoint());
-      setStartQuery("");
-      setStartManual(true);
-      if (err instanceof GeolocationPositionError) {
-        setGeoWarning(geolocationFailureMessage(err));
-      } else {
-        setGeoWarning(
-          "This browser can’t share location. Type a start address.",
-        );
+  useEffect(() => {
+    const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
+    if (fromDestinationLink) document.getElementById("trip-end")?.focus();
+    void locateStart(readUserLocation(), fromDestinationLink ? "destination-link" : "initial");
+    return () => { locationRequest.current += 1; };
+  }, [locateStart]);
+
+  useEffect(() => {
+    if (!lookup) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const [stops, geo] = await Promise.all([
+        fetchStopSuggestions(lookup.query),
+        fetchGeocodeSearch(lookup.query),
+      ]);
+      if (!cancelled) {
+        setResponse({ lookup, items: mergeTripSuggestions(lookup.query, stops, geo.results, 8) });
       }
-      window.requestAnimationFrame(() => {
-        document.getElementById("trip-start")?.focus();
-      });
-    }
-  }, [applyLocatedStart]);
-
-  useEffect(() => {
-    const stored = readUserLocation();
-    if (stored) void applyLocatedStart(stored.lat, stored.lon);
-    else void locateStart();
-  }, [applyLocatedStart, locateStart]);
-
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      if (startLocate === "denied") {
-        document.getElementById("trip-start")?.focus();
-        return;
-      }
-      document.getElementById("trip-end")?.focus();
-    });
-  }, [startLocate]);
-
-  useEffect(() => {
-    const field =
-      activeField ??
-      (endQuery.trim().length >= 2
-        ? "end"
-        : startQuery.trim().length >= 2
-          ? "start"
-          : null);
-    const q =
-      field === "start" ? startQuery : field === "end" ? endQuery : "";
-    if (q.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      void (async () => {
-        const [stops, geo] = await Promise.all([
-          fetchStopSuggestions(q),
-          fetchGeocodeSearch(q),
-        ]);
-        const warn =
-          geo.error === "forbidden"
-            ? "Address lookup blocked. Use a stop name or my location."
-            : geo.error === "rate_limited"
-              ? geo.message
-              : geo.error === "geocoder_unavailable" || geo.error === "network"
-                ? geo.message
-                : null;
-        setGeoWarning(warn ?? null);
-        setSuggestions(mergeTripSuggestions(q, stops, geo.results, 8));
-      })();
     }, 250);
-    return () => window.clearTimeout(t);
-  }, [startQuery, endQuery, activeField]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [lookup]);
 
-  const suggestionField =
-    activeField ??
-    (endQuery.trim().length >= 2
-      ? "end"
-      : startQuery.trim().length >= 2
-        ? "start"
-        : null);
+  const currentResponse = response?.lookup === lookup ? response : null;
+  const suggestions = currentResponse?.items ?? [];
+  const suggestionField = currentResponse?.lookup.field;
+  const optionId = (index: number) => `${SUGGESTIONS_ID}-${index}`;
+  const listboxFor = (field: TripField) => {
+    const expanded = suggestionField === field && suggestions.length > 0;
+    return {
+      id: SUGGESTIONS_ID,
+      expanded,
+      activeOptionId: expanded && activeIndex >= 0 ? optionId(activeIndex) : undefined,
+    };
+  };
 
   const runPlan = useCallback(
   async (from: Endpoint, to: Endpoint) => {
@@ -213,7 +179,7 @@ export function TripPlannerPage() {
   );
 
   const applySuggestion = useCallback(
-    (field: "start" | "end", item: TripPlannerSuggestion) => {
+    (field: TripField, item: TripPlannerSuggestion) => {
       const label = suggestionDisplayLabel(item);
       const point = { label, lat: item.lat, lon: item.lon };
       const nextStart = field === "start" ? point : start;
@@ -221,56 +187,80 @@ export function TripPlannerPage() {
       if (field === "start") {
         setStart(point);
         setStartQuery(label);
-        setStartManual(true);
-        setStartLocate("idle");
+        locationRequest.current += 1;
+        setLocating(false);
       } else {
         setEnd(point);
         setEndQuery(label);
       }
-      setActiveField(null);
-      setSuggestions([]);
+      setLookup(null);
+      setActiveIndex(-1);
       if (isReady(nextStart) && isReady(nextEnd)) {
         void runPlan(nextStart, nextEnd);
-      } else if (field === "end") {
-        document.getElementById("trip-end")?.blur();
       }
     },
     [end, runPlan, start],
   );
 
+  const onFieldInput = (field: TripField, value: string) => {
+    setActiveIndex(-1);
+    const query = value.trim();
+    setLookup(query.length >= 2 ? { field, query } : null);
+    if (field === "start") {
+      locationRequest.current += 1;
+      setLocating(false);
+      setStartQuery(value);
+      setStart(emptyEndpoint());
+    } else {
+      setEndQuery(value);
+      setEnd(emptyEndpoint());
+    }
+  };
+
+  const closeSuggestions = () => {
+    setLookup(null);
+    setActiveIndex(-1);
+  };
+
+  const onFieldBlur = () => {
+    closeSuggestions();
+    setActiveField(null);
+  };
+
   const onFieldKeyDown = (
-    field: "start" | "end",
-    e: { key: string; preventDefault(): void },
-  ): void => {
-    if (
-      e.key !== "Enter" ||
-      !suggestions.length ||
-      (activeField !== field && suggestionField !== field)
-    ) {
+    field: TripField,
+    e: { key: string; isComposing: boolean; preventDefault(): void },
+  ) => {
+    if (e.isComposing || lookup?.field !== field) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeSuggestions();
       return;
     }
-    e.preventDefault();
-    applySuggestion(field, suggestions[0]!);
+    if (!suggestions.length) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applySuggestion(field, suggestions[Math.max(0, activeIndex)]);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const last = suggestions.length - 1;
+      const index = e.key === "ArrowDown" ? Math.min(activeIndex + 1, last)
+        : activeIndex < 0 ? last : Math.max(0, activeIndex - 1);
+      setActiveIndex(index);
+      document.getElementById(optionId(index))?.scrollIntoView({ block: "nearest" });
+    }
   };
 
   const swap = () => {
-    const ns = end;
-    const ne = start;
-    setStart(ns);
-    setEnd(ne);
-    setStartQuery(ns.label);
-    setEndQuery(ne.label);
-    setStartManual(isReady(ns));
-    if (!isReady(ns)) setStartLocate("idle");
-    if (isReady(ns) && isReady(ne)) void runPlan(ns, ne);
+    locationRequest.current += 1;
+    setLocating(false);
+    closeSuggestions();
+    setStart(end);
+    setEnd(start);
+    setStartQuery(end.label);
+    setEndQuery(start.label);
+    if (isReady(start) && isReady(end)) void runPlan(end, start);
   };
-
-  const startInputValue =
-    startManual || activeField === "start"
-      ? startQuery
-      : startLocate === "loading"
-        ? "Locating you…"
-        : start.label || startQuery;
 
   const showMap =
     selected && isReady(start) && isReady(end) && phase === "results";
@@ -292,32 +282,17 @@ export function TripPlannerPage() {
             <SearchField
               id="trip-start"
               label="From"
-              value={startInputValue}
-              placeholder="Address or bus stop"
+              value={startQuery}
+              placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
               icon={<IconLocate />}
               iconLabel="Use my current location"
-              onIconClick={() => void locateStart()}
+              onIconClick={() => void locateStart(null, "button")}
               focused={activeField === "start"}
-              aria-busy={startLocate === "loading"}
-              readOnly={
-                !startManual &&
-                startLocate !== "idle" &&
-                startLocate !== "denied"
-              }
-              onInput={(v) => {
-                setStartManual(true);
-                setStartLocate("idle");
-                setStartQuery(v);
-                setStart(emptyEndpoint());
-                setActiveField("start");
-              }}
-              onFocus={() => {
-                setActiveField("start");
-                if (!startManual && isReady(start)) {
-                  setStartQuery(start.label);
-                  setStartManual(true);
-                }
-              }}
+              aria-busy={locating}
+              listbox={listboxFor("start")}
+              onInput={(value) => onFieldInput("start", value)}
+              onFocus={() => setActiveField("start")}
+              onBlur={onFieldBlur}
               onKeyDown={(e) => onFieldKeyDown("start", e)}
             />
 
@@ -328,13 +303,10 @@ export function TripPlannerPage() {
               placeholder="Where to?"
               icon={<IconSearch />}
               focused={activeField === "end"}
-              autoFocus={startLocate !== "denied"}
-              onInput={(v) => {
-                setEndQuery(v);
-                setEnd(emptyEndpoint());
-                setActiveField("end");
-              }}
+              listbox={listboxFor("end")}
+              onInput={(value) => onFieldInput("end", value)}
               onFocus={() => setActiveField("end")}
+              onBlur={onFieldBlur}
               onKeyDown={(e) => onFieldKeyDown("end", e)}
             />
           </div>
@@ -349,28 +321,30 @@ export function TripPlannerPage() {
           </div>
         </div>
 
-        {suggestionField && suggestions.length ? (
-          <ul class="plan-suggestions" role="listbox">
-            {suggestions.map((item, index) => (
-              <li
-                key={
-                  item.kind === "stop"
-                    ? `stop-${item.stopId}`
-                    : `addr-${item.lat}-${item.lon}-${index}`
-                }
-              >
-                <button
-                  type="button"
-                  class="plan-suggestion"
-                  role="option"
-                  onClick={() => applySuggestion(suggestionField, item)}
-                >
-                  {suggestionDisplayLabel(item)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <span class="sr-only" role="status" aria-live="polite">
+          {currentResponse ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
+        </span>
+        <ul
+          id={SUGGESTIONS_ID}
+          class="plan-suggestions"
+          role="listbox"
+          aria-label={suggestionField === "start" ? "From suggestions" : "To suggestions"}
+          hidden={!suggestions.length}
+        >
+          {suggestionField && suggestions.map((item, index) => (
+            <li
+              id={optionId(index)}
+              key={item.kind === "stop" ? `stop-${item.stopId}` : `addr-${item.lat}-${item.lon}-${index}`}
+              class="plan-suggestion"
+              role="option"
+              aria-selected={index === activeIndex}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => applySuggestion(suggestionField, item)}
+            >
+              {suggestionDisplayLabel(item)}
+            </li>
+          ))}
+        </ul>
 
         {phase === "loading" ? (
           <p class="plan-status" aria-live="polite">

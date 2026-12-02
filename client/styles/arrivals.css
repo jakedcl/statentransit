@@ -45,6 +45,8 @@
 }
 
 .where-to-bar {
+  display: block;
+  text-decoration: none;
   position: sticky;
   top: calc(var(--header-h) + var(--s-2));
   z-index: 20;
@@ -208,4 +210,9 @@
   margin: 0;
   color: var(--c-text-muted);
   font-size: var(--fs-2);
+}
+
+.where-to-bar__prompt {
+  color: var(--c-text-muted);
+  font-weight: var(--fw-regular);
 }

@@ -76,13 +76,17 @@
   color: var(--c-text);
   background: var(--c-bg);
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.plan-suggestions li:last-child .plan-suggestion {
+.plan-suggestion:last-child {
   border-bottom: none;
 }
 
-.plan-suggestion:active {
+.plan-suggestion:active,
+.plan-suggestion[aria-selected="true"] {
   background: var(--c-accent-soft);
 }
 
