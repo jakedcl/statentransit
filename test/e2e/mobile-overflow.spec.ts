@@ -86,7 +86,7 @@ for (const size of [
   }) => {
     await page.setViewportSize(size);
     await page.goto("/route/SIM3C");
-    await page.waitForSelector(".route-page-header");
+    await page.waitForSelector(".detail-header");
     await assertNoHorizontalOverflow(page);
   });
 

@@ -7,7 +7,10 @@ import { readUserLocation } from "../lib/user-location";
 import { usePolling } from "../hooks/usePolling";
 import { VehicleList } from "../components/VehicleList";
 import { AlertBanner } from "../components/AlertBanner";
-import { RouteBullet } from "../components/RouteBullet";
+import { RouteBadge } from "../components/ui/RouteBadge";
+import { IconButton } from "../components/ui/IconButton";
+import { StateBlock } from "../components/ui/StateBlock";
+import { Button } from "../components/ui/Button";
 
 const RouteMap = lazy(() => import("../components/RouteMap"));
 
@@ -42,37 +45,30 @@ export function RoutePage() {
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
 
   return (
-    <section class="route-page" aria-busy={loading}>
-      <header class="route-page-header">
-        <Link href="/" class="btn-back" aria-label="Back to home">
+    <section class="detail-page route-page" aria-busy={loading}>
+      <header class="detail-header">
+        <Link href="/" class="detail-back" aria-label="Back to arrivals">
           ←
         </Link>
-        <div class="route-page-header-main">
-          <h1 class="sr-only">Route {routeId}</h1>
-          <RouteBullet route={routeId} large />
+        <div class="detail-header__main">
+          <RouteBadge route={routeId} />
           {liveCount > 0 ? (
-            <p class="route-page-live" aria-live="polite">
-              {liveCount} {liveCount === 1 ? "bus" : "buses"} live
+            <p class="detail-meta" aria-live="polite">
+              {liveCount} live
             </p>
           ) : null}
         </div>
-        <button
-          type="button"
-          class="btn-chunky btn-chunky--ghost btn-refresh"
-          onClick={refresh}
-          disabled={loading}
-          aria-label="Refresh"
-        >
+        <IconButton label="Refresh" onClick={refresh} disabled={loading}>
           {loading ? "…" : "↻"}
-        </button>
+        </IconButton>
       </header>
 
-      <div class="route-view-toggle" role="tablist" aria-label="Route view">
+      <div class="detail-tabs" role="tablist" aria-label="Route view">
         <button
           type="button"
           role="tab"
           aria-selected={view === "list"}
-          class={`route-view-tab ${view === "list" ? "route-view-tab--active" : ""}`}
+          class={`detail-tab ${view === "list" ? "detail-tab--active" : ""}`}
           onClick={() => setView("list")}
         >
           Buses
@@ -81,52 +77,49 @@ export function RoutePage() {
           type="button"
           role="tab"
           aria-selected={view === "map"}
-          class={`route-view-tab ${view === "map" ? "route-view-tab--active" : ""}`}
+          class={`detail-tab ${view === "map" ? "detail-tab--active" : ""}`}
           onClick={() => setView("map")}
         >
           Map
         </button>
       </div>
 
-      {view === "map" && data ? (
-        <Suspense
-          fallback={<p class="state-friendly state-slot">Loading map…</p>}
-        >
+      {mergedAlerts.length ? <AlertBanner alerts={mergedAlerts} /> : null}
+
+      {error ? (
+        <StateBlock
+          message="Couldn't load arrivals."
+          action={
+            <Button variant="primary" onClick={refresh}>
+              Retry
+            </Button>
+          }
+        />
+      ) : null}
+
+      {empty ? (
+        <StateBlock
+          message="No buses on this route right now."
+          action={
+            <Button variant="secondary" onClick={refresh}>
+              Refresh
+            </Button>
+          }
+        />
+      ) : null}
+
+      {view === "list" && data && !error ? (
+        <VehicleList vehicles={data.vehicles} routeId={routeId} />
+      ) : null}
+
+      {view === "map" ? (
+        <Suspense fallback={<p class="detail-meta">Loading map…</p>}>
           <RouteMap
-            vehicles={data.vehicles}
-            userLocation={userLocation}
             routeId={routeId}
+            vehicles={data?.vehicles ?? []}
+            userLocation={userLocation}
           />
         </Suspense>
-      ) : null}
-
-      {view === "list" ? (
-        <>
-          {loading && !data ? (
-            <p class="state-friendly state-slot">Looking for buses…</p>
-          ) : null}
-
-          {error && !data ? (
-            <p class="state-friendly state-slot">
-              Couldn’t load {routeId}. Try again soon.
-            </p>
-          ) : null}
-
-          {empty ? (
-            <div class="state-empty state-slot">
-              <p class="state-empty-title">No buses right now</p>
-              <p class="state-empty-sub">
-                {routeId} might be off-peak or not running today.
-              </p>
-            </div>
-          ) : (
-            data && <VehicleList vehicles={data.vehicles} routeId={routeId} />
-          )}
-        </>
-      ) : null}
-
-      {mergedAlerts.length ? (
-        <AlertBanner alerts={mergedAlerts} lineFilter={[routeId]} />
       ) : null}
     </section>
   );

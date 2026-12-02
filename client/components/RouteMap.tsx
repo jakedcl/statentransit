@@ -1,5 +1,11 @@
 import { useEffect, useRef } from "preact/hooks";
 import { ensureLeafletCss } from "../lib/leaflet-css";
+import {
+  addMutedOsmTiles,
+  addZoomControl,
+  clampMapToServiceArea,
+  setInitialMapView,
+} from "../lib/leaflet-muted-map";
 import type { VehiclePosition } from "../lib/types";
 import type { StoredUserLocation } from "../lib/user-location";
 
@@ -31,16 +37,18 @@ export default function RouteMap({
       }
 
       const map = L.map(host, {
-        zoomControl: true,
+        zoomControl: false,
         attributionControl: true,
       });
       mapRef.current = map;
-
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(map);
+      addMutedOsmTiles(L, map);
+      addZoomControl(L, map);
+      clampMapToServiceArea(L, map);
+      setInitialMapView(map, {
+        lat: userLocation?.lat,
+        lon: userLocation?.lon,
+        zoom: 13,
+      });
 
       const bounds = L.latLngBounds([]);
       for (const v of vehicles) {

@@ -2,18 +2,24 @@ import {
   DEFAULT_STOP_FAVORITES,
   buildFromCityStopFavorites,
 } from "@config/favorites";
+import { commuteFromPosition } from "@config/arrivals";
 import { StopCard } from "../components/StopCard";
-import { useCommuteDirection } from "../hooks/useCommuteDirection";
 import { titleCaseMtaLabel } from "../lib/mta-label";
+import { readUserLocation } from "../lib/user-location";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Link, useRoute } from "wouter";
 
 export function StopPage() {
   const [, params] = useRoute("/stop/:id");
   const stopId = params?.id ?? "";
-  const { direction } = useCommuteDirection();
   const [highlightRoute, setHighlightRoute] = useState<string | undefined>();
   const [labelOverride, setLabelOverride] = useState<string | undefined>();
+
+  const direction = useMemo(() => {
+    const stored = readUserLocation();
+    if (stored) return commuteFromPosition(stored.lat, stored.lon);
+    return "to_city" as const;
+  }, [stopId]);
 
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
@@ -43,12 +49,12 @@ export function StopPage() {
   const pageTitle = titleCaseMtaLabel(favorite.label);
 
   return (
-    <section class="stop-page" aria-label={`Stop ${stopId}`}>
-      <header class="route-page-header">
-        <Link href="/" class="btn-back" aria-label="Back to home">
+    <section class="detail-page stop-page" aria-label={`Stop ${stopId}`}>
+      <header class="detail-header">
+        <Link href="/" class="detail-back" aria-label="Back to arrivals">
           ←
         </Link>
-        <h1 class="stop-page-title">{pageTitle}</h1>
+        <h1 class="detail-title">{pageTitle}</h1>
       </header>
       <StopCard
         favorite={favorite}
