@@ -13,7 +13,7 @@ export function Button({
   variant?: Variant;
   type?: "button" | "submit";
   class?: string;
-  onClick?: () => void;
+  onClick?: (e: MouseEvent) => void;
   disabled?: boolean;
 }) {
   return (

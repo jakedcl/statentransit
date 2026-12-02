@@ -13,11 +13,11 @@ export function HomePage() {
     geoMessage,
     commute,
     stops,
+    coords,
     offline,
     nearbyLoading,
     nearbyError,
     refresh,
-    requestLocation,
   } = useArrivalsFeed();
 
   return (
@@ -31,7 +31,11 @@ export function HomePage() {
         </Banner>
       ) : null}
 
-      <ArrivalsMapStrip />
+      <ArrivalsMapStrip
+        userLat={coords?.lat}
+        userLon={coords?.lon}
+        stops={geoPhase === "ready" ? stops : []}
+      />
       <WhereToBar />
 
       {geoPhase === "locating" ? (
@@ -44,18 +48,39 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {geoPhase === "denied" || geoPhase === "unavailable" ? (
+      {geoPhase === "denied" ? (
         <StateBlock
-          message={
-            geoMessage ??
-            "Turn on location to see SIM stops within walking distance."
-          }
+          message="Location is off."
           action={
-            geoPhase === "denied" ? (
-              <Button variant="secondary" onClick={requestLocation}>
-                Try location again
-              </Button>
-            ) : null
+            <Button
+              variant="primary"
+              onClick={(e) => {
+                e.stopPropagation();
+                const bar = document.querySelector<HTMLElement>(".where-to-bar");
+                if (!bar) return;
+                bar.scrollIntoView({ block: "nearest" });
+                bar.focus();
+              }}
+            >
+              Search a stop
+            </Button>
+          }
+        />
+      ) : null}
+
+      {geoPhase === "unavailable" ? (
+        <StateBlock
+          message={geoMessage ?? "This browser can’t share location."}
+          action={
+            <Button
+              variant="primary"
+              onClick={(e) => {
+                e.stopPropagation();
+                document.querySelector<HTMLElement>(".where-to-bar")?.focus();
+              }}
+            >
+              Search a stop
+            </Button>
           }
         />
       ) : null}

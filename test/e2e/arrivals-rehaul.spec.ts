@@ -5,9 +5,10 @@ test("where-to bar opens planner with destination focused", async ({ page }) => 
   await contextHelper(page);
   await page.goto("/");
   await page.waitForSelector(".where-to-bar");
-  await page.locator("#where-to").click();
+  await page.locator(".where-to-bar").click();
   await expect(page).toHaveURL(/\/plan\?to=1/);
   await page.waitForSelector("#trip-end");
+  await expect(page).toHaveURL(/\/plan\?to=1/);
   await expect(page.locator("#trip-end")).toBeFocused();
 });
 

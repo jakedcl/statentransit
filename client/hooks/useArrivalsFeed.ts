@@ -136,6 +136,7 @@ export function useArrivalsFeed() {
     geoPhase,
     geoMessage,
     commute,
+    coords,
     stops,
     offline,
     nearbyLoading: coords ? nearbyLoading : geoPhase === "locating",
