@@ -88,6 +88,29 @@
   margin: var(--s-1) 0 var(--s-3);
 }
 
+.btn-pill-chunky {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 1.25rem;
+  min-width: 7rem;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  color: var(--c-accent);
+  font-family: var(--font);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+
+.btn-pill-chunky:active:not(:disabled) {
+  background: var(--c-accent-soft);
+}
+
 .trip-swap-btn {
   min-width: 7rem;
 }

@@ -17,6 +17,10 @@
   background: var(--c-map-land);
 }
 
+.leaflet-tiles--muted {
+  filter: saturate(0.15) contrast(0.9) brightness(1.08) hue-rotate(-8deg);
+}
+
 .network-stop-marker {
   cursor: pointer;
   background: transparent;
