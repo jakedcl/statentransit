@@ -6,6 +6,7 @@ import {
   addLightBasemapTiles,
   addZoomControl,
   clampMapToServiceArea,
+  fitMapToNetworkShapes,
   setInitialMapView,
 } from "../lib/leaflet-basemap";
 import {
@@ -99,6 +100,7 @@ const NetworkMap = forwardRef(function NetworkMap(
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const animRef = useRef<number | null>(null);
+  const fittedShapesRef = useRef(false);
   const onStopPickRef = useRef(onStopPick);
   const onBusPickRef = useRef(onBusPick);
   onStopPickRef.current = onStopPick;
@@ -136,10 +138,12 @@ const NetworkMap = forwardRef(function NetworkMap(
   useEffect(() => {
     const host = hostRef.current;
     if (!host || !data) return;
+    let cancelled = false;
+
     void (async () => {
       const L = await import("leaflet");
       ensureLeafletCss();
-      if (!hostRef.current) return;
+      if (cancelled || !hostRef.current) return;
 
       if (!mapRef.current) {
         const map = L.map(host, {
@@ -151,24 +155,13 @@ const NetworkMap = forwardRef(function NetworkMap(
         addZoomControl(L, map);
         clampMapToServiceArea(L, map);
         setInitialMapView(map);
-        const zoomParam = Number(
-          new URLSearchParams(window.location.search).get("zoom"),
-        );
-        if (Number.isFinite(zoomParam)) {
-          map.setZoom(Math.min(20, Math.max(4, zoomParam)));
-        }
         map.on("zoomend", () => {
           (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops?.();
         });
       }
 
       const map = mapRef.current;
-      const zoomParam = Number(
-        new URLSearchParams(window.location.search).get("zoom"),
-      );
-      if (Number.isFinite(zoomParam)) {
-        map.setZoom(Math.min(20, Math.max(4, zoomParam)));
-      }
+      if (cancelled) return;
       const routeLayers = routeLayersRef.current;
 
       for (const [shortName, route] of Object.entries(data.routes)) {
@@ -255,8 +248,23 @@ const NetworkMap = forwardRef(function NetworkMap(
       (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops =
         () => syncStopMarkerVisibility(map);
 
+      if (!fittedShapesRef.current) {
+        fittedShapesRef.current = true;
+        const runFit = () => {
+          if (cancelled || !mapRef.current) return;
+          fitMapToNetworkShapes(L, map, data);
+          syncStopMarkerVisibility(map);
+        };
+        requestAnimationFrame(() => {
+          requestAnimationFrame(runFit);
+        });
+      }
+
     })();
 
+    return () => {
+      cancelled = true;
+    };
   }, [data]);
 
   useEffect(() => {
@@ -373,6 +381,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         mapRef.current.remove();
         mapRef.current = null;
       }
+      fittedShapesRef.current = false;
       routeLayersRef.current.clear();
       busMarkersRef.current.clear();
       stopMarkersRef.current.clear();

@@ -1,4 +1,5 @@
 import { NYC_SERVICE_BOUNDS } from "@config/nyc-area";
+import type { NetworkMapData } from "./types";
 
 /** SIM corridor bounds (Manhattan pickup through Staten Island). */
 export const SIM_MAP_BOUNDS: [[number, number], [number, number]] = [
@@ -75,7 +76,37 @@ export function setInitialMapView(
     map.setView([opts.lat, opts.lon], opts.zoom ?? 14);
     return;
   }
-  map.fitBounds(SIM_MAP_BOUNDS, { padding: [12, 12] });
+  const midLat = (SIM_MAP_BOUNDS[0][0] + SIM_MAP_BOUNDS[1][0]) / 2;
+  const midLon = (SIM_MAP_BOUNDS[0][1] + SIM_MAP_BOUNDS[1][1]) / 2;
+  map.setView([midLat, midLon], 10);
+}
+
+export function readNetworkMapUrlZoom(): number | null {
+  if (typeof window === "undefined") return null;
+  const raw = new URLSearchParams(window.location.search).get("zoom");
+  if (raw == null || raw === "") return null;
+  const zoom = Number(raw);
+  if (!Number.isFinite(zoom)) return null;
+  return Math.min(20, Math.max(4, zoom));
+}
+
+/** Fit map to SIM shapes after layout (avoids zoom ~4 when container was 0×0 at init). */
+export function fitMapToNetworkShapes(
+  L: typeof import("leaflet"),
+  map: import("leaflet").Map,
+  data: NetworkMapData,
+) {
+  map.invalidateSize();
+  const bounds = L.latLngBounds(SIM_MAP_BOUNDS);
+  for (const shape of Object.values(data.shapes)) {
+    for (const [lat, lon] of shape) bounds.extend([lat, lon]);
+  }
+  const urlZoom = readNetworkMapUrlZoom();
+  if (urlZoom != null) {
+    map.setView(bounds.getCenter(), urlZoom);
+    return;
+  }
+  map.fitBounds(bounds.pad(0.03), { padding: [20, 20], maxZoom: 13 });
 }
 
 export function zoomControlCorner(): "topleft" | "topright" | "bottomright" {
