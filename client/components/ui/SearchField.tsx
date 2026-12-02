@@ -39,6 +39,9 @@ export function SearchField({
   onKeyDown?: (e: TargetedEvent<HTMLInputElement, KeyboardEvent>) => void;
   "aria-busy"?: boolean;
 }) {
+  const inputSemantics = listbox
+    ? { type: "text", role: "combobox" } as const
+    : { type: "search" } as const;
   const actionLabel = ariaBusy ? "Locating…" : iconLabel ?? "Action";
   return (
     <div class={`search-field${focused ? " search-field--focused" : ""}`}>
@@ -67,7 +70,7 @@ export function SearchField({
         <input
           id={id}
           class="search-field__input"
-          type="search"
+          {...inputSemantics}
           value={value}
           placeholder={placeholder}
           onInput={(e) => onInput?.((e.target as HTMLInputElement).value)}
@@ -79,7 +82,6 @@ export function SearchField({
           inputMode={inputMode}
           onKeyDown={onKeyDown}
           aria-busy={ariaBusy}
-          role={listbox ? "combobox" : undefined}
           aria-autocomplete={listbox ? "list" : undefined}
           aria-expanded={listbox?.expanded}
           aria-controls={listbox?.id}

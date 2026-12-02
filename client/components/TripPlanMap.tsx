@@ -156,6 +156,6 @@ export default function TripPlanMap({
   }, [start, end, option]);
 
   return (
-    <div class="plan-map-host" ref={hostRef} aria-label="Trip map" />
+    <div class="plan-map-host" ref={hostRef} role="region" aria-label="Trip map" />
   );
 }
