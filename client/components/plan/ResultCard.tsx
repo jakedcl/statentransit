@@ -49,7 +49,7 @@ export function ResultCard({
   ].filter(Boolean).join(", ");
 
   return (
-    <article class={`plan-result${selected ? " plan-result--selected" : ""}`} role="listitem">
+    <div class={`plan-result${selected ? " plan-result--selected" : ""}`} role="listitem">
       <button
         type="button"
         class="plan-result__hit"
@@ -108,13 +108,13 @@ export function ResultCard({
           </span>
         ) : null}
       </button>
-    </article>
+    </div>
   );
 }
 
 export function ResultCardSkeleton() {
   return (
-    <article class="plan-result" aria-hidden="true">
+    <div class="plan-result" aria-hidden="true">
       <div class="plan-result__hit plan-result__hit--skeleton">
         <span class="plan-result__head">
           <span class="plan-result__head-main">
@@ -138,6 +138,6 @@ export function ResultCardSkeleton() {
           <span class="plan-result__placeholder plan-result__placeholder--detail" />
         </span>
       </div>
-    </article>
+    </div>
   );
 }
