@@ -94,6 +94,22 @@ export type NearbyStopResult = {
   distanceLabel?: string;
 };
 
+export type NearbySimStop = {
+  stopId: string;
+  name: string;
+  lat: number;
+  lon: number;
+  walkMinutes: number;
+  distanceMeters: number;
+  directionLabel: string;
+};
+
+export type StopsNearbyPayload = {
+  asOf: string;
+  commute: import("@config/favorites").CommuteDirection;
+  stops: NearbySimStop[];
+};
+
 export type NearbyDirectionHint = {
   kind: "switch_direction";
   message: string;
@@ -124,6 +140,7 @@ export type GeocodeResult = {
   lat: number;
   lon: number;
   layer?: string;
+  source?: "geosearch" | "nominatim";
 };
 
 export type StopSuggestion = {
@@ -131,6 +148,15 @@ export type StopSuggestion = {
   name: string;
   lat: number;
   lon: number;
+  routes?: string[];
+};
+
+export type NearestScopedStop = {
+  stopId: string;
+  stopName: string;
+  distanceMeters: number;
+  walkMinutes: number;
+  routes: string[];
 };
 
 export type TripPlanOption = {
@@ -141,6 +167,7 @@ export type TripPlanOption = {
   boardStopName: string;
   alightStopId: string;
   alightStopName: string;
+  stopCount?: number;
   walkToMinutes: number;
   walkFromMinutes: number;
   rideMinutesEstimate: number;
@@ -155,12 +182,59 @@ export type TripPlanOption = {
   pathStopIds: string[];
 };
 
+export type NetworkMapDirection = {
+  directionId: number;
+  shapeRef: string | null;
+  stopIds: string[];
+};
+
+export type NetworkMapStopEntry = [string, number, number];
+
+export type NetworkMapData = {
+  builtAt: string;
+  routeCount?: number;
+  shapes: Record<string, [number, number][]>;
+  stops: Record<string, NetworkMapStopEntry>;
+  routes: Record<
+    string,
+    {
+      directions: NetworkMapDirection[];
+    }
+  >;
+};
+
+export type CompactNetworkVehicle = {
+  route: string;
+  direction: string | null;
+  lat: number;
+  lon: number;
+  bearing: number | null;
+  occupancy: string | null;
+  id: string | null;
+};
+
+export type NetworkVehiclesPayload = {
+  asOf: string;
+  fetchedAt: string;
+  source: string;
+  routes: string[];
+  vehicles: CompactNetworkVehicle[];
+  upstreamCalls?: number;
+  fetchMode?: "operator" | "batched-lines";
+  partialErrors?: string[];
+};
+
 export type TripPlanPayload = {
   asOf: string;
   scheduleBuiltAt?: string;
   options: TripPlanOption[];
+  noGoodRoute?: boolean;
+  message?: string;
+  nearestDestinationStop?: NearestScopedStop | null;
   limits: {
-    walkRadiusMiles: number;
+    walkRadiusMiles?: number;
+    originWalkMaxMiles?: number;
+    destWalkMaxMiles?: number;
     monitoredBoardStops: number;
     waitSource?: string;
     rideTimeEstimate?: string;

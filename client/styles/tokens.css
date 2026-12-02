@@ -1,0 +1,65 @@
+:root {
+  --c-accent: #0039a6;
+  --c-accent-press: #002d7a;
+  --c-accent-soft: #e8eef9;
+  --c-on-accent: #ffffff;
+  --c-bg: #ffffff;
+  --c-surface: #f4f6fa;
+  --c-line: #dce3ee;
+  --c-text: #0b1f3d;
+  --c-text-muted: #4a6085;
+  --c-live: #00933c;
+  --c-warn: #fccc0a;
+  --c-danger: #c8102e;
+  --c-map-water: #cfe0f3;
+  --c-map-land: #f4f6fa;
+
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-1: 15px;
+  --lh-1: 20px;
+  --fs-2: 13px;
+  --lh-2: 16px;
+  --fs-num: 32px;
+  --lh-num: 32px;
+  --fw-regular: 400;
+  --fw-strong: 600;
+  --fw-num: 700;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-pill: 999px;
+
+  --tap: 44px;
+  --header-h: 60px;
+  --strip-h: 184px;
+  --panel-w: 400px;
+  --shadow-1: 0 2px 8px rgba(11, 31, 61, 0.12);
+  --shadow-2: 0 4px 16px rgba(11, 31, 61, 0.18);
+
+  --pad-x: max(var(--s-4), env(safe-area-inset-left, 0px));
+  --pad-x-right: max(var(--s-4), env(safe-area-inset-right, 0px));
+
+  color-scheme: light;
+
+  /* Legacy aliases (phased out) */
+  --mta-blue: var(--c-accent);
+  --mta-blue-dark: var(--c-accent-press);
+  --bg: var(--c-surface);
+  --surface: var(--c-bg);
+  --text: var(--c-text);
+  --muted: var(--c-text-muted);
+  --focus: var(--c-accent);
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --header-h: 64px;
+  }
+}

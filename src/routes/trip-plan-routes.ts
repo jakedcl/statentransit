@@ -1,11 +1,17 @@
 import { Hono } from "hono";
-import { DEFAULT_ROUTE_SHORTCUTS } from "../../config/favorites";
 import {
-  findTripPlanCandidates,
+  dropDominatedCandidates,
+  findNearestScopedStopToPoint,
   pickBoardStopsForMonitoring,
   rankTripCandidates,
+  relaxDestWalkIfNeeded,
+  tripPlannerRoutes,
+  TRIP_DEST_WALK_MAX_MILES,
+  TRIP_ORIGIN_WALK_MAX_MILES,
   type TripPlanCandidate,
 } from "../../config/trip-planner";
+import { isInNycServiceArea } from "../../config/nyc-area";
+import { filterArrivalsToScope } from "../../config/scope";
 import { cachedFetch } from "../mta/cache";
 import {
   buildStopMonitoringUrl,
@@ -25,6 +31,9 @@ const trip = new Hono<AppEnv>();
 
 const MONITOR_BOARD_STOPS = 5;
 const MAX_OPTIONS = 8;
+
+const NO_GOOD_ROUTE_MESSAGE =
+  "No good direct SIM route to this destination";
 
 export type TripPlanOption = TripPlanCandidate & {
   waitMinutes: number | null;
@@ -62,10 +71,24 @@ trip.get("/plan", async (c) => {
   ) {
     return c.json({ error: "startLat, startLon, endLat, endLon required" }, 400);
   }
+  if (
+    !isInNycServiceArea(startLat, startLon) ||
+    !isInNycServiceArea(endLat, endLon)
+  ) {
+    return c.json(
+      {
+        error: "out_of_service_area",
+        message:
+          "Start and destination must be within the NYC service area (Manhattan, Brooklyn, Staten Island).",
+      },
+      400,
+    );
+  }
 
   const now = c.req.query("at") ? new Date(c.req.query("at")!) : new Date();
+  const routeList = tripPlannerRoutes(gtfsSchedule);
   const runningByDirection = new Map<string, Set<number>>();
-  for (const shortName of DEFAULT_ROUTE_SHORTCUTS) {
+  for (const shortName of routeList) {
     const dirs = new Set<number>();
     for (const directionId of [0, 1]) {
       const status = computeRouteStatusFromBundle(
@@ -79,7 +102,7 @@ trip.get("/plan", async (c) => {
     if (dirs.size) runningByDirection.set(shortName, dirs);
   }
 
-  const candidates = findTripPlanCandidates(
+  const rawCandidates = relaxDestWalkIfNeeded(
     gtfsSchedule,
     startLat,
     startLon,
@@ -87,16 +110,20 @@ trip.get("/plan", async (c) => {
     endLon,
     { runningByDirection },
   );
+  const candidates = dropDominatedCandidates(rawCandidates);
 
   if (!candidates.length) {
+    const nearest = findNearestScopedStopToPoint(gtfsSchedule, endLat, endLon);
     return c.json({
       asOf: now.toISOString(),
       options: [],
+      noGoodRoute: true,
+      message: NO_GOOD_ROUTE_MESSAGE,
+      nearestDestinationStop: nearest,
       limits: {
-        walkRadiusMiles: 0.5,
+        originWalkMaxMiles: TRIP_ORIGIN_WALK_MAX_MILES,
+        destWalkMaxMiles: TRIP_DEST_WALK_MAX_MILES,
         monitoredBoardStops: MONITOR_BOARD_STOPS,
-        note:
-          "No SIM express stop pairs within ½ mile of both ends while routes are in service. Ferry terminals and some neighborhoods may be farther than ½ mi from SIM stops — try a nearer intersection or a GTFS stop name.",
       },
     });
   }
@@ -121,7 +148,8 @@ trip.get("/plan", async (c) => {
             loadFixture,
           );
           const parsed = parseStopMonitoringResponse(data, stopId);
-          return new Response(JSON.stringify(parsed.arrivals), {
+          const arrivals = filterArrivalsToScope(parsed.arrivals);
+          return new Response(JSON.stringify(arrivals), {
             headers: {
               "Content-Type": "application/json",
               "Cache-Control": "public, max-age=25",
@@ -184,7 +212,8 @@ trip.get("/plan", async (c) => {
     scheduleBuiltAt: gtfsSchedule.builtAt,
     options,
     limits: {
-      walkRadiusMiles: 0.5,
+      originWalkMaxMiles: TRIP_ORIGIN_WALK_MAX_MILES,
+      destWalkMaxMiles: TRIP_DEST_WALK_MAX_MILES,
       monitoredBoardStops: MONITOR_BOARD_STOPS,
       waitSource: "live SIRI only (no per-stop timetable)",
       rideTimeEstimate:

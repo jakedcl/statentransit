@@ -39,11 +39,14 @@ import {
 } from "../mta/reverse-geocode";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
+import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
+import { findNearbySimStops } from "../../config/nearby-sim-stops";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 import {
   geocodeSearchHandler,
   geocodeStopsHandler,
 } from "./geocode-routes";
+import { networkMapHandler, networkVehiclesHandler } from "./network-routes";
 import { trip } from "./trip-plan-routes";
 
 export type AppEnv = {
@@ -149,6 +152,9 @@ api.get("/geocode", geocodeSearchHandler);
 api.get("/geocode/stops", geocodeStopsHandler);
 api.route("/trip", trip);
 
+api.get("/network/map", networkMapHandler);
+api.get("/vehicles", networkVehiclesHandler);
+
 async function cachedPlaceLabel(lat: number, lon: number): Promise<{
   label: string;
   source: "gtfs" | "nominatim";
@@ -178,6 +184,21 @@ async function cachedPlaceLabel(lat: number, lon: number): Promise<{
   };
 }
 
+api.get("/stops/nearby", (c) => {
+  const lat = Number(c.req.query("lat"));
+  const lon = Number(c.req.query("lon"));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return c.json({ error: "lat and lon required" }, 400);
+  }
+  const now = new Date();
+  const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
+  return c.json({
+    asOf: now.toISOString(),
+    commute,
+    stops,
+  });
+});
+
 api.get("/routes/nearby", async (c) => {
   const lat = Number(c.req.query("lat"));
   const lon = Number(c.req.query("lon"));
@@ -203,7 +224,7 @@ api.get("/routes/nearby", async (c) => {
 
   const statuses = computeAllRouteStatuses(now, commute);
   const running = statuses
-    .filter((r) => r.running)
+    .filter((r) => r.running && isInRouteScope(r.shortName))
     .map((r) => r.shortName);
   const directionId = GTFS_DIRECTION_ID[commute];
   const nearest = findNearestStopsForRoutes(
@@ -243,12 +264,13 @@ api.get("/stops/:stopId/monitoring", async (c) => {
       loadFixture,
     );
     const parsed = parseStopMonitoringResponse(data, stopId);
+    const arrivals = filterArrivalsToScope(parsed.arrivals);
     const payload: StopMonitoringPayload = {
       stopCode: stopId,
       responseTimestamp: parsed.responseTimestamp,
       fetchedAt,
       cacheAgeSeconds: null,
-      arrivals: parsed.arrivals,
+      arrivals,
       alerts: parsed.alerts,
     };
     return jsonResponse(payload, { "X-Data-Source": source });

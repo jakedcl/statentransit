@@ -1,4 +1,11 @@
 import { useEffect, useRef } from "preact/hooks";
+import { ensureLeafletCss } from "../lib/leaflet-css";
+import {
+  addMutedOsmTiles,
+  addZoomControl,
+  clampMapToServiceArea,
+  setInitialMapView,
+} from "../lib/leaflet-muted-map";
 import type { VehiclePosition } from "../lib/types";
 import type { StoredUserLocation } from "../lib/user-location";
 
@@ -30,16 +37,18 @@ export default function RouteMap({
       }
 
       const map = L.map(host, {
-        zoomControl: true,
+        zoomControl: false,
         attributionControl: true,
       });
       mapRef.current = map;
-
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(map);
+      addMutedOsmTiles(L, map);
+      addZoomControl(L, map);
+      clampMapToServiceArea(L, map);
+      setInitialMapView(map, {
+        lat: userLocation?.lat,
+        lon: userLocation?.lon,
+        zoom: 13,
+      });
 
       const bounds = L.latLngBounds([]);
       for (const v of vehicles) {
@@ -96,18 +105,4 @@ export default function RouteMap({
       ref={hostRef}
     />
   );
-}
-
-let leafletCssLoaded = false;
-
-function ensureLeafletCss() {
-  if (leafletCssLoaded || typeof document === "undefined") return;
-  leafletCssLoaded = true;
-  const existing = document.querySelector('link[data-leaflet-css="1"]');
-  if (existing) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-  link.dataset.leafletCss = "1";
-  document.head.appendChild(link);
 }

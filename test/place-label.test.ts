@@ -14,6 +14,14 @@ describe("boroughAreaName", () => {
 });
 
 describe("formatNearMePlaceLabel", () => {
+  it("names Flatiron from Manhattan coords", () => {
+    const label = formatNearMePlaceLabel({
+      lat: 40.7396,
+      lon: -73.9897,
+    });
+    expect(label).toContain("Flatiron");
+  });
+
   it("uses St. George neighborhood near ferry", () => {
     const label = formatNearMePlaceLabel({
       lat: 40.643,
@@ -25,8 +33,8 @@ describe("formatNearMePlaceLabel", () => {
 
   it("uses primary street plus borough off island", () => {
     const label = formatNearMePlaceLabel({
-      lat: 40.741,
-      lon: -73.989,
+      lat: 40.805,
+      lon: -73.948,
       nearestStopName: '"E 23 ST/BROADWAY"',
     });
     expect(label).toBe("E 23 St, Manhattan");

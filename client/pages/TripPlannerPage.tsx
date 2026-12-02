@@ -1,12 +1,29 @@
 import { lazy, Suspense } from "preact/compat";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ResultCard } from "../components/plan/ResultCard";
+import { Banner } from "../components/ui/Banner";
+import { IconButton } from "../components/ui/IconButton";
+import { IconLocate, IconSearch, IconSwap } from "../components/ui/Icons";
+import { SearchField } from "../components/ui/SearchField";
+import { StateBlock } from "../components/ui/StateBlock";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import {
   fetchGeocodeSearch,
   fetchStopSuggestions,
   fetchTripPlan,
 } from "../lib/api";
-import type { GeocodeResult, StopSuggestion, TripPlanOption } from "../lib/types";
-import { readUserLocation } from "../lib/user-location";
+import { shortPlaceLabel, suggestionDisplayLabel } from "../lib/plan-labels";
+import {
+  mergeTripSuggestions,
+  type TripPlannerSuggestion,
+} from "../lib/trip-suggestions";
+import {
+  geolocationFailureMessage,
+  readCurrentPosition,
+  resolvePlaceAt,
+} from "../lib/trip-start-location";
+import type { TripPlanOption } from "../lib/types";
+import { readUserLocation, saveUserLocation } from "../lib/user-location";
 
 const TripPlanMap = lazy(() => import("../components/TripPlanMap"));
 
@@ -24,30 +41,101 @@ function isReady(point: Endpoint): boolean {
   return Number.isFinite(point.lat) && Number.isFinite(point.lon);
 }
 
+type StartLocatePhase = "idle" | "loading" | "ready" | "denied";
+
+const MAX_OPTIONS = 3;
+
 export function TripPlannerPage() {
+  const offline = useOnlineStatus();
   const [start, setStart] = useState<Endpoint>(emptyEndpoint());
   const [end, setEnd] = useState<Endpoint>(emptyEndpoint());
   const [startQuery, setStartQuery] = useState("");
   const [endQuery, setEndQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<
-    Array<GeocodeResult | (StopSuggestion & { source: "stop" })>
-  >([]);
+  const [startManual, setStartManual] = useState(false);
+  const [startLocate, setStartLocate] = useState<StartLocatePhase>("idle");
+  const [suggestions, setSuggestions] = useState<TripPlannerSuggestion[]>([]);
   const [activeField, setActiveField] = useState<"start" | "end" | null>(null);
   const [phase, setPhase] = useState<
-    "idle" | "loading" | "error" | "results"
+    "idle" | "loading" | "error" | "results" | "no-route"
   >("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [noRouteDetail, setNoRouteDetail] = useState<string | null>(null);
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
   const [geoWarning, setGeoWarning] = useState<string | null>(null);
+  const planningRef = useRef(false);
+
+  const applyLocatedStart = useCallback(async (lat: number, lon: number) => {
+    setStartLocate("loading");
+    const resolved = await resolvePlaceAt(lat, lon);
+    if (!resolved.ok) {
+      setStartLocate(resolved.reason === "permission" ? "denied" : "idle");
+      if (resolved.reason === "permission") {
+        setStart(emptyEndpoint());
+        setStartQuery("");
+        setStartManual(true);
+        window.requestAnimationFrame(() => {
+          document.getElementById("trip-start")?.focus();
+        });
+      }
+      return;
+    }
+    saveUserLocation(lat, lon);
+    const label = shortPlaceLabel(resolved.label);
+    setStart({ label, lat, lon });
+    setStartQuery(label);
+    setStartManual(false);
+    setStartLocate("ready");
+  }, []);
+
+  const locateStart = useCallback(async () => {
+    setStartLocate("loading");
+    try {
+      const pos = await readCurrentPosition();
+      await applyLocatedStart(pos.coords.latitude, pos.coords.longitude);
+    } catch (err) {
+      setStartLocate("denied");
+      setStart(emptyEndpoint());
+      setStartQuery("");
+      setStartManual(true);
+      if (err instanceof GeolocationPositionError) {
+        setGeoWarning(geolocationFailureMessage(err));
+      } else {
+        setGeoWarning(
+          "This browser can’t share location. Type a start address.",
+        );
+      }
+      window.requestAnimationFrame(() => {
+        document.getElementById("trip-start")?.focus();
+      });
+    }
+  }, [applyLocatedStart]);
 
   useEffect(() => {
+    const stored = readUserLocation();
+    if (stored) void applyLocatedStart(stored.lat, stored.lon);
+    else void locateStart();
+  }, [applyLocatedStart, locateStart]);
+
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      if (startLocate === "denied") {
+        document.getElementById("trip-start")?.focus();
+        return;
+      }
+      document.getElementById("trip-end")?.focus();
+    });
+  }, [startLocate]);
+
+  useEffect(() => {
+    const field =
+      activeField ??
+      (endQuery.trim().length >= 2
+        ? "end"
+        : startQuery.trim().length >= 2
+          ? "start"
+          : null);
     const q =
-      activeField === "start"
-        ? startQuery
-        : activeField === "end"
-          ? endQuery
-          : "";
+      field === "start" ? startQuery : field === "end" ? endQuery : "";
     if (q.trim().length < 2) {
       setSuggestions([]);
       return;
@@ -67,34 +155,96 @@ export function TripPlannerPage() {
                 ? geo.message
                 : null;
         setGeoWarning(warn ?? null);
-        const merged = [
-          ...stops.map((s) => ({ ...s, source: "stop" as const })),
-          ...geo.results,
-        ];
-        setSuggestions(merged.slice(0, 10));
+        setSuggestions(mergeTripSuggestions(q, stops, geo.results, 8));
       })();
     }, 250);
     return () => window.clearTimeout(t);
   }, [startQuery, endQuery, activeField]);
 
-  const applySuggestion = (
+  const suggestionField =
+    activeField ??
+    (endQuery.trim().length >= 2
+      ? "end"
+      : startQuery.trim().length >= 2
+        ? "start"
+        : null);
+
+  const runPlan = useCallback(
+  async (from: Endpoint, to: Endpoint) => {
+      if (!isReady(from) || !isReady(to)) return;
+      if (planningRef.current) return;
+      planningRef.current = true;
+      setPhase("loading");
+      setNoRouteDetail(null);
+      setSelected(null);
+      setOptions([]);
+      try {
+        const payload = await fetchTripPlan(from.lat, from.lon, to.lat, to.lon);
+        const sorted = payload.options.slice(0, MAX_OPTIONS);
+        setOptions(sorted);
+        if (sorted.length) {
+          setSelected(sorted[0] ?? null);
+          setPhase("results");
+        } else {
+          setPhase("no-route");
+          const base =
+            payload.message ?? payload.limits.note ?? "No good direct SIM route to this destination.";
+          const near = payload.nearestDestinationStop;
+          setNoRouteDetail(
+            near
+              ? `${base} Nearest SIM stop: ${near.stopName} (${near.walkMinutes} min walk) — ${near.routes.slice(0, 4).join(", ")}`
+              : base,
+          );
+        }
+      } catch {
+        setPhase("error");
+        setNoRouteDetail("Couldn’t plan this trip. Try again in a moment.");
+      } finally {
+        planningRef.current = false;
+      }
+    },
+    [],
+  );
+
+  const applySuggestion = useCallback(
+    (field: "start" | "end", item: TripPlannerSuggestion) => {
+      const label = suggestionDisplayLabel(item);
+      const point = { label, lat: item.lat, lon: item.lon };
+      const nextStart = field === "start" ? point : start;
+      const nextEnd = field === "end" ? point : end;
+      if (field === "start") {
+        setStart(point);
+        setStartQuery(label);
+        setStartManual(true);
+        setStartLocate("idle");
+      } else {
+        setEnd(point);
+        setEndQuery(label);
+      }
+      setActiveField(null);
+      setSuggestions([]);
+      if (isReady(nextStart) && isReady(nextEnd)) {
+        void runPlan(nextStart, nextEnd);
+      } else if (field === "end") {
+        document.getElementById("trip-end")?.blur();
+      }
+    },
+    [end, runPlan, start],
+  );
+
+  const onFieldKeyDown = (
     field: "start" | "end",
-    item: GeocodeResult | (StopSuggestion & { source: "stop" }),
-  ) => {
-    const point = {
-      label: "source" in item ? item.name : item.label,
-      lat: item.lat,
-      lon: item.lon,
-    };
-    if (field === "start") {
-      setStart(point);
-      setStartQuery(point.label);
-    } else {
-      setEnd(point);
-      setEndQuery(point.label);
+    e: { key: string; preventDefault(): void },
+  ): void => {
+    if (
+      e.key !== "Enter" ||
+      !suggestions.length ||
+      (activeField !== field && suggestionField !== field)
+    ) {
+      return;
     }
-    setActiveField(null);
-    setSuggestions([]);
+    e.preventDefault();
+    applySuggestion(field, suggestions[0]!);
   };
 
   const swap = () => {
@@ -104,210 +254,186 @@ export function TripPlannerPage() {
     setEnd(ne);
     setStartQuery(ns.label);
     setEndQuery(ne.label);
+    setStartManual(isReady(ns));
+    if (!isReady(ns)) setStartLocate("idle");
+    if (isReady(ns) && isReady(ne)) void runPlan(ns, ne);
   };
 
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      setError("This browser can’t share location.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setStart({
-          label: "My location",
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-        });
-        setStartQuery("My location");
-      },
-      () => setError("Couldn’t read GPS. Try again with location enabled."),
-      { enableHighAccuracy: true, timeout: 12000 },
-    );
-  };
+  const startInputValue =
+    startManual || activeField === "start"
+      ? startQuery
+      : startLocate === "loading"
+        ? "Locating you…"
+        : start.label || startQuery;
 
-  const onPlan = () => {
-    const stored = !isReady(start) ? readUserLocation() : null;
-    if (!isReady(start) && stored) {
-    setStart({
-      label: "My location",
-      lat: stored.lat,
-      lon: stored.lon,
-    });
-  }
-    if (!isReady(start) || !isReady(end)) {
-      setError("Pick a start and destination (type, stop name, or my location).");
-      return;
-    }
-    setError(null);
-    setPhase("loading");
-    setSelected(null);
-    void fetchTripPlan(start.lat, start.lon, end.lat, end.lon)
-      .then((payload) => {
-        setOptions(payload.options);
-        setPhase(payload.options.length ? "results" : "idle");
-        if (!payload.options.length) {
-          setError(
-            payload.limits.note ??
-              "No SIM express trips within ½ mile of both ends while routes are running.",
-          );
-        }
-      })
-      .catch(() => {
-        setPhase("error");
-        setError("Couldn’t plan this trip. Try again in a moment.");
-      });
-  };
+  const showMap =
+    selected && isReady(start) && isReady(end) && phase === "results";
 
   return (
-    <section class="trip-planner" aria-labelledby="trip-planner-title">
-      <h2 id="trip-planner-title" class="trip-planner-title">
-        SIM trip planner
-      </h2>
-      <p class="trip-planner-lede">
-        Direct SIM express only — no transfers. Waits use live buses, not a
-        timetable.
-      </p>
+    <div class="plan-shell">
+      <section class="plan-page" aria-label="Trip planner">
+        {offline ? (
+          <div class="plan-banner-slot">
+            <Banner>
+              You’re offline — trip planning may not work until you’re back
+              online.
+            </Banner>
+          </div>
+        ) : null}
 
-      <div class="trip-field">
-        <label class="trip-label" for="trip-start">
-          Start
-        </label>
-        <input
-          id="trip-start"
-          class="trip-input"
-          value={startQuery}
-          onInput={(e) => {
-            setStartQuery((e.target as HTMLInputElement).value);
-            setActiveField("start");
-          }}
-          onFocus={() => setActiveField("start")}
-          placeholder="Address or bus stop"
-          autocomplete="off"
-        />
-        <button
-          type="button"
-          class="btn-chunky btn-chunky--ghost trip-locate-btn"
-          onClick={useMyLocation}
-        >
-          Use my location
-        </button>
-      </div>
+        <div class="plan-form">
+          <SearchField
+            id="trip-start"
+            label="From"
+            value={startInputValue}
+            placeholder="Address or bus stop"
+            icon={<IconLocate />}
+            iconLabel="Use my current location"
+            onIconClick={() => void locateStart()}
+            focused={activeField === "start"}
+            aria-busy={startLocate === "loading"}
+            readOnly={
+              !startManual && startLocate !== "idle" && startLocate !== "denied"
+            }
+            onInput={(v) => {
+              setStartManual(true);
+              setStartLocate("idle");
+              setStartQuery(v);
+              setStart(emptyEndpoint());
+              setActiveField("start");
+            }}
+            onFocus={() => {
+              setActiveField("start");
+              if (!startManual && isReady(start)) {
+                setStartQuery(start.label);
+                setStartManual(true);
+              }
+            }}
+            onKeyDown={(e) => onFieldKeyDown("start", e)}
+          />
 
-      <div class="trip-swap-row">
-        <button
-          type="button"
-          class="btn-chunky btn-chunky--ghost trip-swap-btn"
-          onClick={swap}
-          aria-label="Swap start and destination"
-        >
-          ⇅ Swap
-        </button>
-      </div>
-
-      <div class="trip-field">
-        <label class="trip-label" for="trip-end">
-          Destination
-        </label>
-        <input
-          id="trip-end"
-          class="trip-input"
-          value={endQuery}
-          onInput={(e) => {
-            setEndQuery((e.target as HTMLInputElement).value);
-            setActiveField("end");
-          }}
-          onFocus={() => setActiveField("end")}
-          placeholder="Address or bus stop"
-          autocomplete="off"
-        />
-      </div>
-
-      {activeField && suggestions.length ? (
-        <ul class="trip-suggestions" role="listbox">
-          {suggestions.map((item, i) => (
-            <li key={`${i}-${"source" in item ? item.stopId : item.label}`}>
-              <button
-                type="button"
-                class="trip-suggestion"
-                onClick={() => applySuggestion(activeField, item)}
-              >
-                {"source" in item ? (
-                  <span class="trip-suggestion-tag">Stop</span>
-                ) : null}
-                {"source" in item ? item.name : item.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {geoWarning ? <p class="state-friendly">{geoWarning}</p> : null}
-
-      <button
-        type="button"
-        class="btn-chunky btn-chunky--primary trip-plan-btn"
-        onClick={onPlan}
-        disabled={phase === "loading"}
-      >
-        {phase === "loading" ? "Planning…" : "Plan trip"}
-      </button>
-
-      {error ? <p class="state-friendly trip-error">{error}</p> : null}
-
-      {options.length ? (
-        <div class="trip-results" role="list">
-          {options.map((opt) => (
-            <div
-              key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
-              class={`trip-card${selected === opt ? " trip-card--selected" : ""}`}
-              role="listitem"
+          <div class="plan-swap">
+            <IconButton
+              label="Swap start and destination"
+              onClick={swap}
             >
+              <IconSwap />
+            </IconButton>
+          </div>
+
+          <SearchField
+            id="trip-end"
+            label="To"
+            value={endQuery}
+            placeholder="Where to?"
+            icon={<IconSearch />}
+            focused={activeField === "end"}
+            onInput={(v) => {
+              setEndQuery(v);
+              setEnd(emptyEndpoint());
+              setActiveField("end");
+            }}
+            onFocus={() => setActiveField("end")}
+            onKeyDown={(e) => onFieldKeyDown("end", e)}
+          />
+        </div>
+
+        {suggestionField && suggestions.length ? (
+          <ul class="plan-suggestions" role="listbox">
+            {suggestions.map((item, index) => (
+              <li
+                key={
+                  item.kind === "stop"
+                    ? `stop-${item.stopId}`
+                    : `addr-${item.lat}-${item.lon}-${index}`
+                }
+              >
+                <button
+                  type="button"
+                  class="plan-suggestion"
+                  role="option"
+                  onClick={() => applySuggestion(suggestionField, item)}
+                >
+                  {suggestionDisplayLabel(item)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {geoWarning ? <p class="plan-status">{geoWarning}</p> : null}
+        {phase === "loading" ? (
+          <p class="plan-status" aria-live="polite">
+            Planning your trip…
+          </p>
+        ) : null}
+
+        {phase === "no-route" ? (
+          <StateBlock
+            message={
+              noRouteDetail ??
+              "No good direct SIM route to this destination."
+            }
+            action={
               <button
                 type="button"
-                class="trip-card-hit"
-                onClick={() => setSelected(opt)}
+                class="ui-btn ui-btn--secondary"
+                onClick={() => {
+                  setPhase("idle");
+                  setNoRouteDetail(null);
+                  document.getElementById("trip-end")?.focus();
+                }}
               >
-                <span class="route-pill">{opt.routeShortName}</span>
-                <div class="trip-card-body">
-                  <p>
-                    <strong>Board</strong> {opt.boardStopName} ·{" "}
-                    {opt.walkToMinutes} min walk
-                  </p>
-                  <p>
-                    <strong>Next</strong>{" "}
-                    {opt.waitMinutes != null
-                      ? `${Math.round(opt.waitMinutes)} min`
-                      : "— live feed"}
-                    {opt.nextArrivals[0]?.destinationName
-                      ? ` · ${opt.nextArrivals[0].destinationName}`
-                      : ""}
-                  </p>
-                  <p>
-                    <strong>Exit</strong> {opt.alightStopName} ·{" "}
-                    {opt.walkFromMinutes} min walk · ~{opt.rideMinutesEstimate}{" "}
-                    min ride
-                  </p>
-                  {opt.totalMinutesEstimate != null ? (
-                    <p class="trip-card-total">
-                      ~{Math.round(opt.totalMinutesEstimate)} min door-to-door
-                    </p>
-                  ) : null}
-                </div>
+                Try another destination
               </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
+            }
+          />
+        ) : null}
 
-      {selected && isReady(start) && isReady(end) ? (
-        <Suspense fallback={<p class="state-friendly">Loading map…</p>}>
-          <TripPlanMap start={start} end={end} option={selected} />
+        {phase === "error" && noRouteDetail ? (
+          <StateBlock
+            message={noRouteDetail}
+            action={
+              <button
+                type="button"
+                class="ui-btn ui-btn--secondary"
+                onClick={() => {
+                  if (isReady(start) && isReady(end)) {
+                    void runPlan(start, end);
+                  }
+                }}
+              >
+                Retry
+              </button>
+            }
+          />
+        ) : null}
+
+        {options.length > 0 ? (
+          <div class="plan-results" role="list">
+            {options.map((opt) => (
+              <ResultCard
+                key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
+                option={opt}
+                selected={selected === opt}
+                onSelect={() => setSelected(opt)}
+              />
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      {showMap ? (
+        <Suspense
+          fallback={
+            <div class="plan-map-host" aria-busy="true">
+              <p class="plan-status">Loading map…</p>
+            </div>
+          }
+        >
+          <TripPlanMap start={start} end={end} option={selected!} />
         </Suspense>
       ) : null}
-
-      <p class="trip-footnote">
-        <a href="/">Back to arrivals</a>
-      </p>
-    </section>
+    </div>
   );
 }

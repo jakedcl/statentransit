@@ -26,6 +26,23 @@ export function boroughAreaName(lat: number, lon: number): string {
 type Neighborhood = { name: string; lat: number; lon: number; radiusM: number };
 
 /** Approximate Staten Island neighborhood names for friendly labels. */
+const MANHATTAN_NEIGHBORHOODS: Neighborhood[] = [
+  { name: "Flatiron District", lat: 40.741, lon: -73.989, radiusM: 900 },
+  { name: "Midtown", lat: 40.754, lon: -73.977, radiusM: 1400 },
+  { name: "Financial District", lat: 40.707, lon: -74.011, radiusM: 1200 },
+];
+
+function manhattanNeighborhood(lat: number, lon: number): string | null {
+  if (!isInManhattan(lat, lon)) return null;
+  let best: { name: string; dist: number } | null = null;
+  for (const hood of MANHATTAN_NEIGHBORHOODS) {
+    const dist = haversineMeters(lat, lon, hood.lat, hood.lon);
+    if (dist > hood.radiusM) continue;
+    if (!best || dist < best.dist) best = { name: hood.name, dist };
+  }
+  return best?.name ?? null;
+}
+
 const SI_NEIGHBORHOODS: Neighborhood[] = [
   { name: "St. George", lat: 40.643, lon: -74.075, radiusM: 2200 },
   { name: "Stapleton", lat: 40.627, lon: -74.078, radiusM: 1800 },
@@ -111,6 +128,10 @@ export function formatNearMePlaceLabel(input: NearMePlaceInput): string {
   if (borough === "Staten Island") {
     const hood = statenIslandNeighborhood(input.lat, input.lon);
     if (hood) return `${hood}, Staten Island`;
+  }
+  if (borough === "Manhattan") {
+    const hood = manhattanNeighborhood(input.lat, input.lon);
+    if (hood) return `${hood}, Manhattan`;
   }
   const street = primaryStreetFromStopName(input.nearestStopName);
   if (street) return `${street}, ${borough}`;

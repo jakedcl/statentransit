@@ -1,5 +1,13 @@
 const DEFAULT_TTL_SECONDS = 25;
 
+function maxAgeFromCacheControl(header: string | null): number | null {
+  if (!header) return null;
+  const match = header.match(/max-age=(\d+)/i);
+  if (!match) return null;
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
 export async function cachedFetch(
   request: Request,
   fetcher: () => Promise<Response>,
@@ -19,7 +27,10 @@ export async function cachedFetch(
   const body = await response.clone().arrayBuffer();
 
   const headers = new Headers(response.headers);
-  headers.set("Cache-Control", `public, max-age=${ttlSeconds}`);
+  const effectiveTtl =
+    maxAgeFromCacheControl(response.headers.get("Cache-Control")) ??
+    ttlSeconds;
+  headers.set("Cache-Control", `public, max-age=${effectiveTtl}`);
   headers.set("X-Cache", "MISS");
 
   const toCache = new Response(body, {

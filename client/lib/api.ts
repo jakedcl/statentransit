@@ -3,9 +3,12 @@ import type {
   BusAlertsPayload,
   GeocodeResult,
   NearbyRoutesPayload,
+  StopsNearbyPayload,
   RoutesStatusPayload,
   StopMonitoringPayload,
   StopSuggestion,
+  NetworkMapData,
+  NetworkVehiclesPayload,
   TripPlanPayload,
   VehicleMonitoringPayload,
 } from "./types";
@@ -54,6 +57,17 @@ export async function fetchNearbyRoutes(
   return getJson(`/api/routes/nearby?${params}`);
 }
 
+export async function fetchStopsNearby(
+  lat: number,
+  lon: number,
+): Promise<StopsNearbyPayload> {
+  const params = new URLSearchParams({
+    lat: String(lat),
+    lon: String(lon),
+  });
+  return getJson(`/api/stops/nearby?${params}`);
+}
+
 export async function fetchBusAlerts(
   routes: string[] = [...DEFAULT_ROUTE_SHORTCUTS],
 ): Promise<BusAlertsPayload> {
@@ -100,6 +114,14 @@ export async function fetchStopSuggestions(
   } catch {
     return [];
   }
+}
+
+export async function fetchNetworkMap(): Promise<NetworkMapData> {
+  return getJson("/api/network/map");
+}
+
+export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
+  return getJson("/api/vehicles");
 }
 
 export async function fetchTripPlan(
