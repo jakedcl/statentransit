@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { LatLngTuple, Map as LeafletMap } from "leaflet";
 import { fetchRouteVehicles } from "../lib/api";
-import { addLightBasemapTiles, SIM_MAP_BOUNDS } from "../lib/leaflet-basemap";
+import { addLightBasemapTiles } from "../lib/leaflet-basemap";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import type { TripPlanOption } from "../lib/types";
 
@@ -9,6 +9,8 @@ const ACCENT = "#0039a6";
 const ALIGHT_COLOR = "#ff6319";
 const FIT_PADDING: [number, number] = [48, 48];
 const VEHICLE_POLL_MS = 30_000;
+// From Tottenville through the Manhattan SIM boarding corridors.
+const OVERVIEW_BOUNDS: [LatLngTuple, LatLngTuple] = [[40.49, -74.27], [40.79, -73.95]];
 
 type MapSurface = { L: typeof import("leaflet"); map: LeafletMap };
 type TripPoint = { lat: number; lon: number; label?: string };
@@ -55,7 +57,7 @@ export default function TripPlanMap({
     const host = hostRef.current;
     if (!surface || !host) return;
     const { L, map } = surface;
-    const bounds = L.latLngBounds(option ? [] : SIM_MAP_BOUNDS);
+    const bounds = L.latLngBounds(option ? [] : OVERVIEW_BOUNDS);
     const routeLayer = L.layerGroup().addTo(map);
     let cancelled = false;
     let vehicleTimer: number | undefined;
@@ -74,6 +76,16 @@ export default function TripPlanMap({
       const route: LatLngTuple[] = option.pathCoords.map(({ lat, lon }) => [lat, lon]);
       for (const point of [from, board, ...route, alight, to]) bounds.extend(point);
 
+      L.polyline([from, board], {
+        color: ACCENT, weight: 3, dashArray: "6 8", opacity: 0.75,
+      }).addTo(routeLayer);
+      L.polyline(route.length > 1 ? route : [board, alight], {
+        color: ACCENT, weight: 6, opacity: 0.95, className: "plan-route-line",
+      }).addTo(routeLayer);
+      L.polyline([alight, to], {
+        color: ALIGHT_COLOR, weight: 3, dashArray: "6 8", opacity: 0.75,
+      }).addTo(routeLayer);
+
       L.circleMarker(from, {
         radius: 7, color: "#fff", weight: 2, fillColor: ACCENT,
         fillOpacity: 1, className: "plan-start-dot",
@@ -89,16 +101,6 @@ export default function TripPlanMap({
         radius: 10, color: "#fff", weight: 2, fillColor: ALIGHT_COLOR,
         fillOpacity: 1, className: "plan-alight-dot",
       }).bindPopup(popupText(option.alightStopName)).addTo(routeLayer);
-
-      L.polyline([from, board], {
-        color: ACCENT, weight: 3, dashArray: "6 8", opacity: 0.75,
-      }).addTo(routeLayer);
-      L.polyline(route.length > 1 ? route : [board, alight], {
-        color: ACCENT, weight: 6, opacity: 0.95, className: "plan-route-line",
-      }).addTo(routeLayer);
-      L.polyline([alight, to], {
-        color: ALIGHT_COLOR, weight: 3, dashArray: "6 8", opacity: 0.75,
-      }).addTo(routeLayer);
 
       const busLayer = L.layerGroup().addTo(routeLayer);
       const boardingVehicle = option.nextArrivals.find(
