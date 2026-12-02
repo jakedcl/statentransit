@@ -2,6 +2,12 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "preact/compa
 import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { ensureLeafletCss } from "../lib/leaflet-css";
+import {
+  addMutedOsmTiles,
+  addZoomControl,
+  clampMapToServiceArea,
+  setInitialMapView,
+} from "../lib/leaflet-muted-map";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
 
 const BUS_MARKER_SIZE = 30;
@@ -41,11 +47,6 @@ type RouteLayers = {
   lineLayers: import("leaflet").Polyline[];
   stopLayers: import("leaflet").CircleMarker[];
 };
-
-const SI_BOUNDS: [[number, number], [number, number]] = [
-  [40.49, -74.26],
-  [40.79, -73.93],
-];
 
 export type NetworkMapHandle = {
   panTo: (lat: number, lon: number, zoom?: number) => void;
@@ -140,15 +141,10 @@ const NetworkMap = forwardRef(function NetworkMap(
           attributionControl: true,
         });
         mapRef.current = map;
-        L.control.zoom({ position: "bottomleft" }).addTo(map);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          className: "map-page__tiles",
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        }).addTo(map);
-        map.fitBounds(SI_BOUNDS, { padding: [12, 12] });
-        map.setMaxBounds(L.latLngBounds(SI_BOUNDS).pad(0.15));
+        addMutedOsmTiles(L, map);
+        addZoomControl(L, map);
+        clampMapToServiceArea(L, map);
+        setInitialMapView(map);
       }
 
       const map = mapRef.current;
