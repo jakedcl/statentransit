@@ -36,7 +36,7 @@ async function mockPlanner(page: Page) {
 
 async function expectAxeClear(page: Page, state: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical")
+  expect.soft(violations.filter(({ impact }) => impact === "serious" || impact === "critical")
     .map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), state).toEqual([]);
 }
 

@@ -191,7 +191,7 @@
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
-  color: var(--c-live);
+  color: var(--c-text-muted);
 }
 
 .plan-map-host {
