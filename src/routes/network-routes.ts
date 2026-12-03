@@ -72,7 +72,8 @@ export async function networkVehiclesHandler(c: NetCtx) {
     const hit = response.headers.get("X-Cache");
     if (hit) headers.set("X-Cache", hit);
     return new Response(response.body, { status: response.status, headers });
-  } catch {
+  } catch (error) {
+    console.error("network vehicles failed", error instanceof Error ? error.message : String(error));
     return c.json(
       {
         asOf: new Date().toISOString(),

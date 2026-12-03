@@ -46,6 +46,8 @@ export const TRIP_DEST_WALK_MAX_MILES = 0.4;
 export const TRIP_DEST_WALK_RELAX_MILES = 0.6;
 
 export const TRIP_ORIGIN_WALK_MAX_MILES = 0.5;
+/** Used only when nothing is found within TRIP_ORIGIN_WALK_MAX_MILES. */
+export const TRIP_ORIGIN_WALK_RELAX_MILES = 0.75;
 export const TRIP_MAX_WALK_LEG_MINUTES = 20;
 export const TRIP_MAX_WALK_TOTAL_MINUTES = 30;
 
@@ -196,8 +198,15 @@ export function relaxDestWalkIfNeeded(
     maxDestWalkMeters: milesToMeters(TRIP_DEST_WALK_MAX_MILES),
   });
   if (strict.length) return strict;
+  const destRelaxed = findTripPlanCandidates(bundle, startLat, startLon, endLat, endLon, {
+    ...options,
+    maxDestWalkMeters: milesToMeters(TRIP_DEST_WALK_RELAX_MILES),
+  });
+  if (destRelaxed.length || options?.maxOriginWalkMeters !== undefined) return destRelaxed;
+  // Last resort: a longer first walk (for example from the St George ferry terminal).
   return findTripPlanCandidates(bundle, startLat, startLon, endLat, endLon, {
     ...options,
+    maxOriginWalkMeters: milesToMeters(TRIP_ORIGIN_WALK_RELAX_MILES),
     maxDestWalkMeters: milesToMeters(TRIP_DEST_WALK_RELAX_MILES),
   });
 }
