@@ -23,7 +23,12 @@ import { computeRouteStatusFromBundle } from "../gtfs/route-status-core";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { nextWaitMinutesForRoute } from "../gtfs/trip-plan-wait";
 import { isAllowedBrowserRequest } from "../security/origin";
-import { rateLimitByIp } from "../security/rate-limit";
+import {
+  parseLatParam,
+  parseLonParam,
+  parseOptionalAtParam,
+} from "../security/query-params";
+import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import type { StopArrival } from "../mta/types";
 import type { AppEnv } from "./api";
 
@@ -56,21 +61,36 @@ trip.get("/plan", async (c) => {
     namespace: "trip-plan",
   });
   if (!limited.ok) {
-    return c.json({ error: "rate_limited", retryAfter: limited.retryAfter }, 429);
+    const retryAfter = retryAfterSeconds(limited);
+    c.header("Retry-After", String(retryAfter));
+    return c.json({ error: "rate_limited", retryAfter }, 429);
   }
 
-  const startLat = Number(c.req.query("startLat"));
-  const startLon = Number(c.req.query("startLon"));
-  const endLat = Number(c.req.query("endLat"));
-  const endLon = Number(c.req.query("endLon"));
+  const startLatParsed = parseLatParam(c.req.query("startLat"));
+  const startLonParsed = parseLonParam(c.req.query("startLon"));
+  const endLatParsed = parseLatParam(c.req.query("endLat"));
+  const endLonParsed = parseLonParam(c.req.query("endLon"));
   if (
-    !Number.isFinite(startLat) ||
-    !Number.isFinite(startLon) ||
-    !Number.isFinite(endLat) ||
-    !Number.isFinite(endLon)
+    !startLatParsed.ok ||
+    !startLonParsed.ok ||
+    !endLatParsed.ok ||
+    !endLonParsed.ok
   ) {
-    return c.json({ error: "startLat, startLon, endLat, endLon required" }, 400);
+    const bad = (
+      !startLatParsed.ok
+        ? startLatParsed
+        : !startLonParsed.ok
+          ? startLonParsed
+          : !endLatParsed.ok
+            ? endLatParsed
+            : endLonParsed
+    ) as Extract<typeof startLatParsed, { ok: false }>;
+    return c.json({ error: "invalid_coords", message: bad.message }, 400);
   }
+  const startLat = startLatParsed.value;
+  const startLon = startLonParsed.value;
+  const endLat = endLatParsed.value;
+  const endLon = endLonParsed.value;
   if (
     !isInNycServiceArea(startLat, startLon) ||
     !isInNycServiceArea(endLat, endLon)
@@ -85,7 +105,11 @@ trip.get("/plan", async (c) => {
     );
   }
 
-  const now = c.req.query("at") ? new Date(c.req.query("at")!) : new Date();
+  const atParsed = parseOptionalAtParam(c.req.query("at"));
+  if (!atParsed.ok) {
+    return c.json({ error: "invalid_at", message: atParsed.message }, 400);
+  }
+  const now = atParsed.date;
   const routeList = tripPlannerRoutes(gtfsSchedule);
   const runningByDirection = new Map<string, Set<number>>();
   for (const shortName of routeList) {

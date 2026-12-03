@@ -1,5 +1,11 @@
 type Bucket = { count: number };
 
+export function retryAfterSeconds(
+  limited: { ok: false; retryAfter: number },
+): number {
+  return Math.max(1, Math.ceil(limited.retryAfter));
+}
+
 export async function rateLimitByIp(
   request: Request,
   opts: { limit: number; windowSeconds: number; namespace: string },
