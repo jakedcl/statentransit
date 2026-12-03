@@ -242,7 +242,7 @@ async function fetchBatchedLineVehicles(
   };
 }
 
-async function loadNetworkVehicleFeed(
+async function loadNetworkVehicleFeedOperatorFirst(
   env: MtaEnv,
   _now: Date,
 ): Promise<{
@@ -313,6 +313,38 @@ async function loadNetworkVehicleFeed(
       },
     };
   }
+}
+
+type NetworkVehicleFeed = Awaited<
+  ReturnType<typeof loadNetworkVehicleFeedOperatorFirst>
+>;
+
+/**
+ * Live: fetch each SIM line in parallel (about 0.7 s for 27 lines, measured), because the
+ * agency-wide feed is ~2.7 MB and took ~10 s. Fall back to the agency-wide feed only if
+ * every line request failed. Fixture mode keeps the recorded operator-first path.
+ */
+async function loadNetworkVehicleFeed(
+  env: MtaEnv,
+  now: Date,
+): Promise<NetworkVehicleFeed> {
+  if (usingFixtureMode(env)) return loadNetworkVehicleFeedOperatorFirst(env, now);
+  const mapLines = batchedLinesForNetworkMap(env);
+  const batched = await fetchBatchedLineVehicles(env, mapLines);
+  if (mapLines.length > 0 && batched.partialErrors.length === mapLines.length) {
+    return loadNetworkVehicleFeedOperatorFirst(env, now);
+  }
+  return {
+    vehicles: batched.vehicles,
+    source: batched.source,
+    upstreamCalls: batched.upstreamCalls,
+    fetchMode: "batched-lines",
+    partialErrors: batched.partialErrors,
+    operatorFailed: false,
+    usedBatchedFallback: false,
+    batchedLinesRequested: mapLines.length,
+    filterDebug: { rawCount: 0, acceptedCount: 0, rejectedCount: 0, firstRejects: [] },
+  };
 }
 
 export async function buildNetworkVehiclesResponse(

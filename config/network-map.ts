@@ -45,10 +45,10 @@ export const NETWORK_VEHICLES_POLL_MS = 30_000;
 /** Drop bus markers older than this (seconds since SIRI observation). */
 export const NETWORK_VEHICLE_STALE_SECONDS = 180;
 
-/** Stagger between batched per-line VM calls when the operator feed is unavailable. */
+/** Stagger between waves of per-line VM calls (the live path fetches every SIM line this way). */
 export const NETWORK_VEHICLE_BATCH_STAGGER_MS = 120;
 
-export const NETWORK_VEHICLE_BATCH_SIZE = 4;
+export const NETWORK_VEHICLE_BATCH_SIZE = 9;
 
 export function matchesNetworkMapRoute(shortName: string): boolean {
   return shortName.startsWith(NETWORK_MAP_ROUTE_PREFIX);
