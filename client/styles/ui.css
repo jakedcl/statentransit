@@ -42,7 +42,7 @@
 
 @media (min-width: 1024px) {
   .st-header {
-    gap: var(--s-5);
+    gap: var(--s-6);
   }
 
   .st-header__mark {
