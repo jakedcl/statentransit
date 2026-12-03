@@ -114,7 +114,7 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
     page.getByRole("option", { name: /33 Sawyer Avenue/i }),
   ).toBeVisible();
   await page.getByRole("option", { name: /33 Sawyer Avenue/i }).click();
-  await expect(page.getByRole("button", { name: /^SIM3,/ })).toBeVisible({
+  await expect(page.getByRole("button", { name: /^SIM3\b/ })).toBeVisible({
     timeout: 5000,
   });
 });

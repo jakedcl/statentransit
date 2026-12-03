@@ -66,7 +66,7 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
   await expect(retry).toHaveClass(/ui-btn--primary/);
   await retry.click();
   await expect(page.getByText("No SIM stops within 0.5 mi.")).toBeVisible();
-  const planner = page.getByRole("link", { name: "Plan a trip" });
+  const planner = page.getByRole("link", { name: "Plan a trip", exact: true });
   await expect(planner).toHaveClass(/ui-btn--secondary/);
   await expect(planner).toHaveCSS("text-decoration-line", "none");
   await expect(planner).toHaveAttribute("href", "/plan");

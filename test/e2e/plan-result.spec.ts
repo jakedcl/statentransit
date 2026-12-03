@@ -59,7 +59,7 @@ test("result cards show departure wait, stop names, and honest service labels", 
   ] } }));
   await chooseDestination(page);
 
-  const live = page.getByRole("button", { name: "SIM33C, arrives 7:12 PM, leaves in 4 minutes, live" });
+  const live = page.getByRole("button", { name: /^SIM33C\b/ });
   await expect(live).toContainText("W 23 St / 8 Av");
   await expect(live).toContainText("Victory Blvd / Willowbrook Pk");
   await expect(live.locator(".plan-result__stop").first()).toHaveCSS("-webkit-line-clamp", "2");
@@ -69,10 +69,10 @@ test("result cards show departure wait, stop names, and honest service labels", 
   await live.click();
   await expect(live).toHaveAttribute("aria-pressed", "true");
 
-  const due = page.getByRole("button", { name: /^SIM31,/ });
+  const due = page.getByRole("button", { name: /^SIM31\b/ });
   await expect(due).toContainText("Now");
   await expect(due.locator(".plan-result__footer")).toHaveText("Scheduled · next 7:40");
-  const estimate = page.getByRole("button", { name: /^SIM3,/ });
+  const estimate = page.getByRole("button", { name: /^SIM3\b/ });
   await expect(estimate).toContainText("Arrive about 7:18 PM");
   await expect(estimate.locator(".plan-result__departure")).toHaveCount(0);
 });
@@ -111,7 +111,7 @@ test("a route without wait or arrival data displays Scheduled", async ({ page })
     options: [{ ...trip, waitMinutes: null, totalMinutesEstimate: null }],
   } }));
   await chooseDestination(page);
-  const card = page.getByRole("button", { name: "SIM33C, scheduled" });
+  const card = page.getByRole("button", { name: /^SIM33C\b/ });
   await expect(card.getByText("Scheduled", { exact: true })).toBeVisible();
   await expect(card).not.toContainText("—");
   await expect(card.locator(".plan-result__departure")).toHaveCount(0);

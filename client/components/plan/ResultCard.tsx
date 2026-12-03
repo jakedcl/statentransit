@@ -1,4 +1,3 @@
-import { useId } from "preact/hooks";
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RouteBadge } from "../ui/RouteBadge";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
@@ -13,7 +12,6 @@ export function ResultCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const stepsId = useId();
   const now = Date.now();
   const wait = option.waitMinutes == null
     ? null
@@ -38,15 +36,6 @@ export function ResultCard({
     .slice(0, 2)
     .map((time) => time.replace(/ [AP]M$/, ""));
   const scheduledHeader = wait === null && arriveTime === null;
-  const departure = wait === null ? null : wait === 0
-    ? "leaves now"
-    : `leaves in ${wait} ${wait === 1 ? "minute" : "minutes"}`;
-  const label = [
-    option.routeShortName,
-    arriveTime && `arrives ${wait === null ? "about " : ""}${arriveTime}`,
-    departure,
-    service.toLowerCase(),
-  ].filter(Boolean).join(", ");
 
   return (
     <div role="listitem" class={`plan-result${selected ? " plan-result--selected" : ""}`}>
@@ -54,8 +43,6 @@ export function ResultCard({
         type="button"
         class="plan-result__hit"
         onClick={onSelect}
-        aria-label={label}
-        aria-describedby={stepsId}
         aria-pressed={selected}
       >
         <span class="plan-result__head">
@@ -72,14 +59,14 @@ export function ResultCard({
           {wait === 0 ? (
             <span class="plan-result__now">Now</span>
           ) : wait !== null ? (
-            <span class="plan-result__departure" aria-label={`${wait} ${wait === 1 ? "minute" : "minutes"}`}>
+            <span class="plan-result__departure">
               <span class="plan-result__mins-big">{wait}</span>
               <span class="plan-result__detail">min</span>
             </span>
           ) : null}
         </span>
 
-        <span class="plan-result__steps" id={stepsId}>
+        <span class="plan-result__steps">
           <span class="plan-result__step">
             <IconWalk class="plan-result__step-icon" />
             <span>
