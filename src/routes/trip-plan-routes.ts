@@ -128,7 +128,10 @@ trip.get("/plan", async (c) => {
     });
   }
 
-  const boardStops = pickBoardStopsForMonitoring(candidates, MONITOR_BOARD_STOPS);
+  const boardStops = pickBoardStopsForMonitoring(
+    rankTripCandidates(candidates),
+    MONITOR_BOARD_STOPS,
+  );
   const arrivalsByStop = new Map<string, StopArrival[]>();
 
   await Promise.all(
@@ -166,24 +169,18 @@ trip.get("/plan", async (c) => {
     }),
   );
 
-  const waitByBoard = new Map<string, number | null>();
-  for (const row of candidates) {
-    if (waitByBoard.has(row.boardStopId)) continue;
-    const arrivals = arrivalsByStop.get(row.boardStopId) ?? [];
-    waitByBoard.set(
-      row.boardStopId,
-      nextWaitMinutesForRoute(arrivals, row.routeShortName),
-    );
-  }
-
-  const ranked = rankTripCandidates(candidates, waitByBoard).slice(0, MAX_OPTIONS);
+  const waitFor = (row: TripPlanCandidate) => nextWaitMinutesForRoute(
+    arrivalsByStop.get(row.boardStopId) ?? [],
+    row.routeShortName,
+  );
+  const ranked = rankTripCandidates(candidates, waitFor).slice(0, MAX_OPTIONS);
   const stops = gtfsSchedule.stops ?? {};
   const options: TripPlanOption[] = ranked.map((row) => {
     const arrivals = arrivalsByStop.get(row.boardStopId) ?? [];
     const routeArrivals = arrivals
       .filter((a) => a.routeShortName?.toUpperCase() === row.routeShortName)
       .slice(0, 3);
-    const wait = waitByBoard.get(row.boardStopId) ?? null;
+    const wait = waitFor(row);
     const total =
       wait === null
         ? null
