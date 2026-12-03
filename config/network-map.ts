@@ -1,3 +1,24 @@
+import { STATEN_ISLAND_BOUNDS } from "./borough";
+import { NYC_SERVICE_BOUNDS } from "./nyc-area";
+
+const NETWORK_MAP_SERVICE_PADDING_DEGREES = 0.2;
+
+export const NETWORK_MAP_INITIAL_BOUNDS: [[number, number], [number, number]] = [
+  [STATEN_ISLAND_BOUNDS.latMin, STATEN_ISLAND_BOUNDS.lonMin],
+  [STATEN_ISLAND_BOUNDS.latMax, STATEN_ISLAND_BOUNDS.lonMax],
+];
+
+export const NETWORK_MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [
+    NYC_SERVICE_BOUNDS.latMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
+    NYC_SERVICE_BOUNDS.lonMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
+  ],
+  [
+    NYC_SERVICE_BOUNDS.latMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
+    NYC_SERVICE_BOUNDS.lonMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
+  ],
+];
+
 /** GTFS `route_short_name` prefix for routes on the network map (Staten Island SIM today). */
 export const NETWORK_MAP_ROUTE_PREFIX = "SIM";
 
@@ -19,15 +40,15 @@ export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 15;
 export const NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS = 5;
 
 /** Client poll interval while tab is visible (milliseconds). */
-export const NETWORK_VEHICLES_POLL_MS = 20_000;
+export const NETWORK_VEHICLES_POLL_MS = 30_000;
 
 /** Drop bus markers older than this (seconds since SIRI observation). */
 export const NETWORK_VEHICLE_STALE_SECONDS = 180;
 
-/** Stagger between batched per-line VM calls when the operator feed is unavailable. */
+/** Stagger between waves of per-line VM calls (the live path fetches every SIM line this way). */
 export const NETWORK_VEHICLE_BATCH_STAGGER_MS = 120;
 
-export const NETWORK_VEHICLE_BATCH_SIZE = 4;
+export const NETWORK_VEHICLE_BATCH_SIZE = 9;
 
 export function matchesNetworkMapRoute(shortName: string): boolean {
   return shortName.startsWith(NETWORK_MAP_ROUTE_PREFIX);

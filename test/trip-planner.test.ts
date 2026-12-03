@@ -3,6 +3,7 @@ import { isOnStatenIsland } from "../config/borough";
 import { MANHATTAN_ROUTE_STOPS } from "../config/favorites";
 import {
   findTripPlanCandidates,
+  relaxDestWalkIfNeeded,
   milesToMeters,
   pickBoardStopsForMonitoring,
   rankTripCandidates,
@@ -38,6 +39,33 @@ describe("findTripPlanCandidates", () => {
     }
   });
 
+  it("drops a 63-minute walk even with an expanded origin radius", () => {
+    const bundle = {
+      stops: {
+        a: { name: "A", lat: 40, lon: -74 },
+        b: { name: "B", lat: 40.2, lon: -74 },
+      },
+      routeDirectionPatterns: { SIM3: { 0: [{ patternId: "test", stopIds: ["a", "b"] }] } },
+    };
+    const options = { maxOriginWalkMeters: 6_000 };
+    expect(findTripPlanCandidates(bundle, 40, -74, 40.2, -74, options)).toHaveLength(1);
+    expect(findTripPlanCandidates(bundle, 39.967, -74, 40.2, -74, options)).toEqual([]);
+  });
+
+  it("applies the combined walking cap after relaxing the destination radius", () => {
+    const bundle = {
+      stops: {
+        a: { name: "A", lat: 40, lon: -74 },
+        b: { name: "B", lat: 40.2, lon: -74 },
+      },
+      routeDirectionPatterns: { SIM3: { 0: [{ patternId: "test", stopIds: ["a", "b"] }] } },
+    };
+    const options = { maxOriginWalkMeters: 1_500 };
+    const accepted = relaxDestWalkIfNeeded(bundle, 39.993, -74, 40.206, -74, options);
+    expect(accepted.map((row) => [row.walkToMinutes, row.walkFromMinutes])).toEqual([[14, 13]]);
+    expect(relaxDestWalkIfNeeded(bundle, 39.991, -74, 40.206, -74, options)).toEqual([]);
+  });
+
   it("respects half-mile walk radius", () => {
     const running = new Map([["SIM3", new Set([0, 1])]]);
     const hits = findTripPlanCandidates(
@@ -53,8 +81,8 @@ describe("findTripPlanCandidates", () => {
 });
 
 describe("rankTripCandidates", () => {
-  it("prefers shorter destination walk over board wait", () => {
-    const wait = new Map<string, number | null>([["far", 1], ["near", 20]]);
+  it("penalizes longer walks when the unweighted totals are tied", () => {
+    const wait = new Map<string, number | null>([["far", 1], ["near", 8]]);
     const ranked = rankTripCandidates(
       [
         {
@@ -94,7 +122,7 @@ describe("rankTripCandidates", () => {
           pathStopIds: [],
         },
       ],
-      wait,
+      (row) => wait.get(row.boardStopId) ?? null,
     );
     expect(ranked[0].boardStopId).toBe("near");
   });
@@ -127,9 +155,12 @@ describe("rankTripCandidates", () => {
         base,
         { ...base, boardStopId: "c", routeShortName: "SIM3C", walkFromMeters: 100 },
       ],
-      wait,
+      (row) => wait.get(row.boardStopId) ?? null,
     );
     expect(ranked[0].boardStopId).toBe("c");
+    expect(rankTripCandidates([{ ...base, rideMinutesEstimate: 5 }, { ...base, boardStopId: "c" }],
+      (row) => wait.get(row.boardStopId) ?? null,
+    )[0].boardStopId).toBe("a");
   });
 });
 

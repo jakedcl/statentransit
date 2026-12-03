@@ -1,161 +1,146 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { LatLngTuple, Map as LeafletMap } from "leaflet";
 import { fetchRouteVehicles } from "../lib/api";
 import { addLightBasemapTiles } from "../lib/leaflet-basemap";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import type { TripPlanOption } from "../lib/types";
 
-const ROUTE_WEIGHT = 6;
 const ACCENT = "#0039a6";
-const BOARD_COLOR = "#0039a6";
 const ALIGHT_COLOR = "#ff6319";
+const FIT_PADDING: [number, number] = [48, 48];
+const VEHICLE_POLL_MS = 30_000;
+// From Tottenville through the Manhattan SIM boarding corridors.
+const OVERVIEW_BOUNDS: [LatLngTuple, LatLngTuple] = [[40.49, -74.27], [40.79, -73.95]];
+
+type MapSurface = { L: typeof import("leaflet"); map: LeafletMap };
+type TripPoint = { lat: number; lon: number; label?: string };
+
+function popupText(label: string): HTMLElement {
+  const text = document.createElement("span");
+  text.textContent = label;
+  return text;
+}
 
 export default function TripPlanMap({
   start,
   end,
   option,
 }: {
-  start: { lat: number; lon: number; label?: string };
-  end: { lat: number; lon: number; label?: string };
-  option: TripPlanOption;
+  start: TripPoint;
+  end: TripPoint;
+  option: TripPlanOption | null;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [surface, setSurface] = useState<MapSurface | null>(null);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let cancelled = false;
-    let pollTimer: number | undefined;
+    let mounted = true;
+    let map: LeafletMap | undefined;
 
-    void (async () => {
-      const L = await import("leaflet");
+    void import("leaflet").then((L) => {
+      if (!mounted) return;
       ensureLeafletCss();
-      if (cancelled || !hostRef.current) return;
-
-      const map = L.map(host, { zoomControl: true, attributionControl: true });
+      map = L.map(host, { trackResize: false });
       addLightBasemapTiles(L, map);
-
-      const bounds = L.latLngBounds([]);
-      const startLatLng: [number, number] = [start.lat, start.lon];
-      const endLatLng: [number, number] = [end.lat, end.lon];
-      const boardLatLng: [number, number] = [option.boardLat, option.boardLon];
-      const alightLatLng: [number, number] = [option.alightLat, option.alightLon];
-      bounds.extend(startLatLng);
-      bounds.extend(endLatLng);
-      bounds.extend(boardLatLng);
-      bounds.extend(alightLatLng);
-
-      L.circleMarker(startLatLng, {
-        radius: 7,
-        color: BOARD_COLOR,
-        weight: 2,
-        fillColor: "#fff",
-        fillOpacity: 1,
-      })
-        .bindPopup(start.label ?? "Start")
-        .addTo(map);
-
-      L.circleMarker(endLatLng, {
-        radius: 7,
-        color: ALIGHT_COLOR,
-        weight: 2,
-        fillColor: "#fff",
-        fillOpacity: 1,
-      })
-        .bindPopup(end.label ?? "Destination")
-        .addTo(map);
-
-      L.circleMarker(boardLatLng, {
-        radius: 10,
-        color: BOARD_COLOR,
-        weight: 3,
-        fillColor: BOARD_COLOR,
-        fillOpacity: 1,
-      })
-        .bindPopup(option.boardStopName)
-        .addTo(map);
-
-      L.circleMarker(alightLatLng, {
-        radius: 10,
-        color: ALIGHT_COLOR,
-        weight: 3,
-        fillColor: ALIGHT_COLOR,
-        fillOpacity: 0.95,
-      })
-        .bindPopup(option.alightStopName)
-        .addTo(map);
-
-      L.polyline([startLatLng, boardLatLng], {
-        color: ACCENT,
-        weight: 3,
-        dashArray: "6 8",
-        opacity: 0.75,
-      }).addTo(map);
-
-      const path: [number, number][] = option.pathCoords.map((c) => [c.lat, c.lon]);
-      if (path.length) {
-        L.polyline(path, {
-          color: ACCENT,
-          weight: ROUTE_WEIGHT,
-          opacity: 0.95,
-        }).addTo(map);
-        for (const pt of path) bounds.extend(pt);
-      } else {
-        L.polyline([boardLatLng, alightLatLng], {
-          color: ACCENT,
-          weight: ROUTE_WEIGHT,
-          opacity: 0.85,
-        }).addTo(map);
-      }
-
-      L.polyline([alightLatLng, endLatLng], {
-        color: ALIGHT_COLOR,
-        weight: 3,
-        dashArray: "6 8",
-        opacity: 0.75,
-      }).addTo(map);
-
-      const busLayer = L.layerGroup().addTo(map);
-      let vehicleMarker: L.CircleMarker | null = null;
-
-      const refreshVehicles = async () => {
-        if (cancelled) return;
-        try {
-          const payload = await fetchRouteVehicles(option.routeShortName);
-          const v = payload.vehicles[0];
-          busLayer.clearLayers();
-          vehicleMarker = null;
-          if (!v || v.lat == null || v.lon == null) return;
-          vehicleMarker = L.circleMarker([v.lat, v.lon], {
-            radius: 9,
-            color: "#fff",
-            weight: 3,
-            fillColor: ACCENT,
-            fillOpacity: 1,
-          }).bindPopup(`${option.routeShortName} live`);
-          vehicleMarker.addTo(busLayer);
-          bounds.extend([v.lat, v.lon]);
-        } catch {
-          /* ignore live bus errors on map */
-        }
-      };
-
-      await refreshVehicles();
-      pollTimer = window.setInterval(() => void refreshVehicles(), 30_000);
-
-      map.fitBounds(bounds.pad(0.12));
-
-      return () => {
-        if (pollTimer) window.clearInterval(pollTimer);
-        map.remove();
-      };
-    })();
+      setSurface({ L, map });
+    });
 
     return () => {
-      cancelled = true;
+      mounted = false;
+      map?.remove();
     };
-  }, [start, end, option]);
+  }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!surface || !host) return;
+    const { L, map } = surface;
+    const bounds = L.latLngBounds(option ? [] : OVERVIEW_BOUNDS);
+    const routeLayer = L.layerGroup().addTo(map);
+    let cancelled = false;
+    let vehicleTimer: number | undefined;
+
+    const fit = () => {
+      if (!host.clientWidth || !host.clientHeight) return;
+      map.invalidateSize({ pan: false });
+      map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: 15, animate: false });
+    };
+
+    if (option) {
+      const from: LatLngTuple = [start.lat, start.lon];
+      const to: LatLngTuple = [end.lat, end.lon];
+      const board: LatLngTuple = [option.boardLat, option.boardLon];
+      const alight: LatLngTuple = [option.alightLat, option.alightLon];
+      const route: LatLngTuple[] = option.pathCoords.map(({ lat, lon }) => [lat, lon]);
+      for (const point of [from, board, ...route, alight, to]) bounds.extend(point);
+
+      L.polyline([from, board], {
+        color: ACCENT, weight: 3, dashArray: "6 8", opacity: 0.75,
+      }).addTo(routeLayer);
+      L.polyline(route.length > 1 ? route : [board, alight], {
+        color: ACCENT, weight: 6, opacity: 0.95, className: "plan-route-line",
+      }).addTo(routeLayer);
+      L.polyline([alight, to], {
+        color: ALIGHT_COLOR, weight: 3, dashArray: "6 8", opacity: 0.75,
+      }).addTo(routeLayer);
+
+      L.circleMarker(from, {
+        radius: 7, color: "#fff", weight: 2, fillColor: ACCENT,
+        fillOpacity: 1, className: "plan-start-dot",
+      }).bindPopup(popupText(start.label ?? "Start")).addTo(routeLayer);
+      L.circleMarker(to, {
+        radius: 7, color: ALIGHT_COLOR, weight: 2, fillColor: "#fff", fillOpacity: 1,
+      }).bindPopup(popupText(end.label ?? "Destination")).addTo(routeLayer);
+      L.circleMarker(board, {
+        radius: 10, color: "#fff", weight: 2, fillColor: ACCENT,
+        fillOpacity: 1, className: "plan-board-dot",
+      }).bindPopup(popupText(option.boardStopName)).addTo(routeLayer);
+      L.circleMarker(alight, {
+        radius: 10, color: "#fff", weight: 2, fillColor: ALIGHT_COLOR,
+        fillOpacity: 1, className: "plan-alight-dot",
+      }).bindPopup(popupText(option.alightStopName)).addTo(routeLayer);
+
+      const busLayer = L.layerGroup().addTo(routeLayer);
+      const boardingVehicle = option.nextArrivals.find(
+        (arrival) => arrival.trackingState === "live" && arrival.vehicleRef,
+      )?.vehicleRef;
+      const refresh = async () => {
+        try {
+          const { vehicles } = await fetchRouteVehicles(option.routeShortName);
+          if (cancelled) return;
+          const live = vehicles.filter(
+            (v) => v.trackingState === "live" && Number.isFinite(v.lat) && Number.isFinite(v.lon),
+          );
+          const vehicle = live.find((v) => v.vehicleRef === boardingVehicle) ?? live[0];
+          busLayer.clearLayers();
+          if (vehicle?.lat == null || vehicle.lon == null) return;
+          L.circleMarker([vehicle.lat, vehicle.lon], {
+            radius: 9, color: "#fff", weight: 3, fillColor: ACCENT,
+            fillOpacity: 1, className: "plan-live-bus-dot",
+          }).bindPopup(popupText(`${option.routeShortName} live`)).addTo(busLayer);
+        } catch {
+          // The itinerary can still be displayed when vehicle monitoring fails.
+        } finally {
+          if (!cancelled) vehicleTimer = window.setTimeout(() => void refresh(), VEHICLE_POLL_MS);
+        }
+      };
+      void refresh();
+    }
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(host);
+    return () => {
+      cancelled = true;
+      if (vehicleTimer !== undefined) window.clearTimeout(vehicleTimer);
+      observer.disconnect();
+      routeLayer.remove();
+    };
+  }, [surface, start, end, option]);
 
   return (
-    <div class="plan-map-host" ref={hostRef} aria-label="Trip map" />
+    <div class="plan-map-host" ref={hostRef} role="region" aria-label="Trip map" />
   );
 }

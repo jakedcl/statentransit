@@ -1,3 +1,4 @@
+import { STOP_MONITORING_BATCH_SIZE } from "@config/arrivals";
 import { DEFAULT_ROUTE_SHORTCUTS, type CommuteDirection } from "@config/favorites";
 import type {
   BusAlertsPayload,
@@ -25,6 +26,27 @@ export async function fetchStopMonitoring(
   stopId: string,
 ): Promise<StopMonitoringPayload> {
   return getJson(`/api/stops/${encodeURIComponent(stopId)}/monitoring`);
+}
+
+export async function fetchStopsMonitoring(
+  stopIds: string[],
+): Promise<Record<string, StopMonitoringPayload | null>> {
+  const batches: string[][] = [];
+  for (let start = 0; start < stopIds.length; start += STOP_MONITORING_BATCH_SIZE) {
+    batches.push(stopIds.slice(start, start + STOP_MONITORING_BATCH_SIZE));
+  }
+
+  const responses = await Promise.all(batches.map(async (batch) => {
+    const params = new URLSearchParams({ ids: batch.join(",") });
+    try {
+      return await getJson<Record<string, StopMonitoringPayload | null>>(
+        `/api/stops/monitoring?${params}`,
+      );
+    } catch {
+      return Object.fromEntries(batch.map((id) => [id, null]));
+    }
+  }));
+  return Object.assign({}, ...responses);
 }
 
 export async function fetchRouteVehicles(

@@ -1,13 +1,15 @@
+import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MAX_BOUNDS } from "@config/network-map";
+import { isInNycServiceArea } from "@config/nyc-area";
+import { readUserLocation, saveUserLocation } from "../lib/user-location";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "preact/compat";
 import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { ensureLeafletCss } from "../lib/leaflet-css";
+import { titleCaseMtaLabel } from "../lib/mta-label";
 import {
   addLightBasemapTiles,
   addZoomControl,
-  clampMapToServiceArea,
-  fitMapToNetworkShapes,
-  setInitialMapView,
+  readNetworkMapUrlZoom,
 } from "../lib/leaflet-basemap";
 import {
   buildNetworkStopClusters,
@@ -16,6 +18,8 @@ import {
 } from "../lib/network-map-stop-clusters";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
 
+const STOP_MARKER_SIZE = 44;
+const STOP_MARKER_ANCHOR = STOP_MARKER_SIZE / 2;
 const BUS_MARKER_SIZE = 30;
 const BUS_MARKER_ANCHOR = BUS_MARKER_SIZE / 2;
 const ANIM_MS = 1000;
@@ -67,13 +71,18 @@ const NetworkMap = forwardRef(function NetworkMap(
     selectedBusId,
     onStopPick,
     onBusPick,
+    onMapPress,
   }: {
     data: NetworkMapData;
     vehicles: CompactNetworkVehicle[];
     hidden: Set<string>;
     selectedBusId: string | null;
-    onStopPick: (stop: Pick<NetworkStopCluster, "key" | "name" | "stopIds">) => void;
+    onStopPick: (
+      stop: Pick<NetworkStopCluster, "key" | "name" | "stopIds">,
+      opener: HTMLButtonElement,
+    ) => void;
     onBusPick: (vehicle: CompactNetworkVehicle) => void;
+    onMapPress: () => void;
   },
   ref,
 ) {
@@ -100,11 +109,13 @@ const NetworkMap = forwardRef(function NetworkMap(
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const animRef = useRef<number | null>(null);
-  const fittedShapesRef = useRef(false);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const onStopPickRef = useRef(onStopPick);
   const onBusPickRef = useRef(onBusPick);
+  const onMapPressRef = useRef(onMapPress);
   onStopPickRef.current = onStopPick;
   onBusPickRef.current = onBusPick;
+  onMapPressRef.current = onMapPress;
 
   useImperativeHandle(ref, () => ({
     panTo(lat: number, lon: number, zoom = 14) {
@@ -118,15 +129,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         const map = mapRef.current;
         if (!map) return;
         userMarkerRef.current?.remove();
-        const dot = L.circleMarker([lat, lon], {
-          radius: 7,
-          color: "#0039a6",
-          weight: 3,
-          fillColor: "#5b9fff",
-          fillOpacity: 0.95,
-        });
-        dot.addTo(map);
-        userMarkerRef.current = dot;
+        userMarkerRef.current = addNetworkUserDot(L, map, lat, lon);
       })();
     },
     clearUserLocation() {
@@ -149,12 +152,61 @@ const NetworkMap = forwardRef(function NetworkMap(
         const map = L.map(host, {
           zoomControl: false,
           attributionControl: true,
+          minZoom: 9,
+          maxBounds: NETWORK_MAP_MAX_BOUNDS,
         });
         mapRef.current = map;
+        const bounds = L.latLngBounds(NETWORK_MAP_INITIAL_BOUNDS);
+        const stored = readUserLocation();
+        const initialLocation = stored && isInNycServiceArea(stored.lat, stored.lon) ? stored : null;
+        const urlZoom = readNetworkMapUrlZoom();
+        let initialViewSet = false;
+        const recordView = () => {
+          const center = map.getCenter();
+          host.dataset.mapLat = String(center.lat);
+          host.dataset.mapLon = String(center.lng);
+          host.dataset.mapZoom = String(map.getZoom());
+        };
+        const sizeMap = () => {
+          if (!host.clientWidth || !host.clientHeight) return;
+          map.invalidateSize({ pan: false });
+          if (initialViewSet) return;
+          initialViewSet = true;
+          if (initialLocation) {
+            map.setView([initialLocation.lat, initialLocation.lon], urlZoom ?? 13);
+            userMarkerRef.current = addNetworkUserDot(L, map, initialLocation.lat, initialLocation.lon);
+          } else if (urlZoom !== null) {
+            map.setView(bounds.getCenter(), urlZoom);
+          } else {
+            map.fitBounds(bounds, { padding: [12, 12], maxZoom: 13 });
+          }
+          recordView();
+        };
+
+        map.setView(bounds.getCenter(), 11);
+        map.on("moveend", recordView);
+        sizeMap();
+        const observer = new ResizeObserver(sizeMap);
+        observer.observe(host);
+        resizeObserverRef.current = observer;
+
         addLightBasemapTiles(L, map);
         addZoomControl(L, map);
-        clampMapToServiceArea(L, map);
-        setInitialMapView(map);
+        if (!initialLocation && urlZoom === null && navigator.permissions && navigator.geolocation) {
+          void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
+            if (permission.state !== "granted" || mapRef.current !== map) return;
+            navigator.geolocation.getCurrentPosition(({ coords }) => {
+              const { latitude, longitude } = coords;
+              if (mapRef.current !== map || !isInNycServiceArea(latitude, longitude)) return;
+              initialViewSet = true;
+              saveUserLocation(latitude, longitude);
+              userMarkerRef.current?.remove();
+              userMarkerRef.current = addNetworkUserDot(L, map, latitude, longitude);
+              map.setView([latitude, longitude], 13);
+            }, () => undefined, { maximumAge: 60_000, timeout: 2_500 });
+          }).catch(() => undefined);
+        }
+        map.on("click", () => onMapPressRef.current());
         map.on("zoomend", () => {
           (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops?.();
         });
@@ -196,25 +248,46 @@ const NetworkMap = forwardRef(function NetworkMap(
       stopMarkersRef.current.clear();
       clustersRef.current = buildNetworkStopClusters(data);
       for (const cluster of clustersRef.current) {
+        const name = titleCaseMtaLabel(cluster.name);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "network-stop-marker__button";
+        button.tabIndex = 0;
+        button.setAttribute("aria-label", [name, ...cluster.routes].join(", "));
+        const visibleDot = document.createElement("span");
+        visibleDot.className = "network-stop-marker__dot";
+        visibleDot.setAttribute("aria-hidden", "true");
+        button.append(visibleDot);
+
         const dot = L.marker([cluster.lat, cluster.lon], {
           icon: L.divIcon({
             className: "network-stop-marker",
-            html: '<span class="network-stop-marker__dot" aria-hidden="true"></span>',
-            iconSize: [12, 12],
-            iconAnchor: [6, 6],
+            html: button,
+            iconSize: [STOP_MARKER_SIZE, STOP_MARKER_SIZE],
+            iconAnchor: [STOP_MARKER_ANCHOR, STOP_MARKER_ANCHOR],
           }),
           keyboard: false,
           zIndexOffset: 100,
         });
-        dot.on("click", () =>
-          onStopPickRef.current({
-            key: cluster.key,
-            name: cluster.name,
-            stopIds: cluster.stopIds,
-          }),
-        );
-        dot.bindTooltip(cluster.name, {
+        button.addEventListener("click", (event) => {
+          L.DomEvent.stopPropagation(event);
+          dot.closeTooltip();
+          onStopPickRef.current(cluster, button);
+        });
+        button.addEventListener("focus", () => {
+          map.panInside(dot.getLatLng(), {
+            padding: [STOP_MARKER_ANCHOR, STOP_MARKER_ANCHOR],
+            animate: false,
+          });
+          dot.openTooltip();
+        });
+        button.addEventListener("blur", () => dot.closeTooltip());
+
+        const tooltip = document.createElement("span");
+        tooltip.textContent = name;
+        dot.bindTooltip(tooltip, {
           direction: "top",
+          offset: [0, -8],
           opacity: 0.95,
           className: "network-stop-tooltip",
         });
@@ -236,10 +309,8 @@ const NetworkMap = forwardRef(function NetworkMap(
             (r) => !hiddenRef.current.has(r),
           );
           const onMap = m.hasLayer(marker);
-          if (routeVisible) {
+          if (show && routeVisible) {
             if (!onMap) marker.addTo(m);
-            const el = marker.getElement() as HTMLElement | undefined;
-            if (el) el.style.opacity = show ? "1" : "0";
           } else if (onMap) {
             marker.remove();
           }
@@ -248,17 +319,7 @@ const NetworkMap = forwardRef(function NetworkMap(
       (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops =
         () => syncStopMarkerVisibility(map);
 
-      if (!fittedShapesRef.current) {
-        fittedShapesRef.current = true;
-        const runFit = () => {
-          if (cancelled || !mapRef.current) return;
-          fitMapToNetworkShapes(L, map, data);
-          syncStopMarkerVisibility(map);
-        };
-        requestAnimationFrame(() => {
-          requestAnimationFrame(runFit);
-        });
-      }
+      syncStopMarkerVisibility(map);
 
     })();
 
@@ -381,7 +442,8 @@ const NetworkMap = forwardRef(function NetworkMap(
         mapRef.current.remove();
         mapRef.current = null;
       }
-      fittedShapesRef.current = false;
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       routeLayersRef.current.clear();
       busMarkersRef.current.clear();
       stopMarkersRef.current.clear();
@@ -399,5 +461,21 @@ const NetworkMap = forwardRef(function NetworkMap(
     />
   );
 });
+
+function addNetworkUserDot(
+  L: typeof import("leaflet"),
+  map: import("leaflet").Map,
+  lat: number,
+  lon: number,
+) {
+  return L.circleMarker([lat, lon], {
+    className: "network-user-location",
+    radius: 7,
+    color: "#0039a6",
+    weight: 3,
+    fillColor: "#5b9fff",
+    fillOpacity: 0.95,
+  }).addTo(map);
+}
 
 export default NetworkMap;

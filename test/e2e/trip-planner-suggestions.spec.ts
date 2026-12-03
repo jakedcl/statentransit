@@ -114,7 +114,7 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
     page.getByRole("option", { name: /33 Sawyer Avenue/i }),
   ).toBeVisible();
   await page.getByRole("option", { name: /33 Sawyer Avenue/i }).click();
-  await expect(page.locator(".plan-result")).toContainText("SIM3", {
+  await expect(page.getByRole("button", { name: /^SIM3\b/ })).toBeVisible({
     timeout: 5000,
   });
 });
@@ -205,7 +205,7 @@ test("trip planner start shows short place label from geolocation", async ({
   });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/plan");
-  await expect(page.locator("#trip-start")).toHaveValue(/Saint George/i, {
+  await expect(page.locator("#trip-start")).toHaveValue("St George", {
     timeout: 8000,
   });
   await expect(
@@ -247,6 +247,8 @@ test("no route shows state block", async ({ page }) => {
       body: JSON.stringify({
         asOf: new Date().toISOString(),
         options: [],
+        reason: "not_running",
+        nextServiceAt: new Date(Date.now() + 2 * 24 * 3600_000).toISOString(),
         message: "No good direct SIM route to this destination",
         limits: { monitoredBoardStops: 5 },
       }),
@@ -268,6 +270,9 @@ test("no route shows state block", async ({ page }) => {
   await expect(page.locator(".state-block__msg")).toContainText(
     /No direct SIM for this trip/i,
     { timeout: 8000 },
+  );
+  await expect(page.locator(".state-block__detail")).toHaveText(
+    /^Next service [A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M$/,
   );
 });
 

@@ -1,3 +1,5 @@
+import { haversineMeters } from "@config/geo";
+import { suggestionDisplayLabel } from "./plan-labels";
 import type { GeocodeResult, StopSuggestion } from "./types";
 
 export type TripAddressSuggestion = GeocodeResult & { kind: "address" };
@@ -9,30 +11,26 @@ export type TripStopSuggestion = StopSuggestion & {
 
 export type TripPlannerSuggestion = TripAddressSuggestion | TripStopSuggestion;
 
+const MAX_SUGGESTIONS = 6;
+const DUPLICATE_DISTANCE_METERS = 25;
+const NUMBERED_STREET =
+  /^\d+\s+(?:av|ave|avenue|st|street|rd|road|blvd|boulevard|pl|place|dr|drive|ln|lane|ct|court|way|pkwy|parkway)\.?$/i;
+
 function addressLikeQuery(query: string): boolean {
   const q = query.trim();
-  if (!q) return false;
-  if (/\d/.test(q)) return true;
-  return /\b(ave|avenue|st|street|rd|road|blvd|boulevard|pl|place|dr|drive|ln|lane|ct|court|way)\b/i.test(
-    q,
-  );
-}
-
-function coordKey(lat: number, lon: number): string {
-  return `${lat.toFixed(4)}:${lon.toFixed(4)}`;
-}
-
-function dedupeKey(item: TripPlannerSuggestion): string {
-  if (item.kind === "stop") return `stop:${item.stopId}`;
-  return `addr:${item.label.toLowerCase()}`;
+  return !q.includes("/") &&
+    !NUMBERED_STREET.test(q) &&
+    /^\d+[a-z]?(?:-\d+)?\s+\S/i.test(q);
 }
 
 export function mergeTripSuggestions(
   query: string,
   stops: StopSuggestion[],
   addresses: GeocodeResult[],
-  limit = 6,
+  limit = MAX_SUGGESTIONS,
 ): TripPlannerSuggestion[] {
+  const max = Math.min(limit, MAX_SUGGESTIONS);
+  if (max <= 0) return [];
   const addressFirst = addressLikeQuery(query);
   const stopItems: TripStopSuggestion[] = stops.map((s) => ({
     ...s,
@@ -47,17 +45,20 @@ export function mergeTripSuggestions(
     ? [...addressItems, ...stopItems]
     : [...stopItems, ...addressItems];
 
-  const seen = new Set<string>();
-  const seenCoords = new Set<string>();
+  const labels = new Set<string>();
+  const stopIds = new Set<string>();
   const out: TripPlannerSuggestion[] = [];
   for (const item of ordered) {
-    const key = dedupeKey(item);
-    const place = coordKey(item.lat, item.lon);
-    if (seen.has(key) || seenCoords.has(place)) continue;
-    seen.add(key);
-    seenCoords.add(place);
+    const label = suggestionDisplayLabel(item).toLowerCase();
+    if (!label || labels.has(label)) continue;
+    if (item.kind === "stop" && stopIds.has(item.stopId)) continue;
+    if (out.some((other) =>
+      haversineMeters(item.lat, item.lon, other.lat, other.lon) <= DUPLICATE_DISTANCE_METERS,
+    )) continue;
+    labels.add(label);
+    if (item.kind === "stop") stopIds.add(item.stopId);
     out.push(item);
-    if (out.length >= limit) break;
+    if (out.length >= max) break;
   }
   return out;
 }

@@ -6,13 +6,16 @@ import {
 
 type Ctx = Context;
 
+/** `cost` = upstream MTA fetches this request may trigger (batch stop monitoring charges one per stop). */
 export async function gateMtaLiveTraffic(
   c: Ctx,
+  cost = 1,
 ): Promise<Response | null> {
   const limited = await rateLimitByIp(c.req.raw, {
     limit: 90,
     windowSeconds: 60,
     namespace: "mta-live",
+    cost,
   });
   if (!limited.ok) {
     const retryAfter = retryAfterSeconds(limited);

@@ -5,7 +5,6 @@ import {
   pickBoardStopsForMonitoring,
   rankTripCandidates,
   relaxDestWalkIfNeeded,
-  tripPlannerRoutes,
   TRIP_DEST_WALK_MAX_MILES,
   TRIP_ORIGIN_WALK_MAX_MILES,
   type TripPlanCandidate,
@@ -19,7 +18,7 @@ import {
 } from "../mta/client";
 import { loadFixture, usingFixtureMode } from "../mta/load-fixture";
 import { parseStopMonitoringResponse } from "../mta/parse-siri";
-import { computeRouteStatusFromBundle } from "../gtfs/route-status-core";
+import { findNextTripService, runningTripDirections } from "../gtfs/trip-plan-service";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { nextWaitMinutesForRoute } from "../gtfs/trip-plan-wait";
 import { isAllowedBrowserRequest } from "../security/origin";
@@ -42,6 +41,8 @@ const NO_GOOD_ROUTE_MESSAGE =
 
 export type TripPlanOption = TripPlanCandidate & {
   waitMinutes: number | null;
+  /** "live" when the wait comes from SIRI; "scheduled" when no grounded wait exists (numbers stay null). */
+  waitSource: "live" | "scheduled";
   totalMinutesEstimate: number | null;
   nextArrivals: StopArrival[];
   boardLat: number;
@@ -110,21 +111,7 @@ trip.get("/plan", async (c) => {
     return c.json({ error: "invalid_at", message: atParsed.message }, 400);
   }
   const now = atParsed.date;
-  const routeList = tripPlannerRoutes(gtfsSchedule);
-  const runningByDirection = new Map<string, Set<number>>();
-  for (const shortName of routeList) {
-    const dirs = new Set<number>();
-    for (const directionId of [0, 1]) {
-      const status = computeRouteStatusFromBundle(
-        gtfsSchedule,
-        shortName,
-        now,
-        directionId,
-      );
-      if (status.running) dirs.add(directionId);
-    }
-    if (dirs.size) runningByDirection.set(shortName, dirs);
-  }
+  const runningByDirection = runningTripDirections(gtfsSchedule, now);
 
   const rawCandidates = relaxDestWalkIfNeeded(
     gtfsSchedule,
@@ -137,11 +124,24 @@ trip.get("/plan", async (c) => {
   const candidates = dropDominatedCandidates(rawCandidates);
 
   if (!candidates.length) {
+    const allDayCandidates = relaxDestWalkIfNeeded(
+      gtfsSchedule,
+      startLat,
+      startLon,
+      endLat,
+      endLon,
+    );
+    const reason = allDayCandidates.length ? "not_running" : "no_stops_nearby";
+    const nextServiceAt = allDayCandidates.length
+      ? findNextTripService(gtfsSchedule, allDayCandidates, now)?.toISOString() ?? null
+      : null;
     const nearest = findNearestScopedStopToPoint(gtfsSchedule, endLat, endLon);
     return c.json({
       asOf: now.toISOString(),
       options: [],
       noGoodRoute: true,
+      reason,
+      nextServiceAt,
       message: NO_GOOD_ROUTE_MESSAGE,
       nearestDestinationStop: nearest,
       limits: {
@@ -152,7 +152,10 @@ trip.get("/plan", async (c) => {
     });
   }
 
-  const boardStops = pickBoardStopsForMonitoring(candidates, MONITOR_BOARD_STOPS);
+  const boardStops = pickBoardStopsForMonitoring(
+    rankTripCandidates(candidates),
+    MONITOR_BOARD_STOPS,
+  );
   const arrivalsByStop = new Map<string, StopArrival[]>();
 
   await Promise.all(
@@ -190,24 +193,18 @@ trip.get("/plan", async (c) => {
     }),
   );
 
-  const waitByBoard = new Map<string, number | null>();
-  for (const row of candidates) {
-    if (waitByBoard.has(row.boardStopId)) continue;
-    const arrivals = arrivalsByStop.get(row.boardStopId) ?? [];
-    waitByBoard.set(
-      row.boardStopId,
-      nextWaitMinutesForRoute(arrivals, row.routeShortName),
-    );
-  }
-
-  const ranked = rankTripCandidates(candidates, waitByBoard).slice(0, MAX_OPTIONS);
+  const waitFor = (row: TripPlanCandidate) => nextWaitMinutesForRoute(
+    arrivalsByStop.get(row.boardStopId) ?? [],
+    row.routeShortName,
+  );
+  const ranked = rankTripCandidates(candidates, waitFor).slice(0, MAX_OPTIONS);
   const stops = gtfsSchedule.stops ?? {};
   const options: TripPlanOption[] = ranked.map((row) => {
     const arrivals = arrivalsByStop.get(row.boardStopId) ?? [];
     const routeArrivals = arrivals
       .filter((a) => a.routeShortName?.toUpperCase() === row.routeShortName)
       .slice(0, 3);
-    const wait = waitByBoard.get(row.boardStopId) ?? null;
+    const wait = waitFor(row);
     const total =
       wait === null
         ? null
@@ -221,6 +218,7 @@ trip.get("/plan", async (c) => {
     return {
       ...row,
       waitMinutes: wait,
+      waitSource: wait === null ? "scheduled" : "live",
       totalMinutesEstimate: total,
       nextArrivals: routeArrivals,
       boardLat: board?.lat ?? 0,
@@ -239,7 +237,8 @@ trip.get("/plan", async (c) => {
       originWalkMaxMiles: TRIP_ORIGIN_WALK_MAX_MILES,
       destWalkMaxMiles: TRIP_DEST_WALK_MAX_MILES,
       monitoredBoardStops: MONITOR_BOARD_STOPS,
-      waitSource: "live SIRI only (no per-stop timetable)",
+      waitSource:
+        "Live SIRI only. The schedule bundle has no per-stop timetable, so options without live data are marked scheduled and carry no wait.",
       rideTimeEstimate:
         "Rough segment guess from stop count — not from GTFS times.",
     },

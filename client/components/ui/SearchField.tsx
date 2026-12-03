@@ -9,6 +9,8 @@ export function SearchField({
   focused,
   onInput,
   onFocus,
+  onBlur,
+  listbox,
   onIconClick,
   iconLabel,
   inputRef,
@@ -26,6 +28,8 @@ export function SearchField({
   focused?: boolean;
   onInput?: (value: string) => void;
   onFocus?: () => void;
+  onBlur?: () => void;
+  listbox?: { id: string; expanded: boolean; activeOptionId?: string };
   onIconClick?: () => void;
   iconLabel?: string;
   inputRef?: (el: HTMLInputElement | null) => void;
@@ -35,14 +39,18 @@ export function SearchField({
   onKeyDown?: (e: TargetedEvent<HTMLInputElement, KeyboardEvent>) => void;
   "aria-busy"?: boolean;
 }) {
+  const inputSemantics = listbox
+    ? { type: "text", role: "combobox" } as const
+    : { type: "search" } as const;
+  const actionLabel = ariaBusy ? "Locating…" : iconLabel ?? "Action";
   return (
     <div class={`search-field${focused ? " search-field--focused" : ""}`}>
       {onIconClick ? (
         <button
           type="button"
           class="search-field__icon-btn"
-          aria-label={iconLabel ?? "Action"}
-          title={iconLabel}
+          aria-label={actionLabel}
+          title={actionLabel}
           onClick={onIconClick}
           disabled={ariaBusy}
         >
@@ -55,25 +63,29 @@ export function SearchField({
       )}
       <div class="search-field__body">
         {label ? (
-          <span class="search-field__label" id={`${id}-label`}>
+          <label class="search-field__label" htmlFor={id}>
             {label}
-          </span>
+          </label>
         ) : null}
         <input
           id={id}
           class="search-field__input"
-          type="search"
+          {...inputSemantics}
           value={value}
           placeholder={placeholder}
           onInput={(e) => onInput?.((e.target as HTMLInputElement).value)}
           onFocus={onFocus}
+          onBlur={onBlur}
           ref={inputRef}
           autoFocus={autoFocus}
           readOnly={readOnly}
           inputMode={inputMode}
           onKeyDown={onKeyDown}
           aria-busy={ariaBusy}
-          aria-labelledby={label ? `${id}-label` : undefined}
+          aria-autocomplete={listbox ? "list" : undefined}
+          aria-expanded={listbox?.expanded}
+          aria-controls={listbox?.id}
+          aria-activedescendant={listbox?.activeOptionId}
           autocomplete="off"
         />
       </div>

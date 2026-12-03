@@ -1,29 +1,21 @@
 import { IconSearch } from "./ui/Icons";
-import { SearchField } from "./ui/SearchField";
 
-/** Sticky destination search; opens trip planner with end field focused. */
+/** Sticky link to the planner with the destination field focused. */
 export function WhereToBar() {
   return (
-    <div
+    <a
+      id="where-to"
       class="where-to-bar"
-      role="button"
-      tabIndex={0}
+      href="/plan?to=1"
       aria-label="Plan a trip, choose destination"
-      onClick={() => window.location.assign("/plan?to=1")}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          window.location.assign("/plan?to=1");
-        }
-      }}
     >
-      <SearchField
-        id="where-to"
-        placeholder="Where to?"
-        value=""
-        readOnly
-        icon={<IconSearch />}
-      />
-    </div>
+      <span class="search-field" aria-hidden="true">
+        <span class="search-field__icon"><IconSearch /></span>
+        <span class="search-field__body">
+          <span class="search-field__label">To</span>
+          <span class="where-to-bar__prompt">Where to?</span>
+        </span>
+      </span>
+    </a>
   );
 }

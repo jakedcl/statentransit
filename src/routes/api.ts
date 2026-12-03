@@ -41,6 +41,7 @@ import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
 import { findNearbySimStops } from "../../config/nearby-sim-stops";
+import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 import {
   geocodeSearchHandler,
@@ -290,6 +291,58 @@ api.get("/routes/nearby", async (c) => {
   });
 });
 
+function cachedStopMonitoring(
+  env: AppEnv["Bindings"],
+  stopId: string,
+  useV2: boolean,
+): Promise<Response> {
+  const monitoringRef = `MTA_${stopId}`;
+  const url = buildStopMonitoringUrl(monitoringRef, useV2);
+  const fixtureKey = `${url.pathname}:${monitoringRef}`;
+
+  // Same canonical key for the single-stop and batch routes.
+  return cachedFetch(new Request(stopMonitoringCacheKey(stopId, useV2)), async () => {
+    const { data, source, fetchedAt } = await fetchMtaJson(env, url, fixtureKey, loadFixture);
+    const parsed = parseStopMonitoringResponse(data, stopId);
+    const payload: StopMonitoringPayload = {
+      stopCode: stopId,
+      responseTimestamp: parsed.responseTimestamp,
+      fetchedAt,
+      cacheAgeSeconds: null,
+      arrivals: filterArrivalsToScope(parsed.arrivals),
+      alerts: parsed.alerts,
+    };
+    return jsonResponse(payload, { "X-Data-Source": source });
+  });
+}
+
+api.get("/stops/monitoring", async (c) => {
+  const raw = c.req.query("ids");
+  const ids = raw?.split(",").map((id) => id.trim()) ?? [];
+  if (
+    ids.length === 0 ||
+    ids.length > STOP_MONITORING_BATCH_SIZE ||
+    ids.some((id) => !/^\d+$/.test(id))
+  ) {
+    return c.json({ error: "Provide 1 to 12 numeric stop IDs" }, 400);
+  }
+  const unique = [...new Set(ids)];
+
+  // Each stop can cost an upstream MTA fetch, so charge the shared live-traffic quota per stop.
+  const blocked = await gateMtaLiveTraffic(c, unique.length);
+  if (blocked) return blocked;
+
+  const entries = await Promise.all(unique.map(async (id) => {
+    try {
+      const response = await cachedStopMonitoring(c.env, id, true);
+      return [id, response.ok ? (await response.json() as StopMonitoringPayload) : null] as const;
+    } catch {
+      return [id, null] as const;
+    }
+  }));
+  return c.json(Object.fromEntries(entries), 200, { "Cache-Control": "no-store" });
+});
+
 api.get("/stops/:stopId/monitoring", async (c) => {
   const blocked = await gateMtaLiveTraffic(c);
   if (blocked) return blocked;
@@ -298,33 +351,7 @@ api.get("/stops/:stopId/monitoring", async (c) => {
   if (!stopId) {
     return c.json({ error: "stopId required" }, 400);
   }
-  const monitoringRef = `MTA_${stopId}`;
-  const useV2 = c.req.query("cancellation") !== "0";
-  const url = buildStopMonitoringUrl(monitoringRef, useV2);
-  const fixtureKey = `${url.pathname}:${monitoringRef}`;
-
-  const cacheRequest = new Request(stopMonitoringCacheKey(stopId, useV2));
-  const response = await cachedFetch(cacheRequest, async () => {
-    const { data, source, fetchedAt } = await fetchMtaJson(
-      c.env,
-      url,
-      fixtureKey,
-      loadFixture,
-    );
-    const parsed = parseStopMonitoringResponse(data, stopId);
-    const arrivals = filterArrivalsToScope(parsed.arrivals);
-    const payload: StopMonitoringPayload = {
-      stopCode: stopId,
-      responseTimestamp: parsed.responseTimestamp,
-      fetchedAt,
-      cacheAgeSeconds: null,
-      arrivals,
-      alerts: parsed.alerts,
-    };
-    return jsonResponse(payload, { "X-Data-Source": source });
-  });
-
-  return response;
+  return cachedStopMonitoring(c.env, stopId, c.req.query("cancellation") !== "0");
 });
 
 api.get("/stops/:stopId", async (c) => {

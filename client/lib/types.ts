@@ -26,6 +26,7 @@ export interface StopArrival {
   trackingState: TrackingState;
   vehicleRecordedAtTime: string | null;
   vehicleRef: string | null;
+  tripId?: string | null;
   schedulePunctuality: SchedulePunctuality;
   scheduleDeltaMinutes: number | null;
   observationAgeSeconds: number | null;
@@ -172,6 +173,7 @@ export type TripPlanOption = {
   walkFromMinutes: number;
   rideMinutesEstimate: number;
   waitMinutes: number | null;
+  waitSource: "live" | "scheduled";
   totalMinutesEstimate: number | null;
   nextArrivals: StopArrival[];
   boardLat: number;
@@ -217,6 +219,8 @@ export type NetworkVehiclesPayload = {
   asOf: string;
   fetchedAt: string;
   source: string;
+  feedStatus?: string;
+  error?: string;
   routes: string[];
   vehicles: CompactNetworkVehicle[];
   upstreamCalls?: number;
@@ -229,6 +233,8 @@ export type TripPlanPayload = {
   scheduleBuiltAt?: string;
   options: TripPlanOption[];
   noGoodRoute?: boolean;
+  reason?: "not_running" | "no_stops_nearby";
+  nextServiceAt?: string | null;
   message?: string;
   nearestDestinationStop?: NearestScopedStop | null;
   limits: {

@@ -25,9 +25,9 @@ export function boroughAreaName(lat: number, lon: number): string {
 
 type Neighborhood = { name: string; lat: number; lon: number; radiusM: number };
 
-/** Approximate Staten Island neighborhood names for friendly labels. */
+/** Approximate Manhattan neighborhood names for friendly labels. */
 const MANHATTAN_NEIGHBORHOODS: Neighborhood[] = [
-  { name: "Flatiron District", lat: 40.741, lon: -73.989, radiusM: 900 },
+  { name: "Flatiron", lat: 40.741, lon: -73.989, radiusM: 900 },
   { name: "Midtown", lat: 40.754, lon: -73.977, radiusM: 1400 },
   { name: "Financial District", lat: 40.707, lon: -74.011, radiusM: 1200 },
 ];
@@ -44,7 +44,7 @@ function manhattanNeighborhood(lat: number, lon: number): string | null {
 }
 
 const SI_NEIGHBORHOODS: Neighborhood[] = [
-  { name: "St. George", lat: 40.643, lon: -74.075, radiusM: 2200 },
+  { name: "St George", lat: 40.643, lon: -74.075, radiusM: 2200 },
   { name: "Stapleton", lat: 40.627, lon: -74.078, radiusM: 1800 },
   { name: "Port Richmond", lat: 40.634, lon: -74.136, radiusM: 2200 },
   { name: "New Dorp", lat: 40.578, lon: -74.118, radiusM: 2500 },

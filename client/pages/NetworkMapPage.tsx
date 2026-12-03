@@ -26,12 +26,6 @@ import {
 
 const NetworkMap = lazy(() => import("../components/NetworkMap"));
 
-function secondsAgo(ts: number | null): string | null {
-  if (ts == null) return null;
-  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  return `${s}s ago`;
-}
-
 function desktopDefaultLegendOpen(): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia("(min-width: 1024px)").matches;
@@ -41,12 +35,16 @@ export function NetworkMapPage() {
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [busFailures, setBusFailures] = useState(0);
+  const [clock, setClock] = useState(Date.now);
+  const pendingVehicles = useRef<Promise<void> | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const routesHydrated = useRef(false);
   const [legendOpen, setLegendOpen] = useState(desktopDefaultLegendOpen);
   const [selection, setSelection] = useState<MapSelection | null>(null);
   const [locateMessage, setLocateMessage] = useState<string | null>(null);
   const mapRef = useRef<NetworkMapHandle>(null);
+  const stopOpener = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     void fetchNetworkMap()
@@ -73,15 +71,35 @@ export function NetworkMapPage() {
       .catch(() => setMapError("Couldn’t load route shapes. Try again in a moment."));
   }, []);
 
-  const {
-    loading: vehiclesLoading,
-    error: vehiclesError,
-    lastUpdated,
-    refresh,
-  } = useVisiblePolling(async () => {
-    const payload = await fetchNetworkVehicles();
-    setVehicles(payload.vehicles);
+  const { lastUpdated, refresh } = useVisiblePolling(() => {
+    if (pendingVehicles.current) return pendingVehicles.current;
+    const request = fetchNetworkVehicles()
+      .then((payload) => {
+        if (payload.error || payload.feedStatus === "operator_failed") {
+          throw new Error("Bus positions unavailable");
+        }
+        setVehicles(payload.vehicles);
+        setBusFailures(0);
+        setClock(Date.now());
+      })
+      .catch((error: unknown) => {
+        setBusFailures((failures) => failures + 1);
+        throw error;
+      })
+      .finally(() => { pendingVehicles.current = null; });
+    pendingVehicles.current = request;
+    return request;
   }, NETWORK_VEHICLES_POLL_MS);
+
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const routes = useMemo(() => {
     if (mapData) return Object.keys(mapData.routes).sort();
@@ -122,15 +140,31 @@ export function NetworkMapPage() {
     return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
   }, [selection]);
 
-  const updatedLabel = secondsAgo(lastUpdated);
-  const feedSummary =
-    vehiclesLoading && !lastUpdated
-      ? "Loading buses…"
-      : vehiclesError
-        ? "Live bus feed unavailable"
-        : updatedLabel
-          ? `Updated ${updatedLabel}`
-          : "Waiting for buses…";
+  const dismissSelection = useCallback(() => {
+    stopOpener.current = null;
+    setSelection(null);
+  }, []);
+
+  const closeSelection = useCallback(() => {
+    const opener = stopOpener.current;
+    dismissSelection();
+    opener?.focus({ preventScroll: true });
+  }, [dismissSelection]);
+
+  useEffect(() => {
+    if (!selection) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeSelection();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selection, closeSelection]);
+
+  const feedSummary = busFailures >= 2
+    ? "Couldn’t load buses."
+    : lastUpdated === null
+      ? undefined
+      : `Updated ${Math.max(0, Math.floor((clock - lastUpdated) / 1000))}s ago`;
 
   const requestLocate = () => {
     if (!navigator.geolocation) {
@@ -165,15 +199,20 @@ export function NetworkMapPage() {
             vehicles={vehicles}
             hidden={hidden}
             selectedBusId={selectedBusId}
-            onStopPick={(stop) =>
+            onStopPick={(stop, opener) => {
+              stopOpener.current = opener;
               setSelection({
                 kind: "stop",
                 key: stop.key,
                 name: stop.name,
                 stopIds: stop.stopIds,
-              })
-            }
-            onBusPick={(vehicle) => setSelection({ kind: "bus", vehicle })}
+              });
+            }}
+            onBusPick={(vehicle) => {
+              stopOpener.current = null;
+              setSelection({ kind: "bus", vehicle });
+            }}
+            onMapPress={dismissSelection}
           />
         </Suspense>
       ) : (
@@ -192,42 +231,30 @@ export function NetworkMapPage() {
         </p>
       ) : null}
 
-      {vehiclesError ? (
-        <p class="map-page__banner" role="status">
-          {feedSummary}{" "}
-          <button type="button" class="map-card__link" onClick={refresh}>
-            Retry
-          </button>
-        </p>
-      ) : null}
+      <div class="map-page__panels">
+        {!mapError && routes.length > 0 ? (
+          <Sheet
+            title="SIM routes"
+            summary={feedSummary}
+            expanded={legendOpen}
+            onToggle={() => setLegendOpen((open) => !open)}
+            class="map-sheet"
+          >
+            <MapLegend
+              routes={routes}
+              hidden={hidden}
+              onToggle={toggleRoute}
+              onShowAll={showAllRoutes}
+              onHideAll={hideAllRoutes}
+            />
+          </Sheet>
+        ) : null}
 
-      {!mapError && routes.length > 0 ? (
-        <Sheet
-          title="SIM routes"
-          summary={feedSummary}
-          expanded={legendOpen}
-          onToggle={() => setLegendOpen((open) => !open)}
-          class="map-sheet"
-        >
-          <MapLegend
-            routes={routes}
-            hidden={hidden}
-            onToggle={toggleRoute}
-            onShowAll={showAllRoutes}
-            onHideAll={hideAllRoutes}
-          />
-        </Sheet>
-      ) : null}
+        {selection ? (
+          <MapCard selection={selection} onClose={closeSelection} />
+        ) : null}
+      </div>
 
-      {selection ? (
-        <MapCard selection={selection} onClose={() => setSelection(null)} />
-      ) : null}
-
-      {vehiclesError && !vehicles.length ? (
-        <p class="map-page__banner">
-          Route lines still show from schedule data; bus positions need the live feed.
-        </p>
-      ) : null}
     </section>
   );
 }

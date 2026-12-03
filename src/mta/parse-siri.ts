@@ -189,6 +189,7 @@ function parseVisit(
     }),
     vehicleRecordedAtTime: recordedAt,
     vehicleRef: firstString(journey.VehicleRef),
+    tripId: firstString(asObject(journey.FramedVehicleJourneyRef)?.DatedVehicleJourneyRef),
     monitored: journeyMonitored(journey),
     progressStatus: asArray<string>(journey.ProgressStatus as JsonValue).map(String),
     ...punctuality,

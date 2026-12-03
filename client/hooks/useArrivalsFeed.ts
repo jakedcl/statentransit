@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { CommuteDirection } from "@config/favorites";
-import { fetchHealth, fetchStopsNearby } from "../lib/api";
-import type { NearbySimStop } from "../lib/types";
+import { fetchHealth, fetchStopsMonitoring, fetchStopsNearby } from "../lib/api";
+import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import {
   readUserLocation,
   saveNearMeWalkContext,
@@ -20,13 +20,15 @@ export type ArrivalsGeoPhase =
 
 export function useArrivalsFeed() {
   const [fixtureMode, setFixtureMode] = useState(false);
-  const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>("locating");
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(readUserLocation);
+  const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
-  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(
-    null,
-  );
   const [commute, setCommute] = useState<CommuteDirection | null>(null);
   const [stops, setStops] = useState<NearbySimStop[]>([]);
+  const [monitoring, setMonitoring] = useState<Partial<Record<string, StopMonitoringPayload | null>>>({});
+  const [monitoringLoading, setMonitoringLoading] = useState(false);
+  const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
+  const latestNearbyRequest = useRef(0);
   const offline = useOnlineStatus();
 
   useEffect(() => {
@@ -36,18 +38,12 @@ export function useArrivalsFeed() {
   }, []);
 
   useEffect(() => {
-    const stored = readUserLocation();
-    if (stored) {
-      setCoords({ lat: stored.lat, lon: stored.lon });
-      setGeoPhase("ready");
-      return;
-    }
+    if (coords) return;
     if (!navigator.geolocation) {
       setGeoPhase("unavailable");
       setGeoMessage("This browser can’t share location.");
       return;
     }
-    setGeoPhase("locating");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         saveUserLocation(pos.coords.latitude, pos.coords.longitude);
@@ -68,23 +64,38 @@ export function useArrivalsFeed() {
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
-  }, []);
+  }, [coords]);
 
   const loadNearby = useCallback(async () => {
     if (!coords) return;
-    const payload = await fetchStopsNearby(coords.lat, coords.lon);
-    setCommute(payload.commute);
-    setStops(payload.stops);
-    if (payload.stops.length) {
-      saveNearMeWalkContext(
-        payload.stops.map((s) => ({
-          stopId: s.stopId,
-          stopName: s.name,
-          walkMinutes: s.walkMinutes,
-          distanceMeters: s.distanceMeters,
-          routeShortName: "",
-        })),
-      );
+    const request = ++latestNearbyRequest.current;
+    try {
+      const payload = await fetchStopsNearby(coords.lat, coords.lon);
+      if (request !== latestNearbyRequest.current) return;
+      setCommute(payload.commute);
+      setStops(payload.stops);
+      if (payload.stops.length) {
+        saveNearMeWalkContext(
+          payload.stops.map((s) => ({
+            stopId: s.stopId,
+            stopName: s.name,
+            walkMinutes: s.walkMinutes,
+            distanceMeters: s.distanceMeters,
+            routeShortName: "",
+          })),
+        );
+      }
+
+      const ids = payload.stops.map((stop) => stop.stopId);
+      setMonitoringLoading(ids.length > 0);
+      const batch = await fetchStopsMonitoring(ids);
+      if (request !== latestNearbyRequest.current) return;
+      setLastFetchedAt(new Date().toISOString());
+      setMonitoring((previous) => Object.fromEntries(
+        ids.map((id) => [id, batch[id] ?? previous[id] ?? null]),
+      ));
+    } finally {
+      if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
   }, [coords]);
 
@@ -93,6 +104,12 @@ export function useArrivalsFeed() {
     error: nearbyError,
     refresh,
   } = useVisiblePolling(loadNearby, NEARBY_POLL_MS, [coords?.lat, coords?.lon]);
+
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) refresh();
+    wasOffline.current = offline;
+  }, [offline, refresh]);
 
   const requestLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -126,7 +143,10 @@ export function useArrivalsFeed() {
     commute,
     coords,
     stops,
+    monitoring,
+    monitoringLoading,
     offline,
+    lastFetchedAt,
     nearbyLoading: coords ? nearbyLoading : geoPhase === "locating",
     nearbyError,
     refresh,

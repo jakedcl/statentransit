@@ -47,9 +47,7 @@ export async function networkMapHandler(c: NetCtx) {
   });
 }
 
-function networkVehiclesDebugEnabled(request: Request): boolean {
-  const url = new URL(request.url);
-  if (url.searchParams.get("debug") !== "1") return false;
+function allowedDebugOrigin(request: Request): boolean {
   const origin = request.headers.get("Origin");
   if (!origin) return false;
   try {
@@ -57,6 +55,12 @@ function networkVehiclesDebugEnabled(request: Request): boolean {
   } catch {
     return false;
   }
+}
+
+function networkVehiclesDebugEnabled(request: Request): boolean {
+  const url = new URL(request.url);
+  if (url.searchParams.get("debug") !== "1") return false;
+  return allowedDebugOrigin(request);
 }
 
 export async function networkVehiclesHandler(c: NetCtx) {
@@ -72,7 +76,9 @@ export async function networkVehiclesHandler(c: NetCtx) {
     const hit = response.headers.get("X-Cache");
     if (hit) headers.set("X-Cache", hit);
     return new Response(response.body, { status: response.status, headers });
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    console.error("network vehicles failed", detail);
     return c.json(
       {
         asOf: new Date().toISOString(),
@@ -84,6 +90,7 @@ export async function networkVehiclesHandler(c: NetCtx) {
         fetchMode: "operator",
         feedStatus: "operator_failed",
         error: "feed_unavailable",
+        ...(allowedDebugOrigin(c.req.raw) ? { detail: detail.slice(0, 300) } : {}),
         message: "Live bus positions are temporarily unavailable.",
       },
       200,

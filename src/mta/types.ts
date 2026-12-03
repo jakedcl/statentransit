@@ -28,6 +28,7 @@ export interface StopArrival {
   trackingState: TrackingState;
   vehicleRecordedAtTime: string | null;
   vehicleRef: string | null;
+  tripId?: string | null;
   monitored: boolean;
   progressStatus: string[];
   schedulePunctuality: SchedulePunctuality;

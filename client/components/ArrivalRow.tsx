@@ -1,19 +1,17 @@
+import { formatNyTime } from "../lib/format";
 import type { StopArrival } from "../lib/types";
-import { formatMinutes } from "../lib/format";
 import { shortHeadsign } from "../lib/mta-label";
+import { ArrivalTime } from "./ui/ArrivalTime";
 import { RouteBadge } from "./ui/RouteBadge";
 
-export function ArrivalRow({ arrival }: { arrival: StopArrival }) {
-  const minutes =
-    arrival.minutesAway != null ? formatMinutes(arrival.minutesAway) : "—";
+export function ArrivalRow({ arrival, asOf }: { arrival: StopArrival; asOf?: string | null }) {
+  const destination = shortHeadsign(arrival.destinationName);
   return (
     <div class="arrival-row">
       <RouteBadge route={arrival.routeShortName} />
-      <span class="arrival-row__min" aria-label={`${minutes} minutes`}>
-        {minutes}
-      </span>
-      <span class="arrival-row__unit">min</span>
-      <span class="arrival-row__dest">{shortHeadsign(arrival.destinationName)}</span>
+      <ArrivalTime minutes={arrival.minutesAway} />
+      <span class="arrival-row__dest" title={destination}>{destination}</span>
+      {asOf ? <span class="arrival-row__asof">As of {formatNyTime(asOf)}</span> : null}
     </div>
   );
 }
