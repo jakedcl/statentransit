@@ -1,42 +1,24 @@
-import { useMemo, useState } from "preact/hooks";
-import { isInRouteScope } from "@config/scope";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { fetchStopMonitoring } from "../../lib/api";
-import { titleCaseMtaLabel } from "../../lib/mta-label";
+import { formatMinutes, formatObservationAge } from "../../lib/format";
+import { mergeMapStopArrivals } from "../../lib/map-stop-arrivals";
+import { shortHeadsign, titleCaseMtaLabel } from "../../lib/mta-label";
+import { occupancyLevel } from "../../lib/occupancy";
 import type { StopArrival, StopMonitoringPayload } from "../../lib/types";
 import { usePolling } from "../../hooks/usePolling";
-import { ArrivalRow } from "../ArrivalRow";
-import { RouteBadge } from "../ui/RouteBadge";
+import { ArrivalTime } from "../ui/ArrivalTime";
 import { IconButton } from "../ui/IconButton";
 import { IconX } from "../ui/Icons";
+import { RouteBadge } from "../ui/RouteBadge";
 
-function mergeArrivals(
-  payloads: (StopMonitoringPayload | null)[],
-): StopArrival[] {
-  const all: StopArrival[] = [];
-  for (const p of payloads) {
-    if (!p) continue;
-    for (const a of p.arrivals) {
-      if (!isInRouteScope(a.routeShortName)) continue;
-      all.push(a);
-    }
-  }
-  all.sort((a, b) => {
-    const ma = a.minutesAway ?? 9999;
-    const mb = b.minutesAway ?? 9999;
-    if (ma !== mb) return ma - mb;
-    return a.routeShortName.localeCompare(b.routeShortName);
-  });
-  return all;
-}
-
-function groupByRoute(arrivals: StopArrival[]): Map<string, StopArrival[]> {
-  const map = new Map<string, StopArrival[]>();
-  for (const a of arrivals) {
-    const list = map.get(a.routeShortName) ?? [];
-    list.push(a);
-    map.set(a.routeShortName, list);
-  }
-  return map;
+function arrivalDetail(arrival: StopArrival, following: StopArrival[]): string {
+  const live = arrival.trackingState === "live" ? "Live" : "";
+  const seats = occupancyLevel(arrival.occupancy).label;
+  const then = following
+    .filter((row) => row.minutesAway != null && row.destinationName === arrival.destinationName)
+    .slice(0, 2)
+    .map((row) => formatMinutes(row.minutesAway));
+  return [live, seats, then.length ? `then ${then.join(", ")}` : ""].filter(Boolean).join(" · ");
 }
 
 export function MapMergedStopCard({
@@ -48,68 +30,68 @@ export function MapMergedStopCard({
   stopIds: string[];
   onClose: () => void;
 }) {
-  const [byStop, setByStop] = useState<
-    Record<string, StopMonitoringPayload | null>
-  >({});
+  const stopKey = stopIds.join(",");
+  const [data, setData] = useState<{ key: string; updatedAt: number; payloads: StopMonitoringPayload[] }>();
+  const latestRequest = useRef(0);
+  const [clock, setClock] = useState(Date.now);
 
-  const { loading, error, refresh } = usePolling(async () => {
-    const entries = await Promise.all(
-      stopIds.map(async (id) => {
-        try {
-          return [id, await fetchStopMonitoring(id)] as const;
-        } catch {
-          return [id, null] as const;
-        }
-      }),
-    );
-    const next: Record<string, StopMonitoringPayload | null> = {};
-    for (const [id, payload] of entries) next[id] = payload;
-    setByStop(next);
-  }, [stopIds.join(",")]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  const arrivals = useMemo(
-    () => mergeArrivals(Object.values(byStop)),
-    [byStop],
-  );
-  const byRoute = useMemo(() => groupByRoute(arrivals), [arrivals]);
+  const { loading, error } = usePolling(async () => {
+    const request = ++latestRequest.current;
+    const responses = await Promise.allSettled(stopIds.map(fetchStopMonitoring));
+    if (request !== latestRequest.current) return;
+    const payloads = responses.flatMap((response) => response.status === "fulfilled" ? [response.value] : []);
+    if (payloads.length === 0) throw new Error("Couldn’t load arrivals.");
+    const updatedAt = Date.now();
+    setData({ key: stopKey, updatedAt, payloads });
+    setClock(updatedAt);
+  }, [stopKey]);
+
+  const selection = data?.key === stopKey ? data : undefined;
+  const byRoute = useMemo(() => mergeMapStopArrivals(selection?.payloads ?? []), [selection]);
   const displayName = titleCaseMtaLabel(name);
 
   return (
-    <aside class="map-card" aria-label={`Arrivals at ${displayName}`}>
+    <aside class="map-card map-card--stop" aria-label={`Arrivals at ${displayName}`}>
       <header class="map-card__head">
         <h2 class="map-card__title">{displayName}</h2>
         <IconButton label="Close selection" onClick={onClose}>
           <IconX />
         </IconButton>
       </header>
-      {error ? (
-        <p class="map-card__meta state-friendly">Couldn’t load arrivals.</p>
-      ) : null}
-      <div class="map-stop-arrivals" aria-busy={loading}>
+      <div class="map-stop-arrivals" aria-busy={loading && !selection}>
+        {error ? <p class="map-card__meta">Couldn’t load arrivals.</p> : null}
         {[...byRoute.entries()].map(([route, rows]) => (
-          <section class="map-stop-route" key={route}>
+          <section class="map-stop-route" key={route} aria-label={route}>
             <RouteBadge route={route} />
             <ul class="map-stop-arrival-list">
-              {rows.slice(0, 3).map((a, i) => (
-                <li key={`${route}-${i}`}>
-                  <ArrivalRow arrival={a} />
-                </li>
-              ))}
+              {rows.slice(0, 2).map((arrival, index) => {
+                const destination = shortHeadsign(arrival.destinationName);
+                const detail = arrivalDetail(arrival, rows.slice(index + 1));
+                return (
+                  <li class="map-stop-arrival" key={index}>
+                    <div class="map-stop-arrival__info">
+                      <div class="map-stop-arrival__destination" title={destination}>{destination}</div>
+                      {detail ? <div class="map-stop-arrival__detail">{detail}</div> : null}
+                    </div>
+                    <ArrivalTime minutes={arrival.minutesAway} />
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}
-        {!loading && !arrivals.length ? (
-          <p class="map-card__meta">No live arrivals right now.</p>
+        {!error && selection && !byRoute.size ? (
+          <p class="map-card__meta">No SIM buses right now.</p>
         ) : null}
       </div>
-      <button
-        type="button"
-        class="map-card__link"
-        onClick={refresh}
-        disabled={loading}
-      >
-        {loading ? "Refreshing…" : "Refresh arrivals"}
-      </button>
+      {selection && byRoute.size ? (
+        <p class="map-stop-updated">{formatObservationAge(Math.floor((clock - selection.updatedAt) / 1000))}</p>
+      ) : null}
     </aside>
   );
 }

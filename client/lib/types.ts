@@ -26,6 +26,7 @@ export interface StopArrival {
   trackingState: TrackingState;
   vehicleRecordedAtTime: string | null;
   vehicleRef: string | null;
+  tripId?: string | null;
   schedulePunctuality: SchedulePunctuality;
   scheduleDeltaMinutes: number | null;
   observationAgeSeconds: number | null;

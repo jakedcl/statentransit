@@ -110,23 +110,28 @@
 
 .arrival-row {
   display: grid;
-  grid-template-columns: auto auto auto 1fr;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
 }
 
-.arrival-row__min {
+.arrival-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s-1);
+  white-space: nowrap;
+}
+
+.arrival-time__number {
   font-size: var(--fs-num);
   line-height: var(--lh-num);
   font-weight: var(--fw-num);
   color: var(--c-text);
 }
 
-.arrival-row__unit {
-  font-size: var(--fs-2);
+.arrival-time__unit {
+  font-size: 12px;
   color: var(--c-text-muted);
-  align-self: end;
-  margin-bottom: var(--s-1);
 }
 
 .arrival-row__dest {

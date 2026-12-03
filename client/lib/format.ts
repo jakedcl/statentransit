@@ -3,8 +3,13 @@ import { titleCaseMtaLabel } from "./mta-label";
 
 export function formatMinutes(min: number | null): string {
   if (min === null) return "—";
-  if (min <= 0) return "Due";
-  return `${min} min`;
+  if (min <= 0) return "Now";
+  return String(min);
+}
+
+export function formatMinutesWithUnit(min: number | null): string {
+  const value = formatMinutes(min);
+  return min !== null && min > 0 ? `${value} min` : value;
 }
 
 export function punctualityLabel(

@@ -1,6 +1,6 @@
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RouteBadge } from "../ui/RouteBadge";
-import { formatMinutes, formatNyTime } from "../../lib/format";
+import { formatMinutesWithUnit, formatNyTime } from "../../lib/format";
 import type { TripPlanOption } from "../../lib/types";
 import type { StopArrival } from "../../lib/types";
 
@@ -70,8 +70,8 @@ export function ResultCard({
             </span>
           </div>
           {mins != null ? (
-            <span class="plan-result__mins-big" aria-label={`${mins} minutes`}>
-              {formatMinutes(mins)}
+            <span class="plan-result__mins-big" aria-label={mins > 0 ? `${mins} ${mins === 1 ? "minute" : "minutes"}` : "Now"}>
+              {formatMinutesWithUnit(mins)}
             </span>
           ) : null}
         </div>

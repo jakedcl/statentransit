@@ -51,10 +51,52 @@
   gap: var(--s-2);
 }
 
+.map-stop-route > .route-badge {
+  align-self: flex-start;
+}
+
 .map-stop-arrival-list {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.map-stop-arrival {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+}
+
+.map-stop-arrival + .map-stop-arrival,
+.map-stop-route + .map-stop-route {
+  border-top: 1px solid var(--c-line);
+}
+
+.map-stop-route + .map-stop-route {
+  padding-top: var(--s-3);
+}
+
+.map-stop-arrival__info {
+  min-width: 0;
+}
+
+.map-stop-arrival__destination {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-stop-arrival__detail,
+.map-stop-updated {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.map-stop-updated {
+  margin: var(--s-2) 0 0;
 }
 
 .map-page__map .leaflet-control-zoom {
@@ -214,6 +256,10 @@
     bottom: auto;
     width: min(var(--panel-w), calc(100% - var(--s-8)));
     max-height: min(70vh, 560px);
+  }
+
+  .map-card--stop {
+    width: min(328px, calc(100% - var(--s-8)));
   }
 }
 
