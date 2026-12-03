@@ -1,3 +1,6 @@
+import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MAX_BOUNDS } from "@config/network-map";
+import { isInNycServiceArea } from "@config/nyc-area";
+import { readUserLocation, saveUserLocation } from "../lib/user-location";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "preact/compat";
 import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
@@ -5,9 +8,7 @@ import { ensureLeafletCss } from "../lib/leaflet-css";
 import {
   addLightBasemapTiles,
   addZoomControl,
-  clampMapToServiceArea,
-  fitMapToNetworkShapes,
-  setInitialMapView,
+  readNetworkMapUrlZoom,
 } from "../lib/leaflet-basemap";
 import {
   buildNetworkStopClusters,
@@ -100,7 +101,7 @@ const NetworkMap = forwardRef(function NetworkMap(
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const animRef = useRef<number | null>(null);
-  const fittedShapesRef = useRef(false);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const onStopPickRef = useRef(onStopPick);
   const onBusPickRef = useRef(onBusPick);
   onStopPickRef.current = onStopPick;
@@ -118,15 +119,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         const map = mapRef.current;
         if (!map) return;
         userMarkerRef.current?.remove();
-        const dot = L.circleMarker([lat, lon], {
-          radius: 7,
-          color: "#0039a6",
-          weight: 3,
-          fillColor: "#5b9fff",
-          fillOpacity: 0.95,
-        });
-        dot.addTo(map);
-        userMarkerRef.current = dot;
+        userMarkerRef.current = addNetworkUserDot(L, map, lat, lon);
       })();
     },
     clearUserLocation() {
@@ -149,12 +142,60 @@ const NetworkMap = forwardRef(function NetworkMap(
         const map = L.map(host, {
           zoomControl: false,
           attributionControl: true,
+          minZoom: 9,
+          maxBounds: NETWORK_MAP_MAX_BOUNDS,
         });
         mapRef.current = map;
+        const bounds = L.latLngBounds(NETWORK_MAP_INITIAL_BOUNDS);
+        const stored = readUserLocation();
+        const initialLocation = stored && isInNycServiceArea(stored.lat, stored.lon) ? stored : null;
+        const urlZoom = readNetworkMapUrlZoom();
+        let initialViewSet = false;
+        const recordView = () => {
+          const center = map.getCenter();
+          host.dataset.mapLat = String(center.lat);
+          host.dataset.mapLon = String(center.lng);
+          host.dataset.mapZoom = String(map.getZoom());
+        };
+        const sizeMap = () => {
+          if (!host.clientWidth || !host.clientHeight) return;
+          map.invalidateSize({ pan: false });
+          if (initialViewSet) return;
+          initialViewSet = true;
+          if (initialLocation) {
+            map.setView([initialLocation.lat, initialLocation.lon], urlZoom ?? 13);
+            userMarkerRef.current = addNetworkUserDot(L, map, initialLocation.lat, initialLocation.lon);
+          } else if (urlZoom !== null) {
+            map.setView(bounds.getCenter(), urlZoom);
+          } else {
+            map.fitBounds(bounds, { padding: [12, 12], maxZoom: 13 });
+          }
+          recordView();
+        };
+
+        map.setView(bounds.getCenter(), 11);
+        map.on("moveend", recordView);
+        sizeMap();
+        const observer = new ResizeObserver(sizeMap);
+        observer.observe(host);
+        resizeObserverRef.current = observer;
+
         addLightBasemapTiles(L, map);
         addZoomControl(L, map);
-        clampMapToServiceArea(L, map);
-        setInitialMapView(map);
+        if (!initialLocation && urlZoom === null && navigator.permissions && navigator.geolocation) {
+          void navigator.permissions.query({ name: "geolocation" }).then((permission) => {
+            if (permission.state !== "granted" || mapRef.current !== map) return;
+            navigator.geolocation.getCurrentPosition(({ coords }) => {
+              const { latitude, longitude } = coords;
+              if (mapRef.current !== map || !isInNycServiceArea(latitude, longitude)) return;
+              initialViewSet = true;
+              saveUserLocation(latitude, longitude);
+              userMarkerRef.current?.remove();
+              userMarkerRef.current = addNetworkUserDot(L, map, latitude, longitude);
+              map.setView([latitude, longitude], 13);
+            }, () => undefined, { maximumAge: 60_000, timeout: 2_500 });
+          }).catch(() => undefined);
+        }
         map.on("zoomend", () => {
           (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops?.();
         });
@@ -248,17 +289,7 @@ const NetworkMap = forwardRef(function NetworkMap(
       (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops =
         () => syncStopMarkerVisibility(map);
 
-      if (!fittedShapesRef.current) {
-        fittedShapesRef.current = true;
-        const runFit = () => {
-          if (cancelled || !mapRef.current) return;
-          fitMapToNetworkShapes(L, map, data);
-          syncStopMarkerVisibility(map);
-        };
-        requestAnimationFrame(() => {
-          requestAnimationFrame(runFit);
-        });
-      }
+      syncStopMarkerVisibility(map);
 
     })();
 
@@ -381,7 +412,8 @@ const NetworkMap = forwardRef(function NetworkMap(
         mapRef.current.remove();
         mapRef.current = null;
       }
-      fittedShapesRef.current = false;
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       routeLayersRef.current.clear();
       busMarkersRef.current.clear();
       stopMarkersRef.current.clear();
@@ -399,5 +431,21 @@ const NetworkMap = forwardRef(function NetworkMap(
     />
   );
 });
+
+function addNetworkUserDot(
+  L: typeof import("leaflet"),
+  map: import("leaflet").Map,
+  lat: number,
+  lon: number,
+) {
+  return L.circleMarker([lat, lon], {
+    className: "network-user-location",
+    radius: 7,
+    color: "#0039a6",
+    weight: 3,
+    fillColor: "#5b9fff",
+    fillOpacity: 0.95,
+  }).addTo(map);
+}
 
 export default NetworkMap;

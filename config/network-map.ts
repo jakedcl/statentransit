@@ -1,3 +1,24 @@
+import { STATEN_ISLAND_BOUNDS } from "./borough";
+import { NYC_SERVICE_BOUNDS } from "./nyc-area";
+
+const NETWORK_MAP_SERVICE_PADDING_DEGREES = 0.2;
+
+export const NETWORK_MAP_INITIAL_BOUNDS: [[number, number], [number, number]] = [
+  [STATEN_ISLAND_BOUNDS.latMin, STATEN_ISLAND_BOUNDS.lonMin],
+  [STATEN_ISLAND_BOUNDS.latMax, STATEN_ISLAND_BOUNDS.lonMax],
+];
+
+export const NETWORK_MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [
+    NYC_SERVICE_BOUNDS.latMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
+    NYC_SERVICE_BOUNDS.lonMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
+  ],
+  [
+    NYC_SERVICE_BOUNDS.latMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
+    NYC_SERVICE_BOUNDS.lonMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
+  ],
+];
+
 /** GTFS `route_short_name` prefix for routes on the network map (Staten Island SIM today). */
 export const NETWORK_MAP_ROUTE_PREFIX = "SIM";
 

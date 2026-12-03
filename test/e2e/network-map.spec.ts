@@ -49,7 +49,14 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/map");
-  await page.waitForSelector(".network-map-host");
+  const map = page.locator(".network-map-host");
+  await expect(map).toHaveAttribute("data-map-lat", /^40\.5/);
+  await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBeGreaterThan(8);
+  const centerLat = Number(await map.getAttribute("data-map-lat"));
+  const centerLon = Number(await map.getAttribute("data-map-lon"));
+  expect(Math.abs(centerLat - 40.575)).toBeLessThan(0.15);
+  expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.15);
+  await expect(map.locator(".leaflet-overlay-pane path").first()).toBeVisible();
   await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
     "aria-current",
     "page",
@@ -62,4 +69,20 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   const toggle = page.locator(".map-line-toggle").first();
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+});
+
+
+test("network map opens at zoom 13 on an in-area saved location", async ({ page }) => {
+  const saved = { lat: 40.6087, lon: -74.153, at: "2026-12-02T22:00:00Z" };
+  await page.addInitScript((location) => {
+    localStorage.setItem("statentransit.userLocation", JSON.stringify(location));
+  }, saved);
+  await page.route("**/api/network/map", (route) => route.fulfill({ json: MOCK_NETWORK_MAP }));
+  await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
+  await page.goto("/map");
+  const map = page.locator(".network-map-host");
+  await expect(map).toHaveAttribute("data-map-zoom", "13");
+  await expect(map.locator(".network-user-location")).toBeVisible();
+  expect(Number(await map.getAttribute("data-map-lat"))).toBeCloseTo(saved.lat, 3);
+  expect(Number(await map.getAttribute("data-map-lon"))).toBeCloseTo(saved.lon, 3);
 });
