@@ -5,7 +5,6 @@ import {
   pickBoardStopsForMonitoring,
   rankTripCandidates,
   relaxDestWalkIfNeeded,
-  tripPlannerRoutes,
   TRIP_DEST_WALK_MAX_MILES,
   TRIP_ORIGIN_WALK_MAX_MILES,
   type TripPlanCandidate,
@@ -19,7 +18,7 @@ import {
 } from "../mta/client";
 import { loadFixture, usingFixtureMode } from "../mta/load-fixture";
 import { parseStopMonitoringResponse } from "../mta/parse-siri";
-import { computeRouteStatusFromBundle } from "../gtfs/route-status-core";
+import { findNextTripService, runningTripDirections } from "../gtfs/trip-plan-service";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { nextWaitMinutesForRoute } from "../gtfs/trip-plan-wait";
 import { isAllowedBrowserRequest } from "../security/origin";
@@ -85,22 +84,12 @@ trip.get("/plan", async (c) => {
     );
   }
 
-  const now = c.req.query("at") ? new Date(c.req.query("at")!) : new Date();
-  const routeList = tripPlannerRoutes(gtfsSchedule);
-  const runningByDirection = new Map<string, Set<number>>();
-  for (const shortName of routeList) {
-    const dirs = new Set<number>();
-    for (const directionId of [0, 1]) {
-      const status = computeRouteStatusFromBundle(
-        gtfsSchedule,
-        shortName,
-        now,
-        directionId,
-      );
-      if (status.running) dirs.add(directionId);
-    }
-    if (dirs.size) runningByDirection.set(shortName, dirs);
+  const at = c.req.query("at");
+  const now = at === undefined ? new Date() : new Date(at);
+  if (!Number.isFinite(now.getTime())) {
+    return c.json({ error: "invalid_at", message: "Provide a valid date and time for at." }, 400);
   }
+  const runningByDirection = runningTripDirections(gtfsSchedule, now);
 
   const rawCandidates = relaxDestWalkIfNeeded(
     gtfsSchedule,
@@ -113,11 +102,24 @@ trip.get("/plan", async (c) => {
   const candidates = dropDominatedCandidates(rawCandidates);
 
   if (!candidates.length) {
+    const allDayCandidates = relaxDestWalkIfNeeded(
+      gtfsSchedule,
+      startLat,
+      startLon,
+      endLat,
+      endLon,
+    );
+    const reason = allDayCandidates.length ? "not_running" : "no_stops_nearby";
+    const nextServiceAt = allDayCandidates.length
+      ? findNextTripService(gtfsSchedule, allDayCandidates, now)?.toISOString() ?? null
+      : null;
     const nearest = findNearestScopedStopToPoint(gtfsSchedule, endLat, endLon);
     return c.json({
       asOf: now.toISOString(),
       options: [],
       noGoodRoute: true,
+      reason,
+      nextServiceAt,
       message: NO_GOOD_ROUTE_MESSAGE,
       nearestDestinationStop: nearest,
       limits: {
