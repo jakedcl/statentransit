@@ -5,7 +5,7 @@ export function Header() {
   const [path] = useLocation();
   return (
     <header class="st-header">
-      <a href="/" class="st-header__brand" aria-label="Staten Transit home">
+      <a href="/" class="st-header__brand" aria-label="ST, Staten Transit home">
         <span class="st-header__mark" aria-hidden="true">
           ST
         </span>
