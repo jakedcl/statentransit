@@ -67,7 +67,7 @@ describe("trip planner relevance", () => {
     ).filter((h) => h.routeShortName === "SIM3" || h.routeShortName === "SIM10");
     const ranked = rankTripCandidates(
       dropDominatedCandidates(hits),
-      new Map([["gc", 5]]),
+      (candidate) => candidate.boardStopId === "gc" ? 5 : null,
     );
     expect(ranked.length).toBeGreaterThan(0);
     expect(ranked[0].routeShortName).toBe("SIM3");
