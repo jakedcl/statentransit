@@ -26,12 +26,6 @@ import {
 
 const NetworkMap = lazy(() => import("../components/NetworkMap"));
 
-function secondsAgo(ts: number | null): string | null {
-  if (ts == null) return null;
-  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  return `${s}s ago`;
-}
-
 function desktopDefaultLegendOpen(): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia("(min-width: 1024px)").matches;
@@ -41,6 +35,9 @@ export function NetworkMapPage() {
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [busFailures, setBusFailures] = useState(0);
+  const [clock, setClock] = useState(Date.now);
+  const pendingVehicles = useRef<Promise<void> | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const routesHydrated = useRef(false);
   const [legendOpen, setLegendOpen] = useState(desktopDefaultLegendOpen);
@@ -73,15 +70,35 @@ export function NetworkMapPage() {
       .catch(() => setMapError("Couldn’t load route shapes. Try again in a moment."));
   }, []);
 
-  const {
-    loading: vehiclesLoading,
-    error: vehiclesError,
-    lastUpdated,
-    refresh,
-  } = useVisiblePolling(async () => {
-    const payload = await fetchNetworkVehicles();
-    setVehicles(payload.vehicles);
+  const { lastUpdated, refresh } = useVisiblePolling(() => {
+    if (pendingVehicles.current) return pendingVehicles.current;
+    const request = fetchNetworkVehicles()
+      .then((payload) => {
+        if (payload.error || payload.feedStatus === "operator_failed") {
+          throw new Error("Bus positions unavailable");
+        }
+        setVehicles(payload.vehicles);
+        setBusFailures(0);
+        setClock(Date.now());
+      })
+      .catch((error: unknown) => {
+        setBusFailures((failures) => failures + 1);
+        throw error;
+      })
+      .finally(() => { pendingVehicles.current = null; });
+    pendingVehicles.current = request;
+    return request;
   }, NETWORK_VEHICLES_POLL_MS);
+
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const routes = useMemo(() => {
     if (mapData) return Object.keys(mapData.routes).sort();
@@ -122,15 +139,11 @@ export function NetworkMapPage() {
     return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
   }, [selection]);
 
-  const updatedLabel = secondsAgo(lastUpdated);
-  const feedSummary =
-    vehiclesLoading && !lastUpdated
-      ? "Loading buses…"
-      : vehiclesError
-        ? "Live bus feed unavailable"
-        : updatedLabel
-          ? `Updated ${updatedLabel}`
-          : "Waiting for buses…";
+  const feedSummary = busFailures >= 2
+    ? "Couldn’t load buses."
+    : lastUpdated === null
+      ? undefined
+      : `Updated ${Math.max(0, Math.floor((clock - lastUpdated) / 1000))}s ago`;
 
   const requestLocate = () => {
     if (!navigator.geolocation) {
@@ -192,15 +205,6 @@ export function NetworkMapPage() {
         </p>
       ) : null}
 
-      {vehiclesError ? (
-        <p class="map-page__banner" role="status">
-          {feedSummary}{" "}
-          <button type="button" class="map-card__link" onClick={refresh}>
-            Retry
-          </button>
-        </p>
-      ) : null}
-
       {!mapError && routes.length > 0 ? (
         <Sheet
           title="SIM routes"
@@ -223,11 +227,6 @@ export function NetworkMapPage() {
         <MapCard selection={selection} onClose={() => setSelection(null)} />
       ) : null}
 
-      {vehiclesError && !vehicles.length ? (
-        <p class="map-page__banner">
-          Route lines still show from schedule data; bus positions need the live feed.
-        </p>
-      ) : null}
     </section>
   );
 }

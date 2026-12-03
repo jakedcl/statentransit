@@ -217,6 +217,8 @@ export type NetworkVehiclesPayload = {
   asOf: string;
   fetchedAt: string;
   source: string;
+  feedStatus?: string;
+  error?: string;
   routes: string[];
   vehicles: CompactNetworkVehicle[];
   upstreamCalls?: number;

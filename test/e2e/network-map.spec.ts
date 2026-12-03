@@ -4,13 +4,12 @@ import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 test("network map loads shapes, legend sheet, and mocked buses", async ({
   page,
 }) => {
-  await page.route("**/api/network/map", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(MOCK_NETWORK_MAP),
-    }),
-  );
+  let releaseMap!: () => void;
+  const vehiclesRequested = new Promise<void>((resolve) => { releaseMap = resolve; });
+  await page.route("**/api/network/map", async (route) => {
+    await vehiclesRequested;
+    await route.fulfill({ json: MOCK_NETWORK_MAP });
+  });
 
   const mockVehicles = {
     asOf: new Date().toISOString(),
@@ -39,17 +38,19 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
     ],
   };
 
-  await page.route("**/api/vehicles", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(mockVehicles),
-    }),
-  );
+  await page.route("**/api/vehicles", async (route) => {
+    await route.fulfill({ json: mockVehicles });
+    releaseMap();
+  });
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const started = Date.now();
+  const vehicleResponse = page.waitForResponse((response) => response.url().endsWith("/api/vehicles"));
   await page.goto("/map");
+  await vehicleResponse;
+  expect(Date.now() - started).toBeLessThan(3000);
   await page.waitForSelector(".network-map-host");
+  await expect(page.locator(".map-sheet")).toContainText(/Updated \d+s ago/);
   await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
     "aria-current",
     "page",
@@ -62,4 +63,30 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   const toggle = page.locator(".map-line-toggle").first();
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+});
+
+
+test("the map reports bus feed errors after two failures and recovers when focused", async ({ page }) => {
+  await page.route("**/api/network/map", (route) => route.fulfill({ json: MOCK_NETWORK_MAP }));
+  let requests = 0;
+  await page.route("**/api/vehicles", (route) => {
+    requests++;
+    return route.fulfill({
+      json: requests < 3
+        ? { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" }
+        : { vehicles: [] },
+    });
+  });
+
+  await page.goto("/map");
+  const sheet = page.locator(".map-sheet");
+  await expect(sheet).toBeVisible();
+  await expect.poll(() => requests).toBe(1);
+  await expect(sheet).not.toContainText("Couldn’t load buses.");
+  await expect(sheet).not.toContainText("Loading buses");
+
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(sheet).toContainText("Couldn’t load buses.");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(sheet).toContainText(/Updated \d+s ago/);
 });
