@@ -19,7 +19,7 @@ export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 15;
 export const NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS = 5;
 
 /** Client poll interval while tab is visible (milliseconds). */
-export const NETWORK_VEHICLES_POLL_MS = 20_000;
+export const NETWORK_VEHICLES_POLL_MS = 30_000;
 
 /** Drop bus markers older than this (seconds since SIRI observation). */
 export const NETWORK_VEHICLE_STALE_SECONDS = 180;
