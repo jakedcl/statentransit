@@ -201,27 +201,29 @@ export function NetworkMapPage() {
         </p>
       ) : null}
 
-      {!mapError && routes.length > 0 ? (
-        <Sheet
-          title="SIM routes"
-          summary={feedSummary}
-          expanded={legendOpen}
-          onToggle={() => setLegendOpen((open) => !open)}
-          class="map-sheet"
-        >
-          <MapLegend
-            routes={routes}
-            hidden={hidden}
-            onToggle={toggleRoute}
-            onShowAll={showAllRoutes}
-            onHideAll={hideAllRoutes}
-          />
-        </Sheet>
-      ) : null}
+      <div class="map-page__panels">
+        {!mapError && routes.length > 0 ? (
+          <Sheet
+            title="SIM routes"
+            summary={feedSummary}
+            expanded={legendOpen}
+            onToggle={() => setLegendOpen((open) => !open)}
+            class="map-sheet"
+          >
+            <MapLegend
+              routes={routes}
+              hidden={hidden}
+              onToggle={toggleRoute}
+              onShowAll={showAllRoutes}
+              onHideAll={hideAllRoutes}
+            />
+          </Sheet>
+        ) : null}
 
-      {selection ? (
-        <MapCard selection={selection} onClose={() => setSelection(null)} />
-      ) : null}
+        {selection ? (
+          <MapCard selection={selection} onClose={() => setSelection(null)} />
+        ) : null}
+      </div>
 
       {vehiclesError && !vehicles.length ? (
         <p class="map-page__banner">
