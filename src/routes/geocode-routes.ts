@@ -8,7 +8,7 @@ import {
 import { fetchNominatimSearch } from "../mta/nominatim-search";
 import { cachedFetch } from "../mta/cache";
 import { isAllowedBrowserRequest } from "../security/origin";
-import { rateLimitByIp } from "../security/rate-limit";
+import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import type { AppEnv } from "./api";
 
@@ -41,10 +41,12 @@ async function geocodeSearchHandler(c: GeoCtx) {
     namespace: "geocode",
   });
   if (!limited.ok) {
+    const retryAfter = retryAfterSeconds(limited);
+    c.header("Retry-After", String(retryAfter));
     return c.json(
       {
         error: "rate_limited",
-        retryAfter: limited.retryAfter,
+        retryAfter,
         message: "Too many lookups. Wait a moment, or pick a GTFS stop name.",
         results: [],
       },
@@ -52,9 +54,13 @@ async function geocodeSearchHandler(c: GeoCtx) {
     );
   }
 
-  const q = c.req.query("q")?.trim() ?? "";
+  const rawQ = c.req.query("q")?.trim() ?? "";
+  const q = rawQ.toLowerCase().replace(/\s+/g, " ");
   if (q.length < 2) {
     return c.json({ error: "q required (min 2 characters)" }, 400);
+  }
+  if (q.length > 120) {
+    return c.json({ error: "q too long (max 120 characters)" }, 400);
   }
 
   const cacheRequest = new Request(geocodeCacheKey(q));
