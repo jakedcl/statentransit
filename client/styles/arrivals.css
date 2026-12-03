@@ -143,6 +143,20 @@
   text-overflow: ellipsis;
 }
 
+@media (max-width: 420px) {
+  .arrival-row {
+    gap: 6px;
+  }
+
+  .arrival-row .arrival-time__number {
+    font-size: 28px;
+  }
+
+  .arrival-row .arrival-time__unit {
+    font-size: 11px;
+  }
+}
+
 .alert-chip {
   display: inline-flex;
   align-items: center;
