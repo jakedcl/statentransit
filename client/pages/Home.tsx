@@ -87,9 +87,9 @@ export function HomePage() {
 
       {nearbyError && geoPhase === "ready" ? (
         <StateBlock
-          message="Couldn’t load nearby stops."
+          message="Couldn’t load arrivals."
           action={
-            <Button variant="secondary" onClick={refresh}>
+            <Button variant="primary" onClick={refresh}>
               Retry
             </Button>
           }
@@ -101,7 +101,7 @@ export function HomePage() {
       !nearbyError &&
       stops.length === 0 ? (
         <StateBlock
-          message="No SIM stops within a half mile on your commute side."
+          message="No SIM stops within 0.5 mi."
           action={
             <a href="/plan" class="ui-btn ui-btn--secondary">
               Plan a trip
