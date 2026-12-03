@@ -21,6 +21,8 @@ type NearbyMonitoring = {
   loading: boolean;
   error: boolean;
   refresh: () => void;
+  /** Set while offline: rows show "As of" instead of implying live data. */
+  asOf?: string | null;
 };
 
 export function StopCard({
@@ -81,6 +83,7 @@ function NearbyStopCard({
   loading,
   error,
   refresh,
+  asOf,
 }: { stop: NearbySimStop; highlightRoute?: string } & NearbyMonitoring) {
   const arrivals = useMemo(() => {
     if (!data) return [];
@@ -148,7 +151,7 @@ function NearbyStopCard({
       {arrivals.length > 0 ? (
         <div class="stop-card__rows">
           {arrivals.map((a) => (
-            <ArrivalRow key={`${a.routeShortName}-${a.vehicleRef ?? a.aimedArrivalTime}`} arrival={a} />
+            <ArrivalRow key={`${a.routeShortName}-${a.vehicleRef ?? a.aimedArrivalTime}`} arrival={a} asOf={asOf} />
           ))}
         </div>
       ) : null}

@@ -4,6 +4,7 @@ import { WhereToBar } from "../components/WhereToBar";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
+import { formatNyTime } from "../lib/format";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 
 export function HomePage() {
@@ -17,6 +18,7 @@ export function HomePage() {
     monitoringLoading,
     coords,
     offline,
+    lastFetchedAt,
     nearbyLoading,
     nearbyError,
     refresh,
@@ -32,7 +34,9 @@ export function HomePage() {
       ) : null}
       {offline ? (
         <Banner>
-          You’re offline — arrivals may be stale until you’re back online.
+          {lastFetchedAt
+            ? `Offline · times from ${formatNyTime(lastFetchedAt)}`
+            : "Offline · no saved times"}
         </Banner>
       ) : null}
 
@@ -136,6 +140,7 @@ export function HomePage() {
                   loading: monitoringLoading || monitoring[stop.stopId] === undefined,
                   error: monitoring[stop.stopId] === null,
                   refresh,
+                  asOf: offline ? lastFetchedAt : null,
                 }}
               />
             </li>

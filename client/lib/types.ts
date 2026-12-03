@@ -173,6 +173,7 @@ export type TripPlanOption = {
   walkFromMinutes: number;
   rideMinutesEstimate: number;
   waitMinutes: number | null;
+  waitSource: "live" | "scheduled";
   totalMinutesEstimate: number | null;
   nextArrivals: StopArrival[];
   boardLat: number;

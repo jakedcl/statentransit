@@ -27,6 +27,7 @@ export function useArrivalsFeed() {
   const [stops, setStops] = useState<NearbySimStop[]>([]);
   const [monitoring, setMonitoring] = useState<Partial<Record<string, StopMonitoringPayload | null>>>({});
   const [monitoringLoading, setMonitoringLoading] = useState(false);
+  const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
   const latestNearbyRequest = useRef(0);
   const offline = useOnlineStatus();
 
@@ -89,6 +90,7 @@ export function useArrivalsFeed() {
       setMonitoringLoading(ids.length > 0);
       const batch = await fetchStopsMonitoring(ids);
       if (request !== latestNearbyRequest.current) return;
+      setLastFetchedAt(new Date().toISOString());
       setMonitoring((previous) => Object.fromEntries(
         ids.map((id) => [id, batch[id] ?? previous[id] ?? null]),
       ));
@@ -102,6 +104,12 @@ export function useArrivalsFeed() {
     error: nearbyError,
     refresh,
   } = useVisiblePolling(loadNearby, NEARBY_POLL_MS, [coords?.lat, coords?.lon]);
+
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) refresh();
+    wasOffline.current = offline;
+  }, [offline, refresh]);
 
   const requestLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -138,6 +146,7 @@ export function useArrivalsFeed() {
     monitoring,
     monitoringLoading,
     offline,
+    lastFetchedAt,
     nearbyLoading: coords ? nearbyLoading : geoPhase === "locating",
     nearbyError,
     refresh,

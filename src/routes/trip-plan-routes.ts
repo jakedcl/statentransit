@@ -41,6 +41,8 @@ const NO_GOOD_ROUTE_MESSAGE =
 
 export type TripPlanOption = TripPlanCandidate & {
   waitMinutes: number | null;
+  /** "live" when the wait comes from SIRI; "scheduled" when no grounded wait exists (numbers stay null). */
+  waitSource: "live" | "scheduled";
   totalMinutesEstimate: number | null;
   nextArrivals: StopArrival[];
   boardLat: number;
@@ -216,6 +218,7 @@ trip.get("/plan", async (c) => {
     return {
       ...row,
       waitMinutes: wait,
+      waitSource: wait === null ? "scheduled" : "live",
       totalMinutesEstimate: total,
       nextArrivals: routeArrivals,
       boardLat: board?.lat ?? 0,
@@ -234,7 +237,8 @@ trip.get("/plan", async (c) => {
       originWalkMaxMiles: TRIP_ORIGIN_WALK_MAX_MILES,
       destWalkMaxMiles: TRIP_DEST_WALK_MAX_MILES,
       monitoredBoardStops: MONITOR_BOARD_STOPS,
-      waitSource: "live SIRI only (no per-stop timetable)",
+      waitSource:
+        "Live SIRI only. The schedule bundle has no per-stop timetable, so options without live data are marked scheduled and carry no wait.",
       rideTimeEstimate:
         "Rough segment guess from stop count — not from GTFS times.",
     },

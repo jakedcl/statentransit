@@ -136,6 +136,12 @@
   color: var(--c-text-muted);
 }
 
+.arrival-row__asof {
+  grid-column: 1 / -1;
+  font-size: var(--fs-2);
+  color: var(--c-text-muted);
+}
+
 .arrival-row__dest {
   font-size: var(--fs-2);
   line-height: var(--lh-2);

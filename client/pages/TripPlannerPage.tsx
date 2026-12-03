@@ -7,6 +7,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { IconLocate, IconSearch, IconSwap } from "../components/ui/Icons";
 import { SearchField } from "../components/ui/SearchField";
 import { StateBlock } from "../components/ui/StateBlock";
+import { formatNyTime } from "../lib/format";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import {
   fetchGeocodeSearch,
@@ -73,6 +74,7 @@ export function TripPlannerPage() {
   >("idle");
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
+  const [lastPlanAt, setLastPlanAt] = useState<string | null>(null);
   const locationRequest = useRef(0);
   const planRequest = useRef(0);
 
@@ -158,6 +160,7 @@ export function TripPlannerPage() {
       const payload = await fetchTripPlan(from.lat, from.lon, to.lat, to.lon);
       if (request !== planRequest.current) return;
       const nextOptions = payload.options.slice(0, MAX_OPTIONS);
+      setLastPlanAt(new Date().toISOString());
       setOptions(nextOptions);
       setSelected(nextOptions[0] ?? null);
       setPhase(nextOptions.length ? "results" : "no-route");
@@ -170,6 +173,12 @@ export function TripPlannerPage() {
     void runPlan(start, end);
     return () => { planRequest.current += 1; };
   }, [start, end, runPlan]);
+
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) void runPlan(start, end);
+    wasOffline.current = offline;
+  }, [offline, runPlan, start, end]);
 
   const applySuggestion = (field: TripField, item: TripPlannerSuggestion) => {
     const label = suggestionDisplayLabel(item);
@@ -255,8 +264,9 @@ export function TripPlannerPage() {
         {offline ? (
           <div class="plan-banner-slot">
             <Banner>
-              You’re offline — trip planning may not work until you’re back
-              online.
+              {lastPlanAt && options.length > 0
+                ? `Offline · times from ${formatNyTime(lastPlanAt)}`
+                : "Offline · trip planning needs a connection"}
             </Banner>
           </div>
         ) : null}
