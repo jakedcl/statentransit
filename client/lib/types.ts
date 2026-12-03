@@ -233,6 +233,8 @@ export type TripPlanPayload = {
   scheduleBuiltAt?: string;
   options: TripPlanOption[];
   noGoodRoute?: boolean;
+  reason?: "not_running" | "no_stops_nearby";
+  nextServiceAt?: string | null;
   message?: string;
   nearestDestinationStop?: NearestScopedStop | null;
   limits: {

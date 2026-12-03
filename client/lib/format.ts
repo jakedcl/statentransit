@@ -96,3 +96,15 @@ export function vehicleProximityLabel(v: {
 }
 
 export { titleCaseMtaLabel };
+
+/** "Next service 5:40 AM" today, or "Next service Fri 5:40 AM" on another New York day. */
+export function formatNextService(iso: string, now: Date = new Date()): string {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return "";
+  const day = (d: Date) =>
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric" }).format(d);
+  const time = formatNyTime(iso);
+  if (day(when) === day(now)) return `Next service ${time}`;
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(when);
+  return `Next service ${weekday} ${time}`;
+}

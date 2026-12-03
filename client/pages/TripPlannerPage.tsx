@@ -7,7 +7,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { IconLocate, IconSearch, IconSwap } from "../components/ui/Icons";
 import { SearchField } from "../components/ui/SearchField";
 import { StateBlock } from "../components/ui/StateBlock";
-import { formatNyTime } from "../lib/format";
+import { formatNextService, formatNyTime } from "../lib/format";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import {
   fetchGeocodeSearch,
@@ -75,6 +75,7 @@ export function TripPlannerPage() {
   const [options, setOptions] = useState<TripPlanOption[]>([]);
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
   const [lastPlanAt, setLastPlanAt] = useState<string | null>(null);
+  const [nextService, setNextService] = useState<string | null>(null);
   const locationRequest = useRef(0);
   const planRequest = useRef(0);
 
@@ -150,6 +151,7 @@ export function TripPlannerPage() {
     const request = ++planRequest.current;
     setOptions([]);
     setSelected(null);
+    setNextService(null);
     if (!isReady(from) || !isReady(to)) {
       setPhase("idle");
       return;
@@ -161,6 +163,11 @@ export function TripPlannerPage() {
       if (request !== planRequest.current) return;
       const nextOptions = payload.options.slice(0, MAX_OPTIONS);
       setLastPlanAt(new Date().toISOString());
+      setNextService(
+        !nextOptions.length && payload.reason === "not_running" && payload.nextServiceAt
+          ? formatNextService(payload.nextServiceAt)
+          : null,
+      );
       setOptions(nextOptions);
       setSelected(nextOptions[0] ?? null);
       setPhase(nextOptions.length ? "results" : "no-route");
@@ -343,6 +350,7 @@ export function TripPlannerPage() {
         {phase === "no-route" ? (
           <StateBlock
             message="No direct SIM for this trip."
+            detail={nextService}
             action={
               <Button
                 variant="secondary"
