@@ -19,16 +19,16 @@ describe("formatNearMePlaceLabel", () => {
       lat: 40.7396,
       lon: -73.9897,
     });
-    expect(label).toContain("Flatiron");
+    expect(label).toBe("Flatiron, Manhattan");
   });
 
-  it("uses St. George neighborhood near ferry", () => {
+  it("uses St George near the ferry", () => {
     const label = formatNearMePlaceLabel({
       lat: 40.643,
       lon: -74.075,
       nearestStopName: '"BAY ST/ST GEORGE FERRY TERMINAL"',
     });
-    expect(label).toBe("St. George, Staten Island");
+    expect(label).toBe("St George, Staten Island");
   });
 
   it("uses primary street plus borough off island", () => {

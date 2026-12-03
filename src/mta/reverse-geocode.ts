@@ -62,6 +62,6 @@ export async function fetchNominatimPlaceLabel(
 }
 
 export function placeLabelCacheKey(lat: number, lon: number): string {
-  const r = (n: number) => n.toFixed(3);
+  const r = (n: number) => n.toFixed(4);
   return `https://statentransit.internal/place-label/${r(lat)}/${r(lon)}`;
 }

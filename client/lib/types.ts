@@ -26,6 +26,7 @@ export interface StopArrival {
   trackingState: TrackingState;
   vehicleRecordedAtTime: string | null;
   vehicleRef: string | null;
+  tripId?: string | null;
   schedulePunctuality: SchedulePunctuality;
   scheduleDeltaMinutes: number | null;
   observationAgeSeconds: number | null;
@@ -217,6 +218,8 @@ export type NetworkVehiclesPayload = {
   asOf: string;
   fetchedAt: string;
   source: string;
+  feedStatus?: string;
+  error?: string;
   routes: string[];
   vehicles: CompactNetworkVehicle[];
   upstreamCalls?: number;

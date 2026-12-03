@@ -16,22 +16,33 @@ import type { RouteStatusItem } from "../lib/types";
 
 const MAX_ARRIVAL_ROWS = 3;
 
+type NearbyMonitoring = {
+  data: StopMonitoringPayload | null;
+  loading: boolean;
+  error: boolean;
+  refresh: () => void;
+};
+
 export function StopCard({
   favorite,
   nearby,
+  nearbyMonitoring,
   direction,
   highlightRoute,
   embedded,
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
+  nearbyMonitoring?: NearbyMonitoring;
   direction?: CommuteDirection;
   highlightRoute?: string;
   embedded?: boolean;
 }) {
   if (nearby) {
-    return (
-      <NearbyStopCard stop={nearby} highlightRoute={highlightRoute} />
+    return nearbyMonitoring ? (
+      <NearbyStopCard stop={nearby} highlightRoute={highlightRoute} {...nearbyMonitoring} />
+    ) : (
+      <PollingNearbyStopCard stop={nearby} highlightRoute={highlightRoute} />
     );
   }
   if (!favorite) return null;
@@ -45,7 +56,7 @@ export function StopCard({
   );
 }
 
-function NearbyStopCard({
+function PollingNearbyStopCard({
   stop,
   highlightRoute,
 }: {
@@ -57,7 +68,20 @@ function NearbyStopCard({
     const payload = await fetchStopMonitoring(stop.stopId);
     setData(payload);
   }, [stop.stopId]);
+  return (
+    <NearbyStopCard stop={stop} highlightRoute={highlightRoute} data={data}
+      loading={loading} error={Boolean(error)} refresh={refresh} />
+  );
+}
 
+function NearbyStopCard({
+  stop,
+  highlightRoute,
+  data,
+  loading,
+  error,
+  refresh,
+}: { stop: NearbySimStop; highlightRoute?: string } & NearbyMonitoring) {
   const arrivals = useMemo(() => {
     if (!data) return [];
     let list = data.arrivals.filter((a) => isInRouteScope(a.routeShortName));

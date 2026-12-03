@@ -1,21 +1,20 @@
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import { HomePage } from "./pages/Home";
 import { RoutePage } from "./pages/RoutePage";
 import { StopPage } from "./pages/StopPage";
 import { TripPlannerPage } from "./pages/TripPlannerPage";
 import { NetworkMapPage } from "./pages/NetworkMapPage";
 import { Header } from "./components/ui/Header";
-import { useLocation } from "wouter";
 
 export function App() {
   const [path] = useLocation();
-  const mapMode = path === "/map";
+  const mode = path === "/map" ? "map" : path === "/plan" ? "plan" : "";
 
   return (
-    <div class={`app-frame${mapMode ? " app-frame--map" : ""}`}>
+    <div class={`app-frame${mode ? ` app-frame--${mode}` : ""}`}>
       <Header />
       <main class="main" id="main">
-        <div class={mapMode ? "main-inner main-inner--map" : "main-inner"}>
+        <div class={`main-inner${mode ? ` main-inner--${mode}` : ""}`}>
           <Switch>
             <Route path="/" component={HomePage} />
             <Route path="/plan" component={TripPlannerPage} />

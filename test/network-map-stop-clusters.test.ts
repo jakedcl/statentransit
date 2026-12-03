@@ -53,6 +53,23 @@ describe("buildNetworkStopClusters", () => {
     const clusters = buildNetworkStopClusters(MERGED_FIXTURE as NetworkMapData);
     expect(clusters.some((c) => c.stopIds.length === 2)).toBe(true);
   });
+  it("merges Willowbrook Pk and Park within 40 meters", () => {
+    const clusters = buildNetworkStopClusters({
+      ...data,
+      stops: {
+        a: ["VICTORY BLVD / WILLOWBROOK PARK", 40.6087, -74.153],
+        b: ["VICTORY BLVD/WILLOWBROOK PK", 40.60904, -74.153],
+        c: ["VICTORY BLVD / WILLOWBROOK RD", 40.60871, -74.153],
+      },
+    });
+    expect(clusters).toHaveLength(2);
+    expect(clusters.find((cluster) => cluster.key === "a+b")).toMatchObject({
+      name: "VICTORY BLVD/WILLOWBROOK PK",
+      stopIds: ["a", "b"],
+      routes: ["SIM3", "SIM3C"],
+    });
+  });
+
   it("merges coincident stops on different lines", () => {
     const clusters = buildNetworkStopClusters(data);
     const merged = clusters.find((c) => c.stopIds.length === 2);

@@ -21,7 +21,7 @@
   background: var(--c-map-land);
 }
 
-.arrivals-map-strip__map .leaflet-container {
+.arrivals-map-strip__map.leaflet-container {
   background: var(--c-map-land);
 }
 
@@ -45,6 +45,8 @@
 }
 
 .where-to-bar {
+  display: block;
+  text-decoration: none;
   position: sticky;
   top: calc(var(--header-h) + var(--s-2));
   z-index: 20;
@@ -110,23 +112,28 @@
 
 .arrival-row {
   display: grid;
-  grid-template-columns: auto auto auto 1fr;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
 }
 
-.arrival-row__min {
+.arrival-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s-1);
+  white-space: nowrap;
+}
+
+.arrival-time__number {
   font-size: var(--fs-num);
   line-height: var(--lh-num);
   font-weight: var(--fw-num);
   color: var(--c-text);
 }
 
-.arrival-row__unit {
-  font-size: var(--fs-2);
+.arrival-time__unit {
+  font-size: 12px;
   color: var(--c-text-muted);
-  align-self: end;
-  margin-bottom: var(--s-1);
 }
 
 .arrival-row__dest {
@@ -136,6 +143,20 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (max-width: 420px) {
+  .arrival-row {
+    gap: 6px;
+  }
+
+  .arrival-row .arrival-time__number {
+    font-size: 28px;
+  }
+
+  .arrival-row .arrival-time__unit {
+    font-size: 11px;
+  }
 }
 
 .alert-chip {
@@ -176,8 +197,8 @@
   gap: var(--s-2);
 }
 
-.arrivals-skeleton li,
-.arrivals-skeleton--cards > li {
+.arrivals-skeleton > li,
+.arrivals-skeleton__title {
   height: 20px;
   border-radius: var(--r-sm);
   background: linear-gradient(
@@ -190,9 +211,23 @@
   animation: arrivals-shimmer 1.2s ease-in-out infinite;
 }
 
-.arrivals-skeleton--cards > li {
-  height: 120px;
-  border-radius: var(--r-md);
+.arrivals-skeleton--cards .stop-card__head {
+  min-height: var(--tap);
+}
+
+.arrivals-skeleton__title {
+  width: min(65%, 240px);
+}
+
+.arrivals-skeleton--cards .arrivals-skeleton > li {
+  height: var(--fs-num);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrivals-skeleton > li,
+  .arrivals-skeleton__title {
+    animation: none;
+  }
 }
 
 @keyframes arrivals-shimmer {
@@ -204,8 +239,7 @@
   }
 }
 
-.arrivals-status__text {
-  margin: 0;
+.where-to-bar__prompt {
   color: var(--c-text-muted);
-  font-size: var(--fs-2);
+  font-weight: var(--fw-regular);
 }

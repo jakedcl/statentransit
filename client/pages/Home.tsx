@@ -13,12 +13,17 @@ export function HomePage() {
     geoMessage,
     commute,
     stops,
+    monitoring,
+    monitoringLoading,
     coords,
     offline,
     nearbyLoading,
     nearbyError,
     refresh,
   } = useArrivalsFeed();
+  const showingSkeletons =
+    geoPhase === "locating" ||
+    (geoPhase === "ready" && nearbyLoading && stops.length === 0);
 
   return (
     <div class="arrivals-page">
@@ -38,12 +43,21 @@ export function HomePage() {
       />
       <WhereToBar />
 
-      {geoPhase === "locating" ? (
-        <div class="arrivals-status" aria-live="polite">
-          <p class="arrivals-status__text">Finding nearby stops…</p>
-          <ul class="arrivals-skeleton arrivals-skeleton--cards" aria-hidden="true">
-            <li />
-            <li />
+      {showingSkeletons ? (
+        <div aria-busy="true" aria-label="Nearby stops">
+          <ul class="arrivals-stop-list arrivals-skeleton--cards" aria-hidden="true">
+            {[0, 1].map((index) => (
+              <li class="stop-card stop-card--arrivals" key={index}>
+                <div class="stop-card__head">
+                  <div class="arrivals-skeleton__title" />
+                </div>
+                <ul class="arrivals-skeleton">
+                  <li />
+                  <li />
+                  <li />
+                </ul>
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -87,9 +101,9 @@ export function HomePage() {
 
       {nearbyError && geoPhase === "ready" ? (
         <StateBlock
-          message="Couldn’t load nearby stops."
+          message="Couldn’t load arrivals."
           action={
-            <Button variant="secondary" onClick={refresh}>
+            <Button variant="primary" onClick={refresh}>
               Retry
             </Button>
           }
@@ -101,7 +115,7 @@ export function HomePage() {
       !nearbyError &&
       stops.length === 0 ? (
         <StateBlock
-          message="No SIM stops within a half mile on your commute side."
+          message="No SIM stops within 0.5 mi."
           action={
             <a href="/plan" class="ui-btn ui-btn--secondary">
               Plan a trip
@@ -110,11 +124,20 @@ export function HomePage() {
         />
       ) : null}
 
-      {geoPhase === "ready" ? (
+      {geoPhase === "ready" && !showingSkeletons ? (
         <ul class="arrivals-stop-list">
           {stops.map((stop) => (
             <li key={stop.stopId}>
-              <StopCard nearby={stop} direction={commute ?? undefined} />
+              <StopCard
+                nearby={stop}
+                direction={commute ?? undefined}
+                nearbyMonitoring={{
+                  data: monitoring[stop.stopId] ?? null,
+                  loading: monitoringLoading || monitoring[stop.stopId] === undefined,
+                  error: monitoring[stop.stopId] === null,
+                  refresh,
+                }}
+              />
             </li>
           ))}
         </ul>

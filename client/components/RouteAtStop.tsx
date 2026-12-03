@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { StopArrival } from "../lib/types";
 import {
-  formatMinutes,
+  formatMinutesWithUnit,
   formatNyTime,
   formatObservationAge,
   punctualityLabel,
@@ -12,6 +12,7 @@ import { leaveInMinutes, leaveNowLabel } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { RouteBullet } from "./RouteBullet";
+import { ArrivalTime } from "./ui/ArrivalTime";
 
 export function RouteAtStop({
   route,
@@ -49,15 +50,15 @@ export function RouteAtStop({
             </p>
           ) : (
             <div class="hero-minutes" aria-live="polite">
-              {heroMinutes(next.minutesAway)}
-              <span class="hero-unit">min</span>
+              <ArrivalTime minutes={next.minutesAway} />
             </div>
           )}
         </div>
         <p class="route-dest">{shortHeadsign(next.destinationName)}</p>
         {showLeave && next.minutesAway != null ? (
           <p class="hero-bus-sub">
-            Bus in <strong>{heroMinutes(next.minutesAway)}</strong> min
+            {next.minutesAway > 0 ? "Bus in " : "Bus "}
+            <strong>{formatMinutesWithUnit(next.minutesAway)}</strong>
             {walkMinutes != null ? (
               <>
                 {" "}
@@ -72,7 +73,7 @@ export function RouteAtStop({
         </div>
         {then ? (
           <p class="then-line">
-            then <strong>{formatMinutes(then.minutesAway)}</strong>
+            then <strong>{formatMinutesWithUnit(then.minutesAway)}</strong>
           </p>
         ) : (
           <p class="then-hint tap-hint">Tap for schedule &amp; tracking details</p>
@@ -119,8 +120,3 @@ function DetailChips({ arrival }: { arrival: StopArrival }) {
   );
 }
 
-function heroMinutes(min: number | null): string {
-  if (min === null) return "—";
-  if (min <= 0) return "0";
-  return String(min);
-}

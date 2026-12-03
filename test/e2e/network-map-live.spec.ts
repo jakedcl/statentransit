@@ -9,7 +9,7 @@ const NETWORK_MAP_JSON = readFileSync(
 test.describe("network map (live /api/network/map)", () => {
   test.setTimeout(90_000);
 
-  async function openMapReady(page: import("@playwright/test").Page) {
+  async function openMapReady(page: import("@playwright/test").Page, path = "/map") {
     await page.route("**/api/network/map", (route) =>
       route.fulfill({
         status: 200,
@@ -21,7 +21,7 @@ test.describe("network map (live /api/network/map)", () => {
       (r) => r.url().includes("/api/network/map") && r.status() === 200,
       { timeout: 30_000 },
     );
-    await page.goto("/map", { waitUntil: "domcontentloaded" });
+    await page.goto(path, { waitUntil: "domcontentloaded" });
     await mapLoaded;
     await expect(page.getByText("Couldn't load route shapes")).toHaveCount(0);
     await page.waitForSelector(".network-map-host.leaflet-container", {
@@ -97,58 +97,18 @@ test.describe("network map (live /api/network/map)", () => {
       });
     });
 
-    await openMapReady(page);
-
-    await page.evaluate(() => {
-      const host = document.querySelector(".network-map-host");
-      if (!host) return;
-      for (const key of Object.getOwnPropertyNames(host)) {
-        const v = (
-          host as unknown as Record<
-            string,
-            { setView?: (c: [number, number], z: number) => void }
-          >
-        )[key];
-        if (v?.setView) {
-          v.setView([40.612, -74.074], 14);
-          return;
-        }
-      }
-    });
-    await page.waitForTimeout(1500);
-    await page.waitForSelector(".network-stop-marker", { timeout: 15_000 });
+    await openMapReady(page, "/map?zoom=14");
+    const marker = page.locator(".network-stop-marker__button").first();
+    await expect(marker).toBeVisible();
+    await marker.focus();
+    await expect(marker).toBeInViewport();
 
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-z14-markers-390.png",
       fullPage: false,
     });
 
-    const opened = await page.evaluate(() => {
-      const w = window as unknown as {
-        __lastNetworkMapData?: Parameters<
-          NonNullable<typeof window.__buildNetworkStopClusters>
-        >[0];
-        __buildNetworkStopClusters?: (
-          data: NonNullable<typeof w.__lastNetworkMapData>,
-        ) => { key: string; name: string; stopIds: string[] }[];
-        __openStopCluster?: (c: {
-          key: string;
-          name: string;
-          stopIds: string[];
-        }) => void;
-      };
-      const data = w.__lastNetworkMapData;
-      const build = w.__buildNetworkStopClusters;
-      const open = w.__openStopCluster;
-      if (!data || !build || !open) return false;
-      const clusters = build(data);
-      const cluster =
-        clusters.find((c) => c.stopIds.length > 1) ?? clusters[0];
-      if (!cluster) return false;
-      open(cluster);
-      return true;
-    });
-    expect(opened).toBe(true);
+    await marker.press("Enter");
     await expect(page.locator(".map-card")).toBeVisible({ timeout: 10_000 });
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-stop-sheet-390.png",

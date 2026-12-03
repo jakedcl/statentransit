@@ -46,8 +46,12 @@ export const TRIP_DEST_WALK_MAX_MILES = 0.4;
 export const TRIP_DEST_WALK_RELAX_MILES = 0.6;
 
 export const TRIP_ORIGIN_WALK_MAX_MILES = 0.5;
+export const TRIP_MAX_WALK_LEG_MINUTES = 20;
+export const TRIP_MAX_WALK_TOTAL_MINUTES = 30;
 
 const RIDE_MIN_PER_STOP = 2.2;
+const WALK_PENALTY_THRESHOLD_MINUTES = 10;
+const UNKNOWN_WAIT_PENALTY_MINUTES = 500;
 
 export function streetWalkMeters(crowFliesMeters: number): number {
   return crowFliesMeters * TRIP_WALK_STREET_FACTOR;
@@ -130,6 +134,8 @@ export function findTripPlanCandidates(
             haversineMeters(startLat, startLon, bStop.lat, bStop.lon),
           );
           if (walkToMeters > maxOriginWalk) continue;
+          const walkToMinutes = walkMinutesForDistance(walkToMeters);
+          if (walkToMinutes > TRIP_MAX_WALK_LEG_MINUTES) continue;
 
           const alight = bestAlightOnPattern(
             pattern,
@@ -140,6 +146,11 @@ export function findTripPlanCandidates(
           );
           if (!alight) continue;
           if (alight.walkFromMeters > maxDestWalk) continue;
+          const walkFromMinutes = walkMinutesForDistance(alight.walkFromMeters);
+          if (
+            walkFromMinutes > TRIP_MAX_WALK_LEG_MINUTES ||
+            walkToMinutes + walkFromMinutes > TRIP_MAX_WALK_TOTAL_MINUTES
+          ) continue;
 
           const aStop = stops[alight.stopId]!;
           const stopSpan = alight.index - boardIndex;
@@ -156,8 +167,8 @@ export function findTripPlanCandidates(
             stopCount: stopSpan,
             walkToMeters,
             walkFromMeters: alight.walkFromMeters,
-            walkToMinutes: walkMinutesForDistance(walkToMeters),
-            walkFromMinutes: walkMinutesForDistance(alight.walkFromMeters),
+            walkToMinutes,
+            walkFromMinutes,
             rideMinutesEstimate: Math.max(
               1,
               Math.round(stopSpan * RIDE_MIN_PER_STOP),
@@ -201,10 +212,11 @@ export function dropDominatedCandidates(
         other !== row &&
         other.routeShortName === row.routeShortName &&
         other.directionId === row.directionId &&
+        other.boardStopId === row.boardStopId &&
         other.walkFromMeters <= row.walkFromMeters &&
-        other.walkToMeters <= row.walkToMeters &&
+        other.rideMinutesEstimate <= row.rideMinutesEstimate &&
         (other.walkFromMeters < row.walkFromMeters ||
-          other.walkToMeters < row.walkToMeters),
+          other.rideMinutesEstimate < row.rideMinutesEstimate),
     );
     if (!dominated) keep.push(row);
   }
@@ -213,23 +225,28 @@ export function dropDominatedCandidates(
 
 export function rankTripCandidates(
   candidates: TripPlanCandidate[],
-  waitByBoardStop: Map<string, number | null>,
+  waitFor: (candidate: TripPlanCandidate) => number | null = () => null,
 ): TripPlanCandidate[] {
-  return [...candidates].sort((a, b) => {
-    if (a.walkFromMeters !== b.walkFromMeters) {
-      return a.walkFromMeters - b.walkFromMeters;
-    }
-    if (a.walkToMeters !== b.walkToMeters) {
-      return a.walkToMeters - b.walkToMeters;
-    }
-    const waitA = waitByBoardStop.get(a.boardStopId);
-    const waitB = waitByBoardStop.get(b.boardStopId);
-    const waitScore = (w: number | null | undefined) =>
-      w === null || w === undefined ? 500 : w;
-    const diff = waitScore(waitA) - waitScore(waitB);
-    if (diff !== 0) return diff;
-    return a.routeShortName.localeCompare(b.routeShortName);
-  });
+  return candidates
+    .map((candidate) => ({
+      candidate,
+      score: tripScore(candidate, waitFor(candidate)),
+    }))
+    .sort((a, b) =>
+      a.score - b.score ||
+      a.candidate.walkFromMeters - b.candidate.walkFromMeters ||
+      a.candidate.walkToMeters - b.candidate.walkToMeters ||
+      a.candidate.routeShortName.localeCompare(b.candidate.routeShortName),
+    )
+    .map(({ candidate }) => candidate);
+}
+
+function tripScore(candidate: TripPlanCandidate, wait: number | null): number {
+  const { walkToMinutes, rideMinutesEstimate, walkFromMinutes } = candidate;
+  return walkToMinutes + rideMinutesEstimate + walkFromMinutes +
+    (wait ?? UNKNOWN_WAIT_PENALTY_MINUTES) +
+    Math.max(0, walkToMinutes - WALK_PENALTY_THRESHOLD_MINUTES) +
+    Math.max(0, walkFromMinutes - WALK_PENALTY_THRESHOLD_MINUTES);
 }
 
 export function pickBoardStopsForMonitoring(

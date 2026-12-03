@@ -15,6 +15,18 @@ describe("titleCaseMtaLabel", () => {
       "Victory Blvd / Perry Av",
     );
   });
+
+  it.each([
+    ["COLLEGE OF STATEN ISLAND/VICTORY BLVD", "College of Staten Island / Victory Blvd"],
+    ["THE MALL AT THE PARK/ON THE PKWY", "The Mall at the Park / On the Pkwy"],
+    ["1ST AV/2ND ST", "1st Av / 2nd St"],
+    ["PIER ii/SI FERRY AT BAY ST", "Pier II / SI Ferry at Bay St"],
+    ["PORT RICHMOND VIA CLOVE RD", "Port Richmond via Clove Rd"],
+    [" ", ""],
+    [undefined, ""],
+  ])("formats %s as %s", (raw, label) => {
+    expect(titleCaseMtaLabel(raw)).toBe(label);
+  });
 });
 
 describe("shortHeadsign", () => {

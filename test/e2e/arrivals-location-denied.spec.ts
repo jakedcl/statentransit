@@ -42,5 +42,5 @@ test("arrivals location denied offers search", async ({ page, context }) => {
     timeout: 10_000,
   });
   await expect(page.getByRole("button", { name: "Search a stop" })).toBeVisible();
-  await expect(page.getByPlaceholder("Where to?")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plan a trip, choose destination" })).toBeVisible();
 });

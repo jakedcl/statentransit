@@ -13,6 +13,7 @@ import { gtfsSchedule } from "../gtfs/schedule-data";
 import type { AppEnv } from "./api";
 
 type GeoCtx = Context<AppEnv>;
+const MAX_GEOCODE_QUERY_LENGTH = 100;
 
 async function resolveGeocodeResults(query: string) {
   try {
@@ -49,10 +50,15 @@ async function geocodeSearchHandler(c: GeoCtx) {
         results: [],
       },
       429,
+      { "Retry-After": String(limited.retryAfter) },
     );
   }
 
-  const q = c.req.query("q")?.trim() ?? "";
+  const raw = c.req.query("q") ?? "";
+  if (raw.length > MAX_GEOCODE_QUERY_LENGTH) {
+    return c.json({ error: "q must be 100 characters or fewer", results: [] }, 400);
+  }
+  const q = raw.trim();
   if (q.length < 2) {
     return c.json({ error: "q required (min 2 characters)" }, 400);
   }
@@ -99,8 +105,11 @@ function routesServingStop(stopId: string): string[] {
 }
 
 function geocodeStopsHandler(c: GeoCtx) {
-  c.header("Cache-Control", "public, max-age=86400");
   const q = c.req.query("q") ?? "";
+  if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
+    return c.json({ error: "q must be 100 characters or fewer", results: [] }, 400);
+  }
+  c.header("Cache-Control", "public, max-age=86400");
   const results = autocompleteStops(gtfsSchedule.stops ?? {}, q).map((row) => ({
     ...row,
     routes: routesServingStop(row.stopId),

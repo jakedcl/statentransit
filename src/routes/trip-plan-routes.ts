@@ -5,7 +5,6 @@ import {
   pickBoardStopsForMonitoring,
   rankTripCandidates,
   relaxDestWalkIfNeeded,
-  tripPlannerRoutes,
   TRIP_DEST_WALK_MAX_MILES,
   TRIP_ORIGIN_WALK_MAX_MILES,
   type TripPlanCandidate,
@@ -19,7 +18,7 @@ import {
 } from "../mta/client";
 import { loadFixture, usingFixtureMode } from "../mta/load-fixture";
 import { parseStopMonitoringResponse } from "../mta/parse-siri";
-import { computeRouteStatusFromBundle } from "../gtfs/route-status-core";
+import { findNextTripService, runningTripDirections } from "../gtfs/trip-plan-service";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { nextWaitMinutesForRoute } from "../gtfs/trip-plan-wait";
 import { isAllowedBrowserRequest } from "../security/origin";
@@ -46,6 +45,12 @@ export type TripPlanOption = TripPlanCandidate & {
   pathCoords: Array<{ lat: number; lon: number; name: string }>;
 };
 
+function parseCoordinate(raw: string | undefined): number {
+  const value = raw?.trim() ?? "";
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return NaN;
+  return Number(value);
+}
+
 trip.get("/plan", async (c) => {
   if (!isAllowedBrowserRequest(c.req.raw)) {
     return c.json({ error: "forbidden" }, 403);
@@ -56,13 +61,17 @@ trip.get("/plan", async (c) => {
     namespace: "trip-plan",
   });
   if (!limited.ok) {
-    return c.json({ error: "rate_limited", retryAfter: limited.retryAfter }, 429);
+    return c.json(
+      { error: "rate_limited", retryAfter: limited.retryAfter },
+      429,
+      { "Retry-After": String(limited.retryAfter) },
+    );
   }
 
-  const startLat = Number(c.req.query("startLat"));
-  const startLon = Number(c.req.query("startLon"));
-  const endLat = Number(c.req.query("endLat"));
-  const endLon = Number(c.req.query("endLon"));
+  const startLat = parseCoordinate(c.req.query("startLat"));
+  const startLon = parseCoordinate(c.req.query("startLon"));
+  const endLat = parseCoordinate(c.req.query("endLat"));
+  const endLon = parseCoordinate(c.req.query("endLon"));
   if (
     !Number.isFinite(startLat) ||
     !Number.isFinite(startLon) ||
@@ -85,22 +94,12 @@ trip.get("/plan", async (c) => {
     );
   }
 
-  const now = c.req.query("at") ? new Date(c.req.query("at")!) : new Date();
-  const routeList = tripPlannerRoutes(gtfsSchedule);
-  const runningByDirection = new Map<string, Set<number>>();
-  for (const shortName of routeList) {
-    const dirs = new Set<number>();
-    for (const directionId of [0, 1]) {
-      const status = computeRouteStatusFromBundle(
-        gtfsSchedule,
-        shortName,
-        now,
-        directionId,
-      );
-      if (status.running) dirs.add(directionId);
-    }
-    if (dirs.size) runningByDirection.set(shortName, dirs);
+  const at = c.req.query("at");
+  const now = at === undefined ? new Date() : new Date(at);
+  if (!Number.isFinite(now.getTime())) {
+    return c.json({ error: "invalid_at", message: "Provide a valid date and time for at." }, 400);
   }
+  const runningByDirection = runningTripDirections(gtfsSchedule, now);
 
   const rawCandidates = relaxDestWalkIfNeeded(
     gtfsSchedule,
@@ -113,11 +112,24 @@ trip.get("/plan", async (c) => {
   const candidates = dropDominatedCandidates(rawCandidates);
 
   if (!candidates.length) {
+    const allDayCandidates = relaxDestWalkIfNeeded(
+      gtfsSchedule,
+      startLat,
+      startLon,
+      endLat,
+      endLon,
+    );
+    const reason = allDayCandidates.length ? "not_running" : "no_stops_nearby";
+    const nextServiceAt = allDayCandidates.length
+      ? findNextTripService(gtfsSchedule, allDayCandidates, now)?.toISOString() ?? null
+      : null;
     const nearest = findNearestScopedStopToPoint(gtfsSchedule, endLat, endLon);
     return c.json({
       asOf: now.toISOString(),
       options: [],
       noGoodRoute: true,
+      reason,
+      nextServiceAt,
       message: NO_GOOD_ROUTE_MESSAGE,
       nearestDestinationStop: nearest,
       limits: {
@@ -128,7 +140,10 @@ trip.get("/plan", async (c) => {
     });
   }
 
-  const boardStops = pickBoardStopsForMonitoring(candidates, MONITOR_BOARD_STOPS);
+  const boardStops = pickBoardStopsForMonitoring(
+    rankTripCandidates(candidates),
+    MONITOR_BOARD_STOPS,
+  );
   const arrivalsByStop = new Map<string, StopArrival[]>();
 
   await Promise.all(
@@ -166,24 +181,18 @@ trip.get("/plan", async (c) => {
     }),
   );
 
-  const waitByBoard = new Map<string, number | null>();
-  for (const row of candidates) {
-    if (waitByBoard.has(row.boardStopId)) continue;
-    const arrivals = arrivalsByStop.get(row.boardStopId) ?? [];
-    waitByBoard.set(
-      row.boardStopId,
-      nextWaitMinutesForRoute(arrivals, row.routeShortName),
-    );
-  }
-
-  const ranked = rankTripCandidates(candidates, waitByBoard).slice(0, MAX_OPTIONS);
+  const waitFor = (row: TripPlanCandidate) => nextWaitMinutesForRoute(
+    arrivalsByStop.get(row.boardStopId) ?? [],
+    row.routeShortName,
+  );
+  const ranked = rankTripCandidates(candidates, waitFor).slice(0, MAX_OPTIONS);
   const stops = gtfsSchedule.stops ?? {};
   const options: TripPlanOption[] = ranked.map((row) => {
     const arrivals = arrivalsByStop.get(row.boardStopId) ?? [];
     const routeArrivals = arrivals
       .filter((a) => a.routeShortName?.toUpperCase() === row.routeShortName)
       .slice(0, 3);
-    const wait = waitByBoard.get(row.boardStopId) ?? null;
+    const wait = waitFor(row);
     const total =
       wait === null
         ? null
