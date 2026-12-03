@@ -10,18 +10,19 @@ export type NetworkStopCluster = {
   routes: string[];
 };
 
-const MERGE_METERS = 35;
+const MERGE_METERS = 40;
 
 function normalizeStopName(name: string): string {
-  return name.trim().toUpperCase().replace(/\s+/g, " ");
+  return name
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .replace(/\s*\/\s*/g, "/")
+    .replace(/\bPARK(?=\/|$)/g, "PK");
 }
 
-function namesCompatible(a: string, b: string): boolean {
-  const na = normalizeStopName(a);
-  const nb = normalizeStopName(b);
-  if (na === nb) return true;
-  if (na.includes(nb) || nb.includes(na)) return true;
-  return false;
+function usesParkAbbreviation(name: string): boolean {
+  return /\bPK(?=\s*(?:\/|$))/i.test(name.trim());
 }
 
 export function buildNetworkStopClusters(
@@ -60,7 +61,7 @@ export function buildNetworkStopClusters(
     let cluster = clusters.find(
       (c) =>
         haversineMeters(c.lat, c.lon, pt.lat, pt.lon) <= MERGE_METERS &&
-        namesCompatible(c.name, pt.name),
+        normalizeStopName(c.name) === normalizeStopName(pt.name),
     );
     if (!cluster) {
       cluster = {
@@ -79,7 +80,7 @@ export function buildNetworkStopClusters(
     for (const r of pt.routes) {
       if (!cluster.routes.includes(r)) cluster.routes.push(r);
     }
-    if (pt.name.length > cluster.name.length) cluster.name = pt.name;
+    if (usesParkAbbreviation(pt.name)) cluster.name = pt.name;
   }
 
   for (const c of clusters) {

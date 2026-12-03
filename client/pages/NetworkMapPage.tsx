@@ -47,6 +47,7 @@ export function NetworkMapPage() {
   const [selection, setSelection] = useState<MapSelection | null>(null);
   const [locateMessage, setLocateMessage] = useState<string | null>(null);
   const mapRef = useRef<NetworkMapHandle>(null);
+  const stopOpener = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     void fetchNetworkMap()
@@ -122,6 +123,26 @@ export function NetworkMapPage() {
     return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
   }, [selection]);
 
+  const dismissSelection = useCallback(() => {
+    stopOpener.current = null;
+    setSelection(null);
+  }, []);
+
+  const closeSelection = useCallback(() => {
+    const opener = stopOpener.current;
+    dismissSelection();
+    opener?.focus({ preventScroll: true });
+  }, [dismissSelection]);
+
+  useEffect(() => {
+    if (!selection) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeSelection();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selection, closeSelection]);
+
   const updatedLabel = secondsAgo(lastUpdated);
   const feedSummary =
     vehiclesLoading && !lastUpdated
@@ -165,15 +186,20 @@ export function NetworkMapPage() {
             vehicles={vehicles}
             hidden={hidden}
             selectedBusId={selectedBusId}
-            onStopPick={(stop) =>
+            onStopPick={(stop, opener) => {
+              stopOpener.current = opener;
               setSelection({
                 kind: "stop",
                 key: stop.key,
                 name: stop.name,
                 stopIds: stop.stopIds,
-              })
-            }
-            onBusPick={(vehicle) => setSelection({ kind: "bus", vehicle })}
+              });
+            }}
+            onBusPick={(vehicle) => {
+              stopOpener.current = null;
+              setSelection({ kind: "bus", vehicle });
+            }}
+            onMapPress={dismissSelection}
           />
         </Suspense>
       ) : (
@@ -220,7 +246,7 @@ export function NetworkMapPage() {
       ) : null}
 
       {selection ? (
-        <MapCard selection={selection} onClose={() => setSelection(null)} />
+        <MapCard selection={selection} onClose={closeSelection} />
       ) : null}
 
       {vehiclesError && !vehicles.length ? (

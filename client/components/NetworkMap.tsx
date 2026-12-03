@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "preact/compa
 import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { ensureLeafletCss } from "../lib/leaflet-css";
+import { titleCaseMtaLabel } from "../lib/mta-label";
 import {
   addLightBasemapTiles,
   addZoomControl,
@@ -16,6 +17,8 @@ import {
 } from "../lib/network-map-stop-clusters";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
 
+const STOP_MARKER_SIZE = 44;
+const STOP_MARKER_ANCHOR = STOP_MARKER_SIZE / 2;
 const BUS_MARKER_SIZE = 30;
 const BUS_MARKER_ANCHOR = BUS_MARKER_SIZE / 2;
 const ANIM_MS = 1000;
@@ -67,13 +70,18 @@ const NetworkMap = forwardRef(function NetworkMap(
     selectedBusId,
     onStopPick,
     onBusPick,
+    onMapPress,
   }: {
     data: NetworkMapData;
     vehicles: CompactNetworkVehicle[];
     hidden: Set<string>;
     selectedBusId: string | null;
-    onStopPick: (stop: Pick<NetworkStopCluster, "key" | "name" | "stopIds">) => void;
+    onStopPick: (
+      stop: Pick<NetworkStopCluster, "key" | "name" | "stopIds">,
+      opener: HTMLButtonElement,
+    ) => void;
     onBusPick: (vehicle: CompactNetworkVehicle) => void;
+    onMapPress: () => void;
   },
   ref,
 ) {
@@ -103,8 +111,10 @@ const NetworkMap = forwardRef(function NetworkMap(
   const fittedShapesRef = useRef(false);
   const onStopPickRef = useRef(onStopPick);
   const onBusPickRef = useRef(onBusPick);
+  const onMapPressRef = useRef(onMapPress);
   onStopPickRef.current = onStopPick;
   onBusPickRef.current = onBusPick;
+  onMapPressRef.current = onMapPress;
 
   useImperativeHandle(ref, () => ({
     panTo(lat: number, lon: number, zoom = 14) {
@@ -155,6 +165,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         addZoomControl(L, map);
         clampMapToServiceArea(L, map);
         setInitialMapView(map);
+        map.on("click", () => onMapPressRef.current());
         map.on("zoomend", () => {
           (map as import("leaflet").Map & { __syncStops?: () => void }).__syncStops?.();
         });
@@ -196,25 +207,46 @@ const NetworkMap = forwardRef(function NetworkMap(
       stopMarkersRef.current.clear();
       clustersRef.current = buildNetworkStopClusters(data);
       for (const cluster of clustersRef.current) {
+        const name = titleCaseMtaLabel(cluster.name);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "network-stop-marker__button";
+        button.tabIndex = 0;
+        button.setAttribute("aria-label", [name, ...cluster.routes].join(", "));
+        const visibleDot = document.createElement("span");
+        visibleDot.className = "network-stop-marker__dot";
+        visibleDot.setAttribute("aria-hidden", "true");
+        button.append(visibleDot);
+
         const dot = L.marker([cluster.lat, cluster.lon], {
           icon: L.divIcon({
             className: "network-stop-marker",
-            html: '<span class="network-stop-marker__dot" aria-hidden="true"></span>',
-            iconSize: [12, 12],
-            iconAnchor: [6, 6],
+            html: button,
+            iconSize: [STOP_MARKER_SIZE, STOP_MARKER_SIZE],
+            iconAnchor: [STOP_MARKER_ANCHOR, STOP_MARKER_ANCHOR],
           }),
           keyboard: false,
           zIndexOffset: 100,
         });
-        dot.on("click", () =>
-          onStopPickRef.current({
-            key: cluster.key,
-            name: cluster.name,
-            stopIds: cluster.stopIds,
-          }),
-        );
-        dot.bindTooltip(cluster.name, {
+        button.addEventListener("click", (event) => {
+          L.DomEvent.stopPropagation(event);
+          dot.closeTooltip();
+          onStopPickRef.current(cluster, button);
+        });
+        button.addEventListener("focus", () => {
+          map.panInside(dot.getLatLng(), {
+            padding: [STOP_MARKER_ANCHOR, STOP_MARKER_ANCHOR],
+            animate: false,
+          });
+          dot.openTooltip();
+        });
+        button.addEventListener("blur", () => dot.closeTooltip());
+
+        const tooltip = document.createElement("span");
+        tooltip.textContent = name;
+        dot.bindTooltip(tooltip, {
           direction: "top",
+          offset: [0, -8],
           opacity: 0.95,
           className: "network-stop-tooltip",
         });
@@ -236,10 +268,8 @@ const NetworkMap = forwardRef(function NetworkMap(
             (r) => !hiddenRef.current.has(r),
           );
           const onMap = m.hasLayer(marker);
-          if (routeVisible) {
+          if (show && routeVisible) {
             if (!onMap) marker.addTo(m);
-            const el = marker.getElement() as HTMLElement | undefined;
-            if (el) el.style.opacity = show ? "1" : "0";
           } else if (onMap) {
             marker.remove();
           }
