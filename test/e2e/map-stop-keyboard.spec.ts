@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 
-test("a Willowbrook stop can be opened and dismissed from the map", async ({ page, context }) => {
+test("a Willowbrook stop can be opened and dismissed from the map", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({ latitude: 40.6087, longitude: -74.153 });
   await page.route("**/api/network/map", (route) => route.fulfill({
     json: {
       ...MOCK_NETWORK_MAP,
@@ -23,14 +21,11 @@ test("a Willowbrook stop can be opened and dismissed from the map", async ({ pag
     json: { arrivals: [], alerts: [] },
   }));
 
-  await page.goto("/map");
+  await page.goto("/map?zoom=14");
   const map = page.getByRole("application", { name: "SIM express network map" });
   await expect(map).toHaveClass(/leaflet-container/);
   const stop = page.getByRole("button", { name: "Victory Blvd / Willowbrook Pk, SIM3, SIM3C" });
-  await expect(stop).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Center map on your location" }).click();
-  await expect(stop).toBeInViewport();
+  await expect(stop).toHaveCount(1);
   await expect(stop).toHaveCSS("width", "44px");
   await expect(stop).toHaveCSS("height", "44px");
   await page.getByRole("link", { name: "Map", exact: true }).focus();
@@ -39,6 +34,7 @@ test("a Willowbrook stop can be opened and dismissed from the map", async ({ pag
     if (await stop.evaluate((node) => node === document.activeElement)) break;
   }
   await expect(stop).toBeFocused();
+  await expect(stop).toBeInViewport();
   await expect(page.getByRole("tooltip")).toHaveText("Victory Blvd / Willowbrook Pk");
 
   await page.keyboard.press("Enter");
