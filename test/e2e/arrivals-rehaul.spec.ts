@@ -12,7 +12,50 @@ test("where-to bar opens planner with destination focused", async ({ page }) => 
   await expect(page.locator("#trip-end")).toBeFocused();
 });
 
-async function contextHelper(page: import("@playwright/test").Page) {
+for (const width of [360, 390]) {
+  test(`arrivals use a single time unit and retain the destination at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await contextHelper(page, [{
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Av",
+      lat: 40.6149,
+      lon: -74.1345,
+      walkMinutes: 2,
+      distanceMeters: 55,
+      directionLabel: "To Manhattan",
+    }]);
+    await page.route("**/api/stops/200535/monitoring", (route) =>
+      route.fulfill({
+        json: {
+          arrivals: [27, 0, null].map((minutesAway, index) => ({
+            routeShortName: "SIM3C",
+            destinationName: "MARINERS HARBOR VIA N GANNON AV",
+            minutesAway,
+            vehicleRef: `test-${index}`,
+          })),
+          alerts: [],
+        },
+      }),
+    );
+    await page.goto("/");
+    const rows = page.locator(".arrival-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first().getByRole("img", { name: "27 minutes" })).toBeVisible();
+    await expect(rows.first().locator(".arrival-time__unit")).toHaveText("min");
+    await expect(rows.nth(1).getByRole("img", { name: "Now" })).toBeVisible();
+    await expect(rows.nth(2).getByRole("img", { name: "Time unavailable" })).toBeVisible();
+    await expect(page.locator(".arrival-time__unit")).toHaveCount(1);
+    await expect(rows.first()).not.toContainText(/min\s*min/i);
+    const destination = rows.first().locator(".arrival-row__dest");
+    await expect(destination).toHaveAttribute("title", /Mariners Harbor.*Gannon/i);
+    expect((await destination.boundingBox())?.width ?? 0).toBeGreaterThan(100);
+  });
+}
+
+async function contextHelper(
+  page: import("@playwright/test").Page,
+  stops: import("../../client/lib/types").NearbySimStop[] = [],
+) {
   await page.route("**/api/stops/nearby*", (route) =>
     route.fulfill({
       status: 200,
@@ -20,7 +63,7 @@ async function contextHelper(page: import("@playwright/test").Page) {
       body: JSON.stringify({
         asOf: new Date().toISOString(),
         commute: "to_city",
-        stops: [],
+        stops,
       }),
     }),
   );

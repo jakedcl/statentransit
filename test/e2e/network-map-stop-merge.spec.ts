@@ -50,18 +50,19 @@ test("merged stop cluster opens sheet with combined arrivals", async ({
     }),
   );
 
-  const mkArrivals = (route: string) => ({
-    asOf: new Date().toISOString(),
-    stopId: "x",
-    stopName: "Hylan Blvd / Richmond Ave",
-    arrivals: [
-      {
-        routeShortName: route,
-        minutesAway: route === "SIM3C" ? 3 : 7,
-        destinationName: "MIDTOWN",
-        vehicleRef: "v1",
-      },
-    ],
+  const sim3c = {
+    routeShortName: "SIM3C",
+    minutesAway: 3,
+    destinationName: "MIDTOWN",
+    expectedArrivalTime: "2026-12-02T22:16:01Z",
+    vehicleRef: "v1",
+    trackingState: "live",
+    occupancy: { loadFactor: "fewSeatsAvailable" },
+  };
+  const mkArrivals = (firstStop: boolean) => ({
+    arrivals: firstStop
+      ? [sim3c, { ...sim3c, minutesAway: 12, expectedArrivalTime: "2026-12-02T22:25:00Z", vehicleRef: "v2" }]
+      : [{ ...sim3c, expectedArrivalTime: "2026-12-02T22:16:09Z" }, { ...sim3c, routeShortName: "SIM3", minutesAway: 7 }],
     alerts: [],
   });
 
@@ -69,14 +70,14 @@ test("merged stop cluster opens sheet with combined arrivals", async ({
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(mkArrivals("SIM3C")),
+      body: JSON.stringify(mkArrivals(true)),
     }),
   );
   await page.route("**/api/stops/200536/monitoring", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(mkArrivals("SIM3")),
+      body: JSON.stringify(mkArrivals(false)),
     }),
   );
 
@@ -139,6 +140,13 @@ test("merged stop cluster opens sheet with combined arrivals", async ({
   await expect(page.locator(".map-card")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".map-card__title")).toContainText(/Hylan Blvd/i);
   await expect(page.locator(".map-stop-route")).toHaveCount(2);
+  const route = page.getByRole("region", { name: "SIM3C" });
+  await expect(route.locator(".route-badge")).toHaveCount(1);
+  await expect(route.locator(".map-stop-arrival")).toHaveCount(2);
+  await expect(route.getByRole("img", { name: "3 minutes" })).toHaveCount(1);
+  await expect(route.getByRole("img", { name: "12 minutes" })).toHaveCount(1);
+  await expect(route).toContainText("Live · Some seats · then 12");
+  await expect(page.locator(".map-stop-updated")).toContainText(/Updated \d+s ago/);
 
   await page.screenshot({
     path: "/opt/cursor/artifacts/map-stop-sheet-390.png",
