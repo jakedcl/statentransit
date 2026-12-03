@@ -46,6 +46,12 @@ export type TripPlanOption = TripPlanCandidate & {
   pathCoords: Array<{ lat: number; lon: number; name: string }>;
 };
 
+function parseCoordinate(raw: string | undefined): number {
+  const value = raw?.trim() ?? "";
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return NaN;
+  return Number(value);
+}
+
 trip.get("/plan", async (c) => {
   if (!isAllowedBrowserRequest(c.req.raw)) {
     return c.json({ error: "forbidden" }, 403);
@@ -56,13 +62,17 @@ trip.get("/plan", async (c) => {
     namespace: "trip-plan",
   });
   if (!limited.ok) {
-    return c.json({ error: "rate_limited", retryAfter: limited.retryAfter }, 429);
+    return c.json(
+      { error: "rate_limited", retryAfter: limited.retryAfter },
+      429,
+      { "Retry-After": String(limited.retryAfter) },
+    );
   }
 
-  const startLat = Number(c.req.query("startLat"));
-  const startLon = Number(c.req.query("startLon"));
-  const endLat = Number(c.req.query("endLat"));
-  const endLon = Number(c.req.query("endLon"));
+  const startLat = parseCoordinate(c.req.query("startLat"));
+  const startLon = parseCoordinate(c.req.query("startLon"));
+  const endLat = parseCoordinate(c.req.query("endLat"));
+  const endLon = parseCoordinate(c.req.query("endLon"));
   if (
     !Number.isFinite(startLat) ||
     !Number.isFinite(startLon) ||
@@ -85,7 +95,11 @@ trip.get("/plan", async (c) => {
     );
   }
 
-  const now = c.req.query("at") ? new Date(c.req.query("at")!) : new Date();
+  const at = c.req.query("at");
+  const now = at === undefined ? new Date() : new Date(at);
+  if (!Number.isFinite(now.getTime())) {
+    return c.json({ error: "invalid_at", message: "Provide a valid date and time for at." }, 400);
+  }
   const routeList = tripPlannerRoutes(gtfsSchedule);
   const runningByDirection = new Map<string, Set<number>>();
   for (const shortName of routeList) {
