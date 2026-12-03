@@ -23,7 +23,19 @@ jobs:
       - run: npm ci
       - run: npm run gtfs:build
 
-      - name: Open PR when schedule data changed
+      - name: Check for schedule data changes
+        id: diff
+        run: |
+          if git diff --quiet -- src/data/gtfs-schedule.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changes in gtfs-schedule.json"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "gtfs-schedule.json changed"
+          fi
+
+      - name: Open or update PR when schedule data changed
+        if: steps.diff.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           commit-message: "chore: refresh GTFS schedule"
@@ -33,4 +45,4 @@ jobs:
 
             CI should pass on this branch before merge (squash by hand; do not auto-merge).
           branch: chores/gtfs-schedule-refresh
-          delete-branch: true
+          delete-branch: false

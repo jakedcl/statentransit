@@ -49,6 +49,22 @@ import {
 } from "./geocode-routes";
 import { networkMapHandler, networkVehiclesHandler } from "./network-routes";
 import { trip } from "./trip-plan-routes";
+import {
+  agencyRoutesCacheKey,
+  stopInfoCacheKey,
+  stopMonitoringCacheKey,
+  vehicleMonitoringCacheKey,
+} from "../mta/api-cache-keys";
+import {
+  gateMtaLiveTraffic,
+  gateRoutesNearbyTraffic,
+} from "../security/upstream-gate";
+import {
+  parseLatParam,
+  parseLonParam,
+  parseOptionalAtParam,
+  type ParsedCoord,
+} from "../security/query-params";
 
 export type AppEnv = {
   Bindings: {
@@ -73,9 +89,11 @@ function parseCommuteDirection(raw: string | undefined): CommuteDirection | unde
 }
 
 api.get("/routes/status", (c) => {
-  const now = c.req.query("at")
-    ? new Date(c.req.query("at")!)
-    : new Date();
+  const atParsed = parseOptionalAtParam(c.req.query("at"));
+  if (!atParsed.ok) {
+    return c.json({ error: "invalid_at", message: atParsed.message }, 400);
+  }
+  const now = atParsed.date;
   const commute = parseCommuteDirection(c.req.query("direction"));
   const routes = computeAllRouteStatuses(now, commute);
   return c.json({
@@ -92,6 +110,9 @@ const BUS_ALERTS_JSON =
 const BUS_ALERTS_CACHE_KEY = "https://statentransit.internal/cache/bus-gtfs-alerts";
 
 api.get("/alerts", async (c) => {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
   const routeList =
     c.req
       .query("routes")
@@ -186,11 +207,20 @@ async function cachedPlaceLabel(lat: number, lon: number): Promise<{
 }
 
 api.get("/stops/nearby", (c) => {
-  const lat = Number(c.req.query("lat"));
-  const lon = Number(c.req.query("lon"));
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return c.json({ error: "lat and lon required" }, 400);
+  const latParsed = parseLatParam(c.req.query("lat"));
+  const lonParsed = parseLonParam(c.req.query("lon"));
+  if (!latParsed.ok || !lonParsed.ok) {
+    const failed = (!latParsed.ok ? latParsed : lonParsed) as Extract<
+      ParsedCoord,
+      { ok: false }
+    >;
+    return c.json(
+      { error: "invalid_coords", message: failed.message },
+      400,
+    );
   }
+  const lat = latParsed.value;
+  const lon = lonParsed.value;
   const now = new Date();
   const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
   return c.json({
@@ -201,13 +231,25 @@ api.get("/stops/nearby", (c) => {
 });
 
 api.get("/routes/nearby", async (c) => {
-  const lat = Number(c.req.query("lat"));
-  const lon = Number(c.req.query("lon"));
+  const blocked = await gateRoutesNearbyTraffic(c);
+  if (blocked) return blocked;
+
+  const latParsed = parseLatParam(c.req.query("lat"));
+  const lonParsed = parseLonParam(c.req.query("lon"));
+  if (!latParsed.ok || !lonParsed.ok) {
+    const failed = (!latParsed.ok ? latParsed : lonParsed) as Extract<
+      ParsedCoord,
+      { ok: false }
+    >;
+    return c.json(
+      { error: "invalid_coords", message: failed.message },
+      400,
+    );
+  }
+  const lat = latParsed.value;
+  const lon = lonParsed.value;
   const commute =
     parseCommuteDirection(c.req.query("direction")) ?? "to_city";
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return c.json({ error: "lat and lon required" }, 400);
-  }
 
   const now = new Date();
   const place = await cachedPlaceLabel(lat, lon);
@@ -251,17 +293,15 @@ api.get("/routes/nearby", async (c) => {
 
 function cachedStopMonitoring(
   env: AppEnv["Bindings"],
-  requestUrl: string,
   stopId: string,
   useV2: boolean,
 ): Promise<Response> {
   const monitoringRef = `MTA_${stopId}`;
   const url = buildStopMonitoringUrl(monitoringRef, useV2);
   const fixtureKey = `${url.pathname}:${monitoringRef}`;
-  const cacheUrl = new URL("/api/stops/" + stopId + "/monitoring", requestUrl);
-  if (!useV2) cacheUrl.searchParams.set("cancellation", "0");
 
-  return cachedFetch(new Request(cacheUrl), async () => {
+  // Same canonical key for the single-stop and batch routes.
+  return cachedFetch(new Request(stopMonitoringCacheKey(stopId, useV2)), async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(env, url, fixtureKey, loadFixture);
     const parsed = parseStopMonitoringResponse(data, stopId);
     const payload: StopMonitoringPayload = {
@@ -286,10 +326,15 @@ api.get("/stops/monitoring", async (c) => {
   ) {
     return c.json({ error: "Provide 1 to 12 numeric stop IDs" }, 400);
   }
+  const unique = [...new Set(ids)];
 
-  const entries = await Promise.all([...new Set(ids)].map(async (id) => {
+  // Each stop can cost an upstream MTA fetch, so charge the shared live-traffic quota per stop.
+  const blocked = await gateMtaLiveTraffic(c, unique.length);
+  if (blocked) return blocked;
+
+  const entries = await Promise.all(unique.map(async (id) => {
     try {
-      const response = await cachedStopMonitoring(c.env, c.req.url, id, true);
+      const response = await cachedStopMonitoring(c.env, id, true);
       return [id, response.ok ? (await response.json() as StopMonitoringPayload) : null] as const;
     } catch {
       return [id, null] as const;
@@ -298,19 +343,30 @@ api.get("/stops/monitoring", async (c) => {
   return c.json(Object.fromEntries(entries), 200, { "Cache-Control": "no-store" });
 });
 
-api.get("/stops/:stopId/monitoring", (c) => {
+api.get("/stops/:stopId/monitoring", async (c) => {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
   const stopId = c.req.param("stopId").replace(/\D/g, "");
-  const useV2 = c.req.query("cancellation") !== "0";
-  return cachedStopMonitoring(c.env, c.req.url, stopId, useV2);
+  if (!stopId) {
+    return c.json({ error: "stopId required" }, 400);
+  }
+  return cachedStopMonitoring(c.env, stopId, c.req.query("cancellation") !== "0");
 });
 
 api.get("/stops/:stopId", async (c) => {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
   const stopId = c.req.param("stopId").replace(/\D/g, "");
+  if (!stopId) {
+    return c.json({ error: "stopId required" }, 400);
+  }
   const monitoringRef = `MTA_${stopId}`;
   const url = buildStopInfoUrl(monitoringRef);
   const fixtureKey = url.pathname;
 
-  const cacheRequest = new Request(c.req.url);
+  const cacheRequest = new Request(stopInfoCacheKey(stopId));
   return cachedFetch(cacheRequest, async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(
       c.env,
@@ -324,12 +380,15 @@ api.get("/stops/:stopId", async (c) => {
 });
 
 api.get("/routes/:routeRef/vehicles", async (c) => {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
   const routeRef = decodeURIComponent(c.req.param("routeRef"));
   const lineRef = normalizeLineRef(routeRef);
   const url = buildVehicleMonitoringUrl(lineRef);
   const fixtureKey = `${url.pathname}:${lineRef}`;
 
-  const cacheRequest = new Request(c.req.url);
+  const cacheRequest = new Request(vehicleMonitoringCacheKey(lineRef));
   return cachedFetch(cacheRequest, async () => {
     try {
       const { data, source, fetchedAt } = await fetchMtaJson(
@@ -365,11 +424,18 @@ api.get("/routes/:routeRef/vehicles", async (c) => {
 });
 
 api.get("/agencies/:agencyId/routes", async (c) => {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
   const agencyId = decodeURIComponent(c.req.param("agencyId"));
   const url = buildAgencyRoutesUrl(agencyId);
-  const query = c.req.query("q")?.toLowerCase().trim();
+  const queryRaw = c.req.query("q");
+  const query = queryRaw?.toLowerCase().trim().replace(/\s+/g, " ");
+  if (query && query.length > 80) {
+    return c.json({ error: "q too long (max 80 characters)" }, 400);
+  }
 
-  const cacheRequest = new Request(c.req.url);
+  const cacheRequest = new Request(agencyRoutesCacheKey(agencyId, query));
   return cachedFetch(cacheRequest, async () => {
     if (usingFixtureMode(c.env)) {
       const simRoutes: AgencyRoute[] = [

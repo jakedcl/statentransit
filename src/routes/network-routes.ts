@@ -3,7 +3,7 @@ import { NETWORK_VEHICLES_CACHE_TTL_SECONDS } from "../../config/network-map";
 import { networkMapData } from "../gtfs/network-map-data";
 import { fetchNetworkVehicles } from "../mta/network-vehicles";
 import { isAllowedAppHost, isAllowedBrowserRequest } from "../security/origin";
-import { rateLimitByIp } from "../security/rate-limit";
+import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import type { AppEnv } from "./api";
 
 type NetCtx = Context<AppEnv>;
@@ -25,10 +25,12 @@ async function gateNetworkApi(c: NetCtx):
     namespace: "network-map",
   });
   if (!limited.ok) {
+    const retryAfter = retryAfterSeconds(limited);
+    c.header("Retry-After", String(retryAfter));
     return c.json(
       {
         error: "rate_limited",
-        retryAfter: limited.retryAfter,
+        retryAfter,
         message: "Too many map requests. Wait a moment and retry.",
       },
       429,

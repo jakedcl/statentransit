@@ -8,12 +8,12 @@ import {
 import { fetchNominatimSearch } from "../mta/nominatim-search";
 import { cachedFetch } from "../mta/cache";
 import { isAllowedBrowserRequest } from "../security/origin";
-import { rateLimitByIp } from "../security/rate-limit";
+import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import type { AppEnv } from "./api";
 
 type GeoCtx = Context<AppEnv>;
-const MAX_GEOCODE_QUERY_LENGTH = 100;
+const MAX_GEOCODE_QUERY_LENGTH = 120;
 
 async function resolveGeocodeResults(query: string) {
   try {
@@ -42,25 +42,27 @@ async function geocodeSearchHandler(c: GeoCtx) {
     namespace: "geocode",
   });
   if (!limited.ok) {
+    const retryAfter = retryAfterSeconds(limited);
+    c.header("Retry-After", String(retryAfter));
     return c.json(
       {
         error: "rate_limited",
-        retryAfter: limited.retryAfter,
+        retryAfter,
         message: "Too many lookups. Wait a moment, or pick a GTFS stop name.",
         results: [],
       },
       429,
-      { "Retry-After": String(limited.retryAfter) },
+      { "Retry-After": String(retryAfter) },
     );
   }
 
-  const raw = c.req.query("q") ?? "";
-  if (raw.length > MAX_GEOCODE_QUERY_LENGTH) {
-    return c.json({ error: "q must be 100 characters or fewer", results: [] }, 400);
-  }
-  const q = raw.trim();
+  const rawQ = c.req.query("q")?.trim() ?? "";
+  const q = rawQ.toLowerCase().replace(/\s+/g, " ");
   if (q.length < 2) {
     return c.json({ error: "q required (min 2 characters)" }, 400);
+  }
+  if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
+    return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
   }
 
   const cacheRequest = new Request(geocodeCacheKey(q));
@@ -107,7 +109,7 @@ function routesServingStop(stopId: string): string[] {
 function geocodeStopsHandler(c: GeoCtx) {
   const q = c.req.query("q") ?? "";
   if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
-    return c.json({ error: "q must be 100 characters or fewer", results: [] }, 400);
+    return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
   }
   c.header("Cache-Control", "public, max-age=86400");
   const results = autocompleteStops(gtfsSchedule.stops ?? {}, q).map((row) => ({

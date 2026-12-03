@@ -1,8 +1,14 @@
 type Bucket = { count: number };
 
+export function retryAfterSeconds(
+  limited: { ok: false; retryAfter: number },
+): number {
+  return Math.max(1, Math.ceil(limited.retryAfter));
+}
+
 export async function rateLimitByIp(
   request: Request,
-  opts: { limit: number; windowSeconds: number; namespace: string },
+  opts: { limit: number; windowSeconds: number; namespace: string; cost?: number },
 ): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
   const ip =
     request.headers.get("CF-Connecting-IP") ??
@@ -24,7 +30,7 @@ export async function rateLimitByIp(
     }
   }
 
-  bucket.count += 1;
+  bucket.count += Math.max(1, Math.floor(opts.cost ?? 1));
   if (bucket.count > opts.limit) {
     return { ok: false, retryAfter: opts.windowSeconds - (now - windowStart) };
   }

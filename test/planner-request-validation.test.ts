@@ -3,7 +3,8 @@ import app from "../src/index";
 import { placeLabelCacheKey } from "../src/mta/reverse-geocode";
 import { rateLimitByIp } from "../src/security/rate-limit";
 
-vi.mock("../src/security/rate-limit", () => ({
+vi.mock("../src/security/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/security/rate-limit")>()),
   rateLimitByIp: vi.fn(async () => ({ ok: true })),
 }));
 
@@ -29,19 +30,19 @@ describe("planner and geocode request validation", () => {
   it.each(["", "NaN", "Infinity", "0xff", "not numeric"])("rejects coordinate %j", async (startLat) => {
     const response = await plan({ ...coords, startLat });
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "startLat, startLon, endLat, endLon required" });
+    expect(await response.json()).toMatchObject({ error: "invalid_coords" });
   });
 
-  it.each(["", "not an ISO date"])("rejects an invalid at value %j", async (at) => {
+  it.each(["not an ISO date"])("rejects an invalid at value %j", async (at) => {
     const response = await plan({ ...coords, at });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: "invalid_at" });
   });
 
   it.each(["/api/geocode", "/api/geocode/stops"])("caps the search query at %s", async (path) => {
-    const response = await request(path + "?q=" + "x".repeat(101));
+    const response = await request(path + "?q=" + "x".repeat(121));
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "q must be 100 characters or fewer", results: [] });
+    expect(await response.json()).toEqual({ error: "q must be 120 characters or fewer", results: [] });
   });
 
   it.each(["/api/geocode?q=Flatiron", "/api/trip/plan"])("sends Retry-After for %s", async (path) => {

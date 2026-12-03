@@ -31,10 +31,35 @@ describe("batched stop monitoring", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ "200535": oneStop, "999999": null });
-    expect(put).toHaveBeenCalledTimes(1);
+    const cachedStops = put.mock.calls.filter(([r]) => r.url.includes("/mta/stop-monitoring/"));
+    expect(cachedStops).toHaveLength(1);
 
     const second = await app.request(origin + "/api/stops/200535/monitoring", undefined, env);
     expect(second.headers.get("X-Cache")).toBe("HIT");
+  });
+
+  it("charges the live-traffic quota once per unique stop and sends Retry-After when limited", async () => {
+    const buckets = new Map<string, { count: number }>();
+    const quotaMatch = vi.fn(async (request: Request) => {
+      const hit = buckets.get(request.url);
+      return hit ? new Response(JSON.stringify(hit)) : stored.get(request.url)?.clone();
+    });
+    const quotaPut = vi.fn(async (request: Request, response: Response) => {
+      if (request.url.includes("/ratelimit/mta-live/")) {
+        buckets.set(request.url, (await response.clone().json()) as { count: number });
+      } else stored.set(request.url, response.clone());
+    });
+    vi.stubGlobal("caches", { default: { match: quotaMatch, put: quotaPut } });
+
+    const ok = await app.request(origin + "/api/stops/monitoring?ids=200535,200536,200535", undefined, env);
+    expect(ok.status).toBe(200);
+    expect([...buckets.values()]).toEqual([{ count: 2 }]);
+
+    const [key] = [...buckets.keys()];
+    buckets.set(key, { count: 89 });
+    const limited = await app.request(origin + "/api/stops/monitoring?ids=200535,200536", undefined, env);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
   });
 
   it("rejects an oversized or malformed list without reading stop data", async () => {
