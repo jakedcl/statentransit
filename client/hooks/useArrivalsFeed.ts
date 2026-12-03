@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { CommuteDirection } from "@config/favorites";
-import { fetchHealth, fetchStopsNearby } from "../lib/api";
-import type { NearbySimStop } from "../lib/types";
+import { fetchHealth, fetchStopsMonitoring, fetchStopsNearby } from "../lib/api";
+import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import {
   readUserLocation,
   saveNearMeWalkContext,
@@ -27,6 +27,9 @@ export function useArrivalsFeed() {
   );
   const [commute, setCommute] = useState<CommuteDirection | null>(null);
   const [stops, setStops] = useState<NearbySimStop[]>([]);
+  const [monitoring, setMonitoring] = useState<Partial<Record<string, StopMonitoringPayload | null>>>({});
+  const [monitoringLoading, setMonitoringLoading] = useState(false);
+  const latestNearbyRequest = useRef(0);
   const offline = useOnlineStatus();
 
   useEffect(() => {
@@ -72,19 +75,33 @@ export function useArrivalsFeed() {
 
   const loadNearby = useCallback(async () => {
     if (!coords) return;
-    const payload = await fetchStopsNearby(coords.lat, coords.lon);
-    setCommute(payload.commute);
-    setStops(payload.stops);
-    if (payload.stops.length) {
-      saveNearMeWalkContext(
-        payload.stops.map((s) => ({
-          stopId: s.stopId,
-          stopName: s.name,
-          walkMinutes: s.walkMinutes,
-          distanceMeters: s.distanceMeters,
-          routeShortName: "",
-        })),
-      );
+    const request = ++latestNearbyRequest.current;
+    try {
+      const payload = await fetchStopsNearby(coords.lat, coords.lon);
+      if (request !== latestNearbyRequest.current) return;
+      setCommute(payload.commute);
+      setStops(payload.stops);
+      if (payload.stops.length) {
+        saveNearMeWalkContext(
+          payload.stops.map((s) => ({
+            stopId: s.stopId,
+            stopName: s.name,
+            walkMinutes: s.walkMinutes,
+            distanceMeters: s.distanceMeters,
+            routeShortName: "",
+          })),
+        );
+      }
+
+      const ids = payload.stops.map((stop) => stop.stopId);
+      setMonitoringLoading(ids.length > 0);
+      const batch = await fetchStopsMonitoring(ids);
+      if (request !== latestNearbyRequest.current) return;
+      setMonitoring((previous) => Object.fromEntries(
+        ids.map((id) => [id, batch[id] ?? previous[id] ?? null]),
+      ));
+    } finally {
+      if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
   }, [coords]);
 
@@ -126,6 +143,8 @@ export function useArrivalsFeed() {
     commute,
     coords,
     stops,
+    monitoring,
+    monitoringLoading,
     offline,
     nearbyLoading: coords ? nearbyLoading : geoPhase === "locating",
     nearbyError,

@@ -13,6 +13,8 @@ export function HomePage() {
     geoMessage,
     commute,
     stops,
+    monitoring,
+    monitoringLoading,
     coords,
     offline,
     nearbyLoading,
@@ -114,7 +116,16 @@ export function HomePage() {
         <ul class="arrivals-stop-list">
           {stops.map((stop) => (
             <li key={stop.stopId}>
-              <StopCard nearby={stop} direction={commute ?? undefined} />
+              <StopCard
+                nearby={stop}
+                direction={commute ?? undefined}
+                nearbyMonitoring={{
+                  data: monitoring[stop.stopId] ?? null,
+                  loading: monitoringLoading || monitoring[stop.stopId] === undefined,
+                  error: monitoring[stop.stopId] === null,
+                  refresh,
+                }}
+              />
             </li>
           ))}
         </ul>
