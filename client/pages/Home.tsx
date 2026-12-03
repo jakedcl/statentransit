@@ -19,6 +19,9 @@ export function HomePage() {
     nearbyError,
     refresh,
   } = useArrivalsFeed();
+  const showingSkeletons =
+    geoPhase === "locating" ||
+    (geoPhase === "ready" && nearbyLoading && stops.length === 0);
 
   return (
     <div class="arrivals-page">
@@ -38,12 +41,21 @@ export function HomePage() {
       />
       <WhereToBar />
 
-      {geoPhase === "locating" ? (
-        <div class="arrivals-status" aria-live="polite">
-          <p class="arrivals-status__text">Finding nearby stops…</p>
-          <ul class="arrivals-skeleton arrivals-skeleton--cards" aria-hidden="true">
-            <li />
-            <li />
+      {showingSkeletons ? (
+        <div aria-busy="true" aria-label="Nearby stops">
+          <ul class="arrivals-stop-list arrivals-skeleton--cards" aria-hidden="true">
+            {[0, 1].map((index) => (
+              <li class="stop-card stop-card--arrivals" key={index}>
+                <div class="stop-card__head">
+                  <div class="arrivals-skeleton__title" />
+                </div>
+                <ul class="arrivals-skeleton">
+                  <li />
+                  <li />
+                  <li />
+                </ul>
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -110,7 +122,7 @@ export function HomePage() {
         />
       ) : null}
 
-      {geoPhase === "ready" ? (
+      {geoPhase === "ready" && !showingSkeletons ? (
         <ul class="arrivals-stop-list">
           {stops.map((stop) => (
             <li key={stop.stopId}>

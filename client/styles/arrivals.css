@@ -21,7 +21,7 @@
   background: var(--c-map-land);
 }
 
-.arrivals-map-strip__map .leaflet-container {
+.arrivals-map-strip__map.leaflet-container {
   background: var(--c-map-land);
 }
 
@@ -176,8 +176,8 @@
   gap: var(--s-2);
 }
 
-.arrivals-skeleton li,
-.arrivals-skeleton--cards > li {
+.arrivals-skeleton > li,
+.arrivals-skeleton__title {
   height: 20px;
   border-radius: var(--r-sm);
   background: linear-gradient(
@@ -190,9 +190,23 @@
   animation: arrivals-shimmer 1.2s ease-in-out infinite;
 }
 
-.arrivals-skeleton--cards > li {
-  height: 120px;
-  border-radius: var(--r-md);
+.arrivals-skeleton--cards .stop-card__head {
+  min-height: var(--tap);
+}
+
+.arrivals-skeleton__title {
+  width: min(65%, 240px);
+}
+
+.arrivals-skeleton--cards .arrivals-skeleton > li {
+  height: var(--fs-num);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrivals-skeleton > li,
+  .arrivals-skeleton__title {
+    animation: none;
+  }
 }
 
 @keyframes arrivals-shimmer {
@@ -202,10 +216,4 @@
   100% {
     background-position: -100% 0;
   }
-}
-
-.arrivals-status__text {
-  margin: 0;
-  color: var(--c-text-muted);
-  font-size: var(--fs-2);
 }

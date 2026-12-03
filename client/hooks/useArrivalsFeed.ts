@@ -20,11 +20,9 @@ export type ArrivalsGeoPhase =
 
 export function useArrivalsFeed() {
   const [fixtureMode, setFixtureMode] = useState(false);
-  const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>("locating");
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(readUserLocation);
+  const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
-  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(
-    null,
-  );
   const [commute, setCommute] = useState<CommuteDirection | null>(null);
   const [stops, setStops] = useState<NearbySimStop[]>([]);
   const offline = useOnlineStatus();
@@ -36,18 +34,12 @@ export function useArrivalsFeed() {
   }, []);
 
   useEffect(() => {
-    const stored = readUserLocation();
-    if (stored) {
-      setCoords({ lat: stored.lat, lon: stored.lon });
-      setGeoPhase("ready");
-      return;
-    }
+    if (coords) return;
     if (!navigator.geolocation) {
       setGeoPhase("unavailable");
       setGeoMessage("This browser can’t share location.");
       return;
     }
-    setGeoPhase("locating");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         saveUserLocation(pos.coords.latitude, pos.coords.longitude);
@@ -68,7 +60,7 @@ export function useArrivalsFeed() {
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
-  }, []);
+  }, [coords]);
 
   const loadNearby = useCallback(async () => {
     if (!coords) return;
