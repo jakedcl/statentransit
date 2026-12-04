@@ -45,6 +45,10 @@
   background: var(--c-bg);
 }
 
+.leaflet-network-lines-canvas {
+  pointer-events: none;
+}
+
 .network-line-arrow__glyph {
   display: block;
   width: 0;

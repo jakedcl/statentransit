@@ -28,10 +28,12 @@ test.describe("network map (live /api/network/map)", () => {
       timeout: 30_000,
     });
     await page.waitForFunction(
-      () =>
-        document.querySelectorAll(
-          ".leaflet-overlay-pane path.leaflet-interactive",
-        ).length >= 20,
+      () => {
+        const canvas = document.querySelector(
+          ".leaflet-network-lines-canvas",
+        ) as HTMLCanvasElement | null;
+        return Boolean(canvas && canvas.width > 0 && canvas.height > 0);
+      },
       { timeout: 45_000 },
     );
   }
@@ -47,22 +49,33 @@ test.describe("network map (live /api/network/map)", () => {
     await openMapReady(page);
 
     const metrics = await page.evaluate(() => {
-      const paths = document.querySelectorAll(
-        ".leaflet-overlay-pane path.leaflet-interactive",
-      );
-      const first = paths[0] as SVGPathElement | undefined;
-      const bb = first?.getBBox();
+      const canvas = document.querySelector(
+        ".leaflet-network-lines-canvas",
+      ) as HTMLCanvasElement | null;
+      const ctx = canvas?.getContext("2d");
+      let inkPx = 0;
+      if (canvas && ctx) {
+        const { width, height } = canvas;
+        const sample = ctx.getImageData(0, 0, width, height).data;
+        for (let i = 3; i < sample.length; i += 16) {
+          if (sample[i] > 0) inkPx += 1;
+        }
+      }
       return {
-        pathCount: paths.length,
-        samplePathPx:
-          bb && bb.width > 0 && bb.height > 0
-            ? Math.max(bb.width, bb.height)
-            : 0,
+        markerIcons: document.querySelectorAll(".leaflet-marker-icon").length,
+        svgPaths: document.querySelectorAll(
+          ".leaflet-overlay-pane path.leaflet-interactive",
+        ).length,
+        domNodes: document.querySelectorAll("*").length,
+        routeLineCanvas: Boolean(canvas && canvas.width > 0),
+        inkPx,
       };
     });
 
-    expect(metrics.pathCount).toBeGreaterThan(20);
-    expect(metrics.samplePathPx).toBeGreaterThan(30);
+    expect(metrics.routeLineCanvas).toBe(true);
+    expect(metrics.inkPx).toBeGreaterThan(20);
+    expect(metrics.markerIcons).toBeLessThan(300);
+    expect(metrics.domNodes).toBeLessThan(3000);
 
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-default-390.png",

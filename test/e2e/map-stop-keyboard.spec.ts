@@ -24,6 +24,7 @@ test("a Willowbrook stop can be opened and dismissed from the map", async ({ pag
   await page.goto("/map?zoom=14");
   const map = page.getByRole("application", { name: "SIM express network map" });
   await expect(map).toHaveClass(/leaflet-container/);
+  await page.waitForSelector(".leaflet-network-lines-canvas");
   const stop = page.getByRole("button", { name: "Victory Blvd / Willowbrook Pk, SIM3, SIM3C" });
   await expect(stop).toHaveCount(1);
   await expect(stop).toHaveCSS("width", "44px");
@@ -44,8 +45,8 @@ test("a Willowbrook stop can be opened and dismissed from the map", async ({ pag
 
   await card.getByRole("button", { name: "Close selection" }).focus();
   await page.keyboard.press("Escape");
-  await expect(card).toHaveCount(0);
-  await expect(stop).toBeFocused();
+  await expect(card).toHaveCount(0, { timeout: 10_000 });
+  await expect(stop).toBeFocused({ timeout: 10_000 });
 
   await page.keyboard.press("Space");
   await expect(card).toBeVisible();

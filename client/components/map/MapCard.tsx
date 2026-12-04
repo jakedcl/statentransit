@@ -29,7 +29,13 @@ export function MapCard({
   const title = v.direction ? `${v.route} · ${v.direction}` : v.route;
 
   return (
-    <aside class="map-card" aria-label={`Bus ${v.route}`}>
+    <aside
+      class="map-card"
+      aria-label={`Bus ${v.route}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
       <header class="map-card__head">
         <div class="map-card__bus-title">
           <RouteBadgeLink route={v.route} />

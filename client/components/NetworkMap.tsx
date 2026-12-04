@@ -210,7 +210,6 @@ const NetworkMap = forwardRef(function NetworkMap(
 
       const map = mapRef.current;
       if (cancelled) return;
-      lineArtRef.current?.clear();
       lineArtRef.current = syncNetworkRouteLines(L, map, data, hiddenRef.current);
 
       stopMarkersRef.current.forEach((marker) => marker.remove());
@@ -304,7 +303,6 @@ const NetworkMap = forwardRef(function NetworkMap(
     if (!map || !data) return;
     void (async () => {
       const L = await import("leaflet");
-      lineArtRef.current?.clear();
       lineArtRef.current = syncNetworkRouteLines(L, map, data, hidden);
       const sync = (map as import("leaflet").Map & { __syncStops?: () => void })
         .__syncStops;

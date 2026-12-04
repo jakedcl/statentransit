@@ -122,7 +122,6 @@ export function ArrivalsMapStrip({
       map.invalidateSize();
 
       if (mapData) {
-        lineArtRef.current?.clear();
         lineArtRef.current = syncNetworkRouteLines(L, map, mapData, new Set());
       }
 

@@ -53,7 +53,7 @@ export function HomePage() {
           ) : null}
 
           <WhereToBar onLocate={requestLocation} locating={locating} />
-          {geoMessage && geoPhase === "denied" ? (
+          {geoMessage && geoPhase !== "denied" ? (
             <p class="where-to-locate-msg" role="status">
               {geoMessage}
             </p>
@@ -121,7 +121,7 @@ export function HomePage() {
 
           {nearbyError && geoPhase === "ready" ? (
             <StateBlock
-              message="Couldn't load arrivals."
+              message="Couldn’t load arrivals."
               action={
                 <Button variant="primary" onClick={refresh}>
                   Retry

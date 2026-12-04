@@ -11,7 +11,7 @@ export function ResultCard({
   option: TripPlanOption;
   selected: boolean;
   onSelect: () => void;
-}) {
+  }) {
   const now = Date.now();
   const wait = option.waitMinutes == null
     ? null
@@ -39,12 +39,7 @@ export function ResultCard({
 
   return (
     <div role="listitem" class={`plan-result${selected ? " plan-result--selected" : ""}`}>
-      <button
-        type="button"
-        class="plan-result__hit"
-        onClick={onSelect}
-        aria-pressed={selected}
-      >
+      <div class="plan-result__chrome">
         <span class="plan-result__head">
           <span class="plan-result__head-main">
             <RouteBadgeLink route={option.routeShortName} />
@@ -65,7 +60,13 @@ export function ResultCard({
             </span>
           ) : null}
         </span>
-
+      </div>
+      <button
+        type="button"
+        class="plan-result__hit plan-result__hit--body"
+        onClick={onSelect}
+        aria-pressed={selected}
+      >
         <span class="plan-result__steps">
           <span class="plan-result__step">
             <IconWalk class="plan-result__step-icon" />

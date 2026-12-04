@@ -286,29 +286,21 @@ export function TripPlannerPage() {
         ) : null}
 
         <div class="plan-fields-bar">
-          <div class="plan-fields">
-            <div class="plan-from-row">
-              <SearchField
-                id="trip-start"
-                label="From"
-                value={startQuery}
-                placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
-                icon={<IconSearch />}
-                focused={activeField === "start"}
-                aria-busy={locating}
-                listbox={listboxFor("start")}
-                onInput={(value) => onFieldInput("start", value)}
-                onFocus={() => setActiveField("start")}
-                onBlur={onFieldBlur}
-                onKeyDown={(e) => onFieldKeyDown("start", e)}
-              />
-              <LocateButton
-                label="Use my current location"
-                locating={locating}
-                onClick={() => void locateStart(null, "button")}
-              />
-            </div>
-
+          <div class="plan-fields plan-fields--with-locate">
+            <SearchField
+              id="trip-start"
+              label="From"
+              value={startQuery}
+              placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
+              icon={<IconSearch />}
+              focused={activeField === "start"}
+              aria-busy={locating}
+              listbox={listboxFor("start")}
+              onInput={(value) => onFieldInput("start", value)}
+              onFocus={() => setActiveField("start")}
+              onBlur={onFieldBlur}
+              onKeyDown={(e) => onFieldKeyDown("start", e)}
+            />
             <SearchField
               id="trip-end"
               label="To"
@@ -321,6 +313,11 @@ export function TripPlannerPage() {
               onFocus={() => setActiveField("end")}
               onBlur={onFieldBlur}
               onKeyDown={(e) => onFieldKeyDown("end", e)}
+            />
+            <LocateButton
+              label="Use my current location"
+              locating={locating}
+              onClick={() => void locateStart(null, "button")}
             />
           </div>
 

@@ -64,7 +64,13 @@ export function MapMergedStopCard({
   const primaryStopId = stopIds[0] ?? "";
 
   return (
-    <aside class="map-card map-card--stop" aria-label={`Arrivals at ${displayName}`}>
+    <aside
+      class="map-card map-card--stop"
+      aria-label={`Arrivals at ${displayName}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
       <header class="map-card__head">
         <div class="map-card__title-block">
           <h2 class="map-card__title">
