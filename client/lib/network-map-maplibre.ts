@@ -4,6 +4,8 @@ import { ensureMaplibreCss } from "./maplibre-css";
 import {
   applyNetworkRouteVisibility,
   baseLineLayerFilters,
+  DEFAULT_NETWORK_ROUTE_VISIBILITY,
+  type NetworkRouteVisibility,
 } from "./network-map-visibility";
 import { chevronSdfImageData } from "./network-map-chevron-icons";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
@@ -20,6 +22,7 @@ const STOP_SOURCE = "network-stops";
 export type NetworkMaplibreHandle = {
   map: MlMap;
   setGeometry: (lines: NetworkMapLinesPayload) => void;
+  setRouteVisibility: (visibility: NetworkRouteVisibility) => void;
   setHiddenRoutes: (hidden: Set<string>) => void;
   setStopsLayerVisible: (visible: boolean) => void;
   destroy: () => void;
@@ -283,6 +286,11 @@ export function createNetworkMaplibre(
   };
 
   let geometryInstalled = false;
+  let routeVisibility: NetworkRouteVisibility = DEFAULT_NETWORK_ROUTE_VISIBILITY;
+
+  const syncRouteVisibility = () => {
+    applyNetworkRouteVisibility(map, routeVisibility);
+  };
 
   const setGeometry = (payload: NetworkMapLinesPayload) => {
     whenStyleReady(() => {
@@ -291,13 +299,18 @@ export function createNetworkMaplibre(
       lineSrc?.setData(payload.lines);
       stopSrc?.setData(payload.stops);
       geometryInstalled = true;
-      applyNetworkRouteVisibility(map, new Set());
+      syncRouteVisibility();
     });
   };
 
-  const setHiddenRoutes = (hidden: Set<string>) => {
+  const setRouteVisibility = (visibility: NetworkRouteVisibility) => {
+    routeVisibility = visibility;
     if (!geometryInstalled) return;
-    whenStyleReady(() => applyNetworkRouteVisibility(map, hidden));
+    whenStyleReady(syncRouteVisibility);
+  };
+
+  const setHiddenRoutes = (hidden: Set<string>) => {
+    setRouteVisibility({ kind: "legend", hidden });
   };
 
   const setStopsLayerVisible = (visible: boolean) => {
@@ -316,6 +329,7 @@ export function createNetworkMaplibre(
   return {
     map,
     setGeometry,
+    setRouteVisibility,
     setHiddenRoutes,
     setStopsLayerVisible,
     destroy,

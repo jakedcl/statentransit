@@ -1,6 +1,8 @@
 import type { FilterSpecification } from "maplibre-gl";
 import {
+  routeOnlyFilter,
   routeVisibilityFilter,
+  stopOnlyRouteFilter,
   stopVisibilityFilter,
 } from "./network-map-filters";
 
@@ -20,12 +22,29 @@ const LINE_LAYERS = [
   "network-chevrons-bi",
 ] as const;
 
-/** Apply legend visibility without rebuilding GeoJSON sources. */
+export type NetworkRouteVisibility =
+  | { kind: "legend"; hidden: Set<string> }
+  | { kind: "only"; routeId: string };
+
+export const DEFAULT_NETWORK_ROUTE_VISIBILITY: NetworkRouteVisibility = {
+  kind: "legend",
+  hidden: new Set(),
+};
+
+/** Apply legend or single-route visibility without rebuilding GeoJSON sources. */
 export function applyNetworkRouteVisibility(
   map: import("maplibre-gl").Map,
-  hidden: Set<string>,
+  visibility: NetworkRouteVisibility,
 ) {
-  const routeFilter = routeVisibilityFilter(hidden);
+  const routeFilter =
+    visibility.kind === "only"
+      ? routeOnlyFilter(visibility.routeId)
+      : routeVisibilityFilter(visibility.hidden);
+  const stopFilter =
+    visibility.kind === "only"
+      ? stopOnlyRouteFilter(visibility.routeId)
+      : stopVisibilityFilter(visibility.hidden);
+
   const bases = baseLineLayerFilters();
   for (const id of LINE_LAYERS) {
     if (!map.getLayer(id)) continue;
@@ -35,7 +54,7 @@ export function applyNetworkRouteVisibility(
     else map.setFilter(id, ["all", base, routeFilter] as FilterSpecification);
   }
   if (map.getLayer("network-stop-circles")) {
-    map.setFilter("network-stop-circles", stopVisibilityFilter(hidden));
+    map.setFilter("network-stop-circles", stopFilter);
   }
 }
 

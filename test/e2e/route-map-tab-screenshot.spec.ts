@@ -73,6 +73,32 @@ test("route page Map tab uses MapLibre lines and buses at 390x844", async ({
     timeout: 15_000,
   });
 
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector(".route-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+      };
+      const map = host?.__maplibreMap;
+      if (!map?.loaded?.()) return false;
+      const layers = [
+        "network-line-solid",
+        "network-line-shared",
+        "network-chevrons",
+        "network-chevrons-bi",
+      ].filter((id) => map.getLayer(id));
+      const feats = map.queryRenderedFeatures(undefined, { layers });
+      const routes = new Set(
+        feats
+          .map((f) => f.properties?.route)
+          .filter((r): r is string => typeof r === "string"),
+      );
+      return routes.size === 1 && routes.has("SIM3C");
+    },
+    { timeout: 20_000 },
+  );
+
+  await page.waitForTimeout(400);
+
   await page.screenshot({
     path: `${ARTIFACT_DIR}/route-sim3c-map-tab-390.png`,
     fullPage: false,

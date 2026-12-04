@@ -301,15 +301,25 @@ const NetworkMap = forwardRef(function NetworkMap(
     const handle = mapHandleRef.current;
     if (cancelled || !handle) return;
 
+    if (fitRouteId) {
+      handle.setRouteVisibility({ kind: "only", routeId: fitRouteId });
+    } else {
+      handle.setRouteVisibility({
+        kind: "legend",
+        hidden: hiddenRef.current,
+      });
+    }
     handle.setGeometry(lines);
     const totalRoutes = Object.keys(data.routes).length;
+    const hiddenCount = fitRouteId
+      ? Math.max(0, totalRoutes - 1)
+      : hiddenRef.current.size;
     const stopsVisible = stopMarkersVisible(
       handle.map.getZoom(),
       totalRoutes,
-      hiddenRef.current.size,
+      hiddenCount,
     );
     handle.setStopsLayerVisible(stopsVisible);
-    handle.setHiddenRoutes(hiddenRef.current);
 
     const tryApplyInitialView = () => {
       const hostEl = hostRef.current;
@@ -390,14 +400,20 @@ const NetworkMap = forwardRef(function NetworkMap(
   useEffect(() => {
     const handle = mapHandleRef.current;
     if (!handle || !data) return;
-    handle.setHiddenRoutes(hidden);
+    if (fitRouteId) {
+      handle.setRouteVisibility({ kind: "only", routeId: fitRouteId });
+    } else {
+      handle.setRouteVisibility({ kind: "legend", hidden });
+    }
+    const totalRoutes = Object.keys(data.routes).length;
+    const hiddenCount = fitRouteId ? Math.max(0, totalRoutes - 1) : hidden.size;
     const visible = stopMarkersVisible(
       handle.map.getZoom(),
-      Object.keys(data.routes).length,
-      hidden.size,
+      totalRoutes,
+      hiddenCount,
     );
     handle.setStopsLayerVisible(visible);
-  }, [hidden, data]);
+  }, [hidden, data, fitRouteId]);
 
   useEffect(() => {
     const map = mapRef.current;
