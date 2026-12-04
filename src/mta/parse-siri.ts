@@ -37,6 +37,21 @@ function firstString(value: JsonValue | undefined): string | null {
   return null;
 }
 
+function parseDirectionRef(journey: JsonObject): 0 | 1 | null {
+  const raw = journey.DirectionRef;
+  if (raw === 0 || raw === "0") return 0;
+  if (raw === 1 || raw === "1") return 1;
+  if (typeof raw === "string") {
+    const n = Number(raw.trim());
+    if (n === 0) return 0;
+    if (n === 1) return 1;
+  }
+  if (typeof raw === "number" && (raw === 0 || raw === 1)) {
+    return raw;
+  }
+  return null;
+}
+
 function shortRouteName(lineRef: string): string {
   const parts = lineRef.split("_");
   return parts[parts.length - 1] ?? lineRef;
@@ -307,6 +322,7 @@ export function parseVehicleMonitoringResponse(body: unknown): {
       lineRef: thisLine ?? "",
       routeShortName:
         firstString(journey.PublishedLineName) ?? shortRouteName(thisLine ?? ""),
+      directionId: parseDirectionRef(journey),
       destinationName: firstString(journey.DestinationName) ?? "Unknown",
       lat,
       lon,

@@ -15,5 +15,13 @@ describe("network-map-lines.json", () => {
     const line = artifact.lines.features[0];
     expect(line.properties.route).toBeTruthy();
     expect(artifact.chevrons.features.every((f: { properties: { route: string } }) => f.properties.route)).toBe(true);
+    expect(artifact.directionShapes?.SIM3C?.["0"]?.length).toBeGreaterThan(2);
+  });
+
+  it("includes directionShapes keyed by route and direction_id", () => {
+    const artifact = JSON.parse(readFileSync(LINES_PATH, "utf8"));
+    expect(artifact.stats.directionShapeRoutes).toBeGreaterThan(20);
+    expect(artifact.directionShapes.SIM3C["0"].length).toBeGreaterThan(10);
+    expect(artifact.directionShapes.SIM3C["1"].length).toBeGreaterThan(10);
   });
 });

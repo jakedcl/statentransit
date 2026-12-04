@@ -256,10 +256,13 @@ export type NetworkMapLinesPayload = {
   lines: GeoJSON.FeatureCollection;
   chevrons: GeoJSON.FeatureCollection;
   stops: GeoJSON.FeatureCollection;
+  directionShapes?: import("./bus-route-bearing").RouteDirectionShapes;
 };
 
 export type CompactNetworkVehicle = {
   route: string;
+  lineRef: string;
+  directionId: 0 | 1 | null;
   direction: string | null;
   lat: number;
   lon: number;

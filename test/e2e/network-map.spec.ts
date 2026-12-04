@@ -21,6 +21,8 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
     vehicles: [
       {
         route: "SIM3C",
+        lineRef: "MTA NYCT_SIM3C",
+        directionId: 0,
         direction: "Midtown",
         lat: 40.612,
         lon: -74.074,
@@ -30,6 +32,8 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
       },
       {
         route: "SIM33C",
+        lineRef: "MTA NYCT_SIM33C",
+        directionId: 0,
         direction: "Midtown",
         lat: 40.615,
         lon: -74.08,

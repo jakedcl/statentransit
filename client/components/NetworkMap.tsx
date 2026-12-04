@@ -12,6 +12,10 @@ import {
   useState,
 } from "preact/compat";
 import { routeMapColor } from "@config/route-palette";
+import {
+  pointerBearingFromRouteShape,
+  type RouteDirectionShapes,
+} from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
 import { titleCaseMtaLabel } from "../lib/mta-label";
@@ -45,13 +49,17 @@ function vehicleKey(v: CompactNetworkVehicle): string {
   return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
 }
 
-function busMarkerEl(v: CompactNetworkVehicle, selected: boolean): HTMLElement {
+function busMarkerEl(
+  v: CompactNetworkVehicle,
+  selected: boolean,
+  pointerBearing: number | null,
+): HTMLElement {
   const el = document.createElement("div");
   el.className = "bus-marker";
   el.innerHTML = buildNetworkBusMarkerHtml({
     routeShort: v.route,
     color: routeMapColor(v.route),
-    bearing: v.bearing,
+    bearing: pointerBearing,
     selected,
   });
   return el;
@@ -108,7 +116,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         lat: number;
         lon: number;
         route: string;
-        bearing: number | null;
+        pointerBearing: number | null;
         selected: boolean;
         vehicle: CompactNetworkVehicle;
       }
@@ -118,6 +126,10 @@ const NetworkMap = forwardRef(function NetworkMap(
   const clustersRef = useRef<NetworkStopCluster[]>([]);
   const clusterByKeyRef = useRef<Map<string, NetworkStopCluster>>(new Map());
   const hiddenRef = useRef(hidden);
+  const directionShapesRef = useRef<RouteDirectionShapes | undefined>(
+    lines.directionShapes,
+  );
+  directionShapesRef.current = lines.directionShapes;
   hiddenRef.current = hidden;
   const animRef = useRef<number | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
@@ -366,9 +378,16 @@ const NetworkMap = forwardRef(function NetworkMap(
       const id = vehicleKey(v);
       activeIds.add(id);
       const selected = selectedBusId === id;
+      const pointerBearing = pointerBearingFromRouteShape(
+        v.lat,
+        v.lon,
+        v.route,
+        v.directionId,
+        directionShapesRef.current,
+      );
       const existing = markers.get(id);
       if (!existing) {
-        const el = busMarkerEl(v, selected);
+        const el = busMarkerEl(v, selected, pointerBearing);
         const marker = new maplibregl.Marker({
           element: el,
           anchor: "center",
@@ -384,7 +403,7 @@ const NetworkMap = forwardRef(function NetworkMap(
           lat: v.lat,
           lon: v.lon,
           route: v.route,
-          bearing: v.bearing,
+          pointerBearing,
           selected,
           vehicle: v,
         });
@@ -395,17 +414,17 @@ const NetworkMap = forwardRef(function NetworkMap(
       entry.vehicle = v;
       if (
         entry.route !== v.route ||
-        entry.bearing !== v.bearing ||
+        entry.pointerBearing !== pointerBearing ||
         entry.selected !== selected
       ) {
         entry.marker.getElement().innerHTML = buildNetworkBusMarkerHtml({
           routeShort: v.route,
           color: routeMapColor(v.route),
-          bearing: v.bearing,
+          bearing: pointerBearing,
           selected,
         });
         entry.route = v.route;
-        entry.bearing = v.bearing;
+        entry.pointerBearing = pointerBearing;
         entry.selected = selected;
       }
       const from: [number, number] = [entry.lon, entry.lat];

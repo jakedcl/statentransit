@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { routeMapColor } from "@config/route-palette";
+import { pointerBearingFromRouteShape } from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { fetchNetworkMapBundle, fetchNetworkVehicles } from "../lib/api";
 import { createNetworkMaplibre } from "../lib/network-map-maplibre";
@@ -12,13 +13,16 @@ import type { Map as MlMap } from "maplibre-gl";
 const POLL_MS = 30_000;
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
-function busMarkerEl(v: CompactNetworkVehicle): HTMLElement {
+function busMarkerEl(
+  v: CompactNetworkVehicle,
+  pointerBearing: number | null,
+): HTMLElement {
   const el = document.createElement("div");
   el.className = "bus-marker bus-marker--strip";
   el.innerHTML = buildNetworkBusMarkerHtml({
     routeShort: v.route,
     color: routeMapColor(v.route),
-    bearing: v.bearing,
+    bearing: pointerBearing,
   });
   return el;
 }
@@ -191,10 +195,17 @@ export function ArrivalsMapStrip({
     for (const v of vehicles) {
       const key = v.id ?? `${v.route}-${v.lat}-${v.lon}`;
       liveKeys.add(key);
+      const pointerBearing = pointerBearingFromRouteShape(
+        v.lat,
+        v.lon,
+        v.route,
+        v.directionId,
+        linesData?.directionShapes,
+      );
       let marker = markersRef.current.get(key);
       if (!marker) {
         marker = new maplibregl.Marker({
-          element: busMarkerEl(v),
+          element: busMarkerEl(v, pointerBearing),
           anchor: "center",
         })
           .setLngLat([v.lon, v.lat])
@@ -205,7 +216,7 @@ export function ArrivalsMapStrip({
         marker.getElement().innerHTML = buildNetworkBusMarkerHtml({
           routeShort: v.route,
           color: routeMapColor(v.route),
-          bearing: v.bearing,
+          bearing: pointerBearing,
         });
       }
     }

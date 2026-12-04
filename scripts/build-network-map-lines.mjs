@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildDirectionShapes } from "./direction-shapes.mjs";
 import { buildNetworkLineGeojson } from "./network-map-line-geojson.mjs";
 import { buildNetworkStopGeojson } from "./network-map-stops-geojson.mjs";
 
@@ -12,15 +13,18 @@ const OUT_PATH = join(DATA_DIR, "network-map-lines.json");
 export function buildNetworkMapLinesArtifact(networkMap) {
   const { lines, chevrons } = buildNetworkLineGeojson(networkMap);
   const stops = buildNetworkStopGeojson(networkMap);
+  const directionShapes = buildDirectionShapes(networkMap);
   return {
     builtAt: networkMap.builtAt,
     lines,
     chevrons,
     stops,
+    directionShapes,
     stats: {
       lineFeatures: lines.features.length,
       chevronFeatures: chevrons.features.length,
       stopFeatures: stops.features.length,
+      directionShapeRoutes: Object.keys(directionShapes).length,
     },
   };
 }
@@ -36,6 +40,7 @@ function main() {
     lines: artifact.lines,
     chevrons: artifact.chevrons,
     stops: artifact.stops,
+    directionShapes: artifact.directionShapes,
   });
   writeFileSync(OUT_PATH, JSON.stringify(artifact));
   const bytes = Buffer.byteLength(JSON.stringify(artifact));
