@@ -320,15 +320,18 @@ type NetworkVehicleFeed = Awaited<
 >;
 
 /**
- * Live: fetch each SIM line in parallel (about 0.7 s for 27 lines, measured), because the
- * agency-wide feed is ~2.7 MB and took ~10 s. Fall back to the agency-wide feed only if
- * every line request failed. Fixture mode keeps the recorded operator-first path.
+ * Opt-in (`MTA_VEHICLE_FETCH_MODE=lines`): fetch each SIM line in parallel (about 0.7 s for
+ * 27 lines, measured) instead of the ~2.7 MB agency-wide feed (~10 s). It makes ~27 upstream
+ * calls, which exceeded the Free plan's subrequest limit in production, so the default stays
+ * operator-first. Falls back to the agency-wide feed only if every line request failed.
  */
 async function loadNetworkVehicleFeed(
   env: MtaEnv,
   now: Date,
 ): Promise<NetworkVehicleFeed> {
-  if (usingFixtureMode(env)) return loadNetworkVehicleFeedOperatorFirst(env, now);
+  if (usingFixtureMode(env) || env.MTA_VEHICLE_FETCH_MODE !== "lines") {
+    return loadNetworkVehicleFeedOperatorFirst(env, now);
+  }
   const mapLines = batchedLinesForNetworkMap(env);
   const batched = await fetchBatchedLineVehicles(env, mapLines);
   if (mapLines.length > 0 && batched.partialErrors.length === mapLines.length) {
