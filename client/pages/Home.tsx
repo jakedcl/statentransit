@@ -18,6 +18,7 @@ export function HomePage() {
     monitoringLoading,
     coords,
     offline,
+    beyondRange,
     lastFetchedAt,
     nearbyLoading,
     nearbyError,
@@ -126,6 +127,12 @@ export function HomePage() {
             </a>
           }
         />
+      ) : null}
+
+      {geoPhase === "ready" && !showingSkeletons && beyondRange && stops.length > 0 ? (
+        <p class="arrivals-far-note">
+          No SIM stops within 0.5 mi. Nearest {stops.length === 1 ? "stop" : "stops"}:
+        </p>
       ) : null}
 
       {geoPhase === "ready" && !showingSkeletons ? (

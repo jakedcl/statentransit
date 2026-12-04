@@ -249,3 +249,11 @@
   color: var(--c-text-muted);
   font-weight: var(--fw-regular);
 }
+
+.arrivals-far-note {
+  margin: 0;
+  padding: var(--s-2) var(--s-4) 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}

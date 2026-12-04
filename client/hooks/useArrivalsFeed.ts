@@ -27,6 +27,7 @@ export function useArrivalsFeed() {
   const [stops, setStops] = useState<NearbySimStop[]>([]);
   const [monitoring, setMonitoring] = useState<Partial<Record<string, StopMonitoringPayload | null>>>({});
   const [monitoringLoading, setMonitoringLoading] = useState(false);
+  const [beyondRange, setBeyondRange] = useState(false);
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
   const latestNearbyRequest = useRef(0);
   const offline = useOnlineStatus();
@@ -74,6 +75,7 @@ export function useArrivalsFeed() {
       if (request !== latestNearbyRequest.current) return;
       setCommute(payload.commute);
       setStops(payload.stops);
+      setBeyondRange(Boolean(payload.beyondRange));
       if (payload.stops.length) {
         saveNearMeWalkContext(
           payload.stops.map((s) => ({
@@ -146,6 +148,7 @@ export function useArrivalsFeed() {
     monitoring,
     monitoringLoading,
     offline,
+    beyondRange,
     lastFetchedAt,
     nearbyLoading: coords ? nearbyLoading : geoPhase === "locating",
     nearbyError,
