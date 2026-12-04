@@ -19,8 +19,9 @@ describe("routeMarkerLabel", () => {
 });
 
 describe("routeMarkerLabelSizeClass", () => {
-  it("tightens font class for 3+ character labels", () => {
-    expect(routeMarkerLabelSizeClass("33C")).toBe("bus-marker-code--tight");
+  it("scales font class by label length", () => {
     expect(routeMarkerLabelSizeClass("3C")).toBe("");
+    expect(routeMarkerLabelSizeClass("33C")).toBe("bus-marker-code--tight");
+    expect(routeMarkerLabelSizeClass("33CC")).toBe("bus-marker-code--mini");
   });
 });

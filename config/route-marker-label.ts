@@ -26,5 +26,7 @@ export function routeMarkerLabel(routeIdOrShort: string): string {
 }
 
 export function routeMarkerLabelSizeClass(label: string): string {
-  return label.length >= 3 ? "bus-marker-code--tight" : "";
+  if (label.length >= 4) return "bus-marker-code--mini";
+  if (label.length >= 3) return "bus-marker-code--tight";
+  return "";
 }

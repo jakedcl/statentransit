@@ -144,24 +144,9 @@ export function createNetworkMaplibre(
             "line-color": ["get", "color"],
             "line-width": 5,
             "line-opacity": 0.95,
-            "line-dasharray": ["coalesce", ["get", "dasharray"], ["literal", [12, 3]]],
+            "line-dasharray": [12, 3],
           },
           layout: { "line-cap": "butt" },
-        },
-        {
-          id: "network-chevrons",
-          type: "symbol",
-          source: CHEVRON_SOURCE,
-          minzoom: 13,
-          layout: {
-            "symbol-placement": "line",
-            "symbol-spacing": 150,
-            "icon-image": "network-chevron",
-            "icon-size": 0.85,
-            "icon-allow-overlap": false,
-            "icon-ignore-placement": false,
-            "icon-rotation-alignment": "map",
-          },
         },
         {
           id: "network-stop-circles",
@@ -190,7 +175,25 @@ export function createNetworkMaplibre(
     if (!map.hasImage("network-chevron")) {
       map.addImage("network-chevron", chevronImageData(), { sdf: false });
     }
+    if (!map.getLayer("network-chevrons")) {
+      map.addLayer({
+        id: "network-chevrons",
+        type: "symbol",
+        source: CHEVRON_SOURCE,
+        minzoom: 13,
+        layout: {
+          "symbol-placement": "line",
+          "symbol-spacing": 150,
+          "icon-image": "network-chevron",
+          "icon-size": 0.85,
+          "icon-allow-overlap": false,
+          "icon-ignore-placement": false,
+          "icon-rotation-alignment": "map",
+        },
+      });
+    }
     container.dataset.mapLines = "maplibre";
+    map.resize();
   });
 
   if (options?.navigationControl !== false && options?.interactive !== false) {

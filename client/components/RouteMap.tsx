@@ -6,6 +6,7 @@ import {
   clampMapToServiceArea,
   setInitialMapView,
 } from "../lib/leaflet-basemap";
+import { leafletBusDivIcon } from "../lib/leaflet-bus-marker";
 import type { VehiclePosition } from "../lib/types";
 import type { StoredUserLocation } from "../lib/user-location";
 
@@ -57,12 +58,11 @@ export default function RouteMap({
         if (lat == null || lon == null || !Number.isFinite(lat)) continue;
         const pos: [number, number] = [lat, lon];
         bounds.extend(pos);
-        L.circleMarker(pos, {
-          radius: 9,
-          color: "#0039A6",
-          weight: 2,
-          fillColor: "#0039A6",
-          fillOpacity: 0.9,
+        L.marker(pos, {
+          icon: leafletBusDivIcon(L, {
+            routeShort: v.routeShortName ?? routeId,
+          }),
+          zIndexOffset: 800,
         })
           .bindPopup(v.currentStopName ?? routeId)
           .addTo(map);
