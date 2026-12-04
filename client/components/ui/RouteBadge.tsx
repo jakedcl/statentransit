@@ -1,18 +1,12 @@
-import type { CSSProperties } from "preact/compat";
-
 export function RouteBadge({
   route,
   class: className,
-  style,
 }: {
   route: string;
   class?: string;
-  style?: CSSProperties;
 }) {
   return (
-    <span class={`route-badge${className ? ` ${className}` : ""}`} style={style}>
-      {route}
-    </span>
+    <span class={`route-badge${className ? ` ${className}` : ""}`}>{route}</span>
   );
 }
 

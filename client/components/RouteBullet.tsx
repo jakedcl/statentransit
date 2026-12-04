@@ -1,4 +1,3 @@
-import { routeChipTextColor, routeMapColor } from "@config/route-palette";
 import { routePageHref } from "./ui/RouteBadge";
 
 /** Large left-aligned route header pill (link to route page). */
@@ -11,8 +10,6 @@ export function RouteBullet({
   large?: boolean;
   running?: boolean;
 }) {
-  const bg = routeMapColor(route);
-  const fg = routeChipTextColor(bg);
   const classes = [
     "route-bullet",
     "route-bullet--express",
@@ -25,7 +22,6 @@ export function RouteBullet({
     <a
       href={routePageHref(route)}
       class={classes}
-      style={{ background: bg, color: fg, borderColor: bg }}
       aria-label={`Route ${route}${running ? "" : ", not running now"}`}
     >
       {route}
