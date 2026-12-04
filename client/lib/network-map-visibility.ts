@@ -4,10 +4,20 @@ import {
   stopVisibilityFilter,
 } from "./network-map-filters";
 
+const CHEVRON_LAYER_BASES: Record<string, FilterSpecification> = {
+  "network-chevrons": [
+    "all",
+    ["has", "route"],
+    ["any", ["==", ["get", "kind"], "solid"], ["==", ["get", "bi"], 0]],
+  ],
+  "network-chevrons-bi": ["==", ["get", "bi"], 1],
+};
+
 const LINE_LAYERS = [
   "network-line-solid",
   "network-line-shared",
   "network-chevrons",
+  "network-chevrons-bi",
 ] as const;
 
 /** Apply legend visibility without rebuilding GeoJSON sources. */
@@ -20,7 +30,7 @@ export function applyNetworkRouteVisibility(
   for (const id of LINE_LAYERS) {
     if (!map.getLayer(id)) continue;
     const base: FilterSpecification =
-      id === "network-chevrons" ? ["has", "route"] : bases[id];
+      CHEVRON_LAYER_BASES[id] ?? bases[id as keyof typeof bases];
     if (routeFilter === null) map.setFilter(id, base);
     else map.setFilter(id, ["all", base, routeFilter] as FilterSpecification);
   }

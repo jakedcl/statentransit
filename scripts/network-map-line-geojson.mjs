@@ -67,26 +67,11 @@ function lonLat(coords) {
 
 /**
  * Precompute MapLibre GeoJSON (all routes visible). Each feature has `route` for filtering.
- * Chevrons: one LineString per route (full path) to keep feature count low on mobile.
+ * Chevrons are drawn in MapLibre from `lines` (symbol-placement on the same source).
  */
 export function buildNetworkLineGeojson(data) {
   const lineFeatures = [];
   const sharedKeys = new Set();
-  const chevronByRoute = new Map();
-
-  const pushChevronSegment = (route, a, b) => {
-    let list = chevronByRoute.get(route);
-    if (!list) {
-      list = [];
-      chevronByRoute.set(route, list);
-    }
-    const last = list[list.length - 1];
-    if (last && last[0] === a[0] && last[1] === a[1]) {
-      list.push(b);
-    } else {
-      list.push(a, b);
-    }
-  };
 
   const multi = data.multiEdges ?? [];
   for (const [key, routes] of multi) {
@@ -118,7 +103,6 @@ export function buildNetworkLineGeojson(data) {
         },
         geometry: { type: "LineString", coordinates: segCoords },
       });
-      pushChevronSegment(route, ends.a, ends.b);
     }
   }
 
@@ -140,7 +124,6 @@ export function buildNetworkLineGeojson(data) {
         }
         if (current.length === 0) current.push(a);
         current.push(b);
-        pushChevronSegment(shortName, a, b);
       }
       if (current.length >= 2) solidParts.push(lonLat(current));
       if (solidParts.length === 1) {
@@ -159,21 +142,9 @@ export function buildNetworkLineGeojson(data) {
     }
   }
 
-  const chevronFeatures = [];
-  for (const [route, path] of chevronByRoute) {
-    if (path.length < 2) continue;
-    chevronFeatures.push({
-      type: "Feature",
-      properties: { route, color: routeMapColor(route) },
-      geometry: {
-        type: "LineString",
-        coordinates: lonLat(path),
-      },
-    });
-  }
-
   return {
     lines: { type: "FeatureCollection", features: lineFeatures },
-    chevrons: { type: "FeatureCollection", features: chevronFeatures },
+    /** Chevrons render from `lines` via MapLibre symbol-placement (no separate source). */
+    chevrons: { type: "FeatureCollection", features: [] },
   };
 }

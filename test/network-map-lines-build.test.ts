@@ -10,7 +10,7 @@ const LINES_PATH = join(
 describe("network-map-lines.json", () => {
   it("is precomputed with route filter properties", () => {
     const artifact = JSON.parse(readFileSync(LINES_PATH, "utf8"));
-    expect(artifact.stats.chevronFeatures).toBeLessThan(40);
+    expect(artifact.stats.chevronFeatures).toBe(0);
     expect(artifact.stats.lineFeatures).toBeGreaterThan(100);
     const line = artifact.lines.features[0];
     expect(line.properties.route).toBeTruthy();

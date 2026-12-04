@@ -5,6 +5,7 @@ import {
   applyNetworkRouteVisibility,
   baseLineLayerFilters,
 } from "./network-map-visibility";
+import { chevronSdfImageData } from "./network-map-chevron-icons";
 import type { NetworkMapLinesPayload } from "./types";
 
 const ESRI_BASE =
@@ -13,31 +14,7 @@ const ESRI_LABELS =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
 
 const LINE_SOURCE = "network-lines";
-const CHEVRON_SOURCE = "network-chevrons";
 const STOP_SOURCE = "network-stops";
-
-function chevronImageData(): ImageData {
-  const size = 24;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas");
-  ctx.clearRect(0, 0, size, size);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(5, 6);
-  ctx.lineTo(18, 12);
-  ctx.lineTo(5, 18);
-  ctx.stroke();
-  ctx.strokeStyle = "#1e3a8a";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  return ctx.getImageData(0, 0, size, size);
-}
 
 export type NetworkMaplibreHandle = {
   map: MlMap;
@@ -111,10 +88,6 @@ export function createNetworkMaplibre(
           type: "geojson",
           data: { type: "FeatureCollection", features: [] },
         },
-        [CHEVRON_SOURCE]: {
-          type: "geojson",
-          data: { type: "FeatureCollection", features: [] },
-        },
         [STOP_SOURCE]: {
           type: "geojson",
           data: { type: "FeatureCollection", features: [] },
@@ -172,22 +145,65 @@ export function createNetworkMaplibre(
 
   map.on("load", () => {
     if (!map.hasImage("network-chevron")) {
-      map.addImage("network-chevron", chevronImageData(), { sdf: false });
+      map.addImage("network-chevron", chevronSdfImageData("oneway"), {
+        sdf: true,
+      });
     }
+    if (!map.hasImage("network-chevron-bi")) {
+      map.addImage("network-chevron-bi", chevronSdfImageData("twoway"), {
+        sdf: true,
+      });
+    }
+    const chevronLayout = {
+      "symbol-placement": "line" as const,
+      "symbol-spacing": 175,
+      "icon-size": 0.62,
+      "icon-allow-overlap": false,
+      "icon-ignore-placement": false,
+      "icon-rotation-alignment": "map" as const,
+      "icon-keep-upright": false,
+    };
     if (!map.getLayer("network-chevrons")) {
       map.addLayer({
         id: "network-chevrons",
         type: "symbol",
-        source: CHEVRON_SOURCE,
+        source: LINE_SOURCE,
         minzoom: 13,
+        filter: [
+          "all",
+          ["has", "route"],
+          [
+            "any",
+            ["==", ["get", "kind"], "solid"],
+            ["==", ["get", "bi"], 0],
+          ],
+        ],
         layout: {
-          "symbol-placement": "line",
-          "symbol-spacing": 150,
+          ...chevronLayout,
           "icon-image": "network-chevron",
-          "icon-size": 0.85,
-          "icon-allow-overlap": false,
-          "icon-ignore-placement": false,
-          "icon-rotation-alignment": "map",
+        },
+        paint: {
+          "icon-color": ["get", "color"],
+          "icon-halo-color": "#ffffff",
+          "icon-halo-width": 1.2,
+        },
+      });
+    }
+    if (!map.getLayer("network-chevrons-bi")) {
+      map.addLayer({
+        id: "network-chevrons-bi",
+        type: "symbol",
+        source: LINE_SOURCE,
+        minzoom: 13,
+        filter: ["==", ["get", "bi"], 1],
+        layout: {
+          ...chevronLayout,
+          "icon-image": "network-chevron-bi",
+        },
+        paint: {
+          "icon-color": ["get", "color"],
+          "icon-halo-color": "#ffffff",
+          "icon-halo-width": 1.2,
         },
       });
     }
@@ -237,10 +253,8 @@ export function createNetworkMaplibre(
   const setGeometry = (payload: NetworkMapLinesPayload) => {
     whenStyleReady(() => {
       const lineSrc = map.getSource(LINE_SOURCE) as GeoJSONSource | undefined;
-      const chevSrc = map.getSource(CHEVRON_SOURCE) as GeoJSONSource | undefined;
       const stopSrc = map.getSource(STOP_SOURCE) as GeoJSONSource | undefined;
       lineSrc?.setData(payload.lines);
-      chevSrc?.setData(payload.chevrons);
       stopSrc?.setData(payload.stops);
       geometryInstalled = true;
       applyNetworkRouteVisibility(map, new Set());
