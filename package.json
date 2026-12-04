@@ -10,6 +10,7 @@
     "dev": "npm run build:client && wrangler dev",
     "lint": "eslint .",
     "gtfs:build": "node scripts/gtfs-build.mjs",
+    "gtfs:osrm": "GTFS_OSRM_REFRESH=1 npm run gtfs:build",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json"

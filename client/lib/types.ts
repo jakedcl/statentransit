@@ -245,6 +245,9 @@ export type NetworkMapData = {
   >;
   /** Precomputed shared road edges: [edgeKey, routeShortNames] */
   multiEdges?: Array<[string, string[]]>;
+  /** Travel direction per route on shared edges (+1 = canonical a→b). */
+  multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
+  osrm?: { matched: number; fallback: number; cached: number };
 };
 
 export type CompactNetworkVehicle = {

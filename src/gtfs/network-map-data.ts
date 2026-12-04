@@ -23,6 +23,8 @@ export type NetworkMapData = {
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<string, NetworkMapRoute>;
   multiEdges?: Array<[string, string[]]>;
+  multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
+  osrm?: { matched: number; fallback: number; cached: number; refresh?: boolean };
 };
 
 export function networkMapRouteList(data: NetworkMapData): string[] {

@@ -8,10 +8,11 @@ export type NetworkLineLayers = {
   clear: () => void;
 };
 
-const ARROW_MIN_ZOOM = 14;
-const ARROW_SPACING_PX = 105;
-const ARROW_HEAD_PX = 12;
+const CHEVRON_MIN_ZOOM = 13;
+const CHEVRON_SPACING_PX = 160;
+const CHEVRON_MIN_GAP_PX = 52;
 const SHARED_DASH_PX = 12;
+const SHARED_GAP_PX = 3;
 
 type LineChunk = {
   points: LatLng[];
@@ -23,19 +24,21 @@ type SharedEdge = {
   a: LatLng;
   b: LatLng;
   routes: string[];
+  bidirectional: boolean;
+  color: string;
 };
 
-type ArrowSegment = {
+type ChevronSegment = {
   a: LatLng;
   b: LatLng;
+  bidirectional: boolean;
   color: string;
-  reverse?: boolean;
 };
 
 type LineArtSpec = {
   chunks: LineChunk[];
   shared: SharedEdge[];
-  arrows: ArrowSegment[];
+  chevrons: ChevronSegment[];
 };
 
 type LinesLayer = import("leaflet").Layer & {
@@ -77,15 +80,43 @@ function segmentInBounds(
   b: LatLng,
 ): boolean {
   const bounds = map.getBounds().pad(0.08);
-  return bounds.contains(a) || bounds.contains(b) ||
-    bounds.contains([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  return (
+    bounds.contains(a) ||
+    bounds.contains(b) ||
+    bounds.contains([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+  );
+}
+
+function sharedBidirectional(
+  key: string,
+  routes: string[],
+  data: NetworkMapData,
+): boolean {
+  const dirs = data.multiEdgeDirs?.[key];
+  if (!dirs) return false;
+  let seenPos = false;
+  let seenNeg = false;
+  for (const route of routes) {
+    const sign = dirs[route];
+    if (sign === 1) seenPos = true;
+    if (sign === -1) seenNeg = true;
+  }
+  return seenPos && seenNeg;
 }
 
 function buildSpec(data: NetworkMapData, hidden: Set<string>): LineArtSpec {
   const chunks: LineChunk[] = [];
   const shared: SharedEdge[] = [];
-  const arrows: ArrowSegment[] = [];
+  const chevrons: ChevronSegment[] = [];
   const sharedKeys = new Set<string>();
+  const chevronKeys = new Set<string>();
+
+  const pushChevron = (seg: ChevronSegment) => {
+    const key = `${seg.a[0]},${seg.a[1]}|${seg.b[0]},${seg.b[1]}|${seg.bidirectional ? "b" : "u"}`;
+    if (chevronKeys.has(key)) return;
+    chevronKeys.add(key);
+    chevrons.push(seg);
+  };
 
   if (data.multiEdges?.length) {
     for (const [key, routes] of data.multiEdges) {
@@ -94,22 +125,16 @@ function buildSpec(data: NetworkMapData, hidden: Set<string>): LineArtSpec {
       const ends = parseEdgeKey(key);
       if (!ends) continue;
       sharedKeys.add(key);
-      shared.push({ a: ends.a, b: ends.b, routes: [...visible].sort() });
-      const forward = visible[0];
-      const reverse = visible[1] ?? visible[0];
-      arrows.push({
+      const bidirectional = sharedBidirectional(key, visible, data);
+      const color = routeMapColor(visible[0]);
+      shared.push({
         a: ends.a,
         b: ends.b,
-        color: routeMapColor(forward),
+        routes: [...visible].sort(),
+        bidirectional,
+        color,
       });
-      if (visible.length >= 2) {
-        arrows.push({
-          a: ends.a,
-          b: ends.b,
-          color: routeMapColor(reverse),
-          reverse: true,
-        });
-      }
+      pushChevron({ a: ends.a, b: ends.b, bidirectional, color });
     }
   } else {
     const edges = new Map<string, { a: LatLng; b: LatLng; routes: string[] }>();
@@ -138,14 +163,10 @@ function buildSpec(data: NetworkMapData, hidden: Set<string>): LineArtSpec {
       meta.routes.sort();
       if (meta.routes.length >= 2) {
         sharedKeys.add(key);
-        shared.push({ a: meta.a, b: meta.b, routes: meta.routes });
-        arrows.push({ a: meta.a, b: meta.b, color: routeMapColor(meta.routes[0]) });
-        arrows.push({
-          a: meta.a,
-          b: meta.b,
-          color: routeMapColor(meta.routes[1] ?? meta.routes[0]),
-          reverse: true,
-        });
+        const bidirectional = sharedBidirectional(key, meta.routes, data);
+        const color = routeMapColor(meta.routes[0]);
+        shared.push({ a: meta.a, b: meta.b, routes: meta.routes, bidirectional, color });
+        pushChevron({ a: meta.a, b: meta.b, bidirectional, color });
       }
     }
   }
@@ -167,55 +188,68 @@ function buildSpec(data: NetworkMapData, hidden: Set<string>): LineArtSpec {
         if (sharedKeys.has(key)) {
           if (current.length >= 2) {
             chunks.push({ points: current, color, weight: 4 });
+            const start = current[0];
+            const end = current[current.length - 1];
+            pushChevron({ a: start, b: end, bidirectional: false, color });
           }
           current = [b];
           continue;
         }
         if (current.length === 0) current.push(a);
         current.push(b);
-        arrows.push({ a, b, color });
       }
       if (current.length >= 2) {
         chunks.push({ points: current, color, weight: 4 });
+        pushChevron({
+          a: current[0],
+          b: current[current.length - 1],
+          bidirectional: false,
+          color,
+        });
       }
     }
   }
 
-  return { chunks, shared, arrows };
+  return { chunks, shared, chevrons };
 }
 
-function drawArrowHead(
+function drawOpenChevron(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   angle: number,
   color: string,
+  lineWidth: number,
 ) {
-  const size = ARROW_HEAD_PX;
+  const arm = Math.max(3.5, lineWidth * 1.15);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.moveTo(size, 0);
-  ctx.lineTo(-size * 0.72, size * 0.62);
-  ctx.lineTo(-size * 0.72, -size * 0.62);
-  ctx.closePath();
+  ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.fill();
+  const drawStroke = (stroke: string, width: number) => {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(-arm * 0.55, -arm * 0.42);
+    ctx.lineTo(arm * 0.45, 0);
+    ctx.lineTo(-arm * 0.55, arm * 0.42);
+    ctx.stroke();
+  };
+  drawStroke("#ffffff", lineWidth + 2.2);
+  drawStroke(color, lineWidth);
   ctx.restore();
 }
 
-function drawArrowsAlongSegment(
+function drawChevronsAlongSegment(
   ctx: CanvasRenderingContext2D,
   map: import("leaflet").Map,
   a: LatLng,
   b: LatLng,
+  bidirectional: boolean,
   color: string,
-  reverse: boolean,
+  lineWidth: number,
+  placed: { x: number; y: number }[],
 ) {
   if (!segmentInBounds(map, a, b)) return;
   const p1 = map.latLngToLayerPoint(a);
@@ -223,22 +257,31 @@ function drawArrowsAlongSegment(
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
   const len = Math.hypot(dx, dy);
-  if (len < 36) return;
-  let angle = bearingRadians(p1, p2);
-  if (reverse) angle += Math.PI;
-  const count = Math.min(8, Math.max(1, Math.floor(len / ARROW_SPACING_PX)));
+  if (len < CHEVRON_MIN_GAP_PX * 1.5) return;
+  const angle = bearingRadians(p1, p2);
+  const count = Math.max(1, Math.floor(len / CHEVRON_SPACING_PX));
+  const step = len / (count + 1);
   for (let i = 1; i <= count; i++) {
-    const t = i / (count + 1);
-    const x = p1.x + dx * t;
-    const y = p1.y + dy * t;
-    drawArrowHead(ctx, x, y, angle, color);
+    const dist = step * i;
+    const x = p1.x + (dx * dist) / len;
+    const y = p1.y + (dy * dist) / len;
+    const tooClose = placed.some(
+      (p) => Math.hypot(p.x - x, p.y - y) < CHEVRON_MIN_GAP_PX,
+    );
+    if (tooClose) continue;
+    placed.push({ x, y });
+    const flip = bidirectional && i % 2 === 0;
+    drawOpenChevron(ctx, x, y, angle + (flip ? Math.PI : 0), color, lineWidth);
+    if (bidirectional && !flip) {
+      drawOpenChevron(ctx, x, y, angle + Math.PI, color, lineWidth - 0.5);
+    }
   }
 }
 
 function createLinesLayer(L: typeof import("leaflet")): LinesLayer {
   const Layer = L.Layer.extend({
     initialize(this: LinesLayer & { _spec: LineArtSpec }) {
-      this._spec = { chunks: [], shared: [], arrows: [] };
+      this._spec = { chunks: [], shared: [], chevrons: [] };
     },
 
     setSpec(this: LinesLayer & { _spec: LineArtSpec; _redraw: () => void }, spec: LineArtSpec) {
@@ -246,12 +289,15 @@ function createLinesLayer(L: typeof import("leaflet")): LinesLayer {
       this._redraw();
     },
 
-    onAdd(this: LinesLayer & {
-      _map: import("leaflet").Map;
-      _canvas: HTMLCanvasElement;
-      _spec: LineArtSpec;
-      _redraw: () => void;
-    }, map: import("leaflet").Map) {
+    onAdd(
+      this: LinesLayer & {
+        _map: import("leaflet").Map;
+        _canvas: HTMLCanvasElement;
+        _spec: LineArtSpec;
+        _redraw: () => void;
+      },
+      map: import("leaflet").Map,
+    ) {
       this._map = map;
       this._canvas = L.DomUtil.create(
         "canvas",
@@ -263,20 +309,25 @@ function createLinesLayer(L: typeof import("leaflet")): LinesLayer {
       this._redraw();
     },
 
-    onRemove(this: LinesLayer & {
-      _map: import("leaflet").Map;
-      _canvas: HTMLCanvasElement;
-      _redraw: () => void;
-    }, map: import("leaflet").Map) {
+    onRemove(
+      this: LinesLayer & {
+        _map: import("leaflet").Map;
+        _canvas: HTMLCanvasElement;
+        _redraw: () => void;
+      },
+      map: import("leaflet").Map,
+    ) {
       map.off("moveend zoomend resize viewreset", this._redraw, this);
       this._canvas.remove();
     },
 
-    _redraw(this: LinesLayer & {
-      _map: import("leaflet").Map;
-      _canvas: HTMLCanvasElement;
-      _spec: LineArtSpec;
-    }) {
+    _redraw(
+      this: LinesLayer & {
+        _map: import("leaflet").Map;
+        _canvas: HTMLCanvasElement;
+        _spec: LineArtSpec;
+      },
+    ) {
       const map = this._map;
       if (!map || !this._canvas) return;
       const size = map.getSize();
@@ -325,7 +376,7 @@ function createLinesLayer(L: typeof import("leaflet")): LinesLayer {
         const p2 = map.latLngToLayerPoint(edge.b);
         const n = edge.routes.length;
         const dash = SHARED_DASH_PX;
-        const gap = 3;
+        const gap = SHARED_GAP_PX;
         const cycle = n * (dash + gap);
         ctx.globalAlpha = 0.95;
         ctx.lineWidth = 5;
@@ -344,9 +395,19 @@ function createLinesLayer(L: typeof import("leaflet")): LinesLayer {
       }
 
       ctx.globalAlpha = 1;
-      if (map.getZoom() >= ARROW_MIN_ZOOM) {
-        for (const seg of this._spec.arrows) {
-          drawArrowsAlongSegment(ctx, map, seg.a, seg.b, seg.color, Boolean(seg.reverse));
+      if (map.getZoom() >= CHEVRON_MIN_ZOOM) {
+        const placed: { x: number; y: number }[] = [];
+        for (const seg of this._spec.chevrons) {
+          drawChevronsAlongSegment(
+            ctx,
+            map,
+            seg.a,
+            seg.b,
+            seg.bidirectional,
+            seg.color,
+            4,
+            placed,
+          );
         }
       }
     },
