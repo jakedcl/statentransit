@@ -2,6 +2,8 @@ import { fixtureFileName } from "./fixtures";
 
 export type MtaEnv = {
   MTA_BUSTIME_API_KEY?: string;
+  /** Set to "lines" to fetch each SIM line in parallel. Needs a Workers plan whose subrequest limit covers ~35 calls (Free allows 50 including cache calls, which was not enough). */
+  MTA_VEHICLE_FETCH_MODE?: string;
 };
 
 type JsonBody = Record<string, unknown>;
