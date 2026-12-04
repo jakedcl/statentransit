@@ -58,6 +58,94 @@ function shapeHash(coords) {
     .slice(0, 10);
 }
 
+function roundKey(lat, lon) {
+  return `${roundCoord(lat)},${roundCoord(lon)}`;
+}
+
+function edgeKey(a, b) {
+  const ka = roundKey(a[0], a[1]);
+  const kb = roundKey(b[0], b[1]);
+  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+}
+
+function nearestShapeIndex(shape, lat, lon) {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < shape.length; i++) {
+    const d =
+      (shape[i][0] - lat) ** 2 + (shape[i][1] - lon) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** Keep only the in-service portion between first pickup and last drop-off. */
+function trimShapeToService(
+  shape,
+  orderedStopIds,
+  stopIndex,
+  stopAllowsPickup,
+  stopAllowsDropoff,
+) {
+  if (!shape.length || !orderedStopIds.length) return shape;
+  let firstStopId = null;
+  for (const id of orderedStopIds) {
+    if (stopAllowsPickup.get(id) !== false) {
+      firstStopId = id;
+      break;
+    }
+  }
+  let lastStopId = null;
+  for (let i = orderedStopIds.length - 1; i >= 0; i--) {
+    const id = orderedStopIds[i];
+    if (stopAllowsDropoff.get(id) !== false) {
+      lastStopId = id;
+      break;
+    }
+  }
+  if (!firstStopId || !lastStopId) return shape;
+  const firstMeta = stopIndex[firstStopId];
+  const lastMeta = stopIndex[lastStopId];
+  if (!firstMeta || !lastMeta) return shape;
+  const i0 = nearestShapeIndex(shape, firstMeta.lat, firstMeta.lon);
+  const i1 = nearestShapeIndex(shape, lastMeta.lat, lastMeta.lon);
+  const start = Math.min(i0, i1);
+  const end = Math.max(i0, i1);
+  if (end - start < 1) return shape;
+  return shape.slice(start, end + 1);
+}
+
+function collectMultiRouteEdges(shapeCatalog, networkRoutes) {
+  const edges = new Map();
+  for (const [shortName, route] of Object.entries(networkRoutes)) {
+    for (const dir of route.directions) {
+      const shape = dir.shapeRef ? shapeCatalog[dir.shapeRef] : null;
+      if (!shape || shape.length < 2) continue;
+      for (let i = 0; i < shape.length - 1; i++) {
+        const key = edgeKey(shape[i], shape[i + 1]);
+        let routes = edges.get(key);
+        if (!routes) {
+          routes = [];
+          edges.set(key, routes);
+        }
+        if (!routes.includes(shortName)) routes.push(shortName);
+      }
+    }
+  }
+  const multi = [];
+  for (const [key, routes] of edges) {
+    if (routes.length >= 2) {
+      routes.sort();
+      multi.push([key, routes]);
+    }
+  }
+  multi.sort((a, b) => a[0].localeCompare(b[0]));
+  return multi;
+}
+
 /** RFC-style CSV rows (handles quoted fields and commas in stop names). */
 function parseCsv(text) {
   const lines = text.trim().split(/\r?\n/);
@@ -393,6 +481,21 @@ function main() {
     list.sort((a, b) => a.seq - b.seq);
   }
 
+  const stopAllowsPickup = new Map();
+  const stopAllowsDropoff = new Map();
+  for (const row of stopTimes) {
+    if (!networkTripIds.has(row.trip_id)) continue;
+    const code = normStopCode(row.stop_id);
+    const pickupOk = row.pickup_type !== "1";
+    const dropoffOk = row.drop_off_type !== "1";
+    if (stopAllowsPickup.get(code) !== true) {
+      stopAllowsPickup.set(code, pickupOk);
+    }
+    if (stopAllowsDropoff.get(code) !== true) {
+      stopAllowsDropoff.set(code, dropoffOk);
+    }
+  }
+
   const networkRouteDirectionPatterns = {};
   for (const short of networkRouteShorts) {
     networkRouteDirectionPatterns[short] = { 0: new Map(), 1: new Map() };
@@ -481,7 +584,19 @@ function main() {
     for (const directionId of [0, 1]) {
       const pick = bestShapeByRouteDir.get(`${short}:${directionId}`);
       const raw = pick ? (shapesById.get(pick.shapeId) ?? []) : [];
-      const simplified = simplifyPolyline(raw, {
+      const stopIds = networkRouteDirectionStops[short]?.[directionId] ?? [];
+      const servicePoints = simplifyPolyline(raw, {
+        minStep: 0.00028,
+        maxPoints: 200,
+      });
+      const trimmed = trimShapeToService(
+        servicePoints,
+        stopIds,
+        stopIndex,
+        stopAllowsPickup,
+        stopAllowsDropoff,
+      ).map((c) => [roundCoord(c[0]), roundCoord(c[1])]);
+      const simplified = simplifyPolyline(trimmed, {
         minStep: 0.00032,
         maxPoints: 140,
       });
@@ -490,16 +605,14 @@ function main() {
         shapeRef = shapeHash(simplified);
         if (!shapeCatalog[shapeRef]) shapeCatalog[shapeRef] = simplified;
       }
-      const stopIds = networkRouteDirectionStops[short]?.[directionId] ?? [];
       for (const id of stopIds) {
         if (stopCatalog[id]) continue;
         const meta = stopIndex[id];
         if (meta) {
-          stopCatalog[id] = [
-            meta.name,
-            roundCoord(meta.lat),
-            roundCoord(meta.lon),
-          ];
+          const dropOffOnly = stopAllowsPickup.get(id) === false;
+          stopCatalog[id] = dropOffOnly
+            ? [meta.name, roundCoord(meta.lat), roundCoord(meta.lon), 1]
+            : [meta.name, roundCoord(meta.lat), roundCoord(meta.lon)];
         }
       }
       if (shapeRef || stopIds.length) {
@@ -509,6 +622,8 @@ function main() {
     if (directions.length) networkRoutes[short] = { directions };
   }
 
+  const multiEdges = collectMultiRouteEdges(shapeCatalog, networkRoutes);
+
   const networkMap = {
     builtAt: new Date().toISOString(),
     sourceUrl: GTFS_URL,
@@ -516,6 +631,7 @@ function main() {
     shapes: shapeCatalog,
     stops: stopCatalog,
     routes: networkRoutes,
+    multiEdges,
   };
 
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });
