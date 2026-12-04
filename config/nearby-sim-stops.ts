@@ -41,7 +41,35 @@ export function findNearbySimStops(
   nearMiles: number = ARRIVALS_NEAR_MILES,
 ): { commute: CommuteDirection; stops: NearbySimStopRow[] } {
   const commute = commuteFromPosition(lat, lon);
-  const maxMeters = nearMiles * METERS_PER_MILE;
+  return { commute, stops: collectSimStops(bundle, lat, lon, commute, nearMiles * METERS_PER_MILE) };
+}
+
+/** How many stops to show when nothing is within the normal Arrivals range. */
+export const ARRIVALS_FALLBACK_STOP_COUNT = 3;
+
+/**
+ * Stops within the normal range, or, if there are none, the nearest few at any distance
+ * (`beyondRange` is true then). Most of Staten Island has no SIM stop within 0.5 mi.
+ */
+export function findNearbyOrNearestSimStops(
+  bundle: GtfsScheduleBundle,
+  lat: number,
+  lon: number,
+  count: number = ARRIVALS_FALLBACK_STOP_COUNT,
+): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
+  const near = findNearbySimStops(bundle, lat, lon);
+  if (near.stops.length) return { ...near, beyondRange: false };
+  const stops = collectSimStops(bundle, lat, lon, near.commute, Infinity).slice(0, count);
+  return { commute: near.commute, stops, beyondRange: stops.length > 0 };
+}
+
+function collectSimStops(
+  bundle: GtfsScheduleBundle,
+  lat: number,
+  lon: number,
+  commute: CommuteDirection,
+  maxMeters: number,
+): NearbySimStopRow[] {
   const directionLabel = commuteDirectionLabel(commute);
   const eligibleIds = scopedSimStopIds(bundle);
   const catalog = bundle.stops ?? {};
@@ -65,5 +93,5 @@ export function findNearbySimStops(
   }
 
   results.sort((a, b) => a.distanceMeters - b.distanceMeters);
-  return { commute, stops: results };
+  return results;
 }

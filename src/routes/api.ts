@@ -40,7 +40,7 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
-import { findNearbySimStops } from "../../config/nearby-sim-stops";
+import { findNearbyOrNearestSimStops } from "../../config/nearby-sim-stops";
 import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 import {
@@ -222,11 +222,12 @@ api.get("/stops/nearby", (c) => {
   const lat = latParsed.value;
   const lon = lonParsed.value;
   const now = new Date();
-  const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
+  const { commute, stops, beyondRange } = findNearbyOrNearestSimStops(gtfsSchedule, lat, lon);
   return c.json({
     asOf: now.toISOString(),
     commute,
     stops,
+    beyondRange,
   });
 });
 

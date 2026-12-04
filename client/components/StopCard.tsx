@@ -15,6 +15,8 @@ import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import type { RouteStatusItem } from "../lib/types";
 
 const MAX_ARRIVAL_ROWS = 3;
+/** Beyond the 0.5 mi Arrivals range, show the distance as well as the walk time. */
+const FAR_STOP_METERS = 0.5 * 1609.344;
 
 type NearbyMonitoring = {
   data: StopMonitoringPayload | null;
@@ -116,6 +118,9 @@ function NearbyStopCard({
             {walkMinutes != null ? (
               <>
                 {" "}
+                {stop.distanceMeters > FAR_STOP_METERS
+                  ? `· ${(stop.distanceMeters / 1609.344).toFixed(1)} mi `
+                  : ""}
                 · {walkMinutes} min walk
               </>
             ) : null}
