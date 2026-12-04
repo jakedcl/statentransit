@@ -4,7 +4,8 @@ import { ResultCard, ResultCardSkeleton } from "../components/plan/ResultCard";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
-import { IconLocate, IconSearch, IconSwap } from "../components/ui/Icons";
+import { LocateButton } from "../components/ui/LocateButton";
+import { IconSearch, IconSwap } from "../components/ui/Icons";
 import { SearchField } from "../components/ui/SearchField";
 import { StateBlock } from "../components/ui/StateBlock";
 import { formatNextService, formatNyTime } from "../lib/format";
@@ -86,7 +87,13 @@ export function TripPlannerPage() {
     const request = ++locationRequest.current;
     const previousFocus = document.activeElement;
     setLocating(true);
-    const position = stored ?? await readCurrentPosition()
+    const readPosition =
+      source === "button"
+        ? readCurrentPosition({ maximumAge: 0 })
+        : stored
+          ? Promise.resolve({ coords: { latitude: stored.lat, longitude: stored.lon } })
+          : readCurrentPosition();
+    const position = await readPosition
       .then(({ coords }) => ({ lat: coords.latitude, lon: coords.longitude }))
       .catch(() => null);
     if (request !== locationRequest.current) return;
@@ -280,22 +287,27 @@ export function TripPlannerPage() {
 
         <div class="plan-fields-bar">
           <div class="plan-fields">
-            <SearchField
-              id="trip-start"
-              label="From"
-              value={startQuery}
-              placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
-              icon={<IconLocate />}
-              iconLabel="Use my current location"
-              onIconClick={() => void locateStart(null, "button")}
-              focused={activeField === "start"}
-              aria-busy={locating}
-              listbox={listboxFor("start")}
-              onInput={(value) => onFieldInput("start", value)}
-              onFocus={() => setActiveField("start")}
-              onBlur={onFieldBlur}
-              onKeyDown={(e) => onFieldKeyDown("start", e)}
-            />
+            <div class="plan-from-row">
+              <SearchField
+                id="trip-start"
+                label="From"
+                value={startQuery}
+                placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
+                icon={<IconSearch />}
+                focused={activeField === "start"}
+                aria-busy={locating}
+                listbox={listboxFor("start")}
+                onInput={(value) => onFieldInput("start", value)}
+                onFocus={() => setActiveField("start")}
+                onBlur={onFieldBlur}
+                onKeyDown={(e) => onFieldKeyDown("start", e)}
+              />
+              <LocateButton
+                label="Use my current location"
+                locating={locating}
+                onClick={() => void locateStart(null, "button")}
+              />
+            </div>
 
             <SearchField
               id="trip-end"

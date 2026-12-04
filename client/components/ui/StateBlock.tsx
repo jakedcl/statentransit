@@ -7,7 +7,7 @@ export function StateBlock({
 }: {
   message: string;
   detail?: string | null;
-  action: ComponentChildren;
+  action?: ComponentChildren;
 }) {
   return (
     <div class="state-block">

@@ -37,7 +37,9 @@ export async function resolvePlaceAt(
   }
 }
 
-export function readCurrentPosition(): Promise<GeolocationPosition> {
+export function readCurrentPosition(options?: {
+  maximumAge?: number;
+}): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("unsupported"));
@@ -46,7 +48,7 @@ export function readCurrentPosition(): Promise<GeolocationPosition> {
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: true,
       timeout: 15000,
-      maximumAge: 60_000,
+      maximumAge: options?.maximumAge ?? 60_000,
     });
   });
 }

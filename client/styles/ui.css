@@ -85,6 +85,19 @@
   outline-offset: 2px;
 }
 
+.route-badge-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  text-decoration: none;
+}
+
+.route-badge-link .route-badge {
+  pointer-events: none;
+}
+
 .route-badge {
   display: inline-flex;
   align-items: center;
@@ -127,6 +140,14 @@
 .ui-btn--secondary {
   background: var(--c-accent-soft);
   color: var(--c-accent);
+}
+
+.locate-btn {
+  flex-shrink: 0;
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  border-radius: 50%;
+  box-shadow: var(--shadow-1);
 }
 
 .icon-btn {
@@ -336,4 +357,11 @@
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   color: var(--c-text-muted);
+}
+
+.state-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  justify-content: center;
 }

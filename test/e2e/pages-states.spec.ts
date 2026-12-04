@@ -1,0 +1,181 @@
+import { test, expect } from "@playwright/test";
+
+test.describe("404 and error boundary", () => {
+  test("404 page copy and secondary link", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/nope");
+    await expect(page).toHaveTitle(/Not found · Staten Transit/);
+    await expect(page.getByText("That page isn't here.")).toBeVisible();
+    const arrivals = page.getByRole("link", { name: "Go to Arrivals" });
+    await expect(arrivals).toHaveClass(/ui-btn--secondary/);
+    await expect(arrivals).toHaveAttribute("href", "/");
+  });
+
+  test("error boundary shows reload UI", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/?e2e_throw=1");
+    await expect(page.getByText("Something broke.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+  });
+});
+
+test.describe("stop and route pages", () => {
+  test("stop page title from API", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/stops/203608", (route) =>
+      route.fulfill({
+        json: {
+          id: "203608",
+          code: "203608",
+          name: "SOUTH GANNON AV/WILLOWBROOK RD",
+          lat: 40.61,
+          lon: -74.15,
+          direction: null,
+          routes: [{ id: "1", shortName: "SIM3C", longName: "", color: null, textColor: null }],
+        },
+      }),
+    );
+    await page.route("**/api/stops/203608/monitoring", (route) =>
+      route.fulfill({
+        json: {
+          stopCode: "203608",
+          responseTimestamp: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+          arrivals: [],
+          alerts: [],
+        },
+      }),
+    );
+    await page.route("**/api/routes/status*", (route) =>
+      route.fulfill({ json: { routes: [] } }),
+    );
+    await page.goto("/stop/203608");
+    await expect(page).toHaveTitle(/South Gannon Av.*Staten Transit/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      /South Gannon/i,
+    );
+    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  });
+
+  test("route page segmented tabs meet tap size", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/routes/SIM33C/vehicles", (route) =>
+      route.fulfill({
+        json: {
+          lineRef: "SIM33C",
+          responseTimestamp: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+          vehicles: [],
+          alerts: [],
+        },
+      }),
+    );
+    await page.route("**/api/alerts*", (route) =>
+      route.fulfill({ json: { alerts: [] } }),
+    );
+    await page.goto("/route/SIM33C");
+    for (const name of ["Buses", "Stops", "Map"]) {
+      const box = await page.getByRole("tab", { name }).boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const back = await page.getByRole("button", { name: "Back" }).boundingBox();
+    expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test("show nearest loads unlimited nearby stops", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let scope = "near";
+  await page.route("**/api/stops/nearby*", (route) => {
+    const url = new URL(route.request().url());
+    scope = url.searchParams.get("nearMiles") === "nearest" ? "nearest" : "near";
+    const stops =
+      scope === "near"
+        ? []
+        : [
+            {
+              stopId: "200535",
+              name: "Victory Blvd / Mountainview Av",
+              lat: 40.6149,
+              lon: -74.1345,
+              walkMinutes: 18,
+              distanceMeters: 2900,
+              directionLabel: "To Manhattan",
+            },
+          ];
+    return route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        commute: "to_city",
+        stops,
+      },
+    });
+  });
+  await page.route("**/api/stops/monitoring?*", (route) =>
+    route.fulfill({
+      json: {
+        "200535": {
+          arrivals: [],
+          alerts: [],
+        },
+      },
+    }),
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({
+        lat: 40.6437,
+        lon: -74.0777,
+        at: new Date().toISOString(),
+      }),
+    );
+  });
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        routes: [],
+      },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.getByText("No SIM stops within 0.75 mi.")).toBeVisible();
+  await page.getByRole("button", { name: "Show nearest" }).click();
+  await expect(page.getByText("Victory Blvd")).toBeVisible();
+  await expect(page.getByText(/18/)).toBeVisible();
+});
+
+test("desktop arrivals uses a 400px panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/api/stops/nearby*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        commute: "to_city",
+        stops: [],
+      },
+    }),
+  );
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({ lat: 40.6149, lon: -74.1345, at: new Date().toISOString() }),
+    );
+  });
+  await page.goto("/");
+  const panel = page.locator(".arrivals-panel");
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(395);
+  expect(box?.width ?? 0).toBeLessThan(405);
+  const map = page.locator(".arrivals-map-strip");
+  const mapBox = await map.boundingBox();
+  expect(mapBox?.width ?? 0).toBeGreaterThan(700);
+});
