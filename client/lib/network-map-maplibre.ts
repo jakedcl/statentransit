@@ -182,7 +182,7 @@ export function createNetworkMaplibre(
     minZoom: 9,
     maxBounds: maxBounds(),
     interactive: options?.interactive !== false,
-    attributionControl: options?.attributionControl !== false,
+    attributionControl: options?.attributionControl === false ? false : {},
     fadeDuration: 0,
   });
 
