@@ -126,6 +126,8 @@ export type StopsNearbyPayload = {
   asOf: string;
   commute: import("@config/favorites").CommuteDirection;
   stops: NearbySimStop[];
+  /** True when nothing is within 0.5 mi and `stops` are the nearest few at any distance. */
+  beyondRange?: boolean;
 };
 
 export type NearbyDirectionHint = {

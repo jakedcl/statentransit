@@ -40,7 +40,10 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
-import { findNearbySimStops } from "../../config/nearby-sim-stops";
+import {
+  findNearbyOrNearestSimStops,
+  findNearbySimStops,
+} from "../../config/nearby-sim-stops";
 import {
   parseArrivalsNearMilesParam,
   STOP_MONITORING_BATCH_SIZE,
@@ -231,16 +234,30 @@ api.get("/stops/nearby", (c) => {
   const lon = lonParsed.value;
   const now = new Date();
   const nearMiles = parseArrivalsNearMilesParam(c.req.query("nearMiles"));
-  const { commute, stops } = findNearbySimStops(
+  if (nearMiles === null) {
+    const { commute, stops } = findNearbySimStops(
+      gtfsSchedule,
+      lat,
+      lon,
+      null,
+    );
+    return c.json({
+      asOf: now.toISOString(),
+      commute,
+      stops,
+      beyondRange: false,
+    });
+  }
+  const { commute, stops, beyondRange } = findNearbyOrNearestSimStops(
     gtfsSchedule,
     lat,
     lon,
-    nearMiles,
   );
   return c.json({
     asOf: now.toISOString(),
     commute,
     stops,
+    beyondRange,
   });
 });
 

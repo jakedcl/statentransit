@@ -314,6 +314,46 @@
   font-weight: var(--fw-regular);
 }
 
+.stop-route-groups {
+  gap: var(--s-3);
+}
+
+.stop-route-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+
+.stop-route-group__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.stop-route-group__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.stop-route-group__dest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+
+.arrivals-far-note {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
 .arrivals-shell {
   display: flex;
   flex-direction: column;

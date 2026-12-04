@@ -53,3 +53,24 @@ describe("findNearbySimStops", () => {
     }
   });
 });
+describe("findNearbyOrNearestSimStops", () => {
+  it("keeps the 0.5 mi list when stops are in range", async () => {
+    const { findNearbyOrNearestSimStops } = await import("../config/nearby-sim-stops");
+    const result = findNearbyOrNearestSimStops(gtfsSchedule, 40.6149, -74.1345);
+    expect(result.beyondRange).toBe(false);
+    expect(result.stops.length).toBeGreaterThan(0);
+  });
+
+  it("returns the nearest three, sorted, when nothing is within 0.5 mi (St George ferry)", async () => {
+    const { findNearbyOrNearestSimStops, findNearbySimStops: strict } = await import("../config/nearby-sim-stops");
+    const lat = 40.6437;
+    const lon = -74.0735;
+    expect(strict(gtfsSchedule, lat, lon).stops).toHaveLength(0);
+    const result = findNearbyOrNearestSimStops(gtfsSchedule, lat, lon);
+    expect(result.beyondRange).toBe(true);
+    expect(result.stops).toHaveLength(3);
+    const distances = result.stops.map((s) => s.distanceMeters);
+    expect(distances).toEqual([...distances].sort((a, b) => a - b));
+    expect(distances[0]).toBeGreaterThan(0.5 * 1609.344);
+  });
+});

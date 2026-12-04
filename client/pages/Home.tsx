@@ -5,6 +5,7 @@ import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { formatNyTime } from "../lib/format";
+import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 
 export function HomePage() {
@@ -17,6 +18,7 @@ export function HomePage() {
     monitoringLoading,
     coords,
     offline,
+    beyondRange,
     lastFetchedAt,
     nearbyLoading,
     nearbyError,
@@ -153,6 +155,13 @@ export function HomePage() {
                 </div>
               }
             />
+          ) : null}
+
+          {geoPhase === "ready" && !showingSkeletons && beyondRange && stops.length > 0 ? (
+            <p class="arrivals-far-note">
+              No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}
+              {stops.length === 1 ? "stop" : "stops"}:
+            </p>
           ) : null}
 
           {geoPhase === "ready" && !showingSkeletons && stops.length > 0 ? (
