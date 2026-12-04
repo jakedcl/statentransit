@@ -10,8 +10,10 @@ export type NetworkMapRoute = {
   directions: NetworkMapDirection[];
 };
 
-/** Stop catalog values: [name, lat, lon] */
-export type NetworkMapStopEntry = [string, number, number];
+/** Stop catalog values: [name, lat, lon] or [name, lat, lon, flags] (1 = drop-off only). */
+export type NetworkMapStopEntry =
+  | [string, number, number]
+  | [string, number, number, number];
 
 export type NetworkMapData = {
   builtAt: string;
@@ -20,6 +22,7 @@ export type NetworkMapData = {
   shapes: Record<string, [number, number][]>;
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<string, NetworkMapRoute>;
+  multiEdges?: Array<[string, string[]]>;
 };
 
 export function networkMapRouteList(data: NetworkMapData): string[] {

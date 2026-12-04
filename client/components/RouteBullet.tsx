@@ -1,16 +1,30 @@
-import { RouteBadge } from "./ui/RouteBadge";
+import { routePageHref } from "./ui/RouteBadge";
 
+/** Large left-aligned route header pill (link to route page). */
 export function RouteBullet({
   route,
+  large = false,
   running = true,
 }: {
   route: string;
   large?: boolean;
   running?: boolean;
 }) {
+  const classes = [
+    "route-bullet",
+    "route-bullet--express",
+    large ? "route-bullet--lg" : "",
+    running ? "" : "route-bullet--idle",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <span aria-label={`Route ${route}${running ? "" : ", not running now"}`}>
-      <RouteBadge route={route} class={running ? undefined : "route-badge--idle"} />
-    </span>
+    <a
+      href={routePageHref(route)}
+      class={classes}
+      aria-label={`Route ${route}${running ? "" : ", not running now"}`}
+    >
+      {route}
+    </a>
   );
 }

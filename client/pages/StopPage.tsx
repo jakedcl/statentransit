@@ -2,18 +2,23 @@ import {
   DEFAULT_STOP_FAVORITES,
   buildFromCityStopFavorites,
 } from "@config/favorites";
-import { commuteFromPosition } from "@config/arrivals";
+import { commuteDirectionLabel, commuteFromPosition } from "@config/arrivals";
+import { isInRouteScope } from "@config/scope";
 import { StopCard } from "../components/StopCard";
+import { IconButton } from "../components/ui/IconButton";
 import { titleCaseMtaLabel } from "../lib/mta-label";
+import { fetchStopInfo } from "../lib/api";
 import { readUserLocation } from "../lib/user-location";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { Link, useRoute } from "wouter";
+import { useRoute } from "wouter";
 
 export function StopPage() {
   const [, params] = useRoute("/stop/:id");
   const stopId = params?.id ?? "";
   const [highlightRoute, setHighlightRoute] = useState<string | undefined>();
   const [labelOverride, setLabelOverride] = useState<string | undefined>();
+  const [fetchedName, setFetchedName] = useState<string | undefined>();
+  const [fetchedRoutes, setFetchedRoutes] = useState<string[] | undefined>();
 
   const direction = useMemo(() => {
     const stored = readUserLocation();
@@ -25,36 +30,87 @@ export function StopPage() {
     const qs = new URLSearchParams(window.location.search);
     setHighlightRoute(qs.get("route") ?? undefined);
     setLabelOverride(qs.get("label") ?? undefined);
+    setFetchedName(undefined);
+    setFetchedRoutes(undefined);
+  }, [stopId]);
+
+  useEffect(() => {
+    if (!stopId) return;
+    let cancelled = false;
+    void fetchStopInfo(stopId)
+      .then((info) => {
+        if (cancelled) return;
+        setFetchedName(info.name);
+        setFetchedRoutes(
+          info.routes
+            .map((route) => route.shortName)
+            .filter((shortName) => isInRouteScope(shortName)),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [stopId]);
 
   const favorite = useMemo(() => {
     const all = [...DEFAULT_STOP_FAVORITES, ...buildFromCityStopFavorites()];
     const known = all.find((s) => s.stopId === stopId);
+    const resolvedLabel =
+      labelOverride ??
+      fetchedName ??
+      known?.label ??
+      `Stop ${stopId}`;
     const base = known ?? {
       stopId,
-      label: labelOverride ?? `Stop ${stopId}`,
+      label: resolvedLabel,
       subtitle: "MTA bus stop",
+      expressRoutes: fetchedRoutes,
     };
+    const routes =
+      fetchedRoutes ?? base.expressRoutes ?? known?.expressRoutes;
     if (highlightRoute) {
       return {
         ...base,
-        label: labelOverride ?? base.label,
+        label: resolvedLabel,
         subtitle: `Route ${highlightRoute}`,
         expressRoutes: [highlightRoute],
       };
     }
-    return { ...base, label: labelOverride ?? base.label };
-  }, [stopId, highlightRoute, labelOverride]);
+    return {
+      ...base,
+      label: resolvedLabel,
+      expressRoutes: routes,
+    };
+  }, [stopId, highlightRoute, labelOverride, fetchedName, fetchedRoutes]);
 
   const pageTitle = titleCaseMtaLabel(favorite.label);
+  const directionLabel = commuteDirectionLabel(direction);
+
+  useEffect(() => {
+    document.title = `${pageTitle} · Staten Transit`;
+    return () => {
+      document.title = "Staten Transit";
+    };
+  }, [pageTitle]);
 
   return (
-    <section class="detail-page stop-page" aria-label={`Stop ${stopId}`}>
+    <section class="detail-page stop-page" aria-label={pageTitle}>
       <header class="detail-header">
-        <Link href="/" class="detail-back" aria-label="Back to arrivals">
+        <IconButton
+          label="Back"
+          class="detail-back"
+          onClick={() => {
+            if (window.history.length > 1) window.history.back();
+            else window.location.href = "/";
+          }}
+        >
           ←
-        </Link>
-        <h1 class="detail-title">{pageTitle}</h1>
+        </IconButton>
+        <div class="detail-header__titles">
+          <h1 class="detail-title">{pageTitle}</h1>
+          <p class="detail-meta">{directionLabel}</p>
+        </div>
       </header>
       <StopCard
         favorite={favorite}

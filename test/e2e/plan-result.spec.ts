@@ -18,6 +18,12 @@ const trip = {
   nextArrivals: [], pathCoords: [], pathStopIds: [],
 } satisfies TripPlanOption;
 
+function planResult(page: Page, routeShort: string) {
+  return page.locator(".plan-result").filter({
+    has: page.getByRole("link", { name: `Route ${routeShort}`, exact: true }),
+  });
+}
+
 async function chooseDestination(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().setGeolocation({ latitude: 40.741, longitude: -73.9897 });
@@ -59,20 +65,21 @@ test("result cards show departure wait, stop names, and honest service labels", 
   ] } }));
   await chooseDestination(page);
 
-  const live = page.getByRole("button", { name: /^SIM33C\b/ });
+  const live = planResult(page, "SIM33C");
+  const liveBody = live.locator("button.plan-result__hit");
   await expect(live).toContainText("W 23 St / 8 Av");
   await expect(live).toContainText("Victory Blvd / Willowbrook Pk");
   await expect(live.locator(".plan-result__stop").first()).toHaveCSS("-webkit-line-clamp", "2");
   await expect(live.locator(".plan-result__departure")).toHaveText(/4\s*min/);
   await expect(live.locator(".plan-result__footer")).toHaveText("Live · next 6:58, 7:20");
   await expect(live.locator(".plan-result__footer")).not.toHaveCSS("color", "rgb(0, 147, 60)");
-  await live.click();
-  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await liveBody.click();
+  await expect(liveBody).toHaveAttribute("aria-pressed", "true");
 
-  const due = page.getByRole("button", { name: /^SIM31\b/ });
+  const due = planResult(page, "SIM31");
   await expect(due).toContainText("Now");
   await expect(due.locator(".plan-result__footer")).toHaveText("Scheduled · next 7:40");
-  const estimate = page.getByRole("button", { name: /^SIM3\b/ });
+  const estimate = planResult(page, "SIM3");
   await expect(estimate).toContainText("Arrive about 7:18 PM");
   await expect(estimate.locator(".plan-result__departure")).toHaveCount(0);
 });
@@ -111,7 +118,7 @@ test("a route without wait or arrival data displays Scheduled", async ({ page })
     options: [{ ...trip, waitMinutes: null, totalMinutesEstimate: null }],
   } }));
   await chooseDestination(page);
-  const card = page.getByRole("button", { name: /^SIM33C\b/ });
+  const card = planResult(page, "SIM33C");
   await expect(card.getByText("Scheduled", { exact: true })).toBeVisible();
   await expect(card).not.toContainText("—");
   await expect(card.locator(".plan-result__departure")).toHaveCount(0);

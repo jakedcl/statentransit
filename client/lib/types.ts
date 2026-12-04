@@ -47,6 +47,23 @@ export interface StopMonitoringPayload {
   alerts: ServiceAlert[];
 }
 
+export interface StopInfoPayload {
+  id: string;
+  code: string;
+  name: string;
+  lat: number;
+  lon: number;
+  direction: string | null;
+  routes: Array<{
+    id: string;
+    shortName: string;
+    longName: string;
+    color: string | null;
+    textColor: string | null;
+  }>;
+  fetchedAt?: string;
+}
+
 export interface VehiclePosition {
   vehicleRef: string | null;
   routeShortName: string;
@@ -192,7 +209,28 @@ export type NetworkMapDirection = {
   stopIds: string[];
 };
 
-export type NetworkMapStopEntry = [string, number, number];
+export type NetworkMapStopEntry =
+  | [string, number, number]
+  | [string, number, number, number];
+
+export type RouteLayoutStop = {
+  stopId: string;
+  name: string;
+  lat: number;
+  lon: number;
+  dropOffOnly: boolean;
+};
+
+export type RouteLayoutDirection = {
+  directionId: number;
+  directionLabel: string;
+  stops: RouteLayoutStop[];
+};
+
+export type RouteLayoutPayload = {
+  route: string;
+  directions: RouteLayoutDirection[];
+};
 
 export type NetworkMapData = {
   builtAt: string;
@@ -205,6 +243,8 @@ export type NetworkMapData = {
       directions: NetworkMapDirection[];
     }
   >;
+  /** Precomputed shared road edges: [edgeKey, routeShortNames] */
+  multiEdges?: Array<[string, string[]]>;
 };
 
 export type CompactNetworkVehicle = {

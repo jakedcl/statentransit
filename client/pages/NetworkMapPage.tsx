@@ -26,9 +26,10 @@ import {
 
 const NetworkMap = lazy(() => import("../components/NetworkMap"));
 
-function desktopDefaultLegendOpen(): boolean {
+function desktopDefaultLegendOpen(routeCount: number): boolean {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(min-width: 1024px)").matches;
+  if (!window.matchMedia("(min-width: 1024px)").matches) return false;
+  return routeCount <= 12;
 }
 
 export function NetworkMapPage() {
@@ -40,11 +41,11 @@ export function NetworkMapPage() {
   const pendingVehicles = useRef<Promise<void> | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const routesHydrated = useRef(false);
-  const [legendOpen, setLegendOpen] = useState(desktopDefaultLegendOpen);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [selection, setSelection] = useState<MapSelection | null>(null);
   const [locateMessage, setLocateMessage] = useState<string | null>(null);
   const mapRef = useRef<NetworkMapHandle>(null);
-  const stopOpener = useRef<HTMLButtonElement | null>(null);
+  const stopOpener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     void fetchNetworkMap()
@@ -110,7 +111,13 @@ export function NetworkMapPage() {
     if (!routes.length || routesHydrated.current) return;
     routesHydrated.current = true;
     setHidden(readHiddenNetworkRoutes(routes));
+    setLegendOpen(desktopDefaultLegendOpen(routes.length));
   }, [routes]);
+
+  const visibleLineCount = routes.length - hidden.size;
+  const linesSummary = routes.length
+    ? `Lines · ${visibleLineCount} of ${routes.length} on`
+    : undefined;
 
   const toggleRoute = useCallback((route: string) => {
     setHidden((prev) => {
@@ -165,6 +172,8 @@ export function NetworkMapPage() {
     : lastUpdated === null
       ? undefined
       : `Updated ${Math.max(0, Math.floor((clock - lastUpdated) / 1000))}s ago`;
+
+  const sheetSummary = [linesSummary, feedSummary].filter(Boolean).join(" · ");
 
   const requestLocate = () => {
     if (!navigator.geolocation) {
@@ -235,7 +244,7 @@ export function NetworkMapPage() {
         {!mapError && routes.length > 0 ? (
           <Sheet
             title="SIM routes"
-            summary={feedSummary}
+            summary={sheetSummary || undefined}
             expanded={legendOpen}
             onToggle={() => setLegendOpen((open) => !open)}
             class="map-sheet"

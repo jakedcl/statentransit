@@ -1,4 +1,5 @@
 import { routeChipTextColor, routeMapColor } from "@config/route-palette";
+import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
 
 export function LineToggle({
   route,
@@ -11,11 +12,13 @@ export function LineToggle({
 }) {
   const color = routeMapColor(route);
   const onColor = routeChipTextColor(color);
+  const suffix = routeMarkerLabel(route);
+  const tight = routeMarkerLabelSizeClass(suffix);
 
   return (
     <button
       type="button"
-      class={`map-line-toggle${pressed ? " map-line-toggle--on" : ""}`}
+      class={`map-legend-route${pressed ? " map-legend-route--on" : " map-legend-route--off"}`}
       style={
         pressed
           ? {
@@ -23,13 +26,18 @@ export function LineToggle({
               color: onColor,
               borderColor: color,
             }
-          : undefined
+          : {
+              color,
+              borderColor: color,
+            }
       }
       aria-pressed={pressed}
-      aria-label={`${route}${pressed ? ", shown" : ", hidden"}`}
+      aria-label={`${pressed ? "Hide" : "Show"} ${route} on the map`}
       onClick={() => onToggle(route)}
     >
-      {route}
+      <span class={`map-legend-route__label ${tight}`} aria-hidden="true">
+        {suffix || route}
+      </span>
     </button>
   );
 }

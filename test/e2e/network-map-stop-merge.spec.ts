@@ -140,8 +140,8 @@ test("merged stop cluster opens sheet with combined arrivals", async ({
   await expect(page.locator(".map-card")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".map-card__title")).toContainText(/Hylan Blvd/i);
   await expect(page.locator(".map-stop-route")).toHaveCount(2);
-  const route = page.getByRole("region", { name: "SIM3C" });
-  await expect(route.locator(".route-badge")).toHaveCount(1);
+  const route = page.locator(".map-stop-route[aria-label='SIM3C']");
+  await expect(route.locator("a.route-bullet")).toHaveCount(1);
   await expect(route.locator(".map-stop-arrival")).toHaveCount(2);
   await expect(route.getByRole("img", { name: "3 minutes" })).toHaveCount(1);
   await expect(route.getByRole("img", { name: "12 minutes" })).toHaveCount(1);

@@ -40,14 +40,24 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
-import { findNearbyOrNearestSimStops } from "../../config/nearby-sim-stops";
-import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
+import {
+  findNearbyOrNearestSimStops,
+  findNearbySimStops,
+} from "../../config/nearby-sim-stops";
+import {
+  parseArrivalsNearMilesParam,
+  STOP_MONITORING_BATCH_SIZE,
+} from "../../config/arrivals";
 import type { AgencyRoute, StopMonitoringPayload, VehicleMonitoringPayload } from "../mta/types";
 import {
   geocodeSearchHandler,
   geocodeStopsHandler,
 } from "./geocode-routes";
-import { networkMapHandler, networkVehiclesHandler } from "./network-routes";
+import {
+  networkMapHandler,
+  networkVehiclesHandler,
+  routeLayoutHandler,
+} from "./network-routes";
 import { trip } from "./trip-plan-routes";
 import {
   agencyRoutesCacheKey,
@@ -175,6 +185,7 @@ api.get("/geocode/stops", geocodeStopsHandler);
 api.route("/trip", trip);
 
 api.get("/network/map", networkMapHandler);
+api.get("/routes/:routeRef/layout", routeLayoutHandler);
 api.get("/vehicles", networkVehiclesHandler);
 
 async function cachedPlaceLabel(lat: number, lon: number): Promise<{
@@ -222,7 +233,26 @@ api.get("/stops/nearby", (c) => {
   const lat = latParsed.value;
   const lon = lonParsed.value;
   const now = new Date();
-  const { commute, stops, beyondRange } = findNearbyOrNearestSimStops(gtfsSchedule, lat, lon);
+  const nearMiles = parseArrivalsNearMilesParam(c.req.query("nearMiles"));
+  if (nearMiles === null) {
+    const { commute, stops } = findNearbySimStops(
+      gtfsSchedule,
+      lat,
+      lon,
+      null,
+    );
+    return c.json({
+      asOf: now.toISOString(),
+      commute,
+      stops,
+      beyondRange: false,
+    });
+  }
+  const { commute, stops, beyondRange } = findNearbyOrNearestSimStops(
+    gtfsSchedule,
+    lat,
+    lon,
+  );
   return c.json({
     asOf: now.toISOString(),
     commute,

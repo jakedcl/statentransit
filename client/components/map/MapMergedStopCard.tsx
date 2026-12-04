@@ -9,7 +9,10 @@ import { usePolling } from "../../hooks/usePolling";
 import { ArrivalTime } from "../ui/ArrivalTime";
 import { IconButton } from "../ui/IconButton";
 import { IconX } from "../ui/Icons";
-import { RouteBadge } from "../ui/RouteBadge";
+import { commuteDirectionLabel, commuteFromPosition } from "@config/arrivals";
+import { RouteBullet } from "../RouteBullet";
+import { stopPageHref } from "../ui/RouteBadge";
+import { readUserLocation } from "../../lib/user-location";
 
 function arrivalDetail(arrival: StopArrival, following: StopArrival[]): string {
   const live = arrival.trackingState === "live" ? "Live" : "";
@@ -54,11 +57,31 @@ export function MapMergedStopCard({
   const selection = data?.key === stopKey ? data : undefined;
   const byRoute = useMemo(() => mergeMapStopArrivals(selection?.payloads ?? []), [selection]);
   const displayName = titleCaseMtaLabel(name);
+  const stored = readUserLocation();
+  const directionLabel = stored
+    ? commuteDirectionLabel(commuteFromPosition(stored.lat, stored.lon))
+    : null;
+  const primaryStopId = stopIds[0] ?? "";
 
   return (
-    <aside class="map-card map-card--stop" aria-label={`Arrivals at ${displayName}`}>
+    <aside
+      class="map-card map-card--stop"
+      aria-label={`Arrivals at ${displayName}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
       <header class="map-card__head">
-        <h2 class="map-card__title">{displayName}</h2>
+        <div class="map-card__title-block">
+          <h2 class="map-card__title">
+            <a href={stopPageHref(primaryStopId)} class="map-card__stop-link">
+              {displayName}
+            </a>
+          </h2>
+          {directionLabel ? (
+            <p class="map-card__meta">{directionLabel}</p>
+          ) : null}
+        </div>
         <IconButton label="Close selection" onClick={onClose}>
           <IconX />
         </IconButton>
@@ -67,7 +90,7 @@ export function MapMergedStopCard({
         {error ? <p class="map-card__meta">Couldn’t load arrivals.</p> : null}
         {[...byRoute.entries()].map(([route, rows]) => (
           <section class="map-stop-route" key={route} aria-label={route}>
-            <RouteBadge route={route} />
+            <RouteBullet route={route} large />
             <ul class="map-stop-arrival-list">
               {rows.slice(0, 2).map((arrival, index) => {
                 const destination = shortHeadsign(arrival.destinationName);
@@ -91,6 +114,11 @@ export function MapMergedStopCard({
       </div>
       {selection && byRoute.size ? (
         <p class="map-stop-updated">{formatObservationAge(Math.floor((clock - selection.updatedAt) / 1000))}</p>
+      ) : null}
+      {primaryStopId ? (
+        <a class="map-card__link" href={stopPageHref(primaryStopId)}>
+          Open stop page
+        </a>
       ) : null}
     </aside>
   );

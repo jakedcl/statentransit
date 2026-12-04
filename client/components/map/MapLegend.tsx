@@ -1,4 +1,4 @@
-import { groupRoutesForLegend } from "@config/route-palette";
+import { legendRouteOrder } from "@config/route-palette";
 import { Button } from "../ui/Button";
 import { LineToggle } from "./LineToggle";
 
@@ -15,7 +15,7 @@ export function MapLegend({
   onShowAll: () => void;
   onHideAll: () => void;
 }) {
-  const groups = groupRoutesForLegend(routes);
+  const ordered = legendRouteOrder(routes);
 
   return (
     <div class="map-legend" aria-label="Route layers">
@@ -27,25 +27,16 @@ export function MapLegend({
           None
         </Button>
       </div>
-      {groups.map((group) => (
-        <section
-          key={group.label}
-          class="map-legend__group"
-          aria-label={group.label}
-        >
-          <p class="map-legend__group-label">{group.label}</p>
-          <div class="map-legend__toggles">
-            {group.routes.map((route) => (
-              <LineToggle
-                key={route}
-                route={route}
-                pressed={!hidden.has(route)}
-                onToggle={onToggle}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
+      <div class="map-legend__routes">
+        {ordered.map((route) => (
+          <LineToggle
+            key={route}
+            route={route}
+            pressed={!hidden.has(route)}
+            onToggle={onToggle}
+          />
+        ))}
+      </div>
     </div>
   );
 }

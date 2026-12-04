@@ -57,7 +57,7 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   const centerLon = Number(await map.getAttribute("data-map-lon"));
   expect(Math.abs(centerLat - 40.575)).toBeLessThan(0.15);
   expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.15);
-  await expect(map.locator(".leaflet-overlay-pane path").first()).toBeVisible();
+  await expect(map.locator(".leaflet-network-lines-canvas")).toBeVisible();
   await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
     "aria-current",
     "page",
@@ -67,7 +67,7 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Expand panel" }).click();
-  const toggle = page.locator(".map-line-toggle").first();
+  const toggle = page.locator(".map-legend-route").first();
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
 });

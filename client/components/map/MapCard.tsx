@@ -1,5 +1,5 @@
 import type { CompactNetworkVehicle } from "../../lib/types";
-import { RouteBadge } from "../ui/RouteBadge";
+import { RouteBadgeLink } from "../ui/RouteBadgeLink";
 import { IconButton } from "../ui/IconButton";
 import { IconX } from "../ui/Icons";
 import { MapMergedStopCard } from "./MapMergedStopCard";
@@ -29,10 +29,16 @@ export function MapCard({
   const title = v.direction ? `${v.route} · ${v.direction}` : v.route;
 
   return (
-    <aside class="map-card" aria-label={`Bus ${v.route}`}>
+    <aside
+      class="map-card"
+      aria-label={`Bus ${v.route}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
       <header class="map-card__head">
         <div class="map-card__bus-title">
-          <RouteBadge route={v.route} />
+          <RouteBadgeLink route={v.route} />
           <h2 class="map-card__title">{title}</h2>
         </div>
         <IconButton label="Close selection" onClick={onClose}>
