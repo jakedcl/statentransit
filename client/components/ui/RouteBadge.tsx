@@ -1,4 +1,4 @@
-import type { JSX } from "preact";
+import type { CSSProperties } from "preact/compat";
 
 export function RouteBadge({
   route,
@@ -7,7 +7,7 @@ export function RouteBadge({
 }: {
   route: string;
   class?: string;
-  style?: JSX.CSSProperties;
+  style?: CSSProperties;
 }) {
   return (
     <span class={`route-badge${className ? ` ${className}` : ""}`} style={style}>

@@ -237,7 +237,12 @@ export function TripPlannerPage() {
 
   const onFieldKeyDown = (
     field: TripField,
-    e: { key: string; isComposing: boolean; preventDefault(): void },
+    e: {
+      key: string;
+      isComposing: boolean;
+      shiftKey?: boolean;
+      preventDefault(): void;
+    },
   ) => {
     if (e.isComposing) return;
     if (e.key === "Tab" && !e.shiftKey && field === "start") {
