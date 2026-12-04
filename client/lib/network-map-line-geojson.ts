@@ -16,9 +16,15 @@ export type NetworkChevronFeatureProps = {
   color: string;
 };
 
+/** ~15 m — must match scripts/network-map-graph.mjs SHARED_EDGE_SNAP_DEG */
+const SHARED_EDGE_SNAP_DEG = 0.00014;
+
+function roundShared(n: number): number {
+  return Math.round(n / SHARED_EDGE_SNAP_DEG) * SHARED_EDGE_SNAP_DEG;
+}
+
 function roundKey(lat: number, lon: number): string {
-  const r = (n: number) => Math.round(n * 1e4) / 1e4;
-  return `${r(lat)},${r(lon)}`;
+  return `${roundShared(lat)},${roundShared(lon)}`;
 }
 
 function edgeKey(a: LatLng, b: LatLng): string {
@@ -39,6 +45,30 @@ function parseEdgeKey(key: string): { a: LatLng; b: LatLng } | null {
   const b = parse(kb);
   if (!a || !b) return null;
   return { a, b };
+}
+
+/** Actual shape segment (not 15 m snap) for drawing shared overlaps. */
+function shapeSegmentForEdge(
+  data: NetworkMapData,
+  key: string,
+  hidden: Set<string>,
+): { a: LatLng; b: LatLng } | null {
+  for (const [shortName, route] of Object.entries(data.routes)) {
+    if (hidden.has(shortName)) continue;
+    for (const dir of route.directions) {
+      const shape =
+        dir.shapeRef && data.shapes[dir.shapeRef]
+          ? data.shapes[dir.shapeRef]
+          : null;
+      if (!shape || shape.length < 2) continue;
+      for (let i = 0; i < shape.length - 1; i++) {
+        const a: LatLng = [shape[i][0], shape[i][1]];
+        const b: LatLng = [shape[i + 1][0], shape[i + 1][1]];
+        if (edgeKey(a, b) === key) return { a, b };
+      }
+    }
+  }
+  return null;
 }
 
 function sharedBidirectional(
@@ -106,7 +136,8 @@ export function buildNetworkLineGeojson(
   for (const [key, routes] of multi) {
     const visible = routes.filter((r) => !hidden.has(r));
     if (visible.length < 2) continue;
-    const ends = parseEdgeKey(key);
+    const segment = shapeSegmentForEdge(data, key, hidden);
+    const ends = segment ?? parseEdgeKey(key);
     if (!ends) continue;
     sharedKeys.add(key);
     const bidirectional = sharedBidirectional(key, visible, data);
@@ -115,6 +146,10 @@ export function buildNetworkLineGeojson(
     const dash = 12;
     const gap = 3;
     const cycle = n * (dash + gap);
+    const segCoords: [number, number][] = [
+      [ends.a[1], ends.a[0]],
+      [ends.b[1], ends.b[0]],
+    ];
     visible.forEach((route, index) => {
       const lead = index * (dash + gap);
       const dasharray =
@@ -131,10 +166,7 @@ export function buildNetworkLineGeojson(
         },
         geometry: {
           type: "LineString",
-          coordinates: [
-            [ends.a[1], ends.a[0]],
-            [ends.b[1], ends.b[0]],
-          ],
+          coordinates: segCoords,
         },
       });
     });
@@ -165,13 +197,21 @@ export function buildNetworkLineGeojson(
                 coordinates: current.map(([lat, lon]) => [lon, lat]),
               },
             });
-            pushChevron(current[0], current.at(-1)!, false, color);
+            for (let j = 0; j < current.length - 1; j++) {
+              pushChevron(
+                current[j],
+                current[j + 1],
+                false,
+                color,
+              );
+            }
           }
           current = [b];
           continue;
         }
         if (current.length === 0) current.push(a);
         current.push(b);
+        pushChevron(a, b, false, color);
       }
       if (current.length >= 2) {
         lineFeatures.push({
@@ -182,7 +222,6 @@ export function buildNetworkLineGeojson(
             coordinates: current.map(([lat, lon]) => [lon, lat]),
           },
         });
-        pushChevron(current[0], current.at(-1)!, false, color);
       }
     }
   }

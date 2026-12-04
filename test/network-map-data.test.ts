@@ -11,8 +11,8 @@ describe("gtfs-network-map.json", () => {
     }
   });
 
-  it("stays under 400 KiB raw JSON", () => {
+  it("stays under 2 MiB raw JSON (densified GTFS shapes)", () => {
     const bytes = new TextEncoder().encode(JSON.stringify(networkMapData)).length;
-    expect(bytes).toBeLessThan(400 * 1024);
+    expect(bytes).toBeLessThan(2 * 1024 * 1024);
   });
 });

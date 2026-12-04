@@ -52,14 +52,21 @@ async function matchChunk(coordsLonLat) {
     throw new Error(`OSRM HTTP ${res.status}`);
   }
   const body = await res.json();
-  if (body.code !== "Ok" || !body.matchings?.[0]?.geometry?.coordinates) {
+  if (body.code !== "Ok" || !body.matchings?.length) {
     throw new Error(body.message || "OSRM match failed");
   }
-  const matched = body.matchings[0].geometry.coordinates.map(([lon, lat]) => [
-    lat,
-    lon,
-  ]);
-  return matched;
+  let merged = [];
+  for (const m of body.matchings) {
+    const coords = m.geometry?.coordinates;
+    if (!coords?.length) continue;
+    const piece = coords.map(([lon, lat]) => [lat, lon]);
+    if (!merged.length) merged = piece;
+    else merged.push(...piece.slice(1));
+  }
+  if (merged.length < 2) {
+    throw new Error("OSRM match produced no geometry");
+  }
+  return merged;
 }
 
 /**
@@ -100,7 +107,6 @@ export async function resolveShapeGeometry(
     };
   }
   if (!refresh) {
-    cache.entries[key] = { matched: false, coords };
     return { coords, matched: false, fromCache: false };
   }
   try {

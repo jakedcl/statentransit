@@ -3,6 +3,7 @@ import {
   collectMultiRouteGraph,
   edgeKey,
   parseEdgeKey,
+  roundCoordShared,
 } from "../scripts/network-map-graph.mjs";
 
 const r = (n: number) => Math.round(n * 1e4) / 1e4;
@@ -33,6 +34,6 @@ describe("network-map-graph", () => {
     expect(multiEdgeDirs[key]?.SIM3C).toBe(-1);
     const ends = parseEdgeKey(key);
     expect(ends).not.toBeNull();
-    expect(edgeKey(shapeA[0], shapeA[1], r)).toBe(key);
+    expect(edgeKey(shapeA[0], shapeA[1], roundCoordShared)).toBe(key);
   });
 });

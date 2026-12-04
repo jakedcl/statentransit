@@ -1,3 +1,11 @@
+/** ~15 m grid for detecting sustained overlap between routes (must match client). */
+export const SHARED_EDGE_SNAP_DEG = 0.00014;
+
+export function roundCoordShared(n) {
+  const step = SHARED_EDGE_SNAP_DEG;
+  return Math.round(Number(n) / step) * step;
+}
+
 function roundKey(lat, lon, roundCoord) {
   return `${roundCoord(lat)},${roundCoord(lon)}`;
 }
@@ -23,7 +31,12 @@ export function parseEdgeKey(key) {
 }
 
 /** Undirected multi-route edges + per-route travel direction along canonical a→b. */
-export function collectMultiRouteGraph(shapeCatalog, networkRoutes, roundCoord) {
+export function collectMultiRouteGraph(
+  shapeCatalog,
+  networkRoutes,
+  roundCoord,
+  { snapCoord = roundCoordShared } = {},
+) {
   const edgeRoutes = new Map();
   const edgeDir = new Map();
 
@@ -34,12 +47,12 @@ export function collectMultiRouteGraph(shapeCatalog, networkRoutes, roundCoord) 
       for (let i = 0; i < shape.length - 1; i++) {
         const a = shape[i];
         const b = shape[i + 1];
-        const key = edgeKey(a, b, roundCoord);
+        const key = edgeKey(a, b, snapCoord);
         const ends = parseEdgeKey(key);
         if (!ends) continue;
         const forward =
-          roundCoord(a[0], a[1]) === roundCoord(ends.a[0], ends.a[1]) &&
-          roundCoord(a[1], a[1]) === roundCoord(ends.a[1], ends.a[1]);
+          snapCoord(a[0]) === snapCoord(ends.a[0]) &&
+          snapCoord(a[1]) === snapCoord(ends.a[1]);
         const sign = forward ? 1 : -1;
 
         if (!edgeRoutes.has(key)) edgeRoutes.set(key, new Set());
