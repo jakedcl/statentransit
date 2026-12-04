@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { sortNearbyStopsByService } from "../lib/nearby-stop-service";
 import type { CommuteDirection } from "@config/favorites";
 import { fetchHealth, fetchStopsMonitoring, fetchStopsNearby } from "../lib/api";
 import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
@@ -162,6 +163,14 @@ export function useArrivalsFeed() {
     );
   }, [refresh]);
 
+  const displayStops = useMemo(
+    () =>
+      sortNearbyStopsByService(stops, monitoring, {
+        monitoringLoading,
+      }),
+    [stops, monitoring, monitoringLoading],
+  );
+
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
@@ -180,7 +189,7 @@ export function useArrivalsFeed() {
     geoMessage,
     commute,
     coords,
-    stops,
+    stops: displayStops,
     monitoring,
     monitoringLoading,
     offline,

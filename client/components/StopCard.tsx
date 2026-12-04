@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
-import { formatNyTime } from "../lib/format";
+import { formatNextBusAt, formatNyTime } from "../lib/format";
+import {
+  NEARBY_SERVICE_SOON_MINUTES,
+  stopHasServiceWithinMinutes,
+  stopNextServiceIso,
+} from "../lib/nearby-stop-service";
 import { commuteDirectionLabel } from "@config/arrivals";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "../lib/types";
@@ -103,9 +108,20 @@ function NearbyStopCard({
 
   const displayName = titleCaseMtaLabel(stop.name);
   const walkMinutes = stop.walkMinutes ?? walkMinutesForStop(stop.stopId);
+  const hasSoonService =
+    data != null &&
+    stopHasServiceWithinMinutes(data, NEARBY_SERVICE_SOON_MINUTES, undefined, highlightRoute);
+  const deferred = Boolean(data && !loading && !hasSoonService);
+  const nextBusIso = deferred
+    ? stopNextServiceIso(data, highlightRoute)
+    : null;
+  const nextBusLine = nextBusIso ? formatNextBusAt(nextBusIso) : null;
 
   return (
-    <section class="stop-card stop-card--arrivals" aria-busy={loading}>
+    <section
+      class={`stop-card stop-card--arrivals${deferred ? " stop-card--deferred" : ""}`}
+      aria-busy={loading}
+    >
       <a
         class="stop-card__overlay"
         href={stopPageHref(stop.stopId)}
@@ -152,7 +168,15 @@ function NearbyStopCard({
       ) : null}
 
       {data && arrivals.length === 0 && !loading ? (
-        <p class="state-block__msg">No SIM buses right now.</p>
+        nextBusLine ? (
+          <p class="stop-card__next-bus">{nextBusLine}</p>
+        ) : (
+          <p class="state-block__msg">No SIM buses right now.</p>
+        )
+      ) : null}
+
+      {deferred && arrivals.length > 0 && nextBusLine ? (
+        <p class="stop-card__next-bus">{nextBusLine}</p>
       ) : null}
 
       {arrivals.length > 0 ? (

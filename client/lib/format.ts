@@ -108,3 +108,9 @@ export function formatNextService(iso: string, now: Date = new Date()): string {
   const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(when);
   return `Next service ${weekday} ${time}`;
 }
+
+/** Arrivals list line: reuses {@link formatNextService} phrasing for the time portion. */
+export function formatNextBusAt(iso: string, now: Date = new Date()): string {
+  const detail = formatNextService(iso, now).replace(/^Next service\s+/, "");
+  return detail ? `Next bus at ${detail}` : "";
+}

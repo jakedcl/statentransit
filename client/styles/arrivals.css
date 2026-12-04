@@ -118,6 +118,28 @@
   box-shadow: var(--shadow-1);
 }
 
+.stop-card--arrivals.stop-card--deferred {
+  background: color-mix(in srgb, var(--c-bg) 92%, var(--c-text-muted));
+  border-color: color-mix(in srgb, var(--c-line) 80%, transparent);
+}
+
+.stop-card--deferred .stop-card__title-link,
+.stop-card--deferred .arrival-row {
+  color: var(--c-text-muted);
+}
+
+.stop-card__next-bus {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.stop-card--arrivals .stop-card__next-bus {
+  position: relative;
+  z-index: 2;
+}
+
 .stop-card__head {
   display: flex;
   align-items: flex-start;
