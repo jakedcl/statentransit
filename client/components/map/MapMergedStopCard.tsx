@@ -10,7 +10,7 @@ import { ArrivalTime } from "../ui/ArrivalTime";
 import { IconButton } from "../ui/IconButton";
 import { IconX } from "../ui/Icons";
 import { commuteDirectionLabel, commuteFromPosition } from "@config/arrivals";
-import { RouteBadgeLink } from "../ui/RouteBadgeLink";
+import { RouteBullet } from "../RouteBullet";
 import { stopPageHref } from "../ui/RouteBadge";
 import { readUserLocation } from "../../lib/user-location";
 
@@ -90,7 +90,7 @@ export function MapMergedStopCard({
         {error ? <p class="map-card__meta">Couldn’t load arrivals.</p> : null}
         {[...byRoute.entries()].map(([route, rows]) => (
           <section class="map-stop-route" key={route} aria-label={route}>
-            <RouteBadgeLink route={route} />
+            <RouteBullet route={route} large />
             <ul class="map-stop-arrival-list">
               {rows.slice(0, 2).map((arrival, index) => {
                 const destination = shortHeadsign(arrival.destinationName);

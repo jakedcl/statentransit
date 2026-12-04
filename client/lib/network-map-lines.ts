@@ -9,7 +9,8 @@ export type NetworkLineLayers = {
 };
 
 const ARROW_MIN_ZOOM = 14;
-const ARROW_SPACING_PX = 90;
+const ARROW_SPACING_PX = 105;
+const ARROW_HEAD_PX = 12;
 const SHARED_DASH_PX = 12;
 
 type LineChunk = {
@@ -190,16 +191,20 @@ function drawArrowHead(
   angle: number,
   color: string,
 ) {
-  const size = 5;
+  const size = ARROW_HEAD_PX;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(size, 0);
-  ctx.lineTo(-size * 0.75, size * 0.65);
-  ctx.lineTo(-size * 0.75, -size * 0.65);
+  ctx.lineTo(-size * 0.72, size * 0.62);
+  ctx.lineTo(-size * 0.72, -size * 0.62);
   ctx.closePath();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = color;
   ctx.fill();
   ctx.restore();
 }
@@ -218,7 +223,7 @@ function drawArrowsAlongSegment(
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
   const len = Math.hypot(dx, dy);
-  if (len < 24) return;
+  if (len < 36) return;
   let angle = bearingRadians(p1, p2);
   if (reverse) angle += Math.PI;
   const count = Math.min(8, Math.max(1, Math.floor(len / ARROW_SPACING_PX)));

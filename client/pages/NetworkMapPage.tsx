@@ -45,7 +45,7 @@ export function NetworkMapPage() {
   const [selection, setSelection] = useState<MapSelection | null>(null);
   const [locateMessage, setLocateMessage] = useState<string | null>(null);
   const mapRef = useRef<NetworkMapHandle>(null);
-  const stopOpener = useRef<HTMLButtonElement | null>(null);
+  const stopOpener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     void fetchNetworkMap()

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Mocked API payloads: checks the display when no stop is within 0.5 mi.
-test("Arrivals lists the nearest stops with distance when none are within 0.5 mi", async ({ page }) => {
+// Mocked API payloads: checks the display when no stop is within the normal near range.
+test("Arrivals lists the nearest stops with distance when beyond the near range", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     localStorage.setItem("statentransit.userLocation", JSON.stringify({
@@ -25,9 +25,10 @@ test("Arrivals lists the nearest stops with distance when none are within 0.5 mi
   }));
 
   await page.goto("/");
-  await expect(page.locator(".arrivals-far-note")).toHaveText("No SIM stops within 0.5 mi. Nearest stops:");
+  await page.waitForResponse((r) => r.url().includes("/api/stops/nearby"));
+  await expect(page.locator(".arrivals-far-note")).toContainText("No SIM stops within 0.75 mi.");
+  await expect(page.locator(".arrivals-far-note")).toContainText("Nearest stops:");
   const cards = page.locator(".arrivals-stop-list .stop-card");
   await expect(cards).toHaveCount(2);
   await expect(cards.first().locator(".stop-card__meta")).toContainText("1.3 mi · 26 min walk");
-  await expect(page.getByText("No SIM stops within 0.5 mi.", { exact: true })).toHaveCount(0);
 });

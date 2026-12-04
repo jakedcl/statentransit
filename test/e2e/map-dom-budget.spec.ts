@@ -34,6 +34,8 @@ async function domMetrics(page: import("@playwright/test").Page) {
     ).length,
     routeCanvas: document.querySelectorAll(".leaflet-network-lines-canvas")
       .length,
+    stopCanvas: document.querySelectorAll(".leaflet-network-stops-canvas")
+      .length,
     domNodes: document.querySelectorAll("*").length,
   }));
 }
@@ -54,6 +56,7 @@ test.describe("map DOM budget (390×844)", () => {
     await page.waitForTimeout(300);
     const metrics = await domMetrics(page);
     expect(metrics.routeCanvas).toBe(1);
+    expect(metrics.stopCanvas).toBeLessThanOrEqual(1);
     expect(metrics.markerIcons).toBeLessThan(300);
     expect(metrics.domNodes).toBeLessThan(3000);
     expect(metrics.svgPaths).toBeLessThan(50);

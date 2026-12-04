@@ -1,4 +1,3 @@
-import { NETWORK_MAP_ROUTE_PREFIX } from "../../config/network-map";
 import {
   routeMarkerLabel,
   routeMarkerLabelSizeClass,
@@ -25,9 +24,7 @@ export function buildNetworkBusMarkerHtml(options: {
       ? options.bearing
       : null;
   const selectedClass = options.selected ? " bus-marker--selected" : "";
-  const showPrefix =
-    NETWORK_MAP_ROUTE_PREFIX.length > 0 &&
-    options.routeShort.includes(NETWORK_MAP_ROUTE_PREFIX);
+  const ariaLabel = label || options.routeShort;
 
   return `<div class="bus-marker-root${selectedClass}" style="--bus-color:${escapeHtml(options.color)}">
   ${
@@ -35,12 +32,7 @@ export function buildNetworkBusMarkerHtml(options: {
       ? `<span class="bus-marker-bearing" style="transform:rotate(${bearing}deg)" aria-hidden="true"></span>`
       : ""
   }
-  <span class="bus-marker-disc" title="${escapeHtml(options.routeShort)}">
-    ${
-      showPrefix
-        ? `<span class="bus-marker-prefix" aria-hidden="true">${escapeHtml(NETWORK_MAP_ROUTE_PREFIX)}</span>`
-        : ""
-    }
+  <span class="bus-marker-disc" title="${escapeHtml(options.routeShort)}" role="img" aria-label="${escapeHtml(ariaLabel)}">
     <span class="bus-marker-code ${sizeClass}">${escapeHtml(label)}</span>
   </span>
 </div>`;

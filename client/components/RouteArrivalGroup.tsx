@@ -1,0 +1,69 @@
+import { formatNyTime } from "../lib/format";
+import type { StopArrival } from "../lib/types";
+import { shortHeadsign } from "../lib/mta-label";
+import { ArrivalTime } from "./ui/ArrivalTime";
+import { RouteBullet } from "./RouteBullet";
+
+/** Route header (large bullet) with arrivals listed below. */
+export function RouteArrivalGroup({
+  route,
+  arrivals,
+  variant = "compact",
+  asOf,
+}: {
+  route: string;
+  arrivals: StopArrival[];
+  variant?: "compact" | "map";
+  asOf?: string | null;
+}) {
+  if (!arrivals.length) return null;
+  const sectionClass =
+    variant === "map" ? "map-stop-route" : "stop-route-group";
+
+  return (
+    <section class={sectionClass} aria-label={route}>
+      <RouteBullet route={route} large />
+      <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
+        {arrivals.map((arrival, index) => {
+          const destination = shortHeadsign(arrival.destinationName);
+          const key = `${arrival.vehicleRef ?? arrival.aimedArrivalTime ?? index}`;
+          return (
+            <li
+              class={
+                variant === "map"
+                  ? "map-stop-arrival"
+                  : "arrival-row stop-route-group__row"
+              }
+              key={key}
+            >
+              <div
+                class={
+                  variant === "map"
+                    ? "map-stop-arrival__info"
+                    : "stop-route-group__info"
+                }
+              >
+                <div
+                  class={
+                    variant === "map"
+                      ? "map-stop-arrival__destination"
+                      : "arrival-row__dest stop-route-group__dest"
+                  }
+                  title={destination}
+                >
+                  {destination}
+                </div>
+              </div>
+              <ArrivalTime minutes={arrival.minutesAway} />
+              {variant === "compact" && asOf && index === 0 ? (
+                <span class="arrival-row__asof">
+                  As of {formatNyTime(asOf)}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

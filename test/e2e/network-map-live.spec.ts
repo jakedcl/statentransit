@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+import { tapMapStop } from "./map-stop-tap";
 
 const NETWORK_MAP_JSON = readFileSync(
   "src/data/gtfs-network-map.json",
@@ -111,17 +112,22 @@ test.describe("network map (live /api/network/map)", () => {
     });
 
     await openMapReady(page, "/map?zoom=14");
-    const marker = page.locator(".network-stop-marker__button").first();
-    await expect(marker).toBeVisible();
-    await marker.focus();
-    await expect(marker).toBeInViewport();
+    const map = page.getByRole("application", { name: "SIM express network map" });
+    await expect(map).toHaveAttribute("data-map-zoom", "14", { timeout: 15_000 });
+    await page.waitForSelector(".leaflet-network-stops-canvas");
+    const stopsCanvas = page.locator(".leaflet-network-stops-canvas");
+    await expect(stopsCanvas).toBeVisible();
 
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-z14-markers-390.png",
       fullPage: false,
     });
 
-    await marker.press("Enter");
+    const mapPayload = JSON.parse(NETWORK_MAP_JSON) as {
+      stops: Record<string, [string, number, number] | [string, number, number, number]>;
+    };
+    const firstStop = Object.values(mapPayload.stops)[0];
+    await tapMapStop(page, firstStop[1], firstStop[2]);
     await expect(page.locator(".map-card")).toBeVisible({ timeout: 10_000 });
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-stop-sheet-390.png",

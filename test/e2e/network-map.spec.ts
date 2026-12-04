@@ -67,7 +67,7 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Expand panel" }).click();
-  const toggle = page.locator(".map-line-toggle").first();
+  const toggle = page.locator(".map-legend-route").first();
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
 });

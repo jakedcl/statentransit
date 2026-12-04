@@ -15,7 +15,7 @@ import { usePolling } from "../hooks/usePolling";
 import { walkMinutesForStop } from "../lib/user-location";
 import { AlertBanner } from "./AlertBanner";
 import { AlertChip } from "./AlertChip";
-import { ArrivalRow } from "./ArrivalRow";
+import { RouteArrivalGroup } from "./RouteArrivalGroup";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import { stopPageHref } from "./ui/RouteBadge";
@@ -103,6 +103,11 @@ function NearbyStopCard({
     return list.slice(0, MAX_ARRIVAL_ROWS);
   }, [data, highlightRoute]);
 
+  const byRoute = useMemo(
+    () => groupByRoute(arrivals, highlightRoute),
+    [arrivals, highlightRoute],
+  );
+
   const lineRefs = useMemo(() => {
     if (!data) return [];
     return [...new Set(data.arrivals.map((a) => a.routeShortName))];
@@ -184,10 +189,16 @@ function NearbyStopCard({
         <p class="stop-card__next-bus">{nextBusLine}</p>
       ) : null}
 
-      {arrivals.length > 0 ? (
-        <div class="stop-card__rows">
-          {arrivals.map((a) => (
-            <ArrivalRow key={`${a.routeShortName}-${a.vehicleRef ?? a.aimedArrivalTime}`} arrival={a} asOf={asOf} />
+      {byRoute.length > 0 ? (
+        <div class="stop-card__rows stop-route-groups">
+          {byRoute.map(([route, list], groupIndex) => (
+            <RouteArrivalGroup
+              key={route}
+              route={route}
+              arrivals={list}
+              variant="compact"
+              asOf={groupIndex === 0 ? asOf : null}
+            />
           ))}
         </div>
       ) : null}

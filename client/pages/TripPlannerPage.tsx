@@ -239,7 +239,14 @@ export function TripPlannerPage() {
     field: TripField,
     e: { key: string; isComposing: boolean; preventDefault(): void },
   ) => {
-    if (e.isComposing || lookup?.field !== field) return;
+    if (e.isComposing) return;
+    if (e.key === "Tab" && !e.shiftKey && field === "start") {
+      if (lookup?.field === "start") closeSuggestions();
+      e.preventDefault();
+      document.getElementById("trip-end")?.focus();
+      return;
+    }
+    if (lookup?.field !== field) return;
     if (e.key === "Escape") {
       e.preventDefault();
       closeSuggestions();
@@ -287,7 +294,7 @@ export function TripPlannerPage() {
 
         <div class="plan-fields-bar">
           <div class="plan-fields-card">
-            <div class="plan-from-row">
+            <div class="plan-field-from">
               <SearchField
                 id="trip-start"
                 label="From"
@@ -302,12 +309,8 @@ export function TripPlannerPage() {
                 onBlur={onFieldBlur}
                 onKeyDown={(e) => onFieldKeyDown("start", e)}
               />
-              <LocateButton
-                label="Use my current location"
-                locating={locating}
-                onClick={() => void locateStart(null, "button")}
-              />
             </div>
+            <div class="plan-field-to">
             <SearchField
               id="trip-end"
               label="To"
@@ -321,6 +324,14 @@ export function TripPlannerPage() {
               onBlur={onFieldBlur}
               onKeyDown={(e) => onFieldKeyDown("end", e)}
             />
+            </div>
+            <div class="plan-locate-slot">
+              <LocateButton
+                label="Use my current location"
+                locating={locating}
+                onClick={() => void locateStart(null, "button")}
+              />
+            </div>
             <IconButton
               class="plan-swap-btn"
               label="Swap start and destination"

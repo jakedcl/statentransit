@@ -1,3 +1,4 @@
+import { routeChipTextColor, routeMapColor } from "@config/route-palette";
 import { RouteBadge, routePageHref } from "./RouteBadge";
 
 export function RouteBadgeLink({
@@ -11,6 +12,8 @@ export function RouteBadgeLink({
   idle?: boolean;
   id?: string;
 }) {
+  const bg = routeMapColor(route);
+  const fg = routeChipTextColor(bg);
   return (
     <a
       id={id}
@@ -18,7 +21,11 @@ export function RouteBadgeLink({
       class={`route-badge-link${className ? ` ${className}` : ""}`}
       aria-label={`Route ${route}${idle ? ", not running now" : ""}`}
     >
-      <RouteBadge route={route} class={idle ? "route-badge--idle" : undefined} />
+      <RouteBadge
+        route={route}
+        class={idle ? "route-badge--idle" : undefined}
+        style={idle ? undefined : { background: bg, color: fg }}
+      />
     </a>
   );
 }
