@@ -59,7 +59,10 @@ Phase 1 is covered across #32–#36. PR #36 is its combobox accessibility task. 
 ## Jake’s decisions to carry forward
 
 - Keep the compact Arrivals cards and their visibility. Map stop clustering is separate from merging Arrivals cards.
-- Keep “Plan a trip” on the empty Arrivals screen. “Show nearest,” any St George ferry fallback, and a wider origin walking radius need a decision.
+- Keep “Plan a trip” on the empty Arrivals screen. Planner origin walk may widen from 0.5 to 0.75 mi only when nothing is found at 0.5 (done in `relaxDestWalkIfNeeded`). Arrivals stays at 0.5 mi.
+- **Empty Arrivals is common, not a St George quirk (checked 2026-12-04).** SIM is express with sparse stops. With the 0.5 mi rule, St George ferry, Stapleton, Great Kills, Tottenville, South Beach and Todt Hill have no stops, while Port Richmond (6), Willowbrook (11) and Mariners Harbor (4) do. About 83% of sampled points in SIM-served areas have none. Any Arrivals empty-state work must treat "no stop within 0.5 mi" as the normal case on most of the island. Proposed, not built: a "Show nearest SIM stops" list with walking distances, however far. Awaiting Jake's yes.
+- Jake approved a squash merge of the combined review branch (#49) and of fix #51. The old review preview URL no longer exists; production is `https://statentransit.statentransit.workers.dev` and the Cloudflare account is named `statentransit`. The MTA key is already a Worker secret there (never store it in git).
+- Approved extras: next-service line when no direct trip is running, and a simple “SIM” favicon (`client/public/favicon.svg`). Keep the current route palette.
 - Keep the planner’s existing no-direct-trip UI while the additional next-service line awaits approval.
 - Keep the current route palette unless Jake chooses the blue-only treatment. The plan has a palette-preserving line-weight/casing option for review.
 - Keep the mobile Plan map below the results. Use “St George” in the planner. Recent trips and suggestion chips remain optional.
