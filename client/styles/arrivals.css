@@ -21,7 +21,8 @@
   background: var(--c-map-land);
 }
 
-.arrivals-map-strip__map.leaflet-container {
+.arrivals-map-strip__map.leaflet-container,
+.arrivals-map-strip__map.maplibregl-map {
   background: var(--c-map-land);
 }
 

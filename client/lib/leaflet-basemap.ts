@@ -98,8 +98,10 @@ export function fitMapToNetworkShapes(
 ) {
   map.invalidateSize();
   const bounds = L.latLngBounds(SIM_MAP_BOUNDS);
-  for (const shape of Object.values(data.shapes)) {
-    for (const [lat, lon] of shape) bounds.extend([lat, lon]);
+  if (data.shapes) {
+    for (const shape of Object.values(data.shapes)) {
+      for (const [lat, lon] of shape) bounds.extend([lat, lon]);
+    }
   }
   const urlZoom = readNetworkMapUrlZoom();
   if (urlZoom != null) {

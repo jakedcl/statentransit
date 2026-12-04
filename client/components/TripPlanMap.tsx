@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { LatLngTuple, Map as LeafletMap } from "leaflet";
 import { fetchRouteVehicles } from "../lib/api";
+import { leafletBusDivIcon } from "../lib/leaflet-bus-marker";
 import { addLightBasemapTiles } from "../lib/leaflet-basemap";
 import { ensureLeafletCss } from "../lib/leaflet-css";
 import type { TripPlanOption } from "../lib/types";
@@ -116,10 +117,14 @@ export default function TripPlanMap({
           const vehicle = live.find((v) => v.vehicleRef === boardingVehicle) ?? live[0];
           busLayer.clearLayers();
           if (vehicle?.lat == null || vehicle.lon == null) return;
-          L.circleMarker([vehicle.lat, vehicle.lon], {
-            radius: 9, color: "#fff", weight: 3, fillColor: ACCENT,
-            fillOpacity: 1, className: "plan-live-bus-dot",
-          }).bindPopup(popupText(`${option.routeShortName} live`)).addTo(busLayer);
+          L.marker([vehicle.lat, vehicle.lon], {
+            icon: leafletBusDivIcon(L, {
+              routeShort: option.routeShortName,
+            }),
+            zIndexOffset: 900,
+          })
+            .bindPopup(popupText(`${option.routeShortName} live`))
+            .addTo(busLayer);
         } catch {
           // The itinerary can still be displayed when vehicle monitoring fails.
         } finally {

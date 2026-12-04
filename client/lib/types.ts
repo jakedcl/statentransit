@@ -66,10 +66,13 @@ export interface StopInfoPayload {
 
 export interface VehiclePosition {
   vehicleRef: string | null;
+  lineRef?: string;
   routeShortName: string;
+  directionId?: 0 | 1 | null;
   destinationName: string;
   lat?: number | null;
   lon?: number | null;
+  bearing?: number | null;
   currentStopName: string | null;
   numberOfStopsAway: number | null;
   distanceFromStopMeters: number | null;
@@ -235,7 +238,6 @@ export type RouteLayoutPayload = {
 export type NetworkMapData = {
   builtAt: string;
   routeCount?: number;
-  shapes: Record<string, [number, number][]>;
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<
     string,
@@ -243,12 +245,27 @@ export type NetworkMapData = {
       directions: NetworkMapDirection[];
     }
   >;
-  /** Precomputed shared road edges: [edgeKey, routeShortNames] */
+  linesEtag?: string;
+  /** Present in committed GTFS fixture files / server bundle only. */
+  shapes?: Record<string, [number, number][]>;
   multiEdges?: Array<[string, string[]]>;
+  multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
+  osrm?: { matched: number; fallback: number; cached: number };
+};
+
+export type NetworkMapLinesPayload = {
+  builtAt?: string;
+  etag?: string;
+  lines: GeoJSON.FeatureCollection;
+  chevrons: GeoJSON.FeatureCollection;
+  stops: GeoJSON.FeatureCollection;
+  directionShapes?: import("./bus-route-bearing").RouteDirectionShapes;
 };
 
 export type CompactNetworkVehicle = {
   route: string;
+  lineRef: string;
+  directionId: 0 | 1 | null;
   direction: string | null;
   lat: number;
   lon: number;

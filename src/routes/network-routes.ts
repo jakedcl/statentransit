@@ -2,7 +2,8 @@ import type { Context } from "hono";
 import { NETWORK_VEHICLES_CACHE_TTL_SECONDS } from "../../config/network-map";
 import { networkDirectionLabel } from "../../config/network-direction";
 import { isInRouteScope } from "../../config/scope";
-import { networkMapData } from "../gtfs/network-map-data";
+import { networkMapData, networkMapPublicData } from "../gtfs/network-map-data";
+import { networkMapLinesData } from "../gtfs/network-map-lines-data";
 import { fetchNetworkVehicles } from "../mta/network-vehicles";
 import { isAllowedAppHost, isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
@@ -44,8 +45,28 @@ async function gateNetworkApi(c: NetCtx):
 export async function networkMapHandler(c: NetCtx) {
   const blocked = await gateNetworkApi(c);
   if (blocked) return blocked;
-  return c.json(networkMapData, 200, {
+  return c.json(networkMapPublicData, 200, {
     "Cache-Control": "public, max-age=3600",
+    ETag: `"${networkMapLinesData.etag}"`,
+  });
+}
+
+export async function networkMapLinesHandler(c: NetCtx) {
+  const blocked = await gateNetworkApi(c);
+  if (blocked) return blocked;
+  const etag = `"${networkMapLinesData.etag}"`;
+  if (c.req.header("If-None-Match") === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        "Cache-Control": "public, max-age=86400, immutable",
+      },
+    });
+  }
+  return c.json(networkMapLinesData, 200, {
+    ETag: etag,
+    "Cache-Control": "public, max-age=86400, immutable",
   });
 }
 

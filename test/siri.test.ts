@@ -42,6 +42,7 @@ describe("parseVehicleMonitoringResponse", () => {
     expect(result.lineRef).toContain("SIM3C");
     expect(result.vehicles.length).toBeGreaterThan(0);
     expect(result.vehicles[0]?.currentStopName).toBeTruthy();
+    expect(result.vehicles[0]?.directionId).toBe(1);
     expect(result.vehicles[0]?.observationAgeSeconds).not.toBeNull();
   });
 

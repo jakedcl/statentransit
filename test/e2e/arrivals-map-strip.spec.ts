@@ -74,13 +74,11 @@ for (const [name, lat, lon, file] of [
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(
-      page.locator(".arrivals-map-strip .leaflet-control-attribution"),
+      page.locator(".arrivals-map-strip .maplibregl-ctrl-attrib"),
     ).toBeVisible({ timeout: 12_000 });
     await page.waitForFunction(
       () =>
-        document.querySelectorAll(
-          ".arrivals-map-strip img.leaflet-tile",
-        ).length > 0,
+        document.querySelectorAll(".arrivals-map-strip__map canvas").length > 0,
       { timeout: 15_000 },
     );
     await page.screenshot({

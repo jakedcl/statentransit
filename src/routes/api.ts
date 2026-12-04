@@ -55,6 +55,7 @@ import {
 } from "./geocode-routes";
 import {
   networkMapHandler,
+  networkMapLinesHandler,
   networkVehiclesHandler,
   routeLayoutHandler,
 } from "./network-routes";
@@ -185,6 +186,7 @@ api.get("/geocode/stops", geocodeStopsHandler);
 api.route("/trip", trip);
 
 api.get("/network/map", networkMapHandler);
+api.get("/network/lines", networkMapLinesHandler);
 api.get("/routes/:routeRef/layout", routeLayoutHandler);
 api.get("/vehicles", networkVehiclesHandler);
 

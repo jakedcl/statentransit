@@ -6,6 +6,8 @@ import {
 
 export type CompactNetworkVehicle = {
   route: string;
+  lineRef: string;
+  directionId: 0 | 1 | null;
   direction: string | null;
   lat: number;
   lon: number;
@@ -63,6 +65,8 @@ export function toCompactVehicle(v: VehiclePosition): CompactNetworkVehicle | nu
 
   return {
     route,
+    lineRef: v.lineRef,
+    directionId: v.directionId,
     direction: v.destinationName?.trim() || null,
     lat: v.lat,
     lon: v.lon,

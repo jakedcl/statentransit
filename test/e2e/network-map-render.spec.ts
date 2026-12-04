@@ -1,0 +1,75 @@
+import { expect, test } from "@playwright/test";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+test.describe("network map MapLibre render", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockNetworkMapApi(page);
+    await page.route("**/api/vehicles", (route) =>
+      route.fulfill({
+        json: {
+          asOf: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+          source: "fixture",
+          routes: [],
+          vehicles: [],
+        },
+      }),
+    );
+  });
+
+  test("map host has height, zoom control, and route GeoJSON source", async ({
+    page,
+  }) => {
+    await page.goto("/map");
+    const map = page.locator(".network-map-host");
+    await map.waitFor({ state: "attached" });
+    await expect(map).toHaveAttribute("data-map-lines", "maplibre", {
+      timeout: 20_000,
+    });
+
+    await page.waitForFunction(
+      () => {
+        const host = document.querySelector(
+          ".network-map-host",
+        ) as HTMLElement | null;
+        const m = (host as HTMLElement & { __maplibreMap?: import("maplibre-gl").Map })
+          ?.__maplibreMap;
+        return Boolean(
+          host &&
+            host.offsetHeight > 200 &&
+            m?.loaded() &&
+            m.areTilesLoaded() &&
+            (m.querySourceFeatures("network-lines").length ?? 0) > 50,
+        );
+      },
+      { timeout: 25_000 },
+    );
+
+    await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeAttached();
+  });
+
+  test("map canvas has usable size after layout", async ({ page }) => {
+    await page.goto("/map");
+    await page.waitForFunction(
+      () => {
+        const host = document.querySelector(
+          ".network-map-host",
+        ) as HTMLElement | null;
+        const canvas = document.querySelector(
+          ".network-map-host .maplibregl-canvas",
+        ) as HTMLCanvasElement | null;
+        const m = (host as HTMLElement & { __maplibreMap?: import("maplibre-gl").Map })
+          ?.__maplibreMap;
+        return Boolean(
+          host &&
+            host.offsetHeight > 200 &&
+            canvas &&
+            canvas.height > 200 &&
+            m?.areTilesLoaded(),
+        );
+      },
+      { timeout: 25_000 },
+    );
+  });
+});

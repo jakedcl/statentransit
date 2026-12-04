@@ -1,108 +1,89 @@
-import { useEffect, useRef } from "preact/hooks";
-import { ensureLeafletCss } from "../lib/leaflet-css";
-import {
-  addLightBasemapTiles,
-  addZoomControl,
-  clampMapToServiceArea,
-  setInitialMapView,
-} from "../lib/leaflet-basemap";
-import type { VehiclePosition } from "../lib/types";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { fetchNetworkMapBundle } from "../lib/api";
+import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
+import type {
+  NetworkMapData,
+  NetworkMapLinesPayload,
+  VehiclePosition,
+} from "../lib/types";
 import type { StoredUserLocation } from "../lib/user-location";
+import NetworkMap from "./NetworkMap";
 
 export default function RouteMap({
   vehicles,
   userLocation,
   routeId,
+  lineRef,
 }: {
   vehicles: VehiclePosition[];
   userLocation: StoredUserLocation | null;
   routeId: string;
+  lineRef?: string;
 }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<import("leaflet").Map | null>(null);
+  const [mapData, setMapData] = useState<NetworkMapData | null>(null);
+  const [linesData, setLinesData] = useState<NetworkMapLinesPayload | null>(
+    null,
+  );
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-
     let cancelled = false;
-    void (async () => {
-      const L = await import("leaflet");
-      ensureLeafletCss();
-      if (cancelled || !hostRef.current) return;
-
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
-
-      const map = L.map(host, {
-        zoomControl: false,
-        attributionControl: true,
+    void fetchNetworkMapBundle()
+      .then(({ map, lines }) => {
+        if (cancelled) return;
+        setMapData(map);
+        setLinesData(lines);
+        setLoadError(false);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
       });
-      mapRef.current = map;
-      addLightBasemapTiles(L, map);
-      addZoomControl(L, map);
-      clampMapToServiceArea(L, map);
-      setInitialMapView(map, {
-        lat: userLocation?.lat,
-        lon: userLocation?.lon,
-        zoom: 13,
-      });
-
-      const bounds = L.latLngBounds([]);
-      for (const v of vehicles) {
-        const lat = v.lat;
-        const lon = v.lon;
-        if (lat == null || lon == null || !Number.isFinite(lat)) continue;
-        const pos: [number, number] = [lat, lon];
-        bounds.extend(pos);
-        L.circleMarker(pos, {
-          radius: 9,
-          color: "#0039A6",
-          weight: 2,
-          fillColor: "#0039A6",
-          fillOpacity: 0.9,
-        })
-          .bindPopup(v.currentStopName ?? routeId)
-          .addTo(map);
-      }
-
-      if (userLocation) {
-        const you: [number, number] = [userLocation.lat, userLocation.lon];
-        bounds.extend(you);
-        L.circleMarker(you, {
-          radius: 8,
-          color: "#111",
-          weight: 2,
-          fillColor: "#fff",
-          fillOpacity: 1,
-        })
-          .bindPopup("You")
-          .addTo(map);
-      }
-
-      if (bounds.isValid()) {
-        map.fitBounds(bounds.pad(0.2));
-      } else {
-        map.setView([40.612, -74.075], 11);
-      }
-    })();
-
     return () => {
       cancelled = true;
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
     };
-  }, [vehicles, userLocation, routeId]);
+  }, []);
+
+  const hidden = useMemo(() => {
+    if (!mapData) return new Set<string>();
+    const h = new Set<string>();
+    for (const key of Object.keys(mapData.routes)) {
+      if (key !== routeId) h.add(key);
+    }
+    return h;
+  }, [mapData, routeId]);
+
+  const compactVehicles = useMemo(
+    () =>
+      vehicles
+        .map((v) => routeVehicleToCompact(v, routeId, lineRef))
+        .filter((v): v is NonNullable<typeof v> => v !== null),
+    [vehicles, routeId, lineRef],
+  );
+
+  if (loadError) {
+    return <p class="detail-meta">Couldn’t load map shapes.</p>;
+  }
+  if (!mapData || !linesData) {
+    return <p class="detail-meta">Loading map…</p>;
+  }
 
   return (
-    <div
-      class="route-map-wrap"
-      aria-label={`Live map for ${routeId}`}
-      ref={hostRef}
-    />
+    <div class="route-map-wrap">
+      <NetworkMap
+        data={mapData}
+        lines={linesData}
+        vehicles={compactVehicles}
+        hidden={hidden}
+        selectedBusId={null}
+        initialViewReady
+        fitRouteId={routeId}
+        initialSavedLocation={userLocation}
+        hostClass="map-page__map network-map-host route-map-host"
+        ariaLabel={`Route map for ${routeId}`}
+        onStopPick={() => undefined}
+        onBusPick={() => undefined}
+        onMapPress={() => undefined}
+      />
+    </div>
   );
 }

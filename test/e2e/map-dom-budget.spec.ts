@@ -1,18 +1,8 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-const NETWORK_MAP_JSON = readFileSync(
-  "src/data/gtfs-network-map.json",
-  "utf8",
-);
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 async function mockMapRoutes(page: import("@playwright/test").Page) {
-  await page.route("**/api/network/map", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: NETWORK_MAP_JSON,
-    }),
-  );
+  await mockNetworkMapApi(page);
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       json: {
@@ -28,13 +18,11 @@ async function mockMapRoutes(page: import("@playwright/test").Page) {
 
 async function domMetrics(page: import("@playwright/test").Page) {
   return page.evaluate(() => ({
-    markerIcons: document.querySelectorAll(".leaflet-marker-icon").length,
-    svgPaths: document.querySelectorAll(
-      ".leaflet-overlay-pane path.leaflet-interactive",
-    ).length,
-    routeCanvas: document.querySelectorAll(".leaflet-network-lines-canvas")
+    busMarkers: document.querySelectorAll(".bus-marker").length,
+    maplibreMarkers: document.querySelectorAll(".maplibregl-marker").length,
+    legacyRouteCanvas: document.querySelectorAll(".leaflet-network-lines-canvas")
       .length,
-    stopCanvas: document.querySelectorAll(".leaflet-network-stops-canvas")
+    legacyStopCanvas: document.querySelectorAll(".leaflet-network-stops-canvas")
       .length,
     domNodes: document.querySelectorAll("*").length,
   }));
@@ -51,15 +39,15 @@ test.describe("map DOM budget (390×844)", () => {
 
   test("/map stays under marker and DOM targets", async ({ page }) => {
     await page.goto("/map");
-    await page.waitForSelector(".network-map-host.leaflet-container");
-    await page.waitForSelector(".leaflet-network-lines-canvas");
+    await page.locator(".network-map-host[data-map-lines='maplibre']").waitFor({
+      state: "attached",
+    });
     await page.waitForTimeout(300);
     const metrics = await domMetrics(page);
-    expect(metrics.routeCanvas).toBe(1);
-    expect(metrics.stopCanvas).toBeLessThanOrEqual(1);
-    expect(metrics.markerIcons).toBeLessThan(300);
+    expect(metrics.legacyRouteCanvas).toBe(0);
+    expect(metrics.legacyStopCanvas).toBe(0);
+    expect(metrics.maplibreMarkers).toBeLessThan(300);
     expect(metrics.domNodes).toBeLessThan(3000);
-    expect(metrics.svgPaths).toBeLessThan(50);
   });
 
   test("home arrivals strip map stays light", async ({ page }) => {
@@ -96,12 +84,11 @@ test.describe("map DOM budget (390×844)", () => {
       route.fulfill({ json: {} }),
     );
     await page.goto("/");
-    await page.waitForSelector(".arrivals-map-strip__map.leaflet-container");
-    await page.waitForSelector(".leaflet-network-lines-canvas");
+    await page.waitForSelector(".arrivals-map-strip__map[data-map-lines='maplibre']");
     await page.waitForTimeout(300);
     const metrics = await domMetrics(page);
-    expect(metrics.routeCanvas).toBe(1);
-    expect(metrics.markerIcons).toBeLessThan(50);
+    expect(metrics.legacyRouteCanvas).toBe(0);
+    expect(metrics.maplibreMarkers).toBeLessThan(50);
     expect(metrics.domNodes).toBeLessThan(2500);
   });
 });

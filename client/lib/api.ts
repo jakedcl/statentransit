@@ -9,6 +9,7 @@ import type {
   StopMonitoringPayload,
   StopSuggestion,
   NetworkMapData,
+  NetworkMapLinesPayload,
   NetworkVehiclesPayload,
   TripPlanPayload,
   RouteLayoutPayload,
@@ -156,6 +157,22 @@ export async function fetchStopSuggestions(
 
 export async function fetchNetworkMap(): Promise<NetworkMapData> {
   return getJson("/api/network/map");
+}
+
+export async function fetchNetworkMapLines(): Promise<NetworkMapLinesPayload> {
+  return getJson("/api/network/lines");
+}
+
+/** Map metadata + line geometry in parallel (no client-side GeoJSON build). */
+export async function fetchNetworkMapBundle(): Promise<{
+  map: NetworkMapData;
+  lines: NetworkMapLinesPayload;
+}> {
+  const [map, lines] = await Promise.all([
+    fetchNetworkMap(),
+    fetchNetworkMapLines(),
+  ]);
+  return { map, lines };
 }
 
 export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {

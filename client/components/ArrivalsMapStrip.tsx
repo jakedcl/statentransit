@@ -1,35 +1,30 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { routeMapColor } from "@config/route-palette";
+import { pointerBearingFromRouteShape } from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
-import { ensureLeafletCss } from "../lib/leaflet-css";
-import {
-  addLightBasemapTiles,
-  clampMapToServiceArea,
-  setInitialMapView,
-} from "../lib/leaflet-basemap";
-import { fetchNetworkMap, fetchNetworkVehicles } from "../lib/api";
-import { syncNetworkRouteLines, type NetworkLineLayers } from "../lib/network-map-lines";
+import { fetchNetworkMapBundle, fetchNetworkVehicles } from "../lib/api";
+import { createNetworkMaplibre } from "../lib/network-map-maplibre";
 import type { CompactNetworkVehicle, NearbySimStop, NetworkMapData } from "../lib/types";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { IconMaximize } from "./ui/Icons";
+import maplibregl from "maplibre-gl";
+import type { Map as MlMap } from "maplibre-gl";
 
 const POLL_MS = 30_000;
-const BUS_MARKER_SIZE = 22;
-const BUS_MARKER_ANCHOR = BUS_MARKER_SIZE / 2;
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
-function busDivIcon(L: typeof import("leaflet"), v: CompactNetworkVehicle) {
-  const color = routeMapColor(v.route);
-  return L.divIcon({
-    className: "bus-marker bus-marker--strip",
-    html: buildNetworkBusMarkerHtml({
-      routeShort: v.route,
-      color,
-      bearing: v.bearing,
-    }),
-    iconSize: [BUS_MARKER_SIZE, BUS_MARKER_SIZE],
-    iconAnchor: [BUS_MARKER_ANCHOR, BUS_MARKER_ANCHOR],
+function busMarkerEl(
+  v: CompactNetworkVehicle,
+  pointerBearing: number | null,
+): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "bus-marker bus-marker--strip";
+  el.innerHTML = buildNetworkBusMarkerHtml({
+    routeShort: v.route,
+    color: routeMapColor(v.route),
+    bearing: pointerBearing,
   });
+  return el;
 }
 
 function useDesktopMap(): boolean {
@@ -47,6 +42,23 @@ function useDesktopMap(): boolean {
   return desktop;
 }
 
+function focusStripMap(
+  map: MlMap,
+  userLat?: number | null,
+  userLon?: number | null,
+) {
+  if (
+    userLat != null &&
+    userLon != null &&
+    Number.isFinite(userLat) &&
+    Number.isFinite(userLon)
+  ) {
+    map.jumpTo({ center: [userLon, userLat], zoom: 14 });
+    return;
+  }
+  map.jumpTo({ center: [-74.05, 40.62], zoom: 10 });
+}
+
 export function ArrivalsMapStrip({
   userLat,
   userLon,
@@ -57,19 +69,28 @@ export function ArrivalsMapStrip({
   stops?: NearbySimStop[];
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<import("leaflet").Map | null>(null);
-  const markersRef = useRef<Map<string, import("leaflet").Layer>>(new Map());
+  const mapRef = useRef<MlMap | null>(null);
+  const handleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(null);
+  const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const viewSetRef = useRef(false);
-  const lineArtRef = useRef<NetworkLineLayers | null>(null);
   const desktopMap = useDesktopMap();
 
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
+  const [linesData, setLinesData] = useState<
+    import("../lib/types").NetworkMapLinesPayload | null
+  >(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
 
   useEffect(() => {
-    void fetchNetworkMap()
-      .then(setMapData)
-      .catch(() => setMapData(null));
+    void fetchNetworkMapBundle()
+      .then(({ map, lines }) => {
+        setMapData(map);
+        setLinesData(lines);
+      })
+      .catch(() => {
+        setMapData(null);
+        setLinesData(null);
+      });
   }, []);
 
   useVisiblePolling(async () => {
@@ -82,126 +103,145 @@ export function ArrivalsMapStrip({
     if (!host) return;
     let cancelled = false;
 
-    void (async () => {
-      const L = await import("leaflet");
-      ensureLeafletCss();
-      if (cancelled || !hostRef.current) return;
+    if (!handleRef.current) {
+      const handle = createNetworkMaplibre(host, {
+        interactive: desktopMap,
+        navigationControl: false,
+      });
+      handleRef.current = handle;
+      mapRef.current = handle.map;
+      handle.map.on("load", () => {
+        handle.map.resize();
+        host.dataset.mapLines = "maplibre";
+      });
+    }
 
-      if (!mapRef.current) {
-        const map = L.map(host, {
-          zoomControl: false,
-          attributionControl: true,
-          dragging: desktopMap,
-          scrollWheelZoom: desktopMap,
-          doubleClickZoom: desktopMap,
-          boxZoom: desktopMap,
-          keyboard: desktopMap,
-        });
-        mapRef.current = map;
-        addLightBasemapTiles(L, map);
-        clampMapToServiceArea(L, map);
-        map.attributionControl.setPosition("bottomright");
+    const handle = handleRef.current;
+    const map = handle.map;
+    handle.map.resize();
+
+    const interactive = desktopMap;
+    if (interactive) {
+      map.scrollZoom.enable();
+      map.boxZoom.enable();
+      map.dragPan.enable();
+      map.dragRotate.disable();
+      map.keyboard.enable();
+      map.doubleClickZoom.enable();
+      map.touchZoomRotate.enable();
+    } else {
+      map.scrollZoom.disable();
+      map.boxZoom.disable();
+      map.dragPan.disable();
+      map.keyboard.disable();
+      map.doubleClickZoom.disable();
+      map.touchZoomRotate.disable();
+    }
+
+    if (linesData) {
+      handle.setGeometry(linesData);
+    }
+
+    if (!viewSetRef.current) {
+      focusStripMap(map, userLat, userLon);
+      viewSetRef.current = true;
+    } else if (userLat != null && userLon != null) {
+      map.jumpTo({
+        center: [userLon, userLat],
+        zoom: Math.max(map.getZoom(), 13),
+      });
+    }
+
+    const liveKeys = new Set<string>();
+
+    if (userLat != null && userLon != null) {
+      const youKey = "__you__";
+      liveKeys.add(youKey);
+      let you = markersRef.current.get(youKey);
+      if (!you) {
+        const el = document.createElement("div");
+        el.style.width = "18px";
+        el.style.height = "18px";
+        el.style.borderRadius = "50%";
+        el.style.border = "3px solid #ffffff";
+        el.style.background = "#0b1f3d";
+        you = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([userLon, userLat])
+          .addTo(map);
+        markersRef.current.set(youKey, you);
       } else {
-        const map = mapRef.current;
-        if (desktopMap) {
-          map.dragging.enable();
-          map.scrollWheelZoom.enable();
-          map.doubleClickZoom.enable();
-          map.boxZoom.enable();
-          map.keyboard.enable();
-        } else {
-          map.dragging.disable();
-          map.scrollWheelZoom.disable();
-          map.doubleClickZoom.disable();
-          map.boxZoom.disable();
-          map.keyboard.disable();
-        }
+        you.setLngLat([userLon, userLat]);
       }
+    }
 
-      const map = mapRef.current;
-      map.invalidateSize();
-
-      if (mapData) {
-        lineArtRef.current = syncNetworkRouteLines(L, map, mapData, new Set());
+    for (const stop of stops ?? []) {
+      const key = `stop-${stop.stopId}`;
+      liveKeys.add(key);
+      let marker = markersRef.current.get(key);
+      if (!marker) {
+        const el = document.createElement("div");
+        el.style.width = "10px";
+        el.style.height = "10px";
+        el.style.borderRadius = "50%";
+        el.style.border = "2px solid #0039a6";
+        el.style.background = "#ffffff";
+        marker = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([stop.lon, stop.lat])
+          .addTo(map);
+        markersRef.current.set(key, marker);
       }
+    }
 
-      if (!viewSetRef.current) {
-        setInitialMapView(map, {
-          lat: userLat ?? undefined,
-          lon: userLon ?? undefined,
-          zoom: 14,
+    for (const v of vehicles) {
+      const key = v.id ?? `${v.route}-${v.lat}-${v.lon}`;
+      liveKeys.add(key);
+      const pointerBearing = pointerBearingFromRouteShape(
+        v.lat,
+        v.lon,
+        v.route,
+        v.directionId,
+        linesData?.directionShapes,
+      );
+      let marker = markersRef.current.get(key);
+      if (!marker) {
+        marker = new maplibregl.Marker({
+          element: busMarkerEl(v, pointerBearing),
+          anchor: "center",
+        })
+          .setLngLat([v.lon, v.lat])
+          .addTo(map);
+        markersRef.current.set(key, marker);
+      } else {
+        marker.setLngLat([v.lon, v.lat]);
+        marker.getElement().innerHTML = buildNetworkBusMarkerHtml({
+          routeShort: v.route,
+          color: routeMapColor(v.route),
+          bearing: pointerBearing,
         });
-        viewSetRef.current = true;
-      } else if (userLat != null && userLon != null) {
-        map.setView([userLat, userLon], Math.max(map.getZoom(), 13));
       }
+    }
 
-      const liveKeys = new Set<string>();
-
-      if (userLat != null && userLon != null) {
-        const youKey = "__you__";
-        liveKeys.add(youKey);
-        let you = markersRef.current.get(youKey);
-        if (!you) {
-          you = L.circleMarker([userLat, userLon], {
-            radius: 9,
-            color: "#ffffff",
-            weight: 3,
-            fillColor: "#0b1f3d",
-            fillOpacity: 1,
-            interactive: false,
-          }).addTo(map);
-          markersRef.current.set(youKey, you);
-        } else {
-          (you as import("leaflet").CircleMarker).setLatLng([userLat, userLon]);
-        }
+    for (const [key, marker] of markersRef.current) {
+      if (!liveKeys.has(key)) {
+        marker.remove();
+        markersRef.current.delete(key);
       }
-
-      for (const stop of stops ?? []) {
-        const key = `stop-${stop.stopId}`;
-        liveKeys.add(key);
-        let layer = markersRef.current.get(key);
-        if (!layer) {
-          layer = L.circleMarker([stop.lat, stop.lon], {
-            radius: 5,
-            color: "#0039a6",
-            weight: 2,
-            fillColor: "#ffffff",
-            fillOpacity: 1,
-            interactive: false,
-          }).addTo(map);
-          markersRef.current.set(key, layer);
-        }
-      }
-
-      for (const v of vehicles) {
-        const key = v.id ?? `${v.route}-${v.lat}-${v.lon}`;
-        liveKeys.add(key);
-        let marker = markersRef.current.get(key);
-        if (!marker) {
-          marker = L.marker([v.lat, v.lon], {
-            icon: busDivIcon(L, v),
-            interactive: false,
-          }).addTo(map);
-          markersRef.current.set(key, marker);
-        } else {
-          (marker as import("leaflet").Marker).setLatLng([v.lat, v.lon]);
-          (marker as import("leaflet").Marker).setIcon(busDivIcon(L, v));
-        }
-      }
-
-      for (const [key, layer] of markersRef.current) {
-        if (!liveKeys.has(key)) {
-          layer.remove();
-          markersRef.current.delete(key);
-        }
-      }
-    })();
+    }
 
     return () => {
       cancelled = true;
+      void cancelled;
     };
-  }, [userLat, userLon, stops, vehicles, desktopMap, mapData]);
+  }, [userLat, userLon, stops, vehicles, desktopMap, mapData, linesData]);
+
+  useEffect(() => {
+    return () => {
+      handleRef.current?.destroy();
+      handleRef.current = null;
+      mapRef.current = null;
+      markersRef.current.clear();
+    };
+  }, []);
 
   return (
     <div class="arrivals-map-strip">

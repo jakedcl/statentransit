@@ -1,4 +1,5 @@
 import data from "../data/gtfs-network-map.json";
+import { networkMapLinesData } from "./network-map-lines-data";
 
 export type NetworkMapDirection = {
   directionId: number;
@@ -23,6 +24,10 @@ export type NetworkMapData = {
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<string, NetworkMapRoute>;
   multiEdges?: Array<[string, string[]]>;
+  multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
+  osrm?: { matched: number; fallback: number; cached: number; refresh?: boolean };
+  geometry?: { source: string; maxSegmentM?: number };
+  shapesRaw?: Record<string, [number, number][]>;
 };
 
 export function networkMapRouteList(data: NetworkMapData): string[] {
@@ -30,3 +35,13 @@ export function networkMapRouteList(data: NetworkMapData): string[] {
 }
 
 export const networkMapData = data as unknown as NetworkMapData;
+
+/** Mobile map shell: routes + stops only (geometry served from /api/network/lines). */
+export const networkMapPublicData = {
+  builtAt: networkMapData.builtAt,
+  routeCount: networkMapData.routeCount,
+  routes: networkMapData.routes,
+  stops: networkMapData.stops,
+  linesEtag: networkMapLinesData.etag,
+  geometry: networkMapData.geometry,
+};

@@ -8,6 +8,14 @@ import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { collectMultiRouteGraph } from "./network-map-graph.mjs";
+import { finalizeShapeCoords } from "./shape-geometry.mjs";
+import {
+  DEFAULT_CACHE_PATH,
+  loadOsrmCache,
+  resolveShapeGeometry,
+  saveOsrmCache,
+} from "./osrm-match.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 const FAVORITE_ROUTES = [
@@ -58,15 +66,7 @@ function shapeHash(coords) {
     .slice(0, 10);
 }
 
-function roundKey(lat, lon) {
-  return `${roundCoord(lat)},${roundCoord(lon)}`;
-}
 
-function edgeKey(a, b) {
-  const ka = roundKey(a[0], a[1]);
-  const kb = roundKey(b[0], b[1]);
-  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
-}
 
 function nearestShapeIndex(shape, lat, lon, from = 0) {
   let best = from;
@@ -131,33 +131,6 @@ function trimShapeToService(
   return shape.slice(start, end + 1);
 }
 
-function collectMultiRouteEdges(shapeCatalog, networkRoutes) {
-  const edges = new Map();
-  for (const [shortName, route] of Object.entries(networkRoutes)) {
-    for (const dir of route.directions) {
-      const shape = dir.shapeRef ? shapeCatalog[dir.shapeRef] : null;
-      if (!shape || shape.length < 2) continue;
-      for (let i = 0; i < shape.length - 1; i++) {
-        const key = edgeKey(shape[i], shape[i + 1]);
-        let routes = edges.get(key);
-        if (!routes) {
-          routes = [];
-          edges.set(key, routes);
-        }
-        if (!routes.includes(shortName)) routes.push(shortName);
-      }
-    }
-  }
-  const multi = [];
-  for (const [key, routes] of edges) {
-    if (routes.length >= 2) {
-      routes.sort();
-      multi.push([key, routes]);
-    }
-  }
-  multi.sort((a, b) => a[0].localeCompare(b[0]));
-  return multi;
-}
 
 /** RFC-style CSV rows (handles quoted fields and commas in stop names). */
 function parseCsv(text) {
@@ -213,7 +186,11 @@ function patternKey(stopIds) {
   return createHash("sha1").update(stopIds.join("|")).digest("hex").slice(0, 10);
 }
 
-function main() {
+async function main() {
+  const useOsrm = process.env.GTFS_USE_OSRM === "1";
+  const osrmRefresh = process.env.GTFS_OSRM_REFRESH === "1";
+  const osrmCache = useOsrm ? loadOsrmCache(DEFAULT_CACHE_PATH) : { version: 1, entries: {} };
+  const osrmStats = { matched: 0, fallback: 0, cached: 0 };
   const work = join(tmpdir(), `gtfs-si-${Date.now()}`);
   mkdirSync(work, { recursive: true });
   const zipPath = join(work, "gtfs_si.zip");
@@ -573,7 +550,7 @@ function main() {
     list.sort((a, b) => a.seq - b.seq);
   }
 
-  const bestShapeByRouteDir = new Map();
+  const shapeVotesByRouteDir = new Map();
   for (const t of trips) {
     const short = [...networkRouteIdByShort.entries()].find(
       ([, id]) => id === t.route_id,
@@ -581,14 +558,35 @@ function main() {
     if (!short || !t.shape_id) continue;
     const dir = Number(t.direction_id) || 0;
     const key = `${short}:${dir}`;
-    const len = shapesById.get(t.shape_id)?.length ?? 0;
-    const prev = bestShapeByRouteDir.get(key);
-    if (!prev || len > prev.len) {
-      bestShapeByRouteDir.set(key, { shapeId: t.shape_id, len });
+    let byShape = shapeVotesByRouteDir.get(key);
+    if (!byShape) {
+      byShape = new Map();
+      shapeVotesByRouteDir.set(key, byShape);
     }
+    const prev = byShape.get(t.shape_id) ?? {
+      trips: 0,
+      len: shapesById.get(t.shape_id)?.length ?? 0,
+    };
+    prev.trips += 1;
+    byShape.set(t.shape_id, prev);
+  }
+  const bestShapeByRouteDir = new Map();
+  for (const [key, byShape] of shapeVotesByRouteDir) {
+    let best = null;
+    for (const [shapeId, e] of byShape) {
+      if (
+        !best ||
+        e.trips > best.trips ||
+        (e.trips === best.trips && e.len > best.len)
+      ) {
+        best = { shapeId, trips: e.trips, len: e.len };
+      }
+    }
+    if (best) bestShapeByRouteDir.set(key, best);
   }
 
   const shapeCatalog = {};
+  const shapeCatalogRaw = {};
   const stopCatalog = {};
   const networkRoutes = {};
 
@@ -610,13 +608,30 @@ function main() {
         stopAllowsDropoff,
       ).map((c) => [roundCoord(c[0]), roundCoord(c[1])]);
       const simplified = simplifyPolyline(trimmed, {
-        minStep: 0.00032,
-        maxPoints: 140,
+        minStep: 0.0002,
+        maxPoints: 320,
       });
       let shapeRef = null;
       if (simplified.length >= 2) {
         shapeRef = shapeHash(simplified);
-        if (!shapeCatalog[shapeRef]) shapeCatalog[shapeRef] = simplified;
+        if (!shapeCatalogRaw[shapeRef]) {
+          const reference = finalizeShapeCoords(simplified, roundCoord, 150);
+          shapeCatalogRaw[shapeRef] = reference;
+          let road = reference;
+          if (useOsrm) {
+            const resolved = await resolveShapeGeometry(reference, osrmCache, {
+              refresh: osrmRefresh,
+            });
+            road = finalizeShapeCoords(resolved.coords, roundCoord, 150);
+            if (resolved.fromCache) {
+              osrmStats.cached += 1;
+              if (resolved.matched) osrmStats.matched += 1;
+              else osrmStats.fallback += 1;
+            } else if (resolved.matched) osrmStats.matched += 1;
+            else osrmStats.fallback += 1;
+          }
+          shapeCatalog[shapeRef] = road;
+        }
       }
       for (const id of stopIds) {
         if (stopCatalog[id]) continue;
@@ -635,16 +650,32 @@ function main() {
     if (directions.length) networkRoutes[short] = { directions };
   }
 
-  const multiEdges = collectMultiRouteEdges(shapeCatalog, networkRoutes);
+  const { multiEdges, multiEdgeDirs } = collectMultiRouteGraph(
+    shapeCatalog,
+    networkRoutes,
+    roundCoord,
+  );
+
+  if (useOsrm) saveOsrmCache(osrmCache, DEFAULT_CACHE_PATH);
 
   const networkMap = {
     builtAt: new Date().toISOString(),
     sourceUrl: GTFS_URL,
     routeCount: Object.keys(networkRoutes).length,
     shapes: shapeCatalog,
+    shapesRaw: shapeCatalogRaw,
     stops: stopCatalog,
     routes: networkRoutes,
     multiEdges,
+    multiEdgeDirs,
+    geometry: { source: useOsrm ? "osrm" : "gtfs", maxSegmentM: 150 },
+    osrm: {
+      enabled: useOsrm,
+      matched: osrmStats.matched,
+      fallback: osrmStats.fallback,
+      cached: osrmStats.cached,
+      refresh: osrmRefresh,
+    },
   };
 
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });
@@ -652,10 +683,18 @@ function main() {
   console.log(`Wrote ${OUT_PATH} (${(JSON.stringify(output).length / 1024).toFixed(1)} KiB)`);
   writeFileSync(NETWORK_MAP_PATH, JSON.stringify(networkMap));
   console.log(
-    `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(networkMap).length / 1024).toFixed(1)} KiB)`,
+    `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(networkMap).length / 1024).toFixed(1)} KiB) geometry=${networkMap.geometry.source}`,
+  );
+
+  execSync(
+    "node --experimental-strip-types scripts/build-network-map-lines.mjs",
+    { stdio: "inherit", cwd: join(import.meta.dirname, "..") },
   );
 
   rmSync(work, { recursive: true, force: true });
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

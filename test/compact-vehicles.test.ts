@@ -10,6 +10,7 @@ function vehicle(partial: Partial<VehiclePosition>): VehiclePosition {
     vehicleRef: "v1",
     lineRef: "MTA NYCT_SIM3C",
     routeShortName: "SIM3C",
+    directionId: 1,
     destinationName: "Staten Island",
     lat: 40.61,
     lon: -74.08,
@@ -40,6 +41,8 @@ describe("toCompactVehicle", () => {
     ).toBeNull();
     const ok = toCompactVehicle(vehicle({}));
     expect(ok?.route).toBe("SIM3C");
+    expect(ok?.lineRef).toBe("MTA NYCT_SIM3C");
+    expect(ok?.directionId).toBe(1);
     expect(ok?.bearing).toBe(90);
     expect(ok?.occupancy).toBe("Many Seats");
   });

@@ -102,13 +102,8 @@ for (const size of [
   test(`network map has no horizontal overflow at ${size.width}px`, async ({
     page,
   }) => {
-    await page.route("**/api/network/map", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(MOCK_NETWORK_MAP),
-      }),
-    );
+    const { mockNetworkMapApi } = await import("./helpers/mock-network-map-api");
+    await mockNetworkMapApi(page, JSON.stringify(MOCK_NETWORK_MAP));
     await page.route("**/api/vehicles", (route) =>
       route.fulfill({
         status: 200,

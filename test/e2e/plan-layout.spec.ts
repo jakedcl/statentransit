@@ -67,7 +67,7 @@ test("desktop planner fills the viewport and fits each selected route", async ({
   await chooseCollege(page);
   await expect(line).toHaveAttribute("stroke-width", "6");
   await expect(map.locator(".plan-start-dot, .plan-board-dot, .plan-alight-dot")).toHaveCount(3);
-  await expect(map.locator(".plan-live-bus-dot")).toBeVisible();
+  await expect(map.locator(".bus-marker")).toBeVisible();
   const route = (await line.boundingBox())!;
   expect(route.x).toBeGreaterThanOrEqual(mapBox.x + 44);
   expect(route.y).toBeGreaterThanOrEqual(mapBox.y + 44);
