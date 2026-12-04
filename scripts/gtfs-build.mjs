@@ -35,8 +35,8 @@ function simplifyPolyline(points, { minStep = 0.00022, maxPoints = 160 } = {}) {
   const out = [];
   let last = null;
   for (const p of points) {
-    const lat = roundCoord(p.lat);
-    const lon = roundCoord(p.lon);
+    const lat = roundCoord(Array.isArray(p) ? p[0] : p.lat);
+    const lon = roundCoord(Array.isArray(p) ? p[1] : p.lon);
     if (
       !last ||
       Math.abs(lat - last.lat) > minStep ||
@@ -68,10 +68,10 @@ function edgeKey(a, b) {
   return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
 }
 
-function nearestShapeIndex(shape, lat, lon) {
-  let best = 0;
+function nearestShapeIndex(shape, lat, lon, from = 0) {
+  let best = from;
   let bestD = Infinity;
-  for (let i = 0; i < shape.length; i++) {
+  for (let i = from; i < shape.length; i++) {
     const d =
       (shape[i][0] - lat) ** 2 + (shape[i][1] - lon) ** 2;
     if (d < bestD) {
@@ -107,14 +107,27 @@ function trimShapeToService(
     }
   }
   if (!firstStopId || !lastStopId) return shape;
-  const firstMeta = stopIndex[firstStopId];
-  const lastMeta = stopIndex[lastStopId];
-  if (!firstMeta || !lastMeta) return shape;
-  const i0 = nearestShapeIndex(shape, firstMeta.lat, firstMeta.lon);
-  const i1 = nearestShapeIndex(shape, lastMeta.lat, lastMeta.lon);
-  const start = Math.min(i0, i1);
-  const end = Math.max(i0, i1);
-  if (end - start < 1) return shape;
+  const startStop = orderedStopIds.indexOf(firstStopId);
+  const endStop = orderedStopIds.lastIndexOf(lastStopId);
+  if (startStop < 0 || endStop < startStop) return shape;
+  // Walk stops in order and snap each to a later point on the shape so a
+  // looped GTFS shape cannot pull the last drop-off back onto a later pass.
+  let cursor = 0;
+  let start = 0;
+  let end = 0;
+  let started = false;
+  for (let s = startStop; s <= endStop; s++) {
+    const meta = stopIndex[orderedStopIds[s]];
+    if (!meta) continue;
+    const i = nearestShapeIndex(shape, meta.lat, meta.lon, cursor);
+    if (!started) {
+      start = i;
+      started = true;
+    }
+    end = i;
+    cursor = i;
+  }
+  if (!started || end - start < 1) return shape;
   return shape.slice(start, end + 1);
 }
 
