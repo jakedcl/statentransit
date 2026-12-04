@@ -1,18 +1,8 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-const NETWORK_MAP_JSON = readFileSync(
-  "src/data/gtfs-network-map.json",
-  "utf8",
-);
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 async function mockMapRoutes(page: import("@playwright/test").Page) {
-  await page.route("**/api/network/map", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: NETWORK_MAP_JSON,
-    }),
-  );
+  await mockNetworkMapApi(page);
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       json: {

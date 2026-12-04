@@ -11,6 +11,7 @@ export default defineConfig({
     },
   },
   build: {
+    target: ["es2020", "safari15"],
     outDir: "../dist/client",
     emptyOutDir: true,
     rollupOptions: {

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const MERGED_MAP = {
   ...MOCK_NETWORK_MAP,
@@ -28,13 +29,7 @@ test("merged stop cluster opens sheet with combined arrivals", async ({
     localStorage.removeItem("statentransit.networkMap.hiddenRoutes");
   });
 
-  await page.route("**/api/network/map", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(MERGED_MAP),
-    }),
-  );
+  await mockNetworkMapApi(page, JSON.stringify(MERGED_MAP));
 
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({

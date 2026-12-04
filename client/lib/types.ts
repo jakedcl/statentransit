@@ -235,7 +235,6 @@ export type RouteLayoutPayload = {
 export type NetworkMapData = {
   builtAt: string;
   routeCount?: number;
-  shapes: Record<string, [number, number][]>;
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<
     string,
@@ -243,11 +242,20 @@ export type NetworkMapData = {
       directions: NetworkMapDirection[];
     }
   >;
-  /** Precomputed shared road edges: [edgeKey, routeShortNames] */
+  linesEtag?: string;
+  /** Present in committed GTFS fixture files / server bundle only. */
+  shapes?: Record<string, [number, number][]>;
   multiEdges?: Array<[string, string[]]>;
-  /** Travel direction per route on shared edges (+1 = canonical a→b). */
   multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
   osrm?: { matched: number; fallback: number; cached: number };
+};
+
+export type NetworkMapLinesPayload = {
+  builtAt?: string;
+  etag?: string;
+  lines: GeoJSON.FeatureCollection;
+  chevrons: GeoJSON.FeatureCollection;
+  stops: GeoJSON.FeatureCollection;
 };
 
 export type CompactNetworkVehicle = {

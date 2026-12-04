@@ -686,6 +686,11 @@ async function main() {
     `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(networkMap).length / 1024).toFixed(1)} KiB) geometry=${networkMap.geometry.source}`,
   );
 
+  execSync(
+    "node --experimental-strip-types scripts/build-network-map-lines.mjs",
+    { stdio: "inherit", cwd: join(import.meta.dirname, "..") },
+  );
+
   rmSync(work, { recursive: true, force: true });
 }
 

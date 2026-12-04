@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 import { tapMapStop } from "./map-stop-tap";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 test("a Willowbrook stop can be opened and dismissed from the map", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("**/api/network/map", (route) => route.fulfill({
-    json: {
+  await mockNetworkMapApi(
+    page,
+    JSON.stringify({
       ...MOCK_NETWORK_MAP,
       stops: {
         "200535": ["VICTORY BLVD/WILLOWBROOK PK", 40.6087, -74.153],
@@ -16,8 +18,8 @@ test("a Willowbrook stop can be opened and dismissed from the map", async ({ pag
         SIM3: { directions: [{ directionId: 0, shapeRef: "sim3c0", stopIds: ["200535"] }] },
         SIM3C: { directions: [{ directionId: 0, shapeRef: "sim3c0", stopIds: ["200536"] }] },
       },
-    },
-  }));
+    }),
+  );
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.route("**/api/stops/*/monitoring", (route) => route.fulfill({
     json: { arrivals: [], alerts: [] },

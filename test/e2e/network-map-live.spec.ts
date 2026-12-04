@@ -1,25 +1,20 @@
-import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { tapMapStop } from "./map-stop-tap";
-
-const NETWORK_MAP_JSON = readFileSync(
-  "src/data/gtfs-network-map.json",
-  "utf8",
-);
+import {
+  NETWORK_MAP_FULL_JSON,
+  mockNetworkMapApi,
+} from "./helpers/mock-network-map-api";
 
 test.describe("network map (live /api/network/map)", () => {
   test.setTimeout(90_000);
 
   async function openMapReady(page: import("@playwright/test").Page, path = "/map") {
-    await page.route("**/api/network/map", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: NETWORK_MAP_JSON,
-      }),
-    );
+    await mockNetworkMapApi(page);
     const mapLoaded = page.waitForResponse(
-      (r) => r.url().includes("/api/network/map") && r.status() === 200,
+      (r) =>
+        (r.url().includes("/api/network/map") ||
+          r.url().includes("/api/network/lines")) &&
+        r.status() === 200,
       { timeout: 30_000 },
     );
     await page.goto(path, { waitUntil: "domcontentloaded" });
@@ -134,7 +129,7 @@ test.describe("network map (live /api/network/map)", () => {
       fullPage: false,
     });
 
-    const mapPayload = JSON.parse(NETWORK_MAP_JSON) as {
+    const mapPayload = JSON.parse(NETWORK_MAP_FULL_JSON) as {
       stops: Record<string, [string, number, number] | [string, number, number, number]>;
     };
     const firstStop = Object.values(mapPayload.stops)[0];

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
-import { fetchNetworkMap, fetchNetworkVehicles } from "../lib/api";
+import { fetchNetworkMapBundle, fetchNetworkVehicles } from "../lib/api";
 import { createNetworkMaplibre } from "../lib/network-map-maplibre";
 import type { CompactNetworkVehicle, NearbySimStop, NetworkMapData } from "../lib/types";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
@@ -72,12 +72,21 @@ export function ArrivalsMapStrip({
   const desktopMap = useDesktopMap();
 
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
+  const [linesData, setLinesData] = useState<
+    import("../lib/types").NetworkMapLinesPayload | null
+  >(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
 
   useEffect(() => {
-    void fetchNetworkMap()
-      .then(setMapData)
-      .catch(() => setMapData(null));
+    void fetchNetworkMapBundle()
+      .then(({ map, lines }) => {
+        setMapData(map);
+        setLinesData(lines);
+      })
+      .catch(() => {
+        setMapData(null);
+        setLinesData(null);
+      });
   }, []);
 
   useVisiblePolling(async () => {
@@ -125,8 +134,8 @@ export function ArrivalsMapStrip({
       map.touchZoomRotate.disable();
     }
 
-    if (mapData) {
-      handle.setRouteData(mapData, new Set());
+    if (linesData) {
+      handle.setGeometry(linesData);
     }
 
     if (!viewSetRef.current) {
@@ -212,7 +221,7 @@ export function ArrivalsMapStrip({
       cancelled = true;
       void cancelled;
     };
-  }, [userLat, userLon, stops, vehicles, desktopMap, mapData]);
+  }, [userLat, userLon, stops, vehicles, desktopMap, mapData, linesData]);
 
   useEffect(() => {
     return () => {

@@ -4,7 +4,13 @@ import {
   saveUserLocation,
   type StoredUserLocation,
 } from "../lib/user-location";
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "preact/compat";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "preact/compat";
 import { routeMapColor } from "@config/route-palette";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
@@ -20,7 +26,11 @@ import {
   pickNetworkStopAt,
   recordMapView,
 } from "../lib/network-map-maplibre";
-import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
+import type {
+  CompactNetworkVehicle,
+  NetworkMapData,
+  NetworkMapLinesPayload,
+} from "../lib/types";
 import type { Map as MlMap } from "maplibre-gl";
 import maplibregl from "maplibre-gl";
 
@@ -56,6 +66,7 @@ export type NetworkMapHandle = {
 const NetworkMap = forwardRef(function NetworkMap(
   {
     data,
+    lines,
     initialViewReady = false,
     initialSavedLocation = null,
     initialUrlZoom = null,
@@ -67,6 +78,7 @@ const NetworkMap = forwardRef(function NetworkMap(
     onMapPress,
   }: {
     data: NetworkMapData;
+    lines: NetworkMapLinesPayload;
     initialViewReady?: boolean;
     initialSavedLocation?: StoredUserLocation | null;
     initialUrlZoom?: number | null;
@@ -83,6 +95,7 @@ const NetworkMap = forwardRef(function NetworkMap(
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [initError, setInitError] = useState<string | null>(null);
   const mapRef = useRef<MlMap | null>(null);
   const mapHandleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(
     null,
@@ -157,12 +170,27 @@ const NetworkMap = forwardRef(function NetworkMap(
     };
 
     if (!mapHandleRef.current) {
-      const handle = createNetworkMaplibre(host, {
-        onStopKeyPick: pickByKey,
-        onMapClick: () => onMapPressRef.current(),
-        onMoveEnd: () => {
-          if (mapRef.current) recordMapView(host, mapRef.current);
-        },
+      let handle: ReturnType<typeof createNetworkMaplibre>;
+      try {
+        handle = createNetworkMaplibre(host, {
+          onStopKeyPick: pickByKey,
+          onMapClick: () => onMapPressRef.current(),
+          onMoveEnd: () => {
+            if (mapRef.current) recordMapView(host, mapRef.current);
+          },
+        });
+      } catch (error) {
+        const msg =
+          error instanceof Error ? error.message : "Map could not start";
+        host.dataset.mapError = msg;
+        setInitError("Map could not start. Try refreshing this page.");
+        return;
+      }
+      handle.map.on("error", (e) => {
+        if (cancelled) return;
+        const msg = e.error?.message ?? "Map error";
+        host.dataset.mapError = msg;
+        setInitError("Map hit a display error. Try refreshing this page.");
       });
       mapHandleRef.current = handle;
       mapRef.current = handle.map;
@@ -207,7 +235,7 @@ const NetworkMap = forwardRef(function NetworkMap(
           nRoutes,
           hiddenRef.current.size,
         );
-        handle.setStops(clustersRef.current, hiddenRef.current, visible);
+        handle.setStopsLayerVisible(visible);
       });
       const observer = new ResizeObserver(sizeMap);
       observer.observe(host);
@@ -253,14 +281,15 @@ const NetworkMap = forwardRef(function NetworkMap(
     const handle = mapHandleRef.current;
     if (cancelled || !handle) return;
 
-    handle.setRouteData(data, hiddenRef.current);
+    handle.setGeometry(lines);
     const totalRoutes = Object.keys(data.routes).length;
     const stopsVisible = stopMarkersVisible(
       handle.map.getZoom(),
       totalRoutes,
       hiddenRef.current.size,
     );
-    handle.setStops(clustersRef.current, hiddenRef.current, stopsVisible);
+    handle.setStopsLayerVisible(stopsVisible);
+    handle.setHiddenRoutes(hiddenRef.current);
 
     const tryApplyInitialView = () => {
       const hostEl = hostRef.current;
@@ -310,18 +339,18 @@ const NetworkMap = forwardRef(function NetworkMap(
     return () => {
       cancelled = true;
     };
-  }, [data, initialViewReady, initialSavedLocation, initialUrlZoom]);
+  }, [data, lines, initialViewReady, initialSavedLocation, initialUrlZoom]);
 
   useEffect(() => {
     const handle = mapHandleRef.current;
     if (!handle || !data) return;
-    handle.setRouteData(data, hidden);
+    handle.setHiddenRoutes(hidden);
     const visible = stopMarkersVisible(
       handle.map.getZoom(),
       Object.keys(data.routes).length,
       hidden.size,
     );
-    handle.setStops(clustersRef.current, hidden, visible);
+    handle.setStopsLayerVisible(visible);
   }, [hidden, data]);
 
   useEffect(() => {
@@ -430,6 +459,16 @@ const NetworkMap = forwardRef(function NetworkMap(
       userMarkerRef.current = null;
     };
   }, []);
+
+  if (initError) {
+    return (
+      <div class="map-page__map network-map-host map-page__map--error">
+        <p class="state-friendly map-page__error map-page__error--overlay" role="alert">
+          {initError}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div

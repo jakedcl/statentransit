@@ -57,7 +57,7 @@ function shapeSegmentForEdge(
     if (hidden.has(shortName)) continue;
     for (const dir of route.directions) {
       const shape =
-        dir.shapeRef && data.shapes[dir.shapeRef]
+        dir.shapeRef && data.shapes?.[dir.shapeRef]
           ? data.shapes[dir.shapeRef]
           : null;
       if (!shape || shape.length < 2) continue;
@@ -178,7 +178,7 @@ export function buildNetworkLineGeojson(
     const color = routeMapColor(shortName);
     for (const dir of route.directions) {
       const shape =
-        dir.shapeRef && data.shapes[dir.shapeRef]
+        dir.shapeRef && data.shapes?.[dir.shapeRef]
           ? data.shapes[dir.shapeRef]
           : null;
       if (!shape || shape.length < 2) continue;

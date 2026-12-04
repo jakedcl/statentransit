@@ -1,9 +1,11 @@
 import maplibregl, { type GeoJSONSource, type Map as MlMap } from "maplibre-gl";
 import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MAX_BOUNDS } from "@config/network-map";
 import { ensureMaplibreCss } from "./maplibre-css";
-import { buildNetworkLineGeojson } from "./network-map-line-geojson";
-import type { NetworkStopCluster } from "./network-map-stop-clusters";
-import type { NetworkMapData } from "./types";
+import {
+  applyNetworkRouteVisibility,
+  baseLineLayerFilters,
+} from "./network-map-visibility";
+import type { NetworkMapLinesPayload } from "./types";
 
 const ESRI_BASE =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
@@ -39,12 +41,9 @@ function chevronImageData(): ImageData {
 
 export type NetworkMaplibreHandle = {
   map: MlMap;
-  setRouteData: (data: NetworkMapData, hidden: Set<string>) => void;
-  setStops: (
-    clusters: NetworkStopCluster[],
-    hidden: Set<string>,
-    visible: boolean,
-  ) => void;
+  setGeometry: (lines: NetworkMapLinesPayload) => void;
+  setHiddenRoutes: (hidden: Set<string>) => void;
+  setStopsLayerVisible: (visible: boolean) => void;
   destroy: () => void;
 };
 
@@ -128,7 +127,7 @@ export function createNetworkMaplibre(
           id: "network-line-solid",
           type: "line",
           source: LINE_SOURCE,
-          filter: ["==", ["get", "kind"], "solid"],
+          filter: baseLineLayerFilters()["network-line-solid"],
           paint: {
             "line-color": ["get", "color"],
             "line-width": 4,
@@ -139,7 +138,7 @@ export function createNetworkMaplibre(
           id: "network-line-shared",
           type: "line",
           source: LINE_SOURCE,
-          filter: ["==", ["get", "kind"], "shared"],
+          filter: baseLineLayerFilters()["network-line-shared"],
           paint: {
             "line-color": ["get", "color"],
             "line-width": 5,
@@ -233,44 +232,46 @@ export function createNetworkMaplibre(
     else map.once("load", fn);
   };
 
-  const setRouteData = (data: NetworkMapData, hidden: Set<string>) => {
-    const { lines, chevrons } = buildNetworkLineGeojson(data, hidden);
+  let geometryInstalled = false;
+
+  const setGeometry = (payload: NetworkMapLinesPayload) => {
     whenStyleReady(() => {
       const lineSrc = map.getSource(LINE_SOURCE) as GeoJSONSource | undefined;
       const chevSrc = map.getSource(CHEVRON_SOURCE) as GeoJSONSource | undefined;
-      lineSrc?.setData(lines);
-      chevSrc?.setData(chevrons);
+      const stopSrc = map.getSource(STOP_SOURCE) as GeoJSONSource | undefined;
+      lineSrc?.setData(payload.lines);
+      chevSrc?.setData(payload.chevrons);
+      stopSrc?.setData(payload.stops);
+      geometryInstalled = true;
+      applyNetworkRouteVisibility(map, new Set());
     });
   };
 
-  const setStops = (
-    clusters: NetworkStopCluster[],
-    hidden: Set<string>,
-    visible: boolean,
-  ) => {
-    const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
-    if (visible) {
-      for (const c of clusters) {
-        if (c.routes.every((r) => hidden.has(r))) continue;
-        features.push({
-          type: "Feature",
-          properties: {
-            key: c.key,
-            dropOff: c.dropOffOnly ? 1 : 0,
-          },
-          geometry: { type: "Point", coordinates: [c.lon, c.lat] },
-        });
-      }
-    }
+  const setHiddenRoutes = (hidden: Set<string>) => {
+    if (!geometryInstalled) return;
+    whenStyleReady(() => applyNetworkRouteVisibility(map, hidden));
+  };
+
+  const setStopsLayerVisible = (visible: boolean) => {
     whenStyleReady(() => {
-      const src = map.getSource(STOP_SOURCE) as GeoJSONSource | undefined;
-      src?.setData({ type: "FeatureCollection", features });
+      if (!map.getLayer("network-stop-circles")) return;
+      map.setLayoutProperty(
+        "network-stop-circles",
+        "visibility",
+        visible ? "visible" : "none",
+      );
     });
   };
 
   const destroy = () => map.remove();
 
-  return { map, setRouteData, setStops, destroy };
+  return {
+    map,
+    setGeometry,
+    setHiddenRoutes,
+    setStopsLayerVisible,
+    destroy,
+  };
 }
 
 /** For e2e: fire a stop pick at geographic coordinates (zoom ≥ 13). */

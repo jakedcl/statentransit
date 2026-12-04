@@ -1,7 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "preact/compat";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
-import { fetchNetworkMap, fetchNetworkVehicles } from "../lib/api";
-import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
+import { fetchNetworkMapBundle, fetchNetworkVehicles } from "../lib/api";
+import type {
+  CompactNetworkVehicle,
+  NetworkMapData,
+  NetworkMapLinesPayload,
+} from "../lib/types";
 import {
   readHiddenNetworkRoutes,
   writeHiddenNetworkRoutes,
@@ -46,6 +50,9 @@ export function NetworkMapPage() {
     });
   }, []);
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
+  const [linesData, setLinesData] = useState<NetworkMapLinesPayload | null>(
+    null,
+  );
   const [mapError, setMapError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
   const [busFailures, setBusFailures] = useState(0);
@@ -60,9 +67,10 @@ export function NetworkMapPage() {
   const stopOpener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    void fetchNetworkMap()
-      .then((data) => {
+    void fetchNetworkMapBundle()
+      .then(({ map: data, lines }) => {
         setMapData(data);
+        setLinesData(lines);
         (
           window as unknown as {
             __lastNetworkMapData?: typeof data;
@@ -141,6 +149,18 @@ export function NetworkMapPage() {
     });
   }, []);
 
+  useEffect(() => {
+    (
+      window as unknown as {
+        __benchToggleRoute?: (route: string) => void;
+      }
+    ).__benchToggleRoute = toggleRoute;
+    return () => {
+      delete (window as unknown as { __benchToggleRoute?: unknown })
+        .__benchToggleRoute;
+    };
+  }, [toggleRoute]);
+
   const showAllRoutes = useCallback(() => {
     const next = new Set<string>();
     writeHiddenNetworkRoutes(next);
@@ -212,11 +232,12 @@ export function NetworkMapPage() {
     <section class="map-page" aria-label="SIM network map">
       {mapError ? (
         <p class="state-friendly map-page__error">{mapError}</p>
-      ) : mapData ? (
+      ) : mapData && linesData ? (
         <Suspense fallback={<p class="state-friendly map-page__error">Loading map…</p>}>
           <NetworkMap
             ref={mapRef}
             data={mapData}
+            lines={linesData}
             initialViewReady={initialView !== null}
             initialSavedLocation={initialView?.saved ?? null}
             initialUrlZoom={initialView?.urlZoom ?? null}
