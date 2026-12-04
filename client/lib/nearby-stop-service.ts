@@ -108,3 +108,26 @@ export function sortNearbyStopsByService(
 
   return [...soon, ...later];
 }
+/** One payload for a card whose curb has several MTA stop ids. */
+export function mergeCurbMonitoring(
+  stop: NearbySimStop,
+  batch: Partial<Record<string, StopMonitoringPayload | null>>,
+): StopMonitoringPayload | null {
+  const primary = batch[stop.stopId] ?? null;
+  const extra = (stop.mergedStopIds ?? [])
+    .map((id) => batch[id])
+    .filter((p): p is StopMonitoringPayload => Boolean(p));
+  if (!extra.length) return primary;
+  const base = primary ?? extra[0]!;
+  const arrivals = [primary, ...extra]
+    .flatMap((p) => p?.arrivals ?? [])
+    .sort((a, b) => arrivalSortMs(a) - arrivalSortMs(b));
+  return { ...base, arrivals };
+}
+
+function arrivalSortMs(a: StopArrival): number {
+  if (a.minutesAway != null) return Date.now() + a.minutesAway * 60_000;
+  const iso = a.expectedArrivalTime ?? a.aimedArrivalTime;
+  const ms = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(ms) ? ms : Infinity;
+}

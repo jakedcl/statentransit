@@ -123,6 +123,8 @@ export type NearbySimStop = {
   walkMinutes: number;
   distanceMeters: number;
   directionLabel: string;
+  /** Other MTA stop ids at the same curb; their arrivals show on this card. */
+  mergedStopIds?: string[];
 };
 
 export type StopsNearbyPayload = {

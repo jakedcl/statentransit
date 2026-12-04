@@ -21,7 +21,12 @@ export type NearbySimStopRow = {
   walkMinutes: number;
   distanceMeters: number;
   directionLabel: string;
+  /** Other MTA stop ids at the same curb (MTA splits one sign into several ids). */
+  mergedStopIds?: string[];
 };
+
+/** Stops this close together are one physical stop for the rider. */
+export const SAME_CURB_METERS = 40;
 
 export function scopedSimStopIds(bundle: GtfsScheduleBundle): Set<string> {
   const ids = new Set<string>();
@@ -103,5 +108,28 @@ function collectSimStops(
   }
 
   results.sort((a, b) => a.distanceMeters - b.distanceMeters);
-  return results;
+  return mergeSameCurbStops(results);
+}
+
+/**
+ * MTA often gives one curb several stop ids, one per route group (e.g. Broadway at
+ * Worth/Thomas St: 404208 SIM1/3C/4…, 905216 SIM33C, 400163 SIM34). Fold each into the
+ * nearest one so the rider sees one card with every line.
+ */
+export function mergeSameCurbStops(
+  sorted: NearbySimStopRow[],
+  meters: number = SAME_CURB_METERS,
+): NearbySimStopRow[] {
+  const out: NearbySimStopRow[] = [];
+  for (const row of sorted) {
+    const host = out.find(
+      (o) => haversineMeters(o.lat, o.lon, row.lat, row.lon) <= meters,
+    );
+    if (host) {
+      host.mergedStopIds = [...(host.mergedStopIds ?? []), row.stopId];
+    } else {
+      out.push({ ...row });
+    }
+  }
+  return out;
 }
