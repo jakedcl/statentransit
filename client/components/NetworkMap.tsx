@@ -16,6 +16,7 @@ import {
   stopMarkersVisible,
   type NetworkStopCluster,
 } from "../lib/network-map-stop-clusters";
+import { syncNetworkRouteLines, type NetworkLineLayers } from "../lib/network-map-lines";
 import type { CompactNetworkVehicle, NetworkMapData } from "../lib/types";
 
 const STOP_MARKER_SIZE = 44;
@@ -52,11 +53,6 @@ function busDivIcon(
   });
 }
 
-type RouteLayers = {
-  group: import("leaflet").LayerGroup;
-  lineLayers: import("leaflet").Polyline[];
-};
-
 export type NetworkMapHandle = {
   panTo: (lat: number, lon: number, zoom?: number) => void;
   setUserLocation: (lat: number, lon: number) => void;
@@ -88,7 +84,7 @@ const NetworkMap = forwardRef(function NetworkMap(
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("leaflet").Map | null>(null);
-  const routeLayersRef = useRef<Map<string, RouteLayers>>(new Map());
+  const lineArtRef = useRef<NetworkLineLayers | null>(null);
   const busMarkersRef = useRef<
     Map<
       string,
@@ -214,35 +210,8 @@ const NetworkMap = forwardRef(function NetworkMap(
 
       const map = mapRef.current;
       if (cancelled) return;
-      const routeLayers = routeLayersRef.current;
-
-      for (const [shortName, route] of Object.entries(data.routes)) {
-        let entry = routeLayers.get(shortName);
-        if (!entry) {
-          const group = L.layerGroup().addTo(map);
-          entry = { group, lineLayers: [] };
-          routeLayers.set(shortName, entry);
-        } else {
-          entry.group.clearLayers();
-          entry.lineLayers = [];
-        }
-
-        const color = routeMapColor(shortName);
-        for (const dir of route.directions) {
-          const shape =
-            dir.shapeRef && data.shapes[dir.shapeRef]
-              ? data.shapes[dir.shapeRef]
-              : null;
-          if (shape && shape.length >= 2) {
-            const line = L.polyline(
-              shape.map(([lat, lon]) => [lat, lon] as [number, number]),
-              { color, weight: 4, opacity: 0.88, lineCap: "round", lineJoin: "round" },
-            );
-            line.addTo(entry.group);
-            entry.lineLayers.push(line);
-          }
-        }
-      }
+      lineArtRef.current?.clear();
+      lineArtRef.current = syncNetworkRouteLines(L, map, data, hiddenRef.current);
 
       stopMarkersRef.current.forEach((marker) => marker.remove());
       stopMarkersRef.current.clear();
@@ -255,7 +224,9 @@ const NetworkMap = forwardRef(function NetworkMap(
         button.tabIndex = 0;
         button.setAttribute("aria-label", [name, ...cluster.routes].join(", "));
         const visibleDot = document.createElement("span");
-        visibleDot.className = "network-stop-marker__dot";
+        visibleDot.className = cluster.dropOffOnly
+          ? "network-stop-marker__dot network-stop-marker__dot--dropoff"
+          : "network-stop-marker__dot";
         visibleDot.setAttribute("aria-hidden", "true");
         button.append(visibleDot);
 
@@ -330,23 +301,16 @@ const NetworkMap = forwardRef(function NetworkMap(
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
-    const routeLayers = routeLayersRef.current;
-
-    for (const [shortName, entry] of routeLayers) {
-      const off = hidden.has(shortName);
-      const lineOpacity = off ? 0.12 : 0.9;
-      if (off) {
-        map.removeLayer(entry.group);
-        continue;
-      }
-      if (!map.hasLayer(entry.group)) entry.group.addTo(map);
-      for (const line of entry.lineLayers) line.setStyle({ opacity: lineOpacity });
-    }
-    const sync = (map as import("leaflet").Map & { __syncStops?: () => void })
-      .__syncStops;
-    sync?.();
-  }, [hidden]);
+    if (!map || !data) return;
+    void (async () => {
+      const L = await import("leaflet");
+      lineArtRef.current?.clear();
+      lineArtRef.current = syncNetworkRouteLines(L, map, data, hidden);
+      const sync = (map as import("leaflet").Map & { __syncStops?: () => void })
+        .__syncStops;
+      sync?.();
+    })();
+  }, [hidden, data]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -444,7 +408,8 @@ const NetworkMap = forwardRef(function NetworkMap(
       }
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;
-      routeLayersRef.current.clear();
+      lineArtRef.current?.clear();
+      lineArtRef.current = null;
       busMarkersRef.current.clear();
       stopMarkersRef.current.clear();
       clustersRef.current = [];

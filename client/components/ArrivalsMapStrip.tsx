@@ -7,14 +7,16 @@ import {
   clampMapToServiceArea,
   setInitialMapView,
 } from "../lib/leaflet-basemap";
-import { fetchNetworkVehicles } from "../lib/api";
-import type { CompactNetworkVehicle, NearbySimStop } from "../lib/types";
+import { fetchNetworkMap, fetchNetworkVehicles } from "../lib/api";
+import { syncNetworkRouteLines, type NetworkLineLayers } from "../lib/network-map-lines";
+import type { CompactNetworkVehicle, NearbySimStop, NetworkMapData } from "../lib/types";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { IconMaximize } from "./ui/Icons";
 
 const POLL_MS = 30_000;
 const BUS_MARKER_SIZE = 22;
 const BUS_MARKER_ANCHOR = BUS_MARKER_SIZE / 2;
+const DESKTOP_QUERY = "(min-width: 1024px)";
 
 function busDivIcon(L: typeof import("leaflet"), v: CompactNetworkVehicle) {
   const color = routeMapColor(v.route);
@@ -30,6 +32,21 @@ function busDivIcon(L: typeof import("leaflet"), v: CompactNetworkVehicle) {
   });
 }
 
+function useDesktopMap(): boolean {
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia(DESKTOP_QUERY).matches
+      : false,
+  );
+  useEffect(() => {
+    const media = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => setDesktop(media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return desktop;
+}
+
 export function ArrivalsMapStrip({
   userLat,
   userLon,
@@ -43,8 +60,17 @@ export function ArrivalsMapStrip({
   const mapRef = useRef<import("leaflet").Map | null>(null);
   const markersRef = useRef<Map<string, import("leaflet").Layer>>(new Map());
   const viewSetRef = useRef(false);
+  const lineArtRef = useRef<NetworkLineLayers | null>(null);
+  const desktopMap = useDesktopMap();
 
+  const [mapData, setMapData] = useState<NetworkMapData | null>(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+
+  useEffect(() => {
+    void fetchNetworkMap()
+      .then(setMapData)
+      .catch(() => setMapData(null));
+  }, []);
 
   useVisiblePolling(async () => {
     const payload = await fetchNetworkVehicles();
@@ -65,19 +91,40 @@ export function ArrivalsMapStrip({
         const map = L.map(host, {
           zoomControl: false,
           attributionControl: true,
-          dragging: false,
-          scrollWheelZoom: false,
-          doubleClickZoom: false,
-          boxZoom: false,
-          keyboard: false,
+          dragging: desktopMap,
+          scrollWheelZoom: desktopMap,
+          doubleClickZoom: desktopMap,
+          boxZoom: desktopMap,
+          keyboard: desktopMap,
         });
         mapRef.current = map;
         addLightBasemapTiles(L, map);
         clampMapToServiceArea(L, map);
         map.attributionControl.setPosition("bottomright");
+      } else {
+        const map = mapRef.current;
+        if (desktopMap) {
+          map.dragging.enable();
+          map.scrollWheelZoom.enable();
+          map.doubleClickZoom.enable();
+          map.boxZoom.enable();
+          map.keyboard.enable();
+        } else {
+          map.dragging.disable();
+          map.scrollWheelZoom.disable();
+          map.doubleClickZoom.disable();
+          map.boxZoom.disable();
+          map.keyboard.disable();
+        }
       }
 
       const map = mapRef.current;
+      map.invalidateSize();
+
+      if (mapData) {
+        lineArtRef.current?.clear();
+        lineArtRef.current = syncNetworkRouteLines(L, map, mapData, new Set());
+      }
 
       if (!viewSetRef.current) {
         setInitialMapView(map, {
@@ -155,11 +202,15 @@ export function ArrivalsMapStrip({
     return () => {
       cancelled = true;
     };
-  }, [userLat, userLon, stops, vehicles]);
+  }, [userLat, userLon, stops, vehicles, desktopMap, mapData]);
 
   return (
     <div class="arrivals-map-strip">
-      <a href="/map" class="arrivals-map-strip__expand icon-btn" aria-label="Expand map">
+      <a
+        href="/map"
+        class="arrivals-map-strip__expand icon-btn"
+        aria-label="Expand map"
+      >
         <IconMaximize />
       </a>
       <div ref={hostRef} class="arrivals-map-strip__map" />

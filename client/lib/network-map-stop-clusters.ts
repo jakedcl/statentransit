@@ -8,6 +8,7 @@ export type NetworkStopCluster = {
   lon: number;
   stopIds: string[];
   routes: string[];
+  dropOffOnly: boolean;
 };
 
 const MERGE_METERS = 40;
@@ -34,6 +35,7 @@ export function buildNetworkStopClusters(
     lat: number;
     lon: number;
     routes: Set<string>;
+    dropOffOnly: boolean;
   }[] = [];
 
   for (const [routeShort, route] of Object.entries(data.routes)) {
@@ -45,11 +47,13 @@ export function buildNetworkStopClusters(
         const row = data.stops[stopId];
         if (!row) continue;
         const [name, lat, lon] = row;
+        const dropOffOnly = row.length > 3 && row[3] === 1;
         let pt = points.find((p) => p.id === stopId);
         if (!pt) {
-          pt = { id: stopId, name, lat, lon, routes: new Set() };
+          pt = { id: stopId, name, lat, lon, routes: new Set(), dropOffOnly };
           points.push(pt);
         }
+        if (!dropOffOnly) pt.dropOffOnly = false;
         pt.routes.add(routeShort);
       }
     }
@@ -71,12 +75,14 @@ export function buildNetworkStopClusters(
         lon: pt.lon,
         stopIds: [],
         routes: [],
+        dropOffOnly: pt.dropOffOnly,
       };
       clusters.push(cluster);
     }
     if (!cluster.stopIds.includes(pt.id)) {
       cluster.stopIds.push(pt.id);
     }
+    if (!pt.dropOffOnly) cluster.dropOffOnly = false;
     for (const r of pt.routes) {
       if (!cluster.routes.includes(r)) cluster.routes.push(r);
     }
