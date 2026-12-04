@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { cleanMatchedShape } from "./osrm-clean.mjs";
 
 const OSRM_MATCH_BASE = "https://router.project-osrm.org/match/v1/driving";
 /** Public OSRM match allows ~10 trace points per request. */
@@ -43,7 +44,7 @@ async function matchChunk(coordsLonLat) {
     .map(([lon, lat]) => `${lon},${lat}`)
     .join(";");
   const radiuses = coordsLonLat.map(() => String(MATCH_RADIUS_M)).join(";");
-  const url = `${OSRM_MATCH_BASE}/${coordStr}?geometries=geojson&overview=full&tidy=true&radiuses=${radiuses}`;
+  const url = `${OSRM_MATCH_BASE}/${coordStr}?geometries=geojson&overview=full&tidy=true&radiuses=${radiuses}&gaps=split`;
   const res = await fetch(url, {
     headers: { "User-Agent": "StatenTransit-gtfs-build/1.0" },
   });
@@ -104,8 +105,9 @@ export async function resolveShapeGeometry(
   }
   try {
     const { coords: matched, matched: ok } = await matchShapeToRoads(coords);
-    cache.entries[key] = { matched: ok, coords: matched };
-    return { coords: matched, matched: ok, fromCache: false };
+    const finalCoords = ok ? cleanMatchedShape(coords, matched) : coords;
+    cache.entries[key] = { matched: ok, coords: finalCoords };
+    return { coords: finalCoords, matched: ok, fromCache: false };
   } catch {
     cache.entries[key] = { matched: false, coords };
     return { coords, matched: false, fromCache: false };

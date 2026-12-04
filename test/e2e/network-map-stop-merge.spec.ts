@@ -87,7 +87,9 @@ test("merged stop cluster opens sheet with combined arrivals", async ({
   );
   await page.goto("/map?zoom=14");
   await mapLoaded;
-  await page.waitForSelector(".network-map-host.leaflet-container");
+  await page
+    .locator(".network-map-host[data-map-lines='maplibre']")
+    .waitFor({ state: "attached" });
 
   await page.waitForFunction(
     () =>

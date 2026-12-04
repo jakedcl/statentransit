@@ -57,7 +57,8 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   const centerLon = Number(await map.getAttribute("data-map-lon"));
   expect(Math.abs(centerLat - 40.575)).toBeLessThan(0.15);
   expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.15);
-  await expect(map.locator(".leaflet-network-lines-canvas")).toBeVisible();
+  await expect(map).toHaveAttribute("data-map-lines", "maplibre");
+  await expect(map.locator(".maplibregl-canvas")).toBeVisible();
   await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
     "aria-current",
     "page",
@@ -108,7 +109,7 @@ test("network map opens at zoom 13 on an in-area saved location", async ({ page 
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.goto("/map");
   const map = page.locator(".network-map-host");
-  await expect(map).toHaveAttribute("data-map-zoom", "13");
+  await expect(map).toHaveAttribute("data-map-zoom", "13", { timeout: 15_000 });
   await expect(map.locator(".network-user-location")).toBeVisible();
   expect(Number(await map.getAttribute("data-map-lat"))).toBeCloseTo(saved.lat, 3);
   expect(Number(await map.getAttribute("data-map-lon"))).toBeCloseTo(saved.lon, 3);

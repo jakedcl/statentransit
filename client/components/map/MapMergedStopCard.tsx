@@ -43,6 +43,14 @@ export function MapMergedStopCard({
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const { loading, error } = usePolling(async () => {
     const request = ++latestRequest.current;
     const responses = await Promise.allSettled(stopIds.map(fetchStopMonitoring));
@@ -67,6 +75,7 @@ export function MapMergedStopCard({
     <aside
       class="map-card map-card--stop"
       aria-label={`Arrivals at ${displayName}`}
+      tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}

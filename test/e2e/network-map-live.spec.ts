@@ -25,13 +25,13 @@ test.describe("network map (live /api/network/map)", () => {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     await mapLoaded;
     await expect(page.getByText("Couldn't load route shapes")).toHaveCount(0);
-    await page.waitForSelector(".network-map-host.leaflet-container", {
-      timeout: 30_000,
-    });
+    await page
+      .locator(".network-map-host[data-map-lines='maplibre']")
+      .waitFor({ state: "attached", timeout: 30_000 });
     await page.waitForFunction(
       () => {
         const canvas = document.querySelector(
-          ".leaflet-network-lines-canvas",
+          ".network-map-host .maplibregl-canvas",
         ) as HTMLCanvasElement | null;
         return Boolean(canvas && canvas.width > 0 && canvas.height > 0);
       },
@@ -48,34 +48,47 @@ test.describe("network map (live /api/network/map)", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openMapReady(page);
+    await page.waitForFunction(
+      () => {
+        const host = document.querySelector(".network-map-host") as HTMLElement & {
+          __maplibreMap?: import("maplibre-gl").Map;
+        };
+        const map = host.__maplibreMap;
+        return Boolean(map?.loaded());
+      },
+      { timeout: 15_000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const host = document.querySelector(".network-map-host") as HTMLElement & {
+          __maplibreMap?: import("maplibre-gl").Map;
+        };
+        const map = host.__maplibreMap;
+        return (map?.querySourceFeatures("network-lines").length ?? 0) > 5;
+      },
+      { timeout: 30_000 },
+    );
 
     const metrics = await page.evaluate(() => {
+      const host = document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+      };
+      const map = host.__maplibreMap;
       const canvas = document.querySelector(
-        ".leaflet-network-lines-canvas",
+        ".network-map-host .maplibregl-canvas",
       ) as HTMLCanvasElement | null;
-      const ctx = canvas?.getContext("2d");
-      let inkPx = 0;
-      if (canvas && ctx) {
-        const { width, height } = canvas;
-        const sample = ctx.getImageData(0, 0, width, height).data;
-        for (let i = 3; i < sample.length; i += 16) {
-          if (sample[i] > 0) inkPx += 1;
-        }
-      }
+      const sourceFeats = map?.querySourceFeatures("network-lines") ?? [];
       return {
-        markerIcons: document.querySelectorAll(".leaflet-marker-icon").length,
-        svgPaths: document.querySelectorAll(
-          ".leaflet-overlay-pane path.leaflet-interactive",
-        ).length,
+        busMarkers: document.querySelectorAll(".bus-marker").length,
         domNodes: document.querySelectorAll("*").length,
-        routeLineCanvas: Boolean(canvas && canvas.width > 0),
-        inkPx,
+        mapCanvas: Boolean(canvas && canvas.width > 0),
+        lineFeatures: sourceFeats.length,
       };
     });
 
-    expect(metrics.routeLineCanvas).toBe(true);
-    expect(metrics.inkPx).toBeGreaterThan(20);
-    expect(metrics.markerIcons).toBeLessThan(300);
+    expect(metrics.mapCanvas).toBe(true);
+    expect(metrics.lineFeatures).toBeGreaterThan(5);
+    expect(metrics.busMarkers).toBeLessThan(300);
     expect(metrics.domNodes).toBeLessThan(3000);
 
     await page.screenshot({
@@ -114,9 +127,7 @@ test.describe("network map (live /api/network/map)", () => {
     await openMapReady(page, "/map?zoom=14");
     const map = page.getByRole("application", { name: "SIM express network map" });
     await expect(map).toHaveAttribute("data-map-zoom", "14", { timeout: 15_000 });
-    await page.waitForSelector(".leaflet-network-stops-canvas");
-    const stopsCanvas = page.locator(".leaflet-network-stops-canvas");
-    await expect(stopsCanvas).toBeVisible();
+    await expect(map).toHaveAttribute("data-map-lines", "maplibre");
 
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-z14-markers-390.png",

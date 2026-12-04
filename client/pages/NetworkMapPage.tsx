@@ -17,6 +17,8 @@ import {
   buildNetworkStopClusters,
   type NetworkStopCluster,
 } from "../lib/network-map-stop-clusters";
+import { readUserLocation } from "../lib/user-location";
+import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
 
 (
   window as unknown as {
@@ -33,6 +35,16 @@ function desktopDefaultLegendOpen(routeCount: number): boolean {
 }
 
 export function NetworkMapPage() {
+  const [initialView, setInitialView] = useState<{
+    saved: ReturnType<typeof readUserLocation>;
+    urlZoom: ReturnType<typeof readNetworkMapUrlZoom>;
+  } | null>(null);
+  useEffect(() => {
+    setInitialView({
+      saved: readUserLocation(),
+      urlZoom: readNetworkMapUrlZoom(),
+    });
+  }, []);
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
@@ -205,6 +217,9 @@ export function NetworkMapPage() {
           <NetworkMap
             ref={mapRef}
             data={mapData}
+            initialViewReady={initialView !== null}
+            initialSavedLocation={initialView?.saved ?? null}
+            initialUrlZoom={initialView?.urlZoom ?? null}
             vehicles={vehicles}
             hidden={hidden}
             selectedBusId={selectedBusId}

@@ -1,0 +1,291 @@
+import maplibregl, { type GeoJSONSource, type Map as MlMap } from "maplibre-gl";
+import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MAX_BOUNDS } from "@config/network-map";
+import { ensureMaplibreCss } from "./maplibre-css";
+import { buildNetworkLineGeojson } from "./network-map-line-geojson";
+import type { NetworkStopCluster } from "./network-map-stop-clusters";
+import type { NetworkMapData } from "./types";
+
+const ESRI_BASE =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+const ESRI_LABELS =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
+
+const LINE_SOURCE = "network-lines";
+const CHEVRON_SOURCE = "network-chevrons";
+const STOP_SOURCE = "network-stops";
+
+function chevronImageData(): ImageData {
+  const size = 24;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas");
+  ctx.clearRect(0, 0, size, size);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(5, 6);
+  ctx.lineTo(18, 12);
+  ctx.lineTo(5, 18);
+  ctx.stroke();
+  ctx.strokeStyle = "#1e3a8a";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  return ctx.getImageData(0, 0, size, size);
+}
+
+export type NetworkMaplibreHandle = {
+  map: MlMap;
+  setRouteData: (data: NetworkMapData, hidden: Set<string>) => void;
+  setStops: (
+    clusters: NetworkStopCluster[],
+    hidden: Set<string>,
+    visible: boolean,
+  ) => void;
+  destroy: () => void;
+};
+
+export type CreateNetworkMaplibreOptions = {
+  interactive?: boolean;
+  attributionControl?: boolean;
+  navigationControl?: boolean;
+  onStopKeyPick?: (key: string) => void;
+  onMapClick?: () => void;
+  onMoveEnd?: () => void;
+};
+
+function maxBounds(): [[number, number], [number, number]] {
+  const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_MAX_BOUNDS;
+  return [
+    [lonMin, latMin],
+    [lonMax, latMax],
+  ];
+}
+
+export function networkMapFitBounds(map: MlMap, padding = 12, maxZoom = 13) {
+  const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
+  map.fitBounds(
+    [
+      [lonMin, latMin],
+      [lonMax, latMax],
+    ],
+    { padding, maxZoom, duration: 0 },
+  );
+}
+
+export function recordMapView(host: HTMLElement, map: MlMap) {
+  const c = map.getCenter();
+  host.dataset.mapLat = String(c.lat);
+  host.dataset.mapLon = String(c.lng);
+  host.dataset.mapZoom = String(Math.round(map.getZoom() * 10) / 10);
+}
+
+export function createNetworkMaplibre(
+  container: HTMLElement,
+  options?: CreateNetworkMaplibreOptions,
+): NetworkMaplibreHandle {
+  ensureMaplibreCss();
+
+  const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
+  const center: [number, number] = [(lonMin + lonMax) / 2, (latMin + latMax) / 2];
+
+  const map = new maplibregl.Map({
+    container,
+    style: {
+      version: 8,
+      sources: {
+        "esri-base": {
+          type: "raster",
+          tiles: [ESRI_BASE],
+          tileSize: 256,
+          attribution: "Tiles © Esri",
+        },
+        "esri-labels": {
+          type: "raster",
+          tiles: [ESRI_LABELS],
+          tileSize: 256,
+        },
+        [LINE_SOURCE]: {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        },
+        [CHEVRON_SOURCE]: {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        },
+        [STOP_SOURCE]: {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        },
+      },
+      layers: [
+        { id: "esri-base", type: "raster", source: "esri-base" },
+        { id: "esri-labels", type: "raster", source: "esri-labels" },
+        {
+          id: "network-line-solid",
+          type: "line",
+          source: LINE_SOURCE,
+          filter: ["==", ["get", "kind"], "solid"],
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": 4,
+            "line-opacity": 0.92,
+          },
+        },
+        {
+          id: "network-line-shared",
+          type: "line",
+          source: LINE_SOURCE,
+          filter: ["==", ["get", "kind"], "shared"],
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": 5,
+            "line-opacity": 0.95,
+            "line-dasharray": ["coalesce", ["get", "dasharray"], ["literal", [12, 3]]],
+          },
+          layout: { "line-cap": "butt" },
+        },
+        {
+          id: "network-chevrons",
+          type: "symbol",
+          source: CHEVRON_SOURCE,
+          minzoom: 13,
+          layout: {
+            "symbol-placement": "line",
+            "symbol-spacing": 150,
+            "icon-image": "network-chevron",
+            "icon-size": 0.85,
+            "icon-allow-overlap": false,
+            "icon-ignore-placement": false,
+            "icon-rotation-alignment": "map",
+          },
+        },
+        {
+          id: "network-stop-circles",
+          type: "circle",
+          source: STOP_SOURCE,
+          minzoom: 13,
+          paint: {
+            "circle-radius": ["case", ["==", ["get", "dropOff"], 1], 3, 4],
+            "circle-color": "#ffffff",
+            "circle-stroke-color": "#0039a6",
+            "circle-stroke-width": 1.5,
+          },
+        },
+      ],
+    },
+    center,
+    zoom: 11,
+    minZoom: 9,
+    maxBounds: maxBounds(),
+    interactive: options?.interactive !== false,
+    attributionControl: options?.attributionControl !== false,
+    fadeDuration: 0,
+  });
+
+  map.on("load", () => {
+    if (!map.hasImage("network-chevron")) {
+      map.addImage("network-chevron", chevronImageData(), { sdf: false });
+    }
+    container.dataset.mapLines = "maplibre";
+  });
+
+  if (options?.navigationControl !== false && options?.interactive !== false) {
+    const corner = window.matchMedia("(min-width: 1024px)").matches
+      ? "top-right"
+      : "top-left";
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), corner);
+  }
+
+  if (options?.onStopKeyPick) {
+    map.on("click", "network-stop-circles", (e) => {
+      const key = e.features?.[0]?.properties?.key;
+      if (typeof key === "string") options.onStopKeyPick!(key);
+    });
+    map.on("mouseenter", "network-stop-circles", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "network-stop-circles", () => {
+      map.getCanvas().style.cursor = "";
+    });
+  }
+
+  map.on("click", (e) => {
+    const feats = map.queryRenderedFeatures(e.point, {
+      layers: ["network-stop-circles"],
+    });
+    if (feats.length > 0) return;
+    options?.onMapClick?.();
+  });
+
+  if (options?.onMoveEnd) {
+    map.on("moveend", () => options.onMoveEnd!());
+  }
+
+  const whenStyleReady = (fn: () => void) => {
+    if (map.isStyleLoaded()) fn();
+    else map.once("load", fn);
+  };
+
+  const setRouteData = (data: NetworkMapData, hidden: Set<string>) => {
+    const { lines, chevrons } = buildNetworkLineGeojson(data, hidden);
+    whenStyleReady(() => {
+      const lineSrc = map.getSource(LINE_SOURCE) as GeoJSONSource | undefined;
+      const chevSrc = map.getSource(CHEVRON_SOURCE) as GeoJSONSource | undefined;
+      lineSrc?.setData(lines);
+      chevSrc?.setData(chevrons);
+    });
+  };
+
+  const setStops = (
+    clusters: NetworkStopCluster[],
+    hidden: Set<string>,
+    visible: boolean,
+  ) => {
+    const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
+    if (visible) {
+      for (const c of clusters) {
+        if (c.routes.every((r) => hidden.has(r))) continue;
+        features.push({
+          type: "Feature",
+          properties: {
+            key: c.key,
+            dropOff: c.dropOffOnly ? 1 : 0,
+          },
+          geometry: { type: "Point", coordinates: [c.lon, c.lat] },
+        });
+      }
+    }
+    whenStyleReady(() => {
+      const src = map.getSource(STOP_SOURCE) as GeoJSONSource | undefined;
+      src?.setData({ type: "FeatureCollection", features });
+    });
+  };
+
+  const destroy = () => map.remove();
+
+  return { map, setRouteData, setStops, destroy };
+}
+
+/** For e2e: fire a stop pick at geographic coordinates (zoom ≥ 13). */
+export function pickNetworkStopAt(
+  map: MlMap,
+  lat: number,
+  lon: number,
+  onPick: (key: string) => void,
+): boolean {
+  map.setCenter([lon, lat], { duration: 0 });
+  if (map.getZoom() < 13) map.setZoom(13, { duration: 0 });
+  map.triggerRepaint();
+  const pt = map.project([lon, lat]);
+  const feats = map.queryRenderedFeatures(pt, { layers: ["network-stop-circles"] });
+  const key = feats[0]?.properties?.key;
+  if (typeof key === "string") {
+    onPick(key);
+    return true;
+  }
+  return false;
+}

@@ -11,7 +11,16 @@
   inset: 0;
 }
 
-.map-page__map .leaflet-container {
+.map-page__map .leaflet-container,
+.map-page__map .maplibregl-map {
+  height: 100%;
+  width: 100%;
+  font-family: inherit;
+  background: var(--c-map-land);
+  overflow: hidden;
+}
+
+.arrivals-map-strip__map .maplibregl-map {
   height: 100%;
   width: 100%;
   font-family: inherit;
