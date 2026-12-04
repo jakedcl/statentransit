@@ -3,6 +3,7 @@ import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
 import { formatNyTime } from "../lib/format";
+import { commuteDirectionLabel } from "@config/arrivals";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
@@ -12,6 +13,7 @@ import { AlertChip } from "./AlertChip";
 import { ArrivalRow } from "./ArrivalRow";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
+import { stopPageHref } from "./ui/RouteBadge";
 import type { RouteStatusItem } from "../lib/types";
 
 const MAX_ARRIVAL_ROWS = 3;
@@ -104,6 +106,11 @@ function NearbyStopCard({
 
   return (
     <section class="stop-card stop-card--arrivals" aria-busy={loading}>
+      <a
+        class="stop-card__overlay"
+        href={stopPageHref(stop.stopId)}
+        aria-label={`${displayName}, ${stop.directionLabel}`}
+      />
       <header class="stop-card__head">
         <div class="stop-card__titles">
           <h2 class="stop-card__title">
@@ -145,7 +152,7 @@ function NearbyStopCard({
       ) : null}
 
       {data && arrivals.length === 0 && !loading ? (
-        <p class="state-block__msg">No SIM buses showing right now.</p>
+        <p class="state-block__msg">No SIM buses right now.</p>
       ) : null}
 
       {arrivals.length > 0 ? (
@@ -223,7 +230,15 @@ function FavoriteStopCard({
     });
   }, [arrivals, favorite.expressRoutes, routeStatus, highlightRoute]);
 
-  const emptyMessage = emptyState(data, arrivals, untrackedRunning, error);
+  const genericEmpty = emptyState(data, arrivals, untrackedRunning, error);
+  const emptyMessage = embedded
+    ? data &&
+        !error &&
+        arrivals.length === 0 &&
+        untrackedRunning.length === 0
+      ? "No SIM buses right now."
+      : null
+    : genericEmpty;
   const nextScheduled = nextAimedTime(arrivals);
 
   const displayLabel = titleCaseMtaLabel(favorite.label);
@@ -235,7 +250,7 @@ function FavoriteStopCard({
     data &&
     arrivals.length === 0 &&
     untrackedRunning.length === 0;
-  if (hideCard) return null;
+  if (hideCard && !embedded) return null;
 
   return (
     <section
@@ -247,6 +262,10 @@ function FavoriteStopCard({
           {highlightRoute ? (
             <p class="stop-sub stop-sub--compact">
               Watching <strong>{highlightRoute}</strong>
+            </p>
+          ) : direction ? (
+            <p class="stop-sub stop-sub--compact">
+              {commuteDirectionLabel(direction)}
             </p>
           ) : (
             <p class="stop-sub stop-sub--compact">{favorite.subtitle}</p>
@@ -292,15 +311,19 @@ function FavoriteStopCard({
       ) : null}
 
       {emptyMessage ? (
-        <div class="state-empty">
-          <p class="state-empty-title">No buses right now</p>
-          <p class="state-empty-sub">{emptyMessage}</p>
-          {nextScheduled ? (
-            <p class="state-empty-next">
-              Next scheduled around <strong>{formatNyTime(nextScheduled)}</strong>
-            </p>
-          ) : null}
-        </div>
+        embedded ? (
+          <p class="state-block__msg">{emptyMessage}</p>
+        ) : (
+          <div class="state-empty">
+            <p class="state-empty-title">No buses right now</p>
+            <p class="state-empty-sub">{emptyMessage}</p>
+            {nextScheduled ? (
+              <p class="state-empty-next">
+                Next scheduled around <strong>{formatNyTime(nextScheduled)}</strong>
+              </p>
+            ) : null}
+          </div>
+        )
       ) : (
         <div class="stop-routes">
           {untrackedRunning.map((route) => (

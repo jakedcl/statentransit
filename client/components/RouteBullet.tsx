@@ -1,4 +1,4 @@
-import { RouteBadge } from "./ui/RouteBadge";
+import { RouteBadgeLink } from "./ui/RouteBadgeLink";
 
 export function RouteBullet({
   route,
@@ -8,9 +8,5 @@ export function RouteBullet({
   large?: boolean;
   running?: boolean;
 }) {
-  return (
-    <span aria-label={`Route ${route}${running ? "" : ", not running now"}`}>
-      <RouteBadge route={route} class={running ? undefined : "route-badge--idle"} />
-    </span>
-  );
+  return <RouteBadgeLink route={route} idle={!running} />;
 }

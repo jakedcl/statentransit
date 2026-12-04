@@ -1,5 +1,7 @@
 import type { Context } from "hono";
 import { NETWORK_VEHICLES_CACHE_TTL_SECONDS } from "../../config/network-map";
+import { networkDirectionLabel } from "../../config/network-direction";
+import { isInRouteScope } from "../../config/scope";
 import { networkMapData } from "../gtfs/network-map-data";
 import { fetchNetworkVehicles } from "../mta/network-vehicles";
 import { isAllowedAppHost, isAllowedBrowserRequest } from "../security/origin";
@@ -45,6 +47,41 @@ export async function networkMapHandler(c: NetCtx) {
   return c.json(networkMapData, 200, {
     "Cache-Control": "public, max-age=3600",
   });
+}
+
+export async function routeLayoutHandler(c: NetCtx) {
+  const blocked = await gateNetworkApi(c);
+  if (blocked) return blocked;
+
+  const routeRef = decodeURIComponent(c.req.param("routeRef") ?? "").trim();
+  if (!routeRef || !isInRouteScope(routeRef)) {
+    return c.json({ error: "not_found" }, 404);
+  }
+  const route = networkMapData.routes[routeRef];
+  if (!route) {
+    return c.json({ error: "not_found" }, 404);
+  }
+
+  const directions = route.directions.map((dir) => ({
+    directionId: dir.directionId,
+    directionLabel: networkDirectionLabel(dir.directionId),
+    stops: dir.stopIds
+      .map((stopId) => {
+        const row = networkMapData.stops[stopId];
+        if (!row) return null;
+        const dropOffOnly = row.length >= 4 && row[3] === 1;
+        return {
+          stopId,
+          name: row[0],
+          lat: row[1],
+          lon: row[2],
+          dropOffOnly,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null),
+  }));
+
+  return c.json({ route: routeRef, directions });
 }
 
 function allowedDebugOrigin(request: Request): boolean {

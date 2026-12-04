@@ -1,5 +1,5 @@
 import { IconBus, IconWalk } from "../ui/Icons";
-import { RouteBadge } from "../ui/RouteBadge";
+import { RouteBadgeLink } from "../ui/RouteBadgeLink";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
 import type { TripPlanOption } from "../../lib/types";
 
@@ -47,7 +47,7 @@ export function ResultCard({
       >
         <span class="plan-result__head">
           <span class="plan-result__head-main">
-            <RouteBadge route={option.routeShortName} />
+            <RouteBadgeLink route={option.routeShortName} />
             {arriveTime ? (
               <span class="plan-result__arrive">
                 Arrive {wait === null ? "about " : ""}{arriveTime}

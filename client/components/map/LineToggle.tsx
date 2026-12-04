@@ -1,4 +1,5 @@
 import { routeChipTextColor, routeMapColor } from "@config/route-palette";
+import { routePageHref } from "../ui/RouteBadge";
 
 export function LineToggle({
   route,
@@ -13,23 +14,28 @@ export function LineToggle({
   const onColor = routeChipTextColor(color);
 
   return (
-    <button
-      type="button"
-      class={`map-line-toggle${pressed ? " map-line-toggle--on" : ""}`}
-      style={
-        pressed
-          ? {
-              background: color,
-              color: onColor,
-              borderColor: color,
-            }
-          : undefined
-      }
-      aria-pressed={pressed}
-      aria-label={`${route}${pressed ? ", shown" : ", hidden"}`}
-      onClick={() => onToggle(route)}
-    >
-      {route}
-    </button>
+    <div class="map-line-chip">
+      <a href={routePageHref(route)} class="map-line-chip__route">
+        {route}
+      </a>
+      <button
+        type="button"
+        class={`map-line-toggle${pressed ? " map-line-toggle--on" : ""}`}
+        style={
+          pressed
+            ? {
+                background: color,
+                color: onColor,
+                borderColor: color,
+              }
+            : undefined
+        }
+        aria-pressed={pressed}
+        aria-label={`${pressed ? "Hide" : "Show"} ${route} on the map`}
+        onClick={() => onToggle(route)}
+      >
+        <span aria-hidden="true">{pressed ? "●" : "○"}</span>
+      </button>
+    </div>
   );
 }

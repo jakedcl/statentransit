@@ -11,6 +11,8 @@ import type {
   NetworkMapData,
   NetworkVehiclesPayload,
   TripPlanPayload,
+  RouteLayoutPayload,
+  StopInfoPayload,
   VehicleMonitoringPayload,
 } from "./types";
 
@@ -26,6 +28,10 @@ export async function fetchStopMonitoring(
   stopId: string,
 ): Promise<StopMonitoringPayload> {
   return getJson(`/api/stops/${encodeURIComponent(stopId)}/monitoring`);
+}
+
+export async function fetchStopInfo(stopId: string): Promise<StopInfoPayload> {
+  return getJson(`/api/stops/${encodeURIComponent(stopId)}`);
 }
 
 export async function fetchStopsMonitoring(
@@ -55,6 +61,12 @@ export async function fetchRouteVehicles(
   return getJson(`/api/routes/${encodeURIComponent(routeRef)}/vehicles`);
 }
 
+export async function fetchRouteLayout(
+  routeRef: string,
+): Promise<RouteLayoutPayload> {
+  return getJson(`/api/routes/${encodeURIComponent(routeRef)}/layout`);
+}
+
 export async function fetchHealth(): Promise<{ fixtureMode: boolean }> {
   return getJson("/api/health");
 }
@@ -82,11 +94,15 @@ export async function fetchNearbyRoutes(
 export async function fetchStopsNearby(
   lat: number,
   lon: number,
+  scope: "near" | "nearest" = "near",
 ): Promise<StopsNearbyPayload> {
   const params = new URLSearchParams({
     lat: String(lat),
     lon: String(lon),
   });
+  if (scope === "nearest") {
+    params.set("nearMiles", "nearest");
+  }
   return getJson(`/api/stops/nearby?${params}`);
 }
 
