@@ -1,6 +1,7 @@
 import { stopEligibleForNearMe } from "./borough";
 import {
   ARRIVALS_NEAR_MILES,
+  ARRIVALS_NEAREST_LIMIT,
   commuteDirectionLabel,
   commuteFromPosition,
 } from "./arrivals";
@@ -38,10 +39,12 @@ export function findNearbySimStops(
   bundle: GtfsScheduleBundle,
   lat: number,
   lon: number,
-  nearMiles: number = ARRIVALS_NEAR_MILES,
+  nearMiles: number | null = ARRIVALS_NEAR_MILES,
+  limit: number = ARRIVALS_NEAREST_LIMIT,
 ): { commute: CommuteDirection; stops: NearbySimStopRow[] } {
   const commute = commuteFromPosition(lat, lon);
-  const maxMeters = nearMiles * METERS_PER_MILE;
+  const maxMeters =
+    nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
   const directionLabel = commuteDirectionLabel(commute);
   const eligibleIds = scopedSimStopIds(bundle);
   const catalog = bundle.stops ?? {};
@@ -65,5 +68,7 @@ export function findNearbySimStops(
   }
 
   results.sort((a, b) => a.distanceMeters - b.distanceMeters);
-  return { commute, stops: results };
+  const stops =
+    nearMiles === null ? results.slice(0, Math.max(1, limit)) : results;
+  return { commute, stops };
 }

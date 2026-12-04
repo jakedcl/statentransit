@@ -1,27 +1,30 @@
 import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { Link, useRoute } from "wouter";
-import { fetchBusAlerts, fetchRouteVehicles } from "../lib/api";
-import type { ServiceAlert, VehicleMonitoringPayload } from "../lib/types";
+import { useRoute } from "wouter";
+import { fetchBusAlerts, fetchRouteLayout, fetchRouteVehicles } from "../lib/api";
+import type { RouteLayoutPayload, ServiceAlert, VehicleMonitoringPayload } from "../lib/types";
 import { readUserLocation } from "../lib/user-location";
 import { usePolling } from "../hooks/usePolling";
 import { VehicleList } from "../components/VehicleList";
-import { AlertBanner } from "../components/AlertBanner";
-import { RouteBadge } from "../components/ui/RouteBadge";
+import { RouteStopsList } from "../components/RouteStopsList";
+import { AlertChip } from "../components/AlertChip";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { RouteBadgeLink } from "../components/ui/RouteBadgeLink";
 import { IconButton } from "../components/ui/IconButton";
 import { StateBlock } from "../components/ui/StateBlock";
 import { Button } from "../components/ui/Button";
 
 const RouteMap = lazy(() => import("../components/RouteMap"));
 
-type RouteView = "list" | "map";
+type RouteView = "buses" | "stops" | "map";
 
 export function RoutePage() {
   const [, params] = useRoute("/route/:id");
   const routeId = params?.id ?? "";
   const [data, setData] = useState<VehicleMonitoringPayload | null>(null);
+  const [layout, setLayout] = useState<RouteLayoutPayload | null>(null);
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
-  const [view, setView] = useState<RouteView>("list");
+  const [view, setView] = useState<RouteView>("buses");
   const userLocation = readUserLocation();
 
   const { loading, error, refresh } = usePolling(async () => {
@@ -40,21 +43,42 @@ export function RoutePage() {
       .catch(() => setFeedAlerts([]));
   }, [routeId]);
 
+  useEffect(() => {
+    void fetchRouteLayout(routeId)
+      .then(setLayout)
+      .catch(() => setLayout(null));
+  }, [routeId]);
+
+  useEffect(() => {
+    document.title = `${routeId} · Staten Transit`;
+    return () => {
+      document.title = "Staten Transit";
+    };
+  }, [routeId]);
+
   const empty = !loading && !error && data && data.vehicles.length === 0;
   const liveCount = data?.vehicles.length ?? 0;
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
 
   return (
-    <section class="detail-page" aria-busy={loading}>
+    <section class="detail-page route-page" aria-busy={loading}>
       <header class="detail-header">
-        <Link href="/" class="detail-back" aria-label="Back to arrivals">
+        <IconButton
+          label="Back"
+          class="detail-back"
+          onClick={() => {
+            if (window.history.length > 1) window.history.back();
+            else window.location.href = "/";
+          }}
+        >
           ←
-        </Link>
+        </IconButton>
         <div class="detail-header__main">
-          <RouteBadge route={routeId} />
+          <RouteBadgeLink route={routeId} />
           {liveCount > 0 ? (
-            <p class="detail-meta" aria-live="polite">
-              {liveCount} live
+            <p class="detail-meta detail-meta--live" aria-live="polite">
+              <span class="detail-live-dot" aria-hidden="true" />
+              <span>{liveCount} live</span>
             </p>
           ) : null}
         </div>
@@ -63,15 +87,28 @@ export function RoutePage() {
         </IconButton>
       </header>
 
-      <div class="detail-tabs" role="tablist" aria-label="Route view">
+      <div
+        class="detail-tabs detail-tabs--segmented detail-tabs--triple"
+        role="tablist"
+        aria-label="Route view"
+      >
         <button
           type="button"
           role="tab"
-          aria-selected={view === "list"}
-          class={`detail-tab ${view === "list" ? "detail-tab--active" : ""}`}
-          onClick={() => setView("list")}
+          aria-selected={view === "buses"}
+          class={`detail-tab ${view === "buses" ? "detail-tab--active" : ""}`}
+          onClick={() => setView("buses")}
         >
           Buses
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "stops"}
+          class={`detail-tab ${view === "stops" ? "detail-tab--active" : ""}`}
+          onClick={() => setView("stops")}
+        >
+          Stops
         </button>
         <button
           type="button"
@@ -84,11 +121,13 @@ export function RoutePage() {
         </button>
       </div>
 
-      {mergedAlerts.length ? <AlertBanner alerts={mergedAlerts} /> : null}
+      {mergedAlerts.length ? (
+        <AlertChip alerts={mergedAlerts} lineFilter={[routeId]} />
+      ) : null}
 
       {error ? (
         <StateBlock
-          message="Couldn't load arrivals."
+          message="Couldn't load this route."
           action={
             <Button variant="primary" onClick={refresh}>
               Retry
@@ -97,29 +136,32 @@ export function RoutePage() {
         />
       ) : null}
 
-      {empty ? (
-        <StateBlock
-          message="No buses on this route right now."
-          action={
-            <Button variant="secondary" onClick={refresh}>
-              Refresh
-            </Button>
-          }
-        />
+      {empty && view === "buses" ? (
+        <StateBlock message="No buses on this route right now." />
       ) : null}
 
-      {view === "list" && data && !error ? (
+      {view === "buses" && data && !error ? (
         <VehicleList vehicles={data.vehicles} routeId={routeId} />
       ) : null}
 
+      {view === "stops" && layout ? (
+        <RouteStopsList directions={layout.directions} />
+      ) : null}
+
+      {view === "stops" && !layout ? (
+        <StateBlock message="Stop list isn't available for this route." />
+      ) : null}
+
       {view === "map" ? (
-        <Suspense fallback={<p class="detail-meta">Loading map…</p>}>
-          <RouteMap
-            routeId={routeId}
-            vehicles={data?.vehicles ?? []}
-            userLocation={userLocation}
-          />
-        </Suspense>
+        <ErrorBoundary mapChunk>
+          <Suspense fallback={<p class="detail-meta">Loading map…</p>}>
+            <RouteMap
+              routeId={routeId}
+              vehicles={data?.vehicles ?? []}
+              userLocation={userLocation}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : null}
     </section>
   );

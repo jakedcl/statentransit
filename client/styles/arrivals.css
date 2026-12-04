@@ -44,9 +44,10 @@
   background: transparent;
 }
 
-.where-to-bar {
-  display: block;
-  text-decoration: none;
+.where-to-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-2);
   position: sticky;
   top: calc(var(--header-h) + var(--s-2));
   z-index: 20;
@@ -55,8 +56,49 @@
   background: var(--c-surface);
 }
 
+.where-to-bar {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+}
+
+
+.where-to-locate-msg {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+  text-align: center;
+}
+
 .arrivals-page .state-block {
   margin-top: var(--s-2);
+}
+
+.stop-card--arrivals {
+  position: relative;
+}
+
+.stop-card__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  text-decoration: none;
+}
+
+.stop-card__head,
+.stop-card__rows,
+.stop-card--arrivals .state-block__msg,
+.stop-card--arrivals .arrivals-skeleton {
+  position: relative;
+  z-index: 2;
+}
+
+.stop-card__refresh {
+  position: relative;
+  z-index: 3;
 }
 
 .arrivals-stop-list {
@@ -248,4 +290,88 @@
 .where-to-bar__prompt {
   color: var(--c-text-muted);
   font-weight: var(--fw-regular);
+}
+
+.arrivals-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.arrivals-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.arrivals-map-strip__locate {
+  position: absolute;
+  z-index: 500;
+  right: var(--s-3);
+  bottom: var(--s-3);
+  box-shadow: var(--shadow-2);
+}
+
+@media (min-width: 1024px) {
+  .app-frame--arrivals {
+    height: calc(100dvh - env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+  }
+
+  .app-frame--arrivals .st-header {
+    flex-shrink: 0;
+  }
+
+  .app-frame--arrivals .main {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .app-frame--arrivals .main-inner--arrivals {
+    display: block;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    gap: 0;
+  }
+
+  .arrivals-page {
+    height: 100%;
+    padding-bottom: 0;
+  }
+
+  .arrivals-shell {
+    display: grid;
+    grid-template-columns: var(--panel-w) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    gap: 0;
+  }
+
+  .arrivals-panel {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--s-4) var(--pad-x-right) var(--s-4) var(--pad-x);
+    background: var(--c-surface);
+    border-right: 1px solid var(--c-line);
+  }
+
+  .arrivals-map-strip {
+    grid-column: 2;
+    grid-row: 1;
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .arrivals-map-strip__expand {
+    top: var(--s-4);
+    right: var(--s-4);
+  }
 }

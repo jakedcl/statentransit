@@ -1,8 +1,20 @@
 import { isOnStatenIsland } from "./borough";
 import type { CommuteDirection } from "./favorites";
 
-export const ARRIVALS_NEAR_MILES = 0.5;
+export const ARRIVALS_NEAR_MILES = 0.75;
+export const ARRIVALS_NEAREST_LIMIT = 12;
 export const STOP_MONITORING_BATCH_SIZE = 12;
+
+/** `null` = no distance cap (nearest SIM stops on commute side). */
+export function parseArrivalsNearMilesParam(
+  raw: string | undefined,
+): number | null {
+  if (raw === "nearest" || raw === "all") return null;
+  if (raw === undefined || raw === "") return ARRIVALS_NEAR_MILES;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return ARRIVALS_NEAR_MILES;
+  return n;
+}
 
 /** Inferred commute leg from GPS (no manual toggle on arrivals home). */
 export function commuteFromPosition(lat: number, lon: number): CommuteDirection {

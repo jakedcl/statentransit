@@ -11,6 +11,7 @@ import { useOnlineStatus } from "./useOnlineStatus";
 import { useVisiblePolling } from "./useVisiblePolling";
 
 const NEARBY_POLL_MS = 30_000;
+const LOCATION_STALE_MS = 2 * 60_000;
 
 export type ArrivalsGeoPhase =
   | "locating"
@@ -29,6 +30,7 @@ export function useArrivalsFeed() {
   const [monitoringLoading, setMonitoringLoading] = useState(false);
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
   const latestNearbyRequest = useRef(0);
+  const [nearestMode, setNearestMode] = useState(false);
   const offline = useOnlineStatus();
 
   useEffect(() => {
@@ -70,7 +72,11 @@ export function useArrivalsFeed() {
     if (!coords) return;
     const request = ++latestNearbyRequest.current;
     try {
-      const payload = await fetchStopsNearby(coords.lat, coords.lon);
+      const payload = await fetchStopsNearby(
+        coords.lat,
+        coords.lon,
+        nearestMode ? "nearest" : "near",
+      );
       if (request !== latestNearbyRequest.current) return;
       setCommute(payload.commute);
       setStops(payload.stops);
@@ -94,16 +100,30 @@ export function useArrivalsFeed() {
       setMonitoring((previous) => Object.fromEntries(
         ids.map((id) => [id, batch[id] ?? previous[id] ?? null]),
       ));
+    } catch (error) {
+      if (request === latestNearbyRequest.current) {
+        setStops([]);
+        setMonitoring({});
+      }
+      throw error;
     } finally {
       if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
-  }, [coords]);
+  }, [coords, nearestMode]);
 
   const {
     loading: nearbyLoading,
     error: nearbyError,
     refresh,
-  } = useVisiblePolling(loadNearby, NEARBY_POLL_MS, [coords?.lat, coords?.lon]);
+  } = useVisiblePolling(loadNearby, NEARBY_POLL_MS, [
+    coords?.lat,
+    coords?.lon,
+    nearestMode,
+  ]);
+
+  useEffect(() => {
+    setNearestMode(false);
+  }, [coords?.lat, coords?.lon]);
 
   const wasOffline = useRef(offline);
   useEffect(() => {
@@ -114,6 +134,7 @@ export function useArrivalsFeed() {
   const requestLocation = useCallback(() => {
     if (!navigator.geolocation) {
       setGeoPhase("unavailable");
+      setGeoMessage("This browser can't share location.");
       return;
     }
     setGeoPhase("locating");
@@ -126,15 +147,32 @@ export function useArrivalsFeed() {
           lon: pos.coords.longitude,
         });
         setGeoPhase("ready");
+        setGeoMessage(null);
         refresh();
       },
-      () => {
+      (err) => {
         setGeoPhase("denied");
-        setGeoMessage("Location is still off. Check browser or OS settings.");
+        setGeoMessage(
+          err.code === err.PERMISSION_DENIED
+            ? "Location is off."
+            : "Couldn't get your location.",
+        );
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
   }, [refresh]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      const stored = readUserLocation();
+      if (!stored?.at) return;
+      const age = Date.now() - new Date(stored.at).getTime();
+      if (age >= LOCATION_STALE_MS) requestLocation();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [requestLocation]);
 
   return {
     fixtureMode,
@@ -151,5 +189,8 @@ export function useArrivalsFeed() {
     nearbyError,
     refresh,
     requestLocation,
+    locating: geoPhase === "locating",
+    nearestMode,
+    showNearest: () => setNearestMode(true),
   };
 }
