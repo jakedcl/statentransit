@@ -30,29 +30,28 @@ export function IconSearch(p: IconProps) {
   );
 }
 
+/** Crosshair / gun-sight (LocateFixed-style), shared by Arrivals and planner. */
 export function IconLocate(p: IconProps) {
   return (
     <Svg {...p}>
-      <path d="M12 8a4 4 0 1 0 4 4" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
       <path d="M12 2v2" />
       <path d="M12 20v2" />
       <path d="M2 12h2" />
       <path d="M20 12h2" />
-      <path d="m5 5 1.5 1.5" />
-      <path d="m17.5 17.5 1.5 1.5" />
-      <path d="m5 19 1.5-1.5" />
-      <path d="m17.5 6.5 1.5-1.5" />
     </Svg>
   );
 }
 
+/** Up/down swap (ArrowUpDown-style). */
 export function IconSwap(p: IconProps) {
   return (
     <Svg {...p}>
-      <path d="m7 16 4 4 4-4" />
-      <path d="M11 20V4" />
-      <path d="m17 8-4-4-4 4" />
-      <path d="M13 4v16" />
+      <path d="m21 16-4 4-4-4" />
+      <path d="M17 20V4" />
+      <path d="m3 8 4-4 4 4" />
+      <path d="M7 4v16" />
     </Svg>
   );
 }

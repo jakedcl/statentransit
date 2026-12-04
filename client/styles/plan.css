@@ -18,60 +18,64 @@
 }
 
 .plan-fields-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
   margin: 0 calc(-1 * var(--pad-x)) var(--s-2) calc(-1 * var(--pad-x-right));
   padding: var(--s-3) var(--pad-x-right) var(--s-3) var(--pad-x);
   background: var(--c-bg);
   border-bottom: 1px solid var(--c-line);
+  min-width: 0;
 }
 
-.plan-fields {
+.plan-fields-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+  background: var(--c-bg);
+}
+
+.plan-fields-card .search-field {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 52px;
+  padding-right: calc(var(--tap) * 0.55 + var(--s-2));
+}
+
+.plan-from-row {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.plan-from-row .search-field {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+  padding-right: var(--s-2);
 }
 
-.plan-fields--with-locate {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "from locate"
-    "to to";
-  align-items: center;
-  column-gap: var(--s-2);
-}
-
-.plan-fields--with-locate .search-field:first-of-type {
-  grid-area: from;
-}
-
-.plan-fields--with-locate .search-field:last-of-type {
-  grid-area: to;
-}
-
-.plan-fields--with-locate .locate-btn {
-  grid-area: locate;
-  align-self: center;
-}
-
-.plan-swap {
+.plan-from-row .locate-btn {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  margin: 0;
-  padding: var(--s-1) 0;
+  align-self: center;
+  margin-right: calc(var(--tap) * 0.45 + var(--s-1));
 }
 
-.plan-swap .icon-btn {
-  border-radius: var(--r-pill);
+.plan-swap-btn {
+  position: absolute;
+  right: var(--s-2);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  border-radius: 50%;
   border-color: var(--c-line);
   color: var(--c-accent);
+  background: var(--c-bg);
   box-shadow: var(--shadow-1);
+}
+
+.plan-swap-btn:active:not(:disabled) {
+  background: var(--c-accent-soft);
 }
 
 .plan-suggestions {
