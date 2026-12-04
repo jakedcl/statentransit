@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { networkMapData, networkMapRouteList } from "../src/gtfs/network-map-data";
+import { NETWORK_VEHICLE_MAX_BACKFILL_LINES } from "../config/network-map";
 import {
   batchedLinesForNetworkMap,
   buildNetworkVehiclesResponse,
@@ -113,7 +114,13 @@ describe("buildNetworkVehiclesResponse", () => {
     expect(body.vehicles.length).toBeGreaterThan(0);
     expect(body.upstreamCalls).toBeGreaterThan(1);
     const mapCount = networkMapRouteList(networkMapData).length;
-    expect(body.upstreamCalls).toBeGreaterThanOrEqual(mapCount);
+    // Operator calls plus the capped per-line backfill, never all lines (Workers subrequest limit).
+    expect(body.upstreamCalls).toBeGreaterThanOrEqual(
+      Math.min(mapCount, NETWORK_VEHICLE_MAX_BACKFILL_LINES),
+    );
+    expect(body.upstreamCalls).toBeLessThanOrEqual(
+      NETWORK_VEHICLE_MAX_BACKFILL_LINES + 2,
+    );
     spy.mockRestore();
   });
 
