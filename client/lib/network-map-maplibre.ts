@@ -6,6 +6,7 @@ import {
   baseLineLayerFilters,
 } from "./network-map-visibility";
 import { chevronSdfImageData } from "./network-map-chevron-icons";
+import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
 
 const ESRI_BASE =
@@ -50,6 +51,39 @@ export function networkMapFitBounds(map: MlMap, padding = 12, maxZoom = 13) {
     ],
     { padding, maxZoom, duration: 0 },
   );
+}
+
+/** Fit the map viewport to one route's direction shapes (MapLibre lon/lat bounds). */
+export function fitMapToRouteShapes(
+  map: MlMap,
+  routeId: string,
+  shapes: RouteDirectionShapes | undefined,
+  padding = 36,
+  maxZoom = 15,
+): boolean {
+  const routeShapes = shapes?.[routeId];
+  if (!routeShapes) return false;
+  let south = Infinity;
+  let north = -Infinity;
+  let west = Infinity;
+  let east = -Infinity;
+  for (const poly of Object.values(routeShapes)) {
+    for (const [lat, lon] of poly) {
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
+      west = Math.min(west, lon);
+      east = Math.max(east, lon);
+    }
+  }
+  if (!Number.isFinite(south)) return false;
+  map.fitBounds(
+    [
+      [west, south],
+      [east, north],
+    ],
+    { padding, maxZoom, duration: 0 },
+  );
+  return true;
 }
 
 export function recordMapView(host: HTMLElement, map: MlMap) {

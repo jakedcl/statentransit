@@ -157,6 +157,7 @@ export function RoutePage() {
           <Suspense fallback={<p class="detail-meta">Loading map…</p>}>
             <RouteMap
               routeId={routeId}
+              lineRef={data?.lineRef}
               vehicles={data?.vehicles ?? []}
               userLocation={userLocation}
             />

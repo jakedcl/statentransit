@@ -66,10 +66,13 @@ export interface StopInfoPayload {
 
 export interface VehiclePosition {
   vehicleRef: string | null;
+  lineRef?: string;
   routeShortName: string;
+  directionId?: 0 | 1 | null;
   destinationName: string;
   lat?: number | null;
   lon?: number | null;
+  bearing?: number | null;
   currentStopName: string | null;
   numberOfStopsAway: number | null;
   distanceFromStopMeters: number | null;

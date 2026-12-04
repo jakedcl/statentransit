@@ -26,6 +26,7 @@ import {
 } from "../lib/network-map-stop-clusters";
 import {
   createNetworkMaplibre,
+  fitMapToRouteShapes,
   networkMapFitBounds,
   pickNetworkStopAt,
   recordMapView,
@@ -78,6 +79,9 @@ const NetworkMap = forwardRef(function NetworkMap(
     initialViewReady = false,
     initialSavedLocation = null,
     initialUrlZoom = null,
+    fitRouteId = null,
+    hostClass = "map-page__map network-map-host",
+    ariaLabel = "SIM express network map",
     vehicles,
     hidden,
     selectedBusId,
@@ -90,6 +94,10 @@ const NetworkMap = forwardRef(function NetworkMap(
     initialViewReady?: boolean;
     initialSavedLocation?: StoredUserLocation | null;
     initialUrlZoom?: number | null;
+    /** When set, fits bounds to this route’s shapes on first paint (route detail map). */
+    fitRouteId?: string | null;
+    hostClass?: string;
+    ariaLabel?: string;
     vehicles: CompactNetworkVehicle[];
     hidden: Set<string>;
     selectedBusId: string | null;
@@ -253,7 +261,7 @@ const NetworkMap = forwardRef(function NetworkMap(
       observer.observe(host);
       resizeObserverRef.current = observer;
 
-      if (!readUserLocation() && readNetworkMapUrlZoom() === null) {
+      if (!fitRouteId && !readUserLocation() && readNetworkMapUrlZoom() === null) {
         if (navigator.permissions && navigator.geolocation) {
           void navigator.permissions
             .query({ name: "geolocation" })
@@ -319,6 +327,25 @@ const NetworkMap = forwardRef(function NetworkMap(
       const urlZoom = initialUrlZoom ?? readNetworkMapUrlZoom();
       const run = () => {
         if (initialViewAppliedRef.current || cancelled) return;
+        if (fitRouteId) {
+          const fitted = fitMapToRouteShapes(
+            map,
+            fitRouteId,
+            lines.directionShapes,
+          );
+          if (!fitted) networkMapFitBounds(map, 24, 14);
+          if (initialLocation) {
+            userMarkerRef.current = addNetworkUserDot(
+              map,
+              initialLocation.lat,
+              initialLocation.lon,
+            );
+          }
+          initialViewAppliedRef.current = true;
+          hostEl.dataset.mapInit = "route";
+          recordMapView(hostEl, map);
+          return;
+        }
         if (initialLocation) {
           map.jumpTo({
             center: [initialLocation.lon, initialLocation.lat],
@@ -351,7 +378,14 @@ const NetworkMap = forwardRef(function NetworkMap(
     return () => {
       cancelled = true;
     };
-  }, [data, lines, initialViewReady, initialSavedLocation, initialUrlZoom]);
+  }, [
+    data,
+    lines,
+    initialViewReady,
+    initialSavedLocation,
+    initialUrlZoom,
+    fitRouteId,
+  ]);
 
   useEffect(() => {
     const handle = mapHandleRef.current;
@@ -491,9 +525,9 @@ const NetworkMap = forwardRef(function NetworkMap(
 
   return (
     <div
-      class="map-page__map network-map-host"
+      class={hostClass}
       ref={hostRef}
-      aria-label="SIM express network map"
+      aria-label={ariaLabel}
       role="application"
     />
   );
