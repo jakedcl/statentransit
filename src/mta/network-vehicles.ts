@@ -2,6 +2,7 @@ import {
   matchesNetworkMapRoute,
   NETWORK_MAP_AGENCY_ID,
   NETWORK_VEHICLE_BATCH_SIZE,
+  NETWORK_VEHICLE_MAX_BACKFILL_LINES,
   NETWORK_VEHICLE_BATCH_STAGGER_MS,
   NETWORK_VEHICLE_OPERATOR_REFS,
   NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS,
@@ -269,8 +270,9 @@ async function loadNetworkVehicleFeedOperatorFirst(
     let batchedLinesRequested = 0;
 
     const missing = routesMissingFromVehicles(vehicles, mapLines);
-    const linesToFetch =
-      vehicles.length === 0 ? mapLines : missing.length > 0 ? missing : [];
+    const linesToFetch = (
+      vehicles.length === 0 ? mapLines : missing.length > 0 ? missing : []
+    ).slice(0, NETWORK_VEHICLE_MAX_BACKFILL_LINES);
 
     if (linesToFetch.length > 0) {
       usedBatchedFallback = true;
@@ -295,7 +297,8 @@ async function loadNetworkVehicleFeedOperatorFirst(
       filterDebug: operator.filterDebug,
     };
   } catch {
-    const batched = await fetchBatchedLineVehicles(env, mapLines);
+    const fallbackLines = mapLines.slice(0, NETWORK_VEHICLE_MAX_BACKFILL_LINES);
+    const batched = await fetchBatchedLineVehicles(env, fallbackLines);
     return {
       vehicles: batched.vehicles,
       source: batched.source,
@@ -304,7 +307,7 @@ async function loadNetworkVehicleFeedOperatorFirst(
       partialErrors: batched.partialErrors,
       operatorFailed: true,
       usedBatchedFallback: true,
-      batchedLinesRequested: mapLines.length,
+      batchedLinesRequested: fallbackLines.length,
       filterDebug: {
         rawCount: 0,
         acceptedCount: 0,

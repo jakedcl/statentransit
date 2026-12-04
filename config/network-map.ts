@@ -50,6 +50,13 @@ export const NETWORK_VEHICLE_BATCH_STAGGER_MS = 120;
 
 export const NETWORK_VEHICLE_BATCH_SIZE = 9;
 
+/**
+ * Max per-line backfill calls in one request. Workers Free caps subrequests at 50
+ * (cache calls included); backfilling all 27 SIM lines on top of the operator feed
+ * blew that cap and failed the whole response.
+ */
+export const NETWORK_VEHICLE_MAX_BACKFILL_LINES = 12;
+
 export function matchesNetworkMapRoute(shortName: string): boolean {
   return shortName.startsWith(NETWORK_MAP_ROUTE_PREFIX);
 }
