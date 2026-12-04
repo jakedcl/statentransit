@@ -35,33 +35,18 @@ test.describe("network map MapLibre render", () => {
         ) as HTMLElement | null;
         const m = (host as HTMLElement & { __maplibreMap?: import("maplibre-gl").Map })
           ?.__maplibreMap;
-        return Boolean(host && host.offsetHeight > 200 && m?.loaded());
+        return Boolean(
+          host &&
+            host.offsetHeight > 200 &&
+            m?.loaded() &&
+            m.areTilesLoaded() &&
+            (m.querySourceFeatures("network-lines").length ?? 0) > 50,
+        );
       },
       { timeout: 25_000 },
     );
 
     await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeAttached();
-
-    const metrics = await page.evaluate(() => {
-      const host = document.querySelector(".network-map-host") as HTMLElement & {
-        __maplibreMap?: import("maplibre-gl").Map;
-      };
-      const m = host.__maplibreMap;
-      if (!m) return { ok: false };
-      return {
-        ok: true,
-        loaded: m.loaded(),
-        hostH: host.offsetHeight,
-        lineFeatures: m.querySourceFeatures("network-lines").length,
-        tilesLoaded: m.areTilesLoaded(),
-      };
-    });
-
-    expect(metrics.ok).toBe(true);
-    expect(metrics.loaded).toBe(true);
-    expect(metrics.hostH).toBeGreaterThan(200);
-    expect(metrics.lineFeatures).toBeGreaterThan(50);
-    expect(metrics.tilesLoaded).toBe(true);
   });
 
   test("map canvas has usable size after layout", async ({ page }) => {
