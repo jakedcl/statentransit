@@ -55,7 +55,44 @@ export function maxDeviationFromRaw(output, raw) {
   return max;
 }
 
-/** Insert points so no span exceeds maxMeters (never chord long gaps). */
+/**
+ * Insert points every ~spacingM along the polyline path (vertex-to-vertex),
+ * not along straight chords — avoids cutting across parks between corners.
+ */
+export function densifyAlongPolyline(coords, spacingM = 12) {
+  if (coords.length < 2) return coords;
+  const out = [coords[0]];
+  let distSince = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const segStart = coords[i - 1];
+    const segEnd = coords[i];
+    let segLen = haversineMeters(segStart, segEnd);
+    if (segLen < 0.5) continue;
+    let along = 0;
+    while (distSince + (segLen - along) >= spacingM) {
+      const need = spacingM - distSince;
+      const t = (along + need) / segLen;
+      out.push([
+        segStart[0] + t * (segEnd[0] - segStart[0]),
+        segStart[1] + t * (segEnd[1] - segStart[1]),
+      ]);
+      along += need;
+      distSince = 0;
+    }
+    distSince += segLen - along;
+    const prev = out.at(-1);
+    if (
+      haversineMeters(prev, segEnd) > 0.3 ||
+      prev[0] !== segEnd[0] ||
+      prev[1] !== segEnd[1]
+    ) {
+      out.push(segEnd);
+    }
+  }
+  return out;
+}
+
+/** Insert points so no span exceeds maxMeters (straight interpolation between vertices). */
 export function densifyPolyline(coords, maxMeters = 150) {
   if (coords.length < 2) return coords;
   const out = [coords[0]];

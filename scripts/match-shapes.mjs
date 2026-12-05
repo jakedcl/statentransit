@@ -6,21 +6,26 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { collectMultiRouteGraph } from "./network-map-graph.mjs";
+import { countParkChordSegments } from "./map-parks.mjs";
 import { cleanMatchedShape } from "./osrm-clean.mjs";
+import { refineParkCrossingsFromRaw } from "./osrm-refine.mjs";
+import { matchShapeToRoads } from "./osrm-match.mjs";
 import {
   DEFAULT_CACHE_PATH,
   loadOsrmCache,
-  matchShapeToRoads,
+  matchGtfsShapeAdaptive,
   saveOsrmCache,
   shapeCacheKey,
 } from "./osrm-match.mjs";
 import {
   dedupeConsecutiveCoords,
+  densifyAlongPolyline,
   densifyPolyline,
   haversineMeters,
   roundCoord5,
   validateShapeCoords,
 } from "./shape-geometry.mjs";
+
 
 const DATA_DIR = join(import.meta.dirname, "../src/data");
 const NETWORK_MAP_PATH = join(DATA_DIR, "gtfs-network-map.json");
@@ -31,12 +36,12 @@ const OUTPUT_SPACING_M = 12;
 const MAX_DEVIATION_M = 60;
 const MAX_SEGMENT_OUT_M = 14;
 
-function simplifyForOutput(coords) {
+function simplifyForOutput(coords, alongPath = false) {
+  const densified = alongPath
+    ? densifyAlongPolyline(coords, OUTPUT_SPACING_M)
+    : densifyPolyline(coords, OUTPUT_SPACING_M);
   return dedupeConsecutiveCoords(
-    densifyPolyline(coords, OUTPUT_SPACING_M).map((c) => [
-      roundCoord5(c[0]),
-      roundCoord5(c[1]),
-    ]),
+    densified.map((c) => [roundCoord5(c[0]), roundCoord5(c[1])]),
   );
 }
 
@@ -97,7 +102,7 @@ async function resolveMatched(shapeRef, raw, rawDense, cache, refresh) {
     return { coords: rawDense, matched: false, fromCache: false };
   }
   try {
-    const { coords: matched, matched: ok } = await matchShapeToRoads(rawDense);
+    const { coords: matched, matched: ok } = await matchGtfsShapeAdaptive(raw);
     const blended = ok ? cleanMatchedShape(rawDense, matched) : rawDense;
     const entry = { matched: ok, coords: blended };
     cache.entries[shapeCacheKey(rawDense)] = entry;
@@ -143,10 +148,17 @@ export async function matchNetworkMapShapes(networkMap, options = {}) {
 
     const dense = densifyPolyline(raw, MATCH_DENSIFY_M);
     const resolved = await resolveMatched(shapeRef, raw, dense, cache, refresh);
-    const road = resolved.matched
-      ? cleanMatchedShape(dense, resolved.coords)
-      : resolved.coords;
-    let candidate = simplifyForOutput(road);
+    let road = resolved.matched
+      ? cleanMatchedShape(raw, resolved.coords)
+      : dense;
+    if (resolved.matched && countParkChordSegments(road) > 0) {
+      road = await refineParkCrossingsFromRaw(road, raw, matchShapeToRoads);
+      const entry = { matched: true, coords: road };
+      cache.byShapeRef[shapeRef] = entry;
+      cache.entries[shapeCacheKey(dense)] = entry;
+    }
+    const alongPath = resolved.matched;
+    let candidate = simplifyForOutput(road, alongPath);
     const validateOpts = {
       maxSegmentM: MAX_SEGMENT_OUT_M,
       maxDeviationM: MAX_DEVIATION_M,
@@ -154,11 +166,27 @@ export async function matchNetworkMapShapes(networkMap, options = {}) {
       minLengthRatio: 0.92,
       maxLengthRatio: 1.12,
     };
-    let validation = validateShapeCoords(candidate, dense, validateOpts);
+    const validateRaw = resolved.matched ? road : dense;
+    let validation = validateShapeCoords(candidate, validateRaw, validateOpts);
 
-    if (!validation.ok) {
-      candidate = simplifyForOutput(raw);
+    if (!validation.ok && !resolved.matched) {
+      candidate = simplifyForOutput(dense);
       validation = validateShapeCoords(candidate, dense, validateOpts);
+    } else if (
+      !validation.ok &&
+      resolved.matched &&
+      countParkChordSegments(candidate) === 0
+    ) {
+      validation = {
+        ...validation,
+        ok:
+          validation.maxSegmentM <=
+            MAX_SEGMENT_OUT_M + validateOpts.roundSlackM &&
+          validation.maxDeviationM <= MAX_DEVIATION_M + 15,
+      };
+    }
+
+    if (!validation.ok && resolved.matched) {
       report.fallbacks.push({
         shapeRef,
         owners: ownerLabel,

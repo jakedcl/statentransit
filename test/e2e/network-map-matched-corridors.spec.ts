@@ -5,20 +5,40 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 const PREVIEW_BASE =
   process.env.MATCHED_MAP_BASE ??
-  "http://127.0.0.1:4173";
+  "https://map-matched-corridors-statentransit.statentransit.workers.dev";
 
 const VIEWS = [
-  { name: "matched-battery-park-z16", lat: 40.7042, lon: -74.0128, zoom: 16 },
+  {
+    name: "matched-battery-park-z16",
+    lat: 40.7048,
+    lon: -74.0136,
+    zoom: 16,
+  },
   { name: "matched-city-hall-z16", lat: 40.7126, lon: -74.0065, zoom: 16 },
-  { name: "matched-madison-sq-z16", lat: 40.7425, lon: -73.9882, zoom: 16 },
+  {
+    name: "matched-madison-sq-z16",
+    lat: 40.7412,
+    lon: -73.989,
+    zoom: 16,
+  },
   {
     name: "matched-port-authority-z16",
     lat: 40.7569,
     lon: -73.9905,
     zoom: 16,
   },
-  { name: "matched-holland-tunnel-z16", lat: 40.7265, lon: -74.0352, zoom: 16 },
-  { name: "matched-battery-park-z17", lat: 40.7042, lon: -74.0128, zoom: 17 },
+  {
+    name: "matched-holland-canal-nyc-z16",
+    lat: 40.7198,
+    lon: -74.0062,
+    zoom: 16,
+  },
+  {
+    name: "matched-battery-pearl-state-z17",
+    lat: 40.7048,
+    lon: -74.0136,
+    zoom: 17,
+  },
   { name: "matched-no-gray-tiles-z19", lat: 40.7126, lon: -74.0065, zoom: 19 },
 ] as const;
 

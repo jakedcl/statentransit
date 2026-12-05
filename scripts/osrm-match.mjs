@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { chordCrossesPark } from "./map-parks.mjs";
 import { cleanMatchedShape } from "./osrm-clean.mjs";
+import { densifyPolyline, haversineMeters } from "./shape-geometry.mjs";
 
 const OSRM_MATCH_BASE = "https://router.project-osrm.org/match/v1/driving";
 /** Public OSRM match allows ~10 trace points per request. */
@@ -88,6 +90,68 @@ export async function matchShapeToRoads(coords) {
   }
   if (merged.length < 2) {
     throw new Error("OSRM returned too few points");
+  }
+  return { coords: merged, matched: true };
+}
+
+function inManhattanCore(point) {
+  const [lat, lon] = point;
+  return lat > 40.699 && lat < 40.882 && lon > -74.02 && lon < -73.93;
+}
+
+function edgeNeedsRoadMatch(a, b) {
+  const span = haversineMeters(a, b);
+  return (
+    chordCrossesPark(a, b) ||
+    (span > 40 && (inManhattanCore(a) || inManhattanCore(b)))
+  );
+}
+
+/**
+ * Match sparse GTFS shapes: batch easy spans, map-match park cuts and
+ * long Manhattan legs edge-by-edge so traces do not chord open space.
+ */
+export async function matchGtfsShapeAdaptive(raw) {
+  if (raw.length < 2) {
+    return { coords: raw, matched: false };
+  }
+  const merged = [];
+  let batch = [raw[0]];
+
+  const flushBatch = async () => {
+    if (batch.length < 2) return;
+    const piece = await matchShapeToRoads(batch);
+    if (!merged.length) merged.push(...piece.coords);
+    else merged.push(...piece.coords.slice(1));
+    batch = [batch.at(-1)];
+    await sleep(CHUNK_DELAY_MS);
+  };
+
+  for (let i = 1; i < raw.length; i++) {
+    const a = raw[i - 1];
+    const b = raw[i];
+    if (edgeNeedsRoadMatch(a, b)) {
+      await flushBatch();
+      const span = haversineMeters(a, b);
+      const trace = densifyPolyline(
+        [a, b],
+        Math.max(12, Math.min(18, span / 5)),
+      );
+      const piece = await matchShapeToRoads(trace);
+      if (!merged.length) merged.push(...piece.coords);
+      else merged.push(...piece.coords.slice(1));
+      batch = [b];
+      await sleep(CHUNK_DELAY_MS);
+    } else {
+      batch.push(b);
+      if (batch.length >= CHUNK_SIZE) {
+        await flushBatch();
+      }
+    }
+  }
+  await flushBatch();
+  if (merged.length < 2) {
+    throw new Error("Adaptive match produced too few points");
   }
   return { coords: merged, matched: true };
 }
