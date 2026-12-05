@@ -114,12 +114,14 @@ export function createNetworkMaplibre(
           type: "raster",
           tiles: [ESRI_BASE],
           tileSize: 256,
+          maxzoom: 16,
           attribution: "Tiles © Esri",
         },
         "esri-labels": {
           type: "raster",
           tiles: [ESRI_LABELS],
           tileSize: 256,
+          maxzoom: 16,
         },
         [LINE_SOURCE]: {
           type: "geojson",
