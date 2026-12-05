@@ -6,6 +6,7 @@ import { commuteDirectionLabel, commuteFromPosition } from "@config/arrivals";
 import { isInRouteScope } from "@config/scope";
 import { StopCard } from "../components/StopCard";
 import { IconButton } from "../components/ui/IconButton";
+import { formatCurbIncludesLine } from "../lib/curb-label";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { fetchStopInfo } from "../lib/api";
 import { readUserLocation } from "../lib/user-location";
@@ -19,6 +20,9 @@ export function StopPage() {
   const [labelOverride, setLabelOverride] = useState<string | undefined>();
   const [fetchedName, setFetchedName] = useState<string | undefined>();
   const [fetchedRoutes, setFetchedRoutes] = useState<string[] | undefined>();
+  const [memberStops, setMemberStops] = useState<
+    Array<{ stopId: string; name: string }>
+  >([]);
 
   const direction = useMemo(() => {
     const stored = readUserLocation();
@@ -32,6 +36,7 @@ export function StopPage() {
     setLabelOverride(qs.get("label") ?? undefined);
     setFetchedName(undefined);
     setFetchedRoutes(undefined);
+    setMemberStops([]);
   }, [stopId]);
 
   useEffect(() => {
@@ -46,6 +51,7 @@ export function StopPage() {
             .map((route) => route.shortName)
             .filter((shortName) => isInRouteScope(shortName)),
         );
+        setMemberStops(info.memberStops ?? []);
       })
       .catch(() => undefined);
     return () => {
@@ -86,6 +92,7 @@ export function StopPage() {
 
   const pageTitle = titleCaseMtaLabel(favorite.label);
   const directionLabel = commuteDirectionLabel(direction);
+  const includesLine = formatCurbIncludesLine(memberStops, favorite.label);
 
   useEffect(() => {
     document.title = `${pageTitle} · Staten Transit`;
@@ -109,6 +116,9 @@ export function StopPage() {
         </IconButton>
         <div class="detail-header__titles">
           <h1 class="detail-title">{pageTitle}</h1>
+          {includesLine ? (
+            <p class="stop-card__includes detail-includes">{includesLine}</p>
+          ) : null}
           <p class="detail-meta">{directionLabel}</p>
         </div>
       </header>
@@ -117,6 +127,7 @@ export function StopPage() {
         direction={direction}
         highlightRoute={highlightRoute}
         embedded
+        memberStops={memberStops}
       />
     </section>
   );

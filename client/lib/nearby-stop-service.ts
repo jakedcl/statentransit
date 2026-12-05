@@ -110,7 +110,7 @@ export function sortNearbyStopsByService(
 }
 /** One payload for a card whose curb has several MTA stop ids. */
 export function mergeCurbMonitoring(
-  stop: NearbySimStop,
+  stop: Pick<NearbySimStop, "stopId" | "mergedStopIds">,
   batch: Partial<Record<string, StopMonitoringPayload | null>>,
 ): StopMonitoringPayload | null {
   const primary = batch[stop.stopId] ?? null;

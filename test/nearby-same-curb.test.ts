@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   combinedCurbName,
+  curbMembersForStop,
   findNearbySimStops,
   listSameCurbMergeGroups,
   mergeSameCurbStops,
@@ -112,6 +113,9 @@ describe("nearby same-curb merge", () => {
     const card = stops.find((s) => s.stopId === "404208");
     expect(card?.name).toBe("BROADWAY/WORTH & THOMAS ST");
     expect(card?.mergedStopIds).toEqual(expect.arrayContaining(["905216", "400163"]));
+    expect(card?.memberStops?.map((m) => m.stopId)).toEqual(
+      expect.arrayContaining(["404208", "905216", "400163"]),
+    );
     expect(stops.some((s) => s.stopId === "905216" || s.stopId === "400163")).toBe(
       false,
     );
@@ -139,5 +143,16 @@ describe("listSameCurbMergeGroups", () => {
     const madison = groups.find((g) => g.stopIds.includes("400359"));
     expect(madison?.flagged).toBe(true);
     expect(madison?.flagReason).toMatch(/numbered cross streets/i);
+  });
+});
+
+describe("curbMembersForStop", () => {
+  it("returns every id at Broadway/Thomas St, including the searched one", () => {
+    const members = curbMembersForStop(bundle, "905216");
+    expect(members.map((m) => m.stopId).sort()).toEqual(
+      ["400163", "404208", "905216"].sort(),
+    );
+    expect(members.some((m) => m.name === "BROADWAY/THOMAS ST")).toBe(true);
+    expect(members.some((m) => m.name === "BROADWAY/WORTH ST")).toBe(true);
   });
 });

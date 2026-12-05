@@ -24,6 +24,13 @@ export type NearbySimStopRow = {
   directionLabel: string;
   /** Other MTA stop ids at the same curb (MTA splits one sign into several ids). */
   mergedStopIds?: string[];
+  /** Every id at this curb, with the original MTA name (host first). */
+  memberStops?: CurbMemberStop[];
+};
+
+export type CurbMemberStop = {
+  stopId: string;
+  name: string;
 };
 
 /** Stops this close together may be one physical stop for the rider. */
@@ -291,7 +298,34 @@ export function mergeSameCurbStops(
       });
     }
   }
-  return out.map(({ members: _members, ...row }) => row);
+  return out.map(({ members, ...row }) => ({
+    ...row,
+    memberStops:
+      members.length > 1
+        ? members.map(({ stopId, name }) => ({ stopId, name }))
+        : undefined,
+  }));
+}
+
+/** Other SIM stops the merge rule would fold with this one, including itself when grouped. */
+export function curbMembersForStop(
+  bundle: GtfsScheduleBundle,
+  stopId: string,
+): CurbMemberStop[] {
+  const { groups } = listSameCurbMergeGroups(bundle);
+  const matches = groups.filter((group) => group.stopIds.includes(stopId));
+  if (!matches.length) return [];
+  const catalog = bundle.stops ?? {};
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const group of matches) {
+    for (const id of group.stopIds) {
+      if (seen.has(id) || !catalog[id]) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids.map((id) => ({ stopId: id, name: catalog[id]!.name }));
 }
 
 export type SameCurbMergeGroup = {
