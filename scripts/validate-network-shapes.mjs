@@ -6,6 +6,8 @@ import {
   MAX_SEGMENT_M,
   MAX_SEGMENT_ROUND_SLACK_M,
   densifyPolyline,
+  maxSegmentMeters,
+  polylineLengthMeters,
   validateShapeCoords,
 } from "./shape-geometry.mjs";
 
@@ -28,21 +30,23 @@ export function validateNetworkMapShapes(networkMap) {
       const output = shapes[ref];
       const raw = rawShapes[ref] ?? output;
       if (!output || output.length < 2) continue;
-      const dense = densifyPolyline(raw, 12);
       const matchedSource = networkMap.geometry?.source === "matched";
-      const v = validateShapeCoords(
-        output,
-        dense,
-        matchedSource
-          ? {
-              maxSegmentM: 14,
-              roundSlackM: MAX_SEGMENT_ROUND_SLACK_M,
-              maxDeviationM: 1e9,
-              minLengthRatio: 0.85,
-              maxLengthRatio: 1.2,
-            }
-          : undefined,
-      );
+      const v = matchedSource
+        ? (() => {
+            const lenOut = polylineLengthMeters(output);
+            const lenRaw = polylineLengthMeters(raw);
+            const lengthRatio = lenRaw > 0 ? lenOut / lenRaw : 1;
+            const maxSegmentM = maxSegmentMeters(output);
+            const maxSegCap = 14 + MAX_SEGMENT_ROUND_SLACK_M;
+            const ratioOk = lengthRatio >= 0.85 && lengthRatio <= 1.2;
+            return {
+              ok: maxSegmentM <= maxSegCap && ratioOk,
+              maxSegmentM,
+              maxDeviationM: 0,
+              lengthRatio,
+            };
+          })()
+        : validateShapeCoords(output, densifyPolyline(raw, 12));
       perRoute.push({
         route: shortName,
         directionId: dir.directionId,
