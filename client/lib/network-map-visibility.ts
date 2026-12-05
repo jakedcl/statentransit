@@ -9,7 +9,7 @@ import {
 const CHEVRON_LAYER_BASES: Record<string, FilterSpecification> = {
   "network-chevrons": [
     "all",
-    ["has", "route"],
+    ["any", ["has", "route"], ["has", "routes"]],
     ["any", ["==", ["get", "kind"], "solid"], ["==", ["get", "bi"], 0]],
   ],
   "network-chevrons-bi": ["==", ["get", "bi"], 1],
