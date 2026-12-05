@@ -1,5 +1,5 @@
-/** ~15 m grid for detecting sustained overlap between routes (must match client). */
-export const SHARED_EDGE_SNAP_DEG = 0.00014;
+/** ~5 m grid for shared corridors (must match client + line build). */
+export const SHARED_EDGE_SNAP_DEG = 0.000045;
 
 export function roundCoordShared(n) {
   const step = SHARED_EDGE_SNAP_DEG;

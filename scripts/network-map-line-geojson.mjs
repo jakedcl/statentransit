@@ -1,7 +1,7 @@
 import { routeMapColor } from "../config/route-palette.ts";
 
-/** ~15 m — must match scripts/network-map-graph.mjs */
-const SHARED_EDGE_SNAP_DEG = 0.00014;
+/** ~5 m — must match scripts/network-map-graph.mjs */
+const SHARED_EDGE_SNAP_DEG = 0.000045;
 const SHARED_NEUTRAL = "#5c6b7a";
 
 function roundShared(n) {

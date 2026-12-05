@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { chordCrossesPark } from "./map-parks.mjs";
+import { rawEdgeIsBlockChord } from "./map-blocks.mjs";
 import { cleanMatchedShape } from "./osrm-clean.mjs";
 import { densifyPolyline, haversineMeters } from "./shape-geometry.mjs";
 
@@ -94,17 +95,8 @@ export async function matchShapeToRoads(coords) {
   return { coords: merged, matched: true };
 }
 
-function inManhattanCore(point) {
-  const [lat, lon] = point;
-  return lat > 40.699 && lat < 40.882 && lon > -74.02 && lon < -73.93;
-}
-
 function edgeNeedsRoadMatch(a, b) {
-  const span = haversineMeters(a, b);
-  return (
-    chordCrossesPark(a, b) ||
-    (span > 40 && (inManhattanCore(a) || inManhattanCore(b)))
-  );
+  return chordCrossesPark(a, b) || rawEdgeIsBlockChord(a, b);
 }
 
 /**

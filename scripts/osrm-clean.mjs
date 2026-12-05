@@ -45,7 +45,7 @@ function removeSelfIntersections(coords) {
 }
 
 /** Remove short back-and-forth spurs (acute reversal). */
-function removeSpurs(coords, minLegM = 45) {
+function removeSpurs(coords, minLegM = 28) {
   if (coords.length < 3) return coords;
   const out = [coords[0]];
   for (let i = 1; i < coords.length - 1; i++) {

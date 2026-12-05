@@ -5,7 +5,10 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { collectMultiRouteGraph } from "./network-map-graph.mjs";
+import {
+  collectMultiRouteGraph,
+  roundCoordShared,
+} from "./network-map-graph.mjs";
 import { countParkChordSegments } from "./map-parks.mjs";
 import { cleanMatchedShape } from "./osrm-clean.mjs";
 import { refineParkCrossingsFromRaw } from "./osrm-refine.mjs";
@@ -35,6 +38,13 @@ const MATCH_DENSIFY_M = 12;
 const OUTPUT_SPACING_M = 12;
 const MAX_DEVIATION_M = 60;
 const MAX_SEGMENT_OUT_M = 14;
+const ADAPTIVE_CACHE_TAG = "adaptive-v2";
+
+function snapShapeToSharedGrid(coords) {
+  return dedupeConsecutiveCoords(
+    coords.map((c) => [roundCoordShared(c[0]), roundCoordShared(c[1])]),
+  );
+}
 
 function simplifyForOutput(coords, alongPath = false) {
   const densified = alongPath
@@ -89,25 +99,36 @@ function indexCacheByShapeRef(rawCatalog, cache) {
   return byRef;
 }
 
-async function resolveMatched(shapeRef, raw, rawDense, cache, refresh) {
-  const refHit = !refresh ? cache.byShapeRef?.[shapeRef] : null;
-  if (refHit?.coords?.length >= 2) {
+async function resolveMatched(shapeRef, raw, rawDense, cache, rematch) {
+  const refHit = !rematch ? cache.byShapeRef?.[shapeRef] : null;
+  if (
+    refHit?.coords?.length >= 2 &&
+    refHit.method === ADAPTIVE_CACHE_TAG &&
+    refHit.matched
+  ) {
     return {
       coords: refHit.coords,
-      matched: Boolean(refHit.matched),
+      matched: true,
       fromCache: true,
     };
   }
-  if (!refresh) {
+  if (!rematch) {
     return { coords: rawDense, matched: false, fromCache: false };
   }
   try {
     const { coords: matched, matched: ok } = await matchGtfsShapeAdaptive(raw);
-    const blended = ok ? cleanMatchedShape(rawDense, matched) : rawDense;
-    const entry = { matched: ok, coords: blended };
+    let road = ok ? cleanMatchedShape(raw, matched) : rawDense;
+    if (ok) {
+      road = await refineParkCrossingsFromRaw(road, raw, matchShapeToRoads);
+    }
+    const entry = {
+      matched: ok,
+      coords: road,
+      method: ADAPTIVE_CACHE_TAG,
+    };
     cache.entries[shapeCacheKey(rawDense)] = entry;
     cache.byShapeRef[shapeRef] = entry;
-    return { coords: blended, matched: ok, fromCache: false };
+    return { coords: road, matched: ok, fromCache: false };
   } catch (err) {
     const entry = { matched: false, coords: rawDense };
     cache.byShapeRef[shapeRef] = entry;
@@ -147,18 +168,20 @@ export async function matchNetworkMapShapes(networkMap, options = {}) {
     if (raw.length < 2) continue;
 
     const dense = densifyPolyline(raw, MATCH_DENSIFY_M);
-    const resolved = await resolveMatched(shapeRef, raw, dense, cache, refresh);
+    const hit = cache.byShapeRef?.[shapeRef];
+    const rematch =
+      refresh || hit?.method !== ADAPTIVE_CACHE_TAG || !hit?.matched;
+    if (rematch) {
+      console.log(`adaptive match ${shapeRef} (${ownerLabel})`);
+    }
+    const resolved = await resolveMatched(shapeRef, raw, dense, cache, rematch);
     let road = resolved.matched
       ? cleanMatchedShape(raw, resolved.coords)
       : dense;
-    if (resolved.matched && countParkChordSegments(road) > 0) {
-      road = await refineParkCrossingsFromRaw(road, raw, matchShapeToRoads);
-      const entry = { matched: true, coords: road };
-      cache.byShapeRef[shapeRef] = entry;
-      cache.entries[shapeCacheKey(dense)] = entry;
-    }
     const alongPath = resolved.matched;
-    let candidate = simplifyForOutput(road, alongPath);
+    let candidate = snapShapeToSharedGrid(
+      simplifyForOutput(road, alongPath),
+    );
     const validateOpts = {
       maxSegmentM: MAX_SEGMENT_OUT_M,
       maxDeviationM: MAX_DEVIATION_M,

@@ -1,27 +1,19 @@
 {
-  "builtAt": "2026-12-05T18:57:20.364Z",
+  "builtAt": "2026-12-05T19:12:58.329Z",
   "matcher": "osrm-match/v1/driving",
   "densifyM": 12,
   "outputSpacingM": 12,
-  "matched": 52,
+  "matched": 53,
   "fallbacks": [
     {
-      "shapeRef": "0e61ce856f",
-      "owners": "SIM30:0",
-      "reason": "gtfs_only",
-      "matched": false,
-      "maxSegmentM": 13.006832667351537,
-      "maxDeviationM": 0.6979698230832053,
-      "lengthRatio": 1.0005110569139275
-    },
-    {
-      "shapeRef": "ec79ba0ea0",
-      "owners": "SIM30:1",
-      "reason": "gtfs_only",
-      "matched": false,
-      "maxSegmentM": 13.00615033468071,
-      "maxDeviationM": 0.6979682945279833,
-      "lengthRatio": 1.0004710921944786
+      "shapeRef": "ab979e3b7e",
+      "owners": "SIM1:1",
+      "reason": "validation_failed",
+      "matched": true,
+      "error": null,
+      "maxSegmentM": 18.19474145335261,
+      "maxDeviationM": 3.3274987662086977,
+      "lengthRatio": 1.0312552340475485
     }
   ]
 }

@@ -16,8 +16,8 @@ export type NetworkChevronFeatureProps = {
   color: string;
 };
 
-/** ~15 m — must match scripts/network-map-graph.mjs SHARED_EDGE_SNAP_DEG */
-const SHARED_EDGE_SNAP_DEG = 0.00014;
+/** ~5 m — must match scripts/network-map-graph.mjs SHARED_EDGE_SNAP_DEG */
+const SHARED_EDGE_SNAP_DEG = 0.000045;
 
 function roundShared(n: number): number {
   return Math.round(n / SHARED_EDGE_SNAP_DEG) * SHARED_EDGE_SNAP_DEG;

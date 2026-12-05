@@ -39,7 +39,12 @@ const VIEWS = [
     lon: -74.0136,
     zoom: 17,
   },
-  { name: "matched-no-gray-tiles-z19", lat: 40.7126, lon: -74.0065, zoom: 19 },
+  {
+    name: "matched-no-gray-tiles-z19",
+    lat: 40.71125,
+    lon: -74.00675,
+    zoom: 19,
+  },
 ] as const;
 
 test.describe("matched corridor map screenshots", () => {

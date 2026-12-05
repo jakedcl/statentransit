@@ -1,4 +1,5 @@
 import { chordCrossesPark, countParkChordSegments } from "./map-parks.mjs";
+import { inManhattanCore } from "./map-blocks.mjs";
 import { cleanMatchedShape } from "./osrm-clean.mjs";
 import { densifyPolyline, haversineMeters } from "./shape-geometry.mjs";
 
@@ -22,21 +23,30 @@ async function matchEdge(a, b, matchShapeToRoads) {
   return cleanMatchedShape(trace, coords);
 }
 
+function spanNeedsStreetRepair(a, b) {
+  const span = haversineMeters(a, b);
+  if (span < 18) return false;
+  if (chordCrossesPark(a, b)) return true;
+  return (
+    span > 32 &&
+    (inManhattanCore(a) || inManhattanCore(b)) &&
+    span < 220
+  );
+}
+
 /**
- * Replace map-matched spans that chord across a park lawn with per-edge
- * OSRM matches along the sparse GTFS leg that covers the same endpoints.
+ * Replace straight map-match spans with per-edge OSRM along the sparse GTFS leg.
  */
-export async function repairRoadParkSpans(road, raw, matchShapeToRoads) {
+export async function repairStreetSpansFromRaw(road, raw, matchShapeToRoads) {
   if (!road?.length || road.length < 2 || !raw?.length) return road;
   let cur = road;
-  const maxPasses = 24;
+  const maxPasses = 32;
   for (let pass = 0; pass < maxPasses; pass++) {
     let repaired = null;
     for (let i = 0; i < cur.length - 1; i++) {
       const a = cur[i];
       const b = cur[i + 1];
-      const span = haversineMeters(a, b);
-      if (!chordCrossesPark(a, b) || span < 18) continue;
+      if (!spanNeedsStreetRepair(a, b)) continue;
       const i0 = nearestIndex(a, raw);
       const i1 = nearestIndex(b, raw);
       const lo = Math.min(i0, i1);
@@ -53,12 +63,20 @@ export async function repairRoadParkSpans(road, raw, matchShapeToRoads) {
     }
     if (!repaired) break;
     cur = cleanMatchedShape(raw, repaired);
-    if (countParkChordSegments(cur) === 0) break;
   }
   return cur;
 }
 
 export async function refineParkCrossingsFromRaw(road, raw, matchShapeToRoads) {
-  if (countParkChordSegments(road) === 0) return road;
-  return repairRoadParkSpans(road, raw, matchShapeToRoads);
+  let needs = countParkChordSegments(road) > 0;
+  if (!needs) {
+    for (let i = 1; i < road.length; i++) {
+      if (spanNeedsStreetRepair(road[i - 1], road[i])) {
+        needs = true;
+        break;
+      }
+    }
+  }
+  if (!needs) return road;
+  return repairStreetSpansFromRaw(road, raw, matchShapeToRoads);
 }
