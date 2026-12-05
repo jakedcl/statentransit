@@ -13,6 +13,7 @@
     "gtfs:lines": "node --experimental-strip-types scripts/build-network-map-lines.mjs",
     "bench:map": "node --experimental-strip-types scripts/benchmark-map-perf.mjs",
     "gtfs:validate-shapes": "node scripts/validate-network-shapes.mjs",
+    "gtfs:match": "node scripts/match-shapes.mjs",
     "gtfs:osrm": "GTFS_USE_OSRM=1 GTFS_OSRM_REFRESH=1 npm run gtfs:build",
     "test": "vitest run",
     "test:e2e": "playwright test",

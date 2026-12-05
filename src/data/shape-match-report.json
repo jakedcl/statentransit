@@ -1,0 +1,47 @@
+{
+  "builtAt": "2026-12-05T17:50:38.238Z",
+  "matcher": "osrm-match/v1/driving",
+  "densifyM": 12,
+  "outputSpacingM": 12,
+  "matched": 50,
+  "fallbacks": [
+    {
+      "shapeRef": "013cb83b95",
+      "owners": "SIM25:0",
+      "reason": "validation_failed",
+      "matched": true,
+      "error": null,
+      "maxSegmentM": 13.011774470925454,
+      "maxDeviationM": 0.6983844274194447,
+      "lengthRatio": 1.000442200306706
+    },
+    {
+      "shapeRef": "0e61ce856f",
+      "owners": "SIM30:0",
+      "reason": "gtfs_only",
+      "matched": false,
+      "maxSegmentM": 13.006832667351537,
+      "maxDeviationM": 0.6979698230832053,
+      "lengthRatio": 1.0005110569139275
+    },
+    {
+      "shapeRef": "ec79ba0ea0",
+      "owners": "SIM30:1",
+      "reason": "gtfs_only",
+      "matched": false,
+      "maxSegmentM": 13.00615033468071,
+      "maxDeviationM": 0.6979682945279833,
+      "lengthRatio": 1.0004710921944786
+    },
+    {
+      "shapeRef": "e6432fbd54",
+      "owners": "SIM31:1",
+      "reason": "validation_failed",
+      "matched": true,
+      "error": null,
+      "maxSegmentM": 13.010431910359744,
+      "maxDeviationM": 0.6981307910814081,
+      "lengthRatio": 1.000430838314938
+    }
+  ]
+}
