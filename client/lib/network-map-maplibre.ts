@@ -155,7 +155,12 @@ export function createNetworkMaplibre(
             "line-color": ["get", "color"],
             "line-width": 5,
             "line-opacity": 0.95,
-            "line-dasharray": [12, 3],
+            "line-dasharray": [
+              "case",
+              ["has", "dasharray"],
+              ["get", "dasharray"],
+              ["literal", [12, 3]],
+            ],
           },
           layout: { "line-cap": "butt" },
         },
