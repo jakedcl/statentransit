@@ -6,10 +6,6 @@ import type {
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "../lib/types";
-import {
-  readHiddenNetworkRoutes,
-  writeHiddenNetworkRoutes,
-} from "../lib/network-map-hidden-routes";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { Sheet } from "../components/ui/Sheet";
 import { IconButton } from "../components/ui/IconButton";
@@ -22,6 +18,7 @@ import {
   type NetworkStopCluster,
 } from "../lib/network-map-stop-clusters";
 import { readUserLocation } from "../lib/user-location";
+import { nextRouteForLineTap } from "../lib/network-map-selection";
 import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
 
 (
@@ -31,6 +28,20 @@ import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
 ).__buildNetworkStopClusters = buildNetworkStopClusters;
 
 const NetworkMap = lazy(() => import("../components/NetworkMap"));
+
+const ROUTE_PARAM = "route";
+
+function readUrlRoute(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get(ROUTE_PARAM) || null;
+}
+
+function writeUrlRoute(route: string | null) {
+  const url = new URL(window.location.href);
+  if (route) url.searchParams.set(ROUTE_PARAM, route);
+  else url.searchParams.delete(ROUTE_PARAM);
+  window.history.replaceState(window.history.state, "", url);
+}
 
 function desktopDefaultLegendOpen(routeCount: number): boolean {
   if (typeof window === "undefined") return false;
@@ -58,7 +69,7 @@ export function NetworkMapPage() {
   const [busFailures, setBusFailures] = useState(0);
   const [clock, setClock] = useState(Date.now);
   const pendingVehicles = useRef<Promise<void> | null>(null);
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [selectedRoute, setSelectedRouteState] = useState<string | null>(null);
   const routesHydrated = useRef(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [selection, setSelection] = useState<MapSelection | null>(null);
@@ -130,48 +141,38 @@ export function NetworkMapPage() {
   useEffect(() => {
     if (!routes.length || routesHydrated.current) return;
     routesHydrated.current = true;
-    setHidden(readHiddenNetworkRoutes(routes));
+    const fromUrl = readUrlRoute();
+    if (fromUrl && routes.includes(fromUrl)) setSelectedRouteState(fromUrl);
     setLegendOpen(desktopDefaultLegendOpen(routes.length));
   }, [routes]);
 
-  const visibleLineCount = routes.length - hidden.size;
-  const linesSummary = routes.length
-    ? `Lines · ${visibleLineCount} of ${routes.length} on`
-    : undefined;
-
-  const toggleRoute = useCallback((route: string) => {
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (next.has(route)) next.delete(route);
-      else next.add(route);
-      writeHiddenNetworkRoutes(next);
-      return next;
-    });
+  const setSelectedRoute = useCallback((route: string | null) => {
+    setSelectedRouteState(route);
+    writeUrlRoute(route);
   }, []);
+
+  const toggleRoute = useCallback(
+    (route: string) => setSelectedRoute(selectedRoute === route ? null : route),
+    [selectedRoute, setSelectedRoute],
+  );
 
   useEffect(() => {
     (
       window as unknown as {
-        __benchToggleRoute?: (route: string) => void;
+        __selectNetworkRoute?: (route: string | null) => void;
       }
-    ).__benchToggleRoute = toggleRoute;
+    ).__selectNetworkRoute = setSelectedRoute;
     return () => {
-      delete (window as unknown as { __benchToggleRoute?: unknown })
-        .__benchToggleRoute;
+      delete (window as unknown as { __selectNetworkRoute?: unknown })
+        .__selectNetworkRoute;
     };
-  }, [toggleRoute]);
+  }, [setSelectedRoute]);
 
-  const showAllRoutes = useCallback(() => {
-    const next = new Set<string>();
-    writeHiddenNetworkRoutes(next);
-    setHidden(next);
-  }, []);
-
-  const hideAllRoutes = useCallback(() => {
-    const next = new Set(routes);
-    writeHiddenNetworkRoutes(next);
-    setHidden(next);
-  }, [routes]);
+  const linesSummary = selectedRoute
+    ? `${selectedRoute} highlighted`
+    : routes.length
+      ? `${routes.length} routes`
+      : undefined;
 
   const selectedBusId = useMemo(() => {
     if (!selection || selection.kind !== "bus") return null;
@@ -184,6 +185,11 @@ export function NetworkMapPage() {
     setSelection(null);
   }, []);
 
+  const clearMap = useCallback(() => {
+    dismissSelection();
+    setSelectedRoute(null);
+  }, [dismissSelection, setSelectedRoute]);
+
   const closeSelection = useCallback(() => {
     const opener = stopOpener.current;
     dismissSelection();
@@ -191,13 +197,15 @@ export function NetworkMapPage() {
   }, [dismissSelection]);
 
   useEffect(() => {
-    if (!selection) return;
+    if (!selection && !selectedRoute) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSelection();
+      if (event.key !== "Escape") return;
+      if (selection) closeSelection();
+      else setSelectedRoute(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selection, closeSelection]);
+  }, [selection, selectedRoute, closeSelection, setSelectedRoute]);
 
   const feedSummary = busFailures >= 2
     ? "Couldn’t load buses."
@@ -242,7 +250,7 @@ export function NetworkMapPage() {
             initialSavedLocation={initialView?.saved ?? null}
             initialUrlZoom={initialView?.urlZoom ?? null}
             vehicles={vehicles}
-            hidden={hidden}
+            selectedRoute={selectedRoute}
             selectedBusId={selectedBusId}
             onStopPick={(stop, opener) => {
               stopOpener.current = opener;
@@ -255,9 +263,19 @@ export function NetworkMapPage() {
             }}
             onBusPick={(vehicle) => {
               stopOpener.current = null;
+              const id = vehicle.id ?? `${vehicle.route}:${vehicle.lat}:${vehicle.lon}`;
+              if (id === selectedBusId) {
+                clearMap();
+                return;
+              }
               setSelection({ kind: "bus", vehicle });
+              setSelectedRoute(vehicle.route);
             }}
-            onMapPress={dismissSelection}
+            onRoutePick={(tapped) => {
+              dismissSelection();
+              setSelectedRoute(nextRouteForLineTap(selectedRoute, tapped));
+            }}
+            onMapPress={clearMap}
           />
         </Suspense>
       ) : (
@@ -287,16 +305,20 @@ export function NetworkMapPage() {
           >
             <MapLegend
               routes={routes}
-              hidden={hidden}
-              onToggle={toggleRoute}
-              onShowAll={showAllRoutes}
-              onHideAll={hideAllRoutes}
+              selected={selectedRoute}
+              onSelect={toggleRoute}
+              onClear={() => setSelectedRoute(null)}
             />
           </Sheet>
         ) : null}
 
         {selection ? (
-          <MapCard selection={selection} onClose={closeSelection} />
+          <MapCard
+            selection={selection}
+            selectedRoute={selectedRoute}
+            onRouteSelect={toggleRoute}
+            onClose={closeSelection}
+          />
         ) : null}
       </div>
 

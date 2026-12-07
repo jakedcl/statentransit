@@ -1,5 +1,5 @@
 import type { CompactNetworkVehicle } from "../../lib/types";
-import { RouteBadgeLink } from "../ui/RouteBadgeLink";
+import { RouteBadge } from "../ui/RouteBadge";
 import { IconButton } from "../ui/IconButton";
 import { IconX } from "../ui/Icons";
 import { MapMergedStopCard } from "./MapMergedStopCard";
@@ -10,9 +10,13 @@ export type MapSelection =
 
 export function MapCard({
   selection,
+  selectedRoute,
+  onRouteSelect,
   onClose,
 }: {
   selection: MapSelection;
+  selectedRoute: string | null;
+  onRouteSelect: (route: string) => void;
   onClose: () => void;
 }) {
   if (selection.kind === "stop") {
@@ -38,7 +42,15 @@ export function MapCard({
     >
       <header class="map-card__head">
         <div class="map-card__bus-title">
-          <RouteBadgeLink route={v.route} />
+          <button
+            type="button"
+            class="map-card__route-toggle"
+            aria-pressed={selectedRoute === v.route}
+            aria-label={`Highlight ${v.route} on the map`}
+            onClick={() => onRouteSelect(v.route)}
+          >
+            <RouteBadge route={v.route} />
+          </button>
           <h2 class="map-card__title">{title}</h2>
         </div>
         <IconButton label="Close selection" onClick={onClose}>

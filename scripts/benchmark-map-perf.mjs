@@ -105,7 +105,7 @@ async function runBrowserBench(label, baseUrl, routes, browserType = webkit) {
   const toggle0 = Date.now();
   await page.evaluate(() => {
     const w = window;
-    const toggle = w.__benchToggleRoute;
+    const toggle = w.__selectNetworkRoute;
     if (toggle) toggle("SIM3");
   });
   await page.waitForTimeout(50);

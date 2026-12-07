@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildNetworkStopClusters,
-  stopMarkersVisible,
-} from "../client/lib/network-map-stop-clusters";
+import { buildNetworkStopClusters } from "../client/lib/network-map-stop-clusters";
 import type { NetworkMapData } from "../client/lib/types";
 
 const data: NetworkMapData = {
@@ -77,16 +74,5 @@ describe("buildNetworkStopClusters", () => {
     expect(merged!.stopIds.sort()).toEqual(["a", "b"]);
     expect(merged!.routes.sort()).toEqual(["SIM3", "SIM3C"]);
     expect(clusters.some((c) => c.stopIds.includes("c"))).toBe(true);
-  });
-});
-
-describe("stopMarkersVisible", () => {
-  it("shows at zoom 13+", () => {
-    expect(stopMarkersVisible(13, 5, 0)).toBe(true);
-    expect(stopMarkersVisible(12, 5, 0)).toBe(false);
-  });
-
-  it("shows when only one line is visible", () => {
-    expect(stopMarkersVisible(11, 5, 4)).toBe(true);
   });
 });

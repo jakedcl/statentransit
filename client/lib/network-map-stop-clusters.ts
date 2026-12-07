@@ -108,13 +108,3 @@ export function buildNetworkStopClusters(
 
   return clusters;
 }
-
-export function stopMarkersVisible(
-  zoom: number,
-  totalRoutes: number,
-  hiddenCount: number,
-): boolean {
-  if (zoom >= 13) return true;
-  if (totalRoutes > 0 && hiddenCount >= totalRoutes - 1) return true;
-  return false;
-}

@@ -74,9 +74,15 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Expand panel" }).click();
-  const toggle = page.locator(".map-legend-route").first();
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const chip = page.locator(".map-legend-route").first();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(map).toHaveAttribute("data-selected-route", /^SIM/);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(map).toHaveAttribute("data-selected-route", "");
 });
 
 

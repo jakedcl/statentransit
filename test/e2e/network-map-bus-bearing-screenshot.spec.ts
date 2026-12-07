@@ -1,19 +1,14 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
-const LINES = JSON.parse(
-  readFileSync("src/data/network-map-lines.json", "utf8"),
-) as {
-  directionShapes: Record<string, Record<string, [number, number][]>>;
-};
 
 function shapeMid(
   route: string,
   directionId: "0" | "1",
 ): { lat: number; lon: number } {
-  const poly = LINES.directionShapes[route][directionId];
+  const poly = routeDirectionShape(route, Number(directionId) as 0 | 1);
   const [lat, lon] = poly[Math.floor(poly.length / 2)];
   return { lat, lon };
 }

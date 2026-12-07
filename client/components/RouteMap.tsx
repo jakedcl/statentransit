@@ -43,15 +43,6 @@ export default function RouteMap({
     };
   }, []);
 
-  const hidden = useMemo(() => {
-    if (!mapData) return new Set<string>();
-    const h = new Set<string>();
-    for (const key of Object.keys(mapData.routes)) {
-      if (key !== routeId) h.add(key);
-    }
-    return h;
-  }, [mapData, routeId]);
-
   const compactVehicles = useMemo(
     () =>
       vehicles
@@ -73,7 +64,7 @@ export default function RouteMap({
         data={mapData}
         lines={linesData}
         vehicles={compactVehicles}
-        hidden={hidden}
+        selectedRoute={routeId}
         selectedBusId={null}
         initialViewReady
         fitRouteId={routeId}
