@@ -8,14 +8,8 @@ import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { collectMultiRouteGraph } from "./network-map-graph.mjs";
+import { applyMtaShapes, resolveMtaSnapshot } from "./mta-route-shapes.mjs";
 import { finalizeShapeCoords } from "./shape-geometry.mjs";
-import {
-  DEFAULT_CACHE_PATH,
-  loadOsrmCache,
-  resolveShapeGeometry,
-  saveOsrmCache,
-} from "./osrm-match.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 const FAVORITE_ROUTES = [
@@ -187,10 +181,6 @@ function patternKey(stopIds) {
 }
 
 async function main() {
-  const useOsrm = process.env.GTFS_USE_OSRM === "1";
-  const osrmRefresh = process.env.GTFS_OSRM_REFRESH === "1";
-  const osrmCache = useOsrm ? loadOsrmCache(DEFAULT_CACHE_PATH) : { version: 1, entries: {} };
-  const osrmStats = { matched: 0, fallback: 0, cached: 0 };
   const work = join(tmpdir(), `gtfs-si-${Date.now()}`);
   mkdirSync(work, { recursive: true });
   const zipPath = join(work, "gtfs_si.zip");
@@ -617,20 +607,7 @@ async function main() {
         if (!shapeCatalogRaw[shapeRef]) {
           const reference = finalizeShapeCoords(simplified, roundCoord, 150);
           shapeCatalogRaw[shapeRef] = reference;
-          let road = reference;
-          if (useOsrm) {
-            const resolved = await resolveShapeGeometry(reference, osrmCache, {
-              refresh: osrmRefresh,
-            });
-            road = finalizeShapeCoords(resolved.coords, roundCoord, 150);
-            if (resolved.fromCache) {
-              osrmStats.cached += 1;
-              if (resolved.matched) osrmStats.matched += 1;
-              else osrmStats.fallback += 1;
-            } else if (resolved.matched) osrmStats.matched += 1;
-            else osrmStats.fallback += 1;
-          }
-          shapeCatalog[shapeRef] = road;
+          shapeCatalog[shapeRef] = reference;
         }
       }
       for (const id of stopIds) {
@@ -650,33 +627,24 @@ async function main() {
     if (directions.length) networkRoutes[short] = { directions };
   }
 
-  const { multiEdges, multiEdgeDirs } = collectMultiRouteGraph(
-    shapeCatalog,
-    networkRoutes,
-    roundCoord,
-  );
-
-  if (useOsrm) saveOsrmCache(osrmCache, DEFAULT_CACHE_PATH);
-
-  const networkMap = {
-    builtAt: new Date().toISOString(),
-    sourceUrl: GTFS_URL,
-    routeCount: Object.keys(networkRoutes).length,
-    shapes: shapeCatalog,
-    shapesRaw: shapeCatalogRaw,
-    stops: stopCatalog,
-    routes: networkRoutes,
-    multiEdges,
-    multiEdgeDirs,
-    geometry: { source: useOsrm ? "osrm" : "gtfs", maxSegmentM: 150 },
-    osrm: {
-      enabled: useOsrm,
-      matched: osrmStats.matched,
-      fallback: osrmStats.fallback,
-      cached: osrmStats.cached,
-      refresh: osrmRefresh,
+  const snapshot = await resolveMtaSnapshot({
+    offline: process.env.GTFS_MTA_SHAPES_OFFLINE === "1",
+  });
+  const { networkMap, report } = applyMtaShapes(
+    {
+      builtAt: new Date().toISOString(),
+      sourceUrl: GTFS_URL,
+      routeCount: Object.keys(networkRoutes).length,
+      shapes: shapeCatalog,
+      shapesRaw: shapeCatalogRaw,
+      stops: stopCatalog,
+      routes: networkRoutes,
     },
-  };
+    snapshot,
+  );
+  for (const u of report.unmatched) {
+    console.warn(`MTA geometry unmatched ${u.route}:${u.directionId} (${u.reason}); using GTFS shape`);
+  }
 
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });
   writeFileSync(OUT_PATH, JSON.stringify(output));

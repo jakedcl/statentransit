@@ -132,8 +132,7 @@ async function main() {
     ...JSON.parse(mapJson),
     shapes: undefined,
     shapesRaw: undefined,
-    multiEdges: undefined,
-    multiEdgeDirs: undefined,
+    shapeGaps: undefined,
   });
   const linesJson = readFileSync(
     join(ROOT, "src/data/network-map-lines.json"),

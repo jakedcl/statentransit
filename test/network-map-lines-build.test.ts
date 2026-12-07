@@ -2,26 +2,32 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const LINES_PATH = join(
-  import.meta.dirname,
-  "../src/data/network-map-lines.json",
-);
+const DATA_DIR = join(import.meta.dirname, "../src/data");
+const readJson = (name: string) => JSON.parse(readFileSync(join(DATA_DIR, name), "utf8"));
+
+type LineFeature = { properties: { route: string; dir: number; color: string } };
 
 describe("network-map-lines.json", () => {
-  it("is precomputed with route filter properties", () => {
-    const artifact = JSON.parse(readFileSync(LINES_PATH, "utf8"));
-    expect(artifact.stats.chevronFeatures).toBe(0);
-    expect(artifact.stats.lineFeatures).toBeGreaterThan(100);
-    const line = artifact.lines.features[0];
-    expect(line.properties.route).toBeTruthy();
-    expect(artifact.chevrons.features.every((f: { properties: { route: string } }) => f.properties.route)).toBe(true);
-    expect(artifact.directionShapes?.SIM3C?.["0"]?.length).toBeGreaterThan(2);
+  it("has one feature per route-direction with route, dir, and color", () => {
+    const artifact = readJson("network-map-lines.json");
+    const features = artifact.lines.features as LineFeature[];
+    expect(artifact.stats.lineFeatures).toBe(features.length);
+    expect(features.length).toBeGreaterThanOrEqual(50);
+    const keys = features.map((f) => `${f.properties.route}:${f.properties.dir}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const f of features) {
+      expect(f.properties.route).toMatch(/^SIM/);
+      expect([0, 1]).toContain(f.properties.dir);
+      expect(f.properties.color).toBeTruthy();
+    }
+    expect(artifact).not.toHaveProperty("chevrons");
   });
 
-  it("includes directionShapes keyed by route and direction_id", () => {
-    const artifact = JSON.parse(readFileSync(LINES_PATH, "utf8"));
-    expect(artifact.stats.directionShapeRoutes).toBeGreaterThan(20);
-    expect(artifact.directionShapes.SIM3C["0"].length).toBeGreaterThan(10);
-    expect(artifact.directionShapes.SIM3C["1"].length).toBeGreaterThan(10);
+  it("is drawn from MTA Current Bus Routes geometry with every route matched", () => {
+    const artifact = readJson("network-map-lines.json");
+    const map = readJson("gtfs-network-map.json");
+    expect(artifact.geometrySource).toBe("mta-current-bus-routes");
+    expect(map.geometry.source).toBe("mta-current-bus-routes");
+    expect(map.geometry.unmatched).toBe(0);
   });
 });
