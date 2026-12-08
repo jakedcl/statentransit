@@ -1,14 +1,21 @@
 import { useEffect } from "preact/hooks";
+import { lazy, Suspense } from "preact/compat";
 import { Route, Switch, useLocation } from "wouter";
 import { HomePage } from "./pages/Home";
-import { RoutePage } from "./pages/RoutePage";
 import { StopPage } from "./pages/StopPage";
-import { TripPlannerPage } from "./pages/TripPlannerPage";
-import { NetworkMapPage } from "./pages/NetworkMapPage";
 import { Header } from "./components/ui/Header";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { E2eThrowProbe } from "./components/E2eThrowProbe";
 import { StateBlock } from "./components/ui/StateBlock";
+
+// Heavy map pages load on demand so the arrivals screen stays small.
+const RoutePage = lazy(() => import("./pages/RoutePage").then((m) => ({ default: m.RoutePage })));
+const TripPlannerPage = lazy(() =>
+  import("./pages/TripPlannerPage").then((m) => ({ default: m.TripPlannerPage })),
+);
+const NetworkMapPage = lazy(() =>
+  import("./pages/NetworkMapPage").then((m) => ({ default: m.NetworkMapPage })),
+);
 
 function NotFoundPage() {
   useEffect(() => {
@@ -48,6 +55,7 @@ export function App() {
         <div class={`main-inner${mode ? ` main-inner--${mode}` : ""}`}>
           <ErrorBoundary>
             <E2eThrowProbe />
+            <Suspense fallback={<p class="state-friendly">Loading…</p>}>
             <Switch>
               <Route path="/" component={HomePage} />
               <Route path="/plan" component={TripPlannerPage} />
@@ -56,6 +64,7 @@ export function App() {
               <Route path="/route/:id" component={RoutePage} />
               <Route component={NotFoundPage} />
             </Switch>
+            </Suspense>
           </ErrorBoundary>
         </div>
       </main>

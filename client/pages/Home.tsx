@@ -1,5 +1,5 @@
 import { StopCard } from "../components/StopCard";
-import { ArrivalsMapStrip } from "../components/ArrivalsMapStrip";
+import { lazy, Suspense } from "preact/compat";
 import { WhereToBar } from "../components/WhereToBar";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
@@ -7,6 +7,11 @@ import { StateBlock } from "../components/ui/StateBlock";
 import { formatNyTime } from "../lib/format";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
+
+// MapLibre is large; load it after the arrivals list can paint.
+const ArrivalsMapStrip = lazy(() =>
+  import("../components/ArrivalsMapStrip").then((m) => ({ default: m.ArrivalsMapStrip })),
+);
 
 export function HomePage() {
   const {
@@ -36,11 +41,13 @@ export function HomePage() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-shell">
-        <ArrivalsMapStrip
-          userLat={coords?.lat}
-          userLon={coords?.lon}
-          stops={geoPhase === "ready" ? stops : []}
-        />
+        <Suspense fallback={<div class="arrivals-map-strip" aria-hidden="true" />}>
+          <ArrivalsMapStrip
+            userLat={coords?.lat}
+            userLon={coords?.lon}
+            stops={geoPhase === "ready" ? stops : []}
+          />
+        </Suspense>
 
         <div class="arrivals-panel">
           <div class="arrivals-panel-chrome">
