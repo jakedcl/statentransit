@@ -197,6 +197,8 @@ export type TripPlanOption = {
   waitMinutes: number | null;
   waitSource: "live" | "scheduled";
   totalMinutesEstimate: number | null;
+  /** Next timetable departures (ISO) when there is no live wait; never implies a wait. */
+  scheduledDepartures?: string[];
   nextArrivals: StopArrival[];
   boardLat: number;
   boardLon: number;

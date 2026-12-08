@@ -123,3 +123,30 @@ test("a route without wait or arrival data says no live bus yet", async ({ page 
   await expect(card).not.toContainText("—");
   await expect(card.locator(".plan-result__departure")).toHaveCount(0);
 });
+
+test("options without a live wait show next scheduled departures instead of inventing a wait", async ({ page }) => {
+  await page.route("**/api/trip/plan?*", (route) => route.fulfill({ json: {
+    options: [
+      {
+        ...trip, waitMinutes: null, totalMinutesEstimate: null,
+        scheduledDepartures: [
+          "2026-12-02T23:42:00.000Z",
+          "2026-12-03T00:10:00.000Z",
+          "2026-12-03T00:40:00.000Z",
+        ],
+      },
+      { ...trip, routeShortName: "SIM31", waitMinutes: null, totalMinutesEstimate: null, scheduledDepartures: [] },
+    ],
+  } }));
+  await chooseDestination(page);
+
+  const scheduled = planResult(page, "SIM33C");
+  await expect(scheduled.locator(".plan-result__footer")).toHaveText("Next scheduled 6:42, 7:10, 7:40");
+  await expect(scheduled.locator(".plan-result__departure")).toHaveCount(0);
+  await expect(scheduled.locator(".plan-result__now")).toHaveCount(0);
+  await expect(scheduled.locator(".plan-result__arrive")).toHaveCount(0);
+
+  const nothing = planResult(page, "SIM31");
+  await expect(nothing.getByText("Scheduled", { exact: true })).toBeVisible();
+  await expect(nothing).not.toContainText("Next scheduled");
+});
