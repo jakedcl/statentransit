@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import {
+  waitForMapSettled,
+  waitForNetworkMapLines,
+} from "./helpers/network-map-ready";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -14,11 +18,7 @@ async function openMap(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/map");
   const host = page.locator(".network-map-host");
-  await expect(host).toHaveAttribute("data-map-lines", "maplibre", { timeout: 30_000 });
-  await page.waitForFunction(() => {
-    const m = (document.querySelector(".network-map-host") as MapHost)?.__maplibreMap;
-    return Boolean(m?.loaded() && m.querySourceFeatures("network-lines").length > 0);
-  });
+  await waitForNetworkMapLines(page);
   return host;
 }
 
@@ -32,10 +32,7 @@ async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number
     },
     { ...at, zoom },
   );
-  await page.waitForFunction(() => {
-    const m = (document.querySelector(".network-map-host") as MapHost)?.__maplibreMap;
-    return Boolean(m?.loaded() && !m.isMoving());
-  });
+  await waitForMapSettled(page);
 }
 
 async function tapMapAt(page: Page, at: { lat: number; lon: number }) {

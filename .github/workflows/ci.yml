@@ -8,6 +8,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,5 +20,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install chromium webkit --with-deps
-      - run: npm run test:e2e
+      - name: Install Playwright browsers
+        run: npx playwright install chromium webkit --with-deps
+        timeout-minutes: 8
+      - name: E2E tests
+        run: npm run test:e2e
+        timeout-minutes: 8
