@@ -464,6 +464,10 @@
   border: none;
 }
 
+.bus-marker--clickable {
+  cursor: pointer;
+}
+
 .bus-marker--faded {
   opacity: 0.4;
   filter: grayscale(0.7);

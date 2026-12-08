@@ -57,7 +57,7 @@ function busMarkerEl(
   pointerBearing: number | null,
 ): HTMLElement {
   const el = document.createElement("div");
-  el.className = "bus-marker";
+  el.className = "bus-marker bus-marker--clickable";
   el.classList.toggle("bus-marker--faded", faded);
   el.innerHTML = buildNetworkBusMarkerHtml({
     routeShort: v.route,
