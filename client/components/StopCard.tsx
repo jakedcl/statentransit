@@ -18,11 +18,10 @@ import { AlertChip } from "./AlertChip";
 import { RouteArrivalGroup } from "./RouteArrivalGroup";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
+import { scopedStopArrivals } from "../lib/stop-card-arrivals";
 import { stopPageHref } from "./ui/RouteBadge";
 import type { RouteStatusItem } from "../lib/types";
 
-/** Next buses shown per line on a nearby card; every line at the stop gets a row. */
-const MAX_ARRIVALS_PER_ROUTE = 2;
 /** Beyond the 0.5 mi Arrivals range, show the distance as well as the walk time. */
 const FAR_STOP_METERS = 0.5 * 1609.344;
 
@@ -94,19 +93,10 @@ function NearbyStopCard({
   refresh,
   asOf,
 }: { stop: NearbySimStop; highlightRoute?: string } & NearbyMonitoring) {
-  const arrivals = useMemo(() => {
-    if (!data) return [];
-    let list = data.arrivals.filter((a) => isInRouteScope(a.routeShortName));
-    if (highlightRoute) {
-      list = list.filter((a) => a.routeShortName === highlightRoute);
-    }
-    const perRoute = new Map<string, number>();
-    return list.filter((a) => {
-      const n = perRoute.get(a.routeShortName) ?? 0;
-      perRoute.set(a.routeShortName, n + 1);
-      return n < MAX_ARRIVALS_PER_ROUTE;
-    });
-  }, [data, highlightRoute]);
+  const arrivals = useMemo(
+    () => scopedStopArrivals(data, highlightRoute),
+    [data, highlightRoute],
+  );
 
   const byRoute = useMemo(
     () => groupByRoute(arrivals, highlightRoute),
@@ -249,14 +239,10 @@ function FavoriteStopCard({
     return [...new Set(data.arrivals.map((a) => a.routeShortName))];
   }, [data]);
 
-  const arrivals = useMemo(() => {
-    if (!data) return [];
-    let list = data.arrivals.filter((a) => isInRouteScope(a.routeShortName));
-    if (highlightRoute) {
-      list = list.filter((a) => a.routeShortName === highlightRoute);
-    }
-    return list;
-  }, [data, highlightRoute]);
+  const arrivals = useMemo(
+    () => scopedStopArrivals(data, highlightRoute),
+    [data, highlightRoute],
+  );
 
   const byRoute = useMemo(
     () => groupByRoute(arrivals, highlightRoute),

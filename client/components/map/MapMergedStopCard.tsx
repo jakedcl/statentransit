@@ -101,7 +101,7 @@ export function MapMergedStopCard({
           <section class="map-stop-route" key={route} aria-label={route}>
             <RouteBullet route={route} large />
             <ul class="map-stop-arrival-list">
-              {rows.slice(0, 2).map((arrival, index) => {
+              {rows.map((arrival, index) => {
                 const destination = shortHeadsign(arrival.destinationName);
                 const detail = arrivalDetail(arrival, rows.slice(index + 1));
                 return (
