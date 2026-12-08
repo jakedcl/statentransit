@@ -12,6 +12,7 @@ import { leaveInMinutes, leaveNowLabel } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { RouteBullet } from "./RouteBullet";
+import { MAX_ARRIVALS_PER_ROUTE } from "../lib/stop-card-arrivals";
 import { ArrivalTime } from "./ui/ArrivalTime";
 
 export function RouteAtStop({
@@ -24,8 +25,9 @@ export function RouteAtStop({
   walkMinutes?: number | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const next = arrivals[0];
-  const then = arrivals[1];
+  const visible = arrivals.slice(0, MAX_ARRIVALS_PER_ROUTE);
+  const next = visible[0];
+  const more = visible.slice(1);
 
   if (!next) return null;
 
@@ -71,10 +73,18 @@ export function RouteAtStop({
           <OccupancyMeter occupancy={next.occupancy} />
           <CrowdingBadge occupancy={next.occupancy} compact />
         </div>
-        {then ? (
-          <p class="then-line">
-            then <strong>{formatMinutesWithUnit(then.minutesAway)}</strong>
-          </p>
+        {more.length ? (
+          <ul class="route-at-stop-upcoming" aria-label="More buses on this line">
+            {more.map((arrival, index) => (
+              <li class="then-line" key={arrivalKey(arrival, index)}>
+                then <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
+                <span class="route-at-stop-upcoming__dest">
+                  {" "}
+                  · {shortHeadsign(arrival.destinationName)}
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p class="then-hint tap-hint">Tap for schedule &amp; tracking details</p>
         )}
@@ -83,16 +93,21 @@ export function RouteAtStop({
       {detailsOpen ? (
         <div class="route-at-stop-details">
           <DetailChips arrival={next} />
-          {then ? (
-            <>
-              <p class="then-heading">Also coming</p>
-              <DetailChips arrival={then} />
-            </>
-          ) : null}
+          {more.length ? <p class="then-heading">Also coming</p> : null}
+          {more.map((arrival, index) => (
+            <DetailChips
+              key={arrivalKey(arrival, index)}
+              arrival={arrival}
+            />
+          ))}
         </div>
       ) : null}
     </article>
   );
+}
+
+function arrivalKey(arrival: StopArrival, index: number): string {
+  return `${arrival.vehicleRef ?? arrival.expectedArrivalTime ?? arrival.aimedArrivalTime ?? index}`;
 }
 
 function DetailChips({ arrival }: { arrival: StopArrival }) {
@@ -119,4 +134,3 @@ function DetailChips({ arrival }: { arrival: StopArrival }) {
     </div>
   );
 }
-

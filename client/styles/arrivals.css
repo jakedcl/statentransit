@@ -45,16 +45,28 @@
   background: transparent;
 }
 
+/* Pinned search row: opaque band so stop cards never show through while scrolling. */
+.arrivals-panel-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-shrink: 0;
+  margin-left: calc(-1 * var(--pad-x));
+  margin-right: calc(-1 * var(--pad-x-right));
+  padding: var(--s-2) var(--pad-x) var(--s-3);
+  padding-right: var(--pad-x-right);
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+  box-shadow: 0 6px 16px rgba(11, 31, 61, 0.08);
+}
+
 .where-to-row {
   display: flex;
   align-items: stretch;
   gap: var(--s-2);
-  position: sticky;
-  top: calc(var(--header-h) + var(--s-2));
-  z-index: 20;
-  margin: 0 calc(-1 * var(--pad-x));
-  padding: var(--s-2) var(--pad-x);
-  background: var(--c-surface);
+  margin: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .where-to-bar {
@@ -169,13 +181,9 @@
   color: var(--c-text-muted);
 }
 
-.stop-card__includes,
-.detail-includes {
-  margin: 2px 0 0;
-  font-size: 11px;
-  line-height: 1.3;
-  font-weight: 400;
-  color: var(--c-text-muted);
+.stop-card--arrivals {
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .stop-card__rows {
@@ -200,6 +208,9 @@
   margin: 0;
   padding: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
 }
 
 .stop-route-group__row {
@@ -207,6 +218,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
+}
+
+.stop-route-group__row.arrival-row {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .stop-route-group__dest {
@@ -373,6 +389,9 @@
   margin: 0;
   padding: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
 }
 
 .stop-route-group__row {
@@ -380,6 +399,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
+}
+
+.stop-route-group__row.arrival-row {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .stop-route-group__dest {
@@ -404,6 +428,13 @@
 }
 
 .arrivals-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.arrivals-panel-body {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -459,11 +490,29 @@
     grid-column: 1;
     grid-row: 1;
     min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: var(--s-4) var(--pad-x-right) var(--s-4) var(--pad-x);
+    overflow: hidden;
+    gap: 0;
+    padding: 0;
     background: var(--c-surface);
     border-right: 1px solid var(--c-line);
+  }
+
+  .arrivals-panel-chrome {
+    position: static;
+    flex-shrink: 0;
+    margin-left: 0;
+    margin-right: 0;
+    padding: var(--s-2) var(--pad-x) var(--s-3);
+    padding-right: var(--pad-x-right);
+    z-index: 2;
+  }
+
+  .arrivals-panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--s-3) var(--pad-x-right) var(--s-4) var(--pad-x);
   }
 
   .arrivals-map-strip {

@@ -21,6 +21,7 @@ import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import {
   buildNetworkStopClusters,
+  resolveStopClusterByKey,
   type NetworkStopCluster,
 } from "../lib/network-map-stop-clusters";
 import {
@@ -182,9 +183,11 @@ const NetworkMap = forwardRef(function NetworkMap(
     if (!host || !data) return;
     let cancelled = false;
 
-    const pickByKey = (key: string) => {
-      const cluster = clusterByKeyRef.current.get(key);
-      if (!cluster) return;
+    const pickByKey = (key: string): boolean => {
+      const cluster =
+        clusterByKeyRef.current.get(key) ??
+        resolveStopClusterByKey(clustersRef.current, key);
+      if (!cluster) return false;
       onStopPickRef.current(
         {
           key: cluster.key,
@@ -193,6 +196,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         },
         hostRef.current,
       );
+      return true;
     };
 
     if (!mapHandleRef.current) {

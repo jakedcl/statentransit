@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildNetworkStopClusters } from "../client/lib/network-map-stop-clusters";
+import {
+  buildNetworkStopClusters,
+  resolveStopClusterByKey,
+} from "../client/lib/network-map-stop-clusters";
 import type { NetworkMapData } from "../client/lib/types";
 
 const data: NetworkMapData = {
@@ -74,5 +77,13 @@ describe("buildNetworkStopClusters", () => {
     expect(merged!.stopIds.sort()).toEqual(["a", "b"]);
     expect(merged!.routes.sort()).toEqual(["SIM3", "SIM3C"]);
     expect(clusters.some((c) => c.stopIds.includes("c"))).toBe(true);
+  });
+
+  it("resolveStopClusterByKey matches merged keys or a single stop id", () => {
+    const clusters = buildNetworkStopClusters(data);
+    const merged = clusters.find((c) => c.stopIds.length === 2)!;
+    expect(resolveStopClusterByKey(clusters, merged.key)).toBe(merged);
+    expect(resolveStopClusterByKey(clusters, "a")).toBe(merged);
+    expect(resolveStopClusterByKey(clusters, "missing")).toBeUndefined();
   });
 });

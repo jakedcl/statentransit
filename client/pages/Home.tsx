@@ -43,6 +43,16 @@ export function HomePage() {
         />
 
         <div class="arrivals-panel">
+          <div class="arrivals-panel-chrome">
+            <WhereToBar onLocate={requestLocation} locating={locating} />
+            {geoMessage && geoPhase !== "denied" ? (
+              <p class="where-to-locate-msg" role="status">
+                {geoMessage}
+              </p>
+            ) : null}
+          </div>
+
+          <div class="arrivals-panel-body">
           {fixtureMode ? (
             <Banner>Demo mode — recorded MTA data</Banner>
           ) : null}
@@ -52,13 +62,6 @@ export function HomePage() {
                 ? `Offline · times from ${formatNyTime(lastFetchedAt)}`
                 : "Offline · no saved times"}
             </Banner>
-          ) : null}
-
-          <WhereToBar onLocate={requestLocation} locating={locating} />
-          {geoMessage && geoPhase !== "denied" ? (
-            <p class="where-to-locate-msg" role="status">
-              {geoMessage}
-            </p>
           ) : null}
 
           {showingSkeletons ? (
@@ -185,6 +188,7 @@ export function HomePage() {
               ))}
             </ul>
           ) : null}
+          </div>
         </div>
       </div>
     </div>

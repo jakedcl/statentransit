@@ -757,6 +757,24 @@ a.plan-trip-link .plan-trip-sub {
   color: var(--muted);
 }
 
+.route-at-stop-upcoming {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  max-width: 100%;
+}
+
+.route-at-stop-upcoming__dest {
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  max-width: min(14rem, 72vw);
+  vertical-align: bottom;
+}
+
 .then-hint,
 .tap-hint {
   margin: 0.45rem 0 0;

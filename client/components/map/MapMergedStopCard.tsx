@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { fetchStopMonitoring } from "../../lib/api";
 import { formatMinutes, formatObservationAge } from "../../lib/format";
 import { mergeMapStopArrivals } from "../../lib/map-stop-arrivals";
+import { MAX_ARRIVALS_PER_ROUTE } from "../../lib/stop-card-arrivals";
 import { shortHeadsign, titleCaseMtaLabel } from "../../lib/mta-label";
 import { occupancyLevel } from "../../lib/occupancy";
 import type { StopArrival, StopMonitoringPayload } from "../../lib/types";
@@ -19,7 +20,7 @@ function arrivalDetail(arrival: StopArrival, following: StopArrival[]): string {
   const seats = occupancyLevel(arrival.occupancy).label;
   const then = following
     .filter((row) => row.minutesAway != null && row.destinationName === arrival.destinationName)
-    .slice(0, 2)
+    .slice(0, MAX_ARRIVALS_PER_ROUTE - 1)
     .map((row) => formatMinutes(row.minutesAway));
   return [live, seats, then.length ? `then ${then.join(", ")}` : ""].filter(Boolean).join(" · ");
 }
@@ -101,7 +102,7 @@ export function MapMergedStopCard({
           <section class="map-stop-route" key={route} aria-label={route}>
             <RouteBullet route={route} large />
             <ul class="map-stop-arrival-list">
-              {rows.slice(0, 2).map((arrival, index) => {
+              {rows.map((arrival, index) => {
                 const destination = shortHeadsign(arrival.destinationName);
                 const detail = arrivalDetail(arrival, rows.slice(index + 1));
                 return (
