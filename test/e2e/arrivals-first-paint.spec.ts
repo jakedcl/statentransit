@@ -50,9 +50,8 @@ test("Arrivals uses the saved spot and reserves two cards while stops load", asy
   const loading = page.locator(".arrivals-skeleton--cards > li");
   await expect(loading).toHaveCount(2);
   await expect(page.getByText("Finding nearby stops…")).toHaveCount(0);
-  await expect(
-    page.locator(".arrivals-map-strip__map .maplibregl-marker"),
-  ).toHaveCount(1);
+  // The shell owns the map now; Arrivals no longer embeds its own strip.
+  await expect(page.locator(".arrivals-map-strip")).toHaveCount(0);
 
   const bar = page.locator(".where-to-bar");
   const before = (await bar.boundingBox())?.y;

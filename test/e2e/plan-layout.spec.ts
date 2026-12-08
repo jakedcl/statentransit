@@ -61,7 +61,7 @@ async function chooseCollege(page: Page) {
   await page.getByRole("option", { name: /college of staten island/i }).click();
 }
 
-test("desktop planner fills the viewport and fits each selected route", async ({ page }) => {
+test("desktop planner lives in the sidebar and fits each selected route", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPlan(page);
   const panel = page.locator(".plan-panel");
@@ -69,13 +69,14 @@ test("desktop planner fills the viewport and fits each selected route", async ({
   await expect(map.locator("canvas.maplibregl-canvas")).toBeVisible();
   await expect(map).toHaveAttribute("data-basemap", /.+/);
   await expect(map).not.toHaveAttribute("data-trip-route", /.+/);
+  // The planner is the 400px sidebar now; its (temporary) trip map stacks under the results.
+  const sheetBox = (await page.locator(".sheet").boundingBox())!;
   const panelBox = (await panel.boundingBox())!;
   const mapBox = (await map.boundingBox())!;
-  expect(Math.abs(panelBox.width - 400)).toBeLessThanOrEqual(1);
-  expect(mapBox.width).toBeGreaterThan(700);
-  expect(mapBox.x).toBe(panelBox.x + panelBox.width);
-  expect(mapBox.y).toBe(64);
-  expect(mapBox.y + mapBox.height).toBe(800);
+  expect(Math.abs(sheetBox.width - 400)).toBeLessThanOrEqual(1);
+  expect(panelBox.width).toBeLessThanOrEqual(sheetBox.width);
+  expect(mapBox.height).toBe(280);
+  expect(mapBox.width).toBeLessThanOrEqual(sheetBox.width);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
 
   await chooseCollege(page);
@@ -87,7 +88,6 @@ test("desktop planner fills the viewport and fits each selected route", async ({
   await expect.poll(() => routeFitsWithin(page, 48)).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 380 });
-  expect(await panel.evaluate((element) => element.scrollHeight)).toBeGreaterThan(316);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(380);
 });
 

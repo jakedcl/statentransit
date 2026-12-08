@@ -1,0 +1,133 @@
+import { expect, test } from "@playwright/test";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+test.describe("map-first shell", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockNetworkMapApi(page);
+    await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+    await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
+    await page.route("**/api/network/vehicles", (route) =>
+      route.fulfill({
+        json: {
+          asOf: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+          source: "fixture",
+          routes: [],
+          vehicles: [],
+        },
+      }),
+    );
+  });
+
+  test("one map behind a half-height sheet, no top nav", async ({ page }) => {
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host.locator(".maplibregl-canvas")).toBeAttached({ timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-map-init", /.+/);
+
+    const sheet = page.locator(".sheet");
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+    const box = await sheet.boundingBox();
+    expect(Math.round(box!.height)).toBe(Math.round(844 * 0.45));
+
+    await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
+    await expect(page.locator(".nav-pill")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Staten Transit home" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Center map on your location" })).toBeVisible();
+    await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
+  });
+
+  test("the handle button cycles snaps and sets --sheet-h", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const handle = page.locator(".sheet__handle");
+    const sheetH = () =>
+      page.locator(".shell").evaluate((el) => el.style.getPropertyValue("--sheet-h"));
+
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+    expect(await sheetH()).toBe(`${Math.round(844 * 0.45)}px`);
+    await handle.click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await handle.click();
+    await expect(sheet).toHaveAttribute("data-snap", "peek");
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.height)).toBe(120);
+    expect(await sheetH()).toBe("120px");
+    await handle.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+  });
+
+  test("dragging the handle snaps the sheet", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const handle = page.locator(".sheet__handle");
+    const b = (await handle.boundingBox())!;
+    const x = b.x + b.width / 2;
+    const y = b.y + b.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 150, { steps: 6 });
+    await page.mouse.move(x, y - 300, { steps: 6 });
+    await page.mouse.up();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect
+      .poll(async () => Math.round((await sheet.boundingBox())!.height))
+      .toBe(Math.round(844 * 0.92));
+
+    const b2 = (await handle.boundingBox())!;
+    const y2 = b2.y + b2.height / 2;
+    await page.mouse.move(x, y2);
+    await page.mouse.down();
+    await page.mouse.move(x, y2 + 200, { steps: 6 });
+    await page.mouse.move(x, y2 + 500, { steps: 6 });
+    await page.mouse.up();
+    await expect(sheet).toHaveAttribute("data-snap", "peek");
+  });
+
+  test("dragging the content up at half expands; content scrolls only at full", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const content = page.locator(".sheet__content");
+    await expect(content).not.toHaveClass(/sheet__content--scroll/);
+    const box = (await content.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height - 20;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 120, { steps: 6 });
+    await page.mouse.move(x, y - 260, { steps: 6 });
+    await page.mouse.up();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect(content).toHaveClass(/sheet__content--scroll/);
+  });
+
+  test("/map redirects to / and keeps the map", async ({ page }) => {
+    await page.goto("/map?zoom=14");
+    await expect(page).toHaveURL(/\/\?zoom=14$/);
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-zoom", "14", {
+      timeout: 20_000,
+    });
+  });
+
+  test("detail views show a back arrow and keep the same map", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
+    const host = page.locator(".network-map-host");
+    await expect(host.locator(".maplibregl-canvas")).toBeAttached({ timeout: 20_000 });
+    await host.evaluate((el) => {
+      (el as HTMLElement & { __same?: boolean }).__same = true;
+    });
+    await page.locator(".shell").evaluate(() => {
+      history.pushState({}, "", "/stop/200535");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+    await expect(
+      host.evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same === true),
+    ).resolves.toBe(true);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});

@@ -4,6 +4,7 @@
 @import "./styles/detail.css";
 @import "./styles/map.css";
 @import "./styles/plan.css";
+@import "./styles/shell.css";
 
 * {
   box-sizing: border-box;
@@ -65,28 +66,6 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
-.app-frame {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  width: 100%;
-  max-width: 100%;
-}
-
-.main {
-  flex: 1;
-  width: 100%;
-  padding: 1rem var(--pad-x-right) calc(1.25rem + env(safe-area-inset-bottom, 0px))
-    var(--pad-x);
-}
-
-.main-inner {
-  width: 100%;
-  max-width: 28rem;
-  margin: 0 auto;
-  display: grid;
-  gap: 1rem;
-}
 .stop-card--embedded {
   background: var(--surface);
   border-radius: var(--radius-xl);
@@ -711,14 +690,4 @@ button:focus-visible {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--muted);
-}
-
-.app-frame--map .main {
-  padding: 0;
-}
-
-.main-inner--map {
-  max-width: none;
-  padding: 0;
-  margin: 0;
 }

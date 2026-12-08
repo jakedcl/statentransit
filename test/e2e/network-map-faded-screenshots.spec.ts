@@ -64,10 +64,7 @@ test.describe("faded network screenshots", () => {
     await jumpAndSettle(page, 40.7565, -73.9905, 14);
     await shot(page, "faded-midtown-42nd-z14");
 
-    await page.locator(".ui-sheet__toggle").click();
-    await page.getByRole("button", { name: "Highlight SIM8 on the map" }).click();
-    await expect(host).toHaveAttribute("data-selected-route", "SIM8");
-    await page.locator(".ui-sheet__toggle").click();
+    await selectRoute(page, "SIM8");
     await jumpAndSettle(page, 40.7565, -73.9905, 14);
     await shot(page, "highlight-sim8-midtown-z14");
 

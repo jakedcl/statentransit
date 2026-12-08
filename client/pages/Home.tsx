@@ -13,7 +13,8 @@ const ArrivalsMapStrip = lazy(() =>
   import("../components/ArrivalsMapStrip").then((m) => ({ default: m.ArrivalsMapStrip })),
 );
 
-export function HomePage() {
+/** `showMap={false}`: the app shell already has the map behind the sheet. */
+export function HomePage({ showMap = true }: { showMap?: boolean }) {
   const {
     fixtureMode,
     geoPhase,
@@ -41,13 +42,15 @@ export function HomePage() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-shell">
-        <Suspense fallback={<div class="arrivals-map-strip" aria-hidden="true" />}>
-          <ArrivalsMapStrip
-            userLat={coords?.lat}
-            userLon={coords?.lon}
-            stops={geoPhase === "ready" ? stops : []}
-          />
-        </Suspense>
+        {showMap ? (
+          <Suspense fallback={<div class="arrivals-map-strip" aria-hidden="true" />}>
+            <ArrivalsMapStrip
+              userLat={coords?.lat}
+              userLon={coords?.lon}
+              stops={geoPhase === "ready" ? stops : []}
+            />
+          </Suspense>
+        ) : null}
 
         <div class="arrivals-panel">
           <div class="arrivals-panel-chrome">

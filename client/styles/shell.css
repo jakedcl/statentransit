@@ -1,0 +1,315 @@
+/* Map-first shell: full-bleed map, floating bar, bottom sheet (sidebar on desktop). */
+
+html:has(.shell),
+body:has(.shell) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
+  overscroll-behavior: none;
+}
+
+.shell {
+  --sheet-h: 0px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--c-map-land);
+}
+
+/* --- Map ------------------------------------------------------------------ */
+
+.shell-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--c-map-land);
+}
+
+.shell-map__status {
+  position: absolute;
+  left: var(--pad-x);
+  right: var(--pad-x-right);
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
+  z-index: 1;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.shell .maplibregl-ctrl-top-left {
+  margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
+  margin-left: max(var(--s-2), var(--pad-x));
+}
+
+.shell .maplibregl-ctrl-top-right {
+  margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
+  margin-right: var(--s-4);
+}
+
+.scene-stop-marker {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--c-accent);
+  background: rgba(0, 57, 166, 0.14);
+  box-shadow: 0 0 0 3px var(--c-bg);
+  pointer-events: none;
+}
+
+/* --- Floating bar --------------------------------------------------------- */
+
+.floating-bar {
+  position: absolute;
+  z-index: 10;
+  top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
+  left: var(--pad-x);
+  right: var(--pad-x-right);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  pointer-events: none;
+}
+
+.floating-bar > * {
+  pointer-events: auto;
+}
+
+.floating-bar__spacer {
+  flex: 1;
+  pointer-events: none;
+}
+
+.floating-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  box-shadow: var(--shadow-2);
+}
+
+.floating-bar__btn {
+  border-radius: 50%;
+  background: var(--c-bg);
+  box-shadow: var(--shadow-2);
+}
+
+.floating-bar__btn[aria-pressed="true"] {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+
+.floating-bar__locate {
+  display: inline-flex;
+  background: none;
+  border: none;
+  width: auto;
+  height: auto;
+}
+
+.floating-bar__locate .locate-btn {
+  box-shadow: var(--shadow-2);
+}
+
+.floating-bar__status {
+  flex-basis: 100%;
+  width: fit-content;
+  margin: 0 0 0 auto;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--shadow-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+}
+
+/* --- Sheet ---------------------------------------------------------------- */
+
+.sheet {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--s-2));
+  overflow: hidden;
+  background: var(--c-surface);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 20px rgba(11, 31, 61, 0.18);
+  transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet--dragging {
+  transition: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sheet__handle {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet--dragging .sheet__handle {
+  cursor: grabbing;
+}
+
+.sheet__grabber {
+  width: 40px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: #c3cde0;
+}
+
+.sheet__handle:focus-visible {
+  outline-offset: -4px;
+}
+
+.sheet__header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--pad-x-right) var(--s-2) var(--pad-x);
+}
+
+.sheet__back {
+  border-radius: 50%;
+  background: var(--c-bg);
+}
+
+.sheet__content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--pad-x-right) calc(var(--s-6) + env(safe-area-inset-bottom, 0px)) var(--pad-x);
+  touch-action: none;
+}
+
+.sheet__content--scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.sheet__inner {
+  display: grid;
+  gap: var(--s-4);
+  width: 100%;
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+/* The shell supplies the back arrow; hide the old per-page one. */
+.sheet .detail-back {
+  display: none;
+}
+
+/* Desktop: static 400px sidebar, no snaps. */
+@media (min-width: 1024px) {
+  .sheet {
+    top: 0;
+    right: auto;
+    width: var(--panel-w);
+    height: auto !important;
+    max-height: none;
+    border-radius: 0;
+    transition: none;
+    box-shadow: var(--shadow-2);
+  }
+
+  .sheet__content {
+    overflow-y: auto;
+    touch-action: auto;
+  }
+
+  .sheet__inner {
+    max-width: none;
+  }
+
+  .sheet__header {
+    padding-top: var(--s-3);
+  }
+
+  .floating-bar {
+    left: calc(var(--panel-w) + var(--s-4));
+    right: var(--s-4);
+  }
+
+  .shell .maplibregl-ctrl-top-left {
+    margin-left: calc(var(--panel-w) + var(--s-4));
+  }
+
+  /* Old pages laid themselves out as panel + map columns; they are the panel now. */
+  .sheet .arrivals-shell,
+  .sheet .plan-shell {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    gap: var(--s-3);
+  }
+
+  .sheet .arrivals-page {
+    height: auto;
+    padding-bottom: var(--s-6);
+  }
+
+  .sheet .arrivals-panel,
+  .sheet .plan-panel {
+    overflow: visible;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .sheet .arrivals-panel-chrome {
+    position: sticky;
+    margin-left: calc(-1 * var(--pad-x));
+    margin-right: calc(-1 * var(--pad-x-right));
+    padding: var(--s-2) var(--pad-x) var(--s-3) var(--pad-x);
+  }
+
+  .sheet .arrivals-panel-body {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .sheet .plan-map-host {
+    height: 280px;
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+}

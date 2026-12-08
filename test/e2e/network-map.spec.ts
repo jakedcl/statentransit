@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 import { mockNetworkMapLinesOnly } from "./helpers/mock-network-map-api";
 
-test("network map loads shapes, legend sheet, and mocked buses", async ({
+test("network map loads shapes and mocked buses behind the sheet", async ({
   page,
 }) => {
   let releaseMap!: () => void;
@@ -55,7 +55,6 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   await page.goto("/map");
   await vehicleResponse;
   expect(Date.now() - started).toBeLessThan(3000);
-  await expect(page.locator(".map-sheet")).toContainText(/Updated \d+s ago/);
   const map = page.locator(".network-map-host");
   await expect(map).toHaveAttribute("data-map-lat", /^40\.5/);
   await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBeGreaterThan(8);
@@ -65,23 +64,15 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.15);
   await expect(map).toHaveAttribute("data-map-lines", "maplibre");
   await expect(map.locator(".maplibregl-canvas")).toBeVisible();
-  await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("button", { name: "Center map on your location" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Expand panel" }).click();
-  const chip = page.locator(".map-legend-route").first();
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("aria-pressed", "false");
-  await chip.click();
-  await expect(chip).toHaveAttribute("aria-pressed", "true");
-  await expect(map).toHaveAttribute("data-selected-route", /^SIM/);
-  await chip.click();
-  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  // Route highlight comes from the scene (the Layers panel and views set it).
+  await page.evaluate(() => (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute("SIM3C"));
+  await expect(map).toHaveAttribute("data-selected-route", "SIM3C");
+  await page.evaluate(() => (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute(null));
   await expect(map).toHaveAttribute("data-selected-route", "");
 });
 
@@ -100,16 +91,14 @@ test("the map reports bus feed errors after two failures and recovers when focus
   });
 
   await page.goto("/map");
-  const sheet = page.locator(".map-sheet");
-  await expect(sheet).toBeVisible();
+  const status = page.locator(".shell-map__status");
   await expect.poll(() => requests).toBe(1);
-  await expect(sheet).not.toContainText("Couldn’t load buses.");
-  await expect(sheet).not.toContainText("Loading buses");
+  await expect(status).toHaveCount(0);
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(sheet).toContainText("Couldn’t load buses.");
+  await expect(status).toContainText("Couldn’t load buses.");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(sheet).toContainText(/Updated \d+s ago/);
+  await expect(status).toHaveCount(0);
 });
 
 

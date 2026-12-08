@@ -92,7 +92,7 @@ test.describe("network map (live /api/network/map)", () => {
     });
   });
 
-  test("z14 stop markers and merged stop sheet", async ({ page }) => {
+  test("z14 stop markers and a stop pick opens the stop view", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.removeItem("statentransit.networkMap.hiddenRoutes");
     });
@@ -134,7 +134,7 @@ test.describe("network map (live /api/network/map)", () => {
     };
     const firstStop = Object.values(mapPayload.stops)[0];
     await tapMapStop(page, firstStop[1], firstStop[2]);
-    await expect(page.locator(".map-card")).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/stop\//, { timeout: 10_000 });
     await page.screenshot({
       path: "/opt/cursor/artifacts/polish-map-stop-sheet-390.png",
       fullPage: false,

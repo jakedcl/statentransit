@@ -4,6 +4,7 @@ import maplibregl, {
   type GeoJSONSource,
   type LayerSpecification,
   type Map as MlMap,
+  type PaddingOptions,
   type PointLike,
   type SourceSpecification,
   type StyleSpecification,
@@ -131,7 +132,11 @@ function maxBounds(): [[number, number], [number, number]] {
   ];
 }
 
-export function networkMapFitBounds(map: MlMap, padding = 12, maxZoom = 13) {
+export function networkMapFitBounds(
+  map: MlMap,
+  padding: number | PaddingOptions = 12,
+  maxZoom = 13,
+) {
   const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
   map.fitBounds(
     [
@@ -147,8 +152,9 @@ export function fitMapToRouteShapes(
   map: MlMap,
   routeId: string,
   shapes: RouteDirectionShapes | undefined,
-  padding = 36,
+  padding: number | PaddingOptions = 36,
   maxZoom = 15,
+  duration = 0,
 ): boolean {
   const routeShapes = shapes?.[routeId];
   if (!routeShapes) return false;
@@ -170,7 +176,7 @@ export function fitMapToRouteShapes(
       [west, south],
       [east, north],
     ],
-    { padding, maxZoom, duration: 0 },
+    { padding, maxZoom, duration },
   );
   return true;
 }

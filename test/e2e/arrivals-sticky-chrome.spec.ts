@@ -108,17 +108,17 @@ async function mockArrivals(page: import("@playwright/test").Page) {
   );
 }
 
+/** The search row is pinned to the top of the sheet's scroll area. */
 async function assertChromeFlushUnderHeader(page: import("@playwright/test").Page) {
-  const header = page.locator(".st-header");
+  const content = page.locator(".sheet__content");
   const chrome = page.locator(".arrivals-panel-chrome");
-  await expect(header).toBeVisible();
+  await expect(content).toBeVisible();
   await expect(chrome).toBeVisible();
-  const headerBox = await header.boundingBox();
+  const contentBox = await content.boundingBox();
   const chromeBox = await chrome.boundingBox();
-  expect(headerBox).not.toBeNull();
+  expect(contentBox).not.toBeNull();
   expect(chromeBox).not.toBeNull();
-  const headerBottom = headerBox!.y + headerBox!.height;
-  expect(Math.abs(chromeBox!.y - headerBottom)).toBeLessThan(2);
+  expect(Math.abs(chromeBox!.y - contentBox!.y)).toBeLessThan(2);
 }
 
 async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page) {
@@ -135,15 +135,14 @@ async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page)
 }
 
 async function scrollArrivalsList(page: import("@playwright/test").Page, width: number) {
-  if (width >= 1024) {
-    await page.locator(".arrivals-panel-body").evaluate((el) => {
-      el.scrollTop = 260;
-    });
-  } else {
-    await page.evaluate(() => {
-      window.scrollTo(0, 420);
-    });
+  if (width < 1024) {
+    // Phones: the sheet content only scrolls at full height.
+    await page.locator(".sheet__handle").click();
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
   }
+  await page.locator(".sheet__content").evaluate((el) => {
+    el.scrollTop = 260;
+  });
 }
 
 for (const { width, height, name } of [
@@ -156,16 +155,9 @@ for (const { width, height, name } of [
     await mockArrivals(page);
     await page.goto("/");
     await page.waitForSelector(".arrivals-stop-list .stop-card--arrivals");
-    if (width >= 1024) {
-      await assertChromeFlushUnderHeader(page);
-    }
+    await assertChromeFlushUnderHeader(page);
     await scrollArrivalsList(page, width);
-    if (width >= 1024) {
-      await assertChromeFlushUnderHeader(page);
-    } else {
-      const chromeBox = await page.locator(".arrivals-panel-chrome").boundingBox();
-      expect(chromeBox!.y).toBeLessThan(4);
-    }
+    await assertChromeFlushUnderHeader(page);
     await assertNoOverlapUnderChrome(page);
     await page.screenshot({
       path: `${ARTIFACT_DIR}/arrivals-sticky-chrome-${name}.png`,

@@ -54,9 +54,7 @@ test.describe("map clicks on faded network (desktop)", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("route line, gray stop, and blue-ring stop open highlight or card", async ({
-    page,
-  }) => {
+  test("route line and stop picks navigate to their views", async ({ page }) => {
     const host = await openMapDesktop(page);
     await jumpTo(page, BROADWAY_E13, 15);
 
@@ -64,34 +62,37 @@ test.describe("map clicks on faded network (desktop)", () => {
 
     await tapMapAt(page, SIM33_LINE_NEAR_E13);
     await expect(host).toHaveAttribute("data-selected-route", /^SIM/);
-    await expect(page).toHaveURL(/[?&]route=SIM/);
+    await expect(page).toHaveURL(/\/route\/SIM/);
 
+    // Empty map on a detail view goes home and clears the highlight.
     const openWater = { lat: 40.52, lon: -74.04 };
     await jumpTo(page, openWater, 13);
     await tapMapAt(page, openWater);
     await expect(host).toHaveAttribute("data-selected-route", "");
+    await expect(page).toHaveURL(/\/$/);
 
     await jumpTo(page, BROADWAY_E13, 15);
     await tapMapAt(page, BROADWAY_E13);
-    await expect(page.locator(".map-card--stop")).toBeVisible();
-    await expect(page.locator(".map-card--stop")).toContainText(/13\s*St/i);
+    await expect(page).toHaveURL(/\/stop\/\d+/);
+    await expect(page.locator(".scene-stop-marker")).toBeAttached();
 
-    await page.getByRole("button", { name: "Close selection" }).click();
-    await expect(page.locator(".map-card--stop")).toHaveCount(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(/\/$/);
 
-    await page.getByRole("button", { name: "Expand panel" }).click();
-    await page.getByRole("button", { name: "Highlight SIM33 on the map" }).click();
+    await page.evaluate(() =>
+      (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute("SIM33"),
+    );
     await expect(host).toHaveAttribute("data-selected-route", "SIM33");
 
     await jumpTo(page, BROADWAY_E13, 15);
     await tapMapAt(page, BROADWAY_E13);
-    await expect(page.locator(".map-card--stop")).toBeVisible();
+    await expect(page).toHaveURL(/\/stop\/\d+/);
   });
   test("stops are not clickable while their dots are hidden (zoomed out)", async ({ page }) => {
     await openMapDesktop(page);
-    // Below zoom 13 unselected stops are not drawn, so a click there must not open a stop card.
+    // Below zoom 13 unselected stops are not drawn, so a click there must not open a stop view.
     await jumpTo(page, BROADWAY_E13, 12);
     await tapMapAt(page, BROADWAY_E13);
-    await expect(page.locator(".map-card--stop")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/\/stop\//);
   });
 });

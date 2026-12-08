@@ -118,35 +118,27 @@ for (const size of [
   });
 }
 
-test("header nav links have distinct text and background on active pill", async ({
+test("floating brand mark has distinct text and background", async ({
   page,
 }) => {
   await mockArrivalsApis(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.waitForSelector(".nav-pill--active");
-  await expectFgDiffersFromBg(page, ".nav-pill--active");
+  await page.waitForSelector(".floating-bar__brand");
+  await expectFgDiffersFromBg(page, ".floating-bar__brand");
 });
 
-test("header nav marks the active page", async ({ page }) => {
+test("there is no top nav; the sheet shows a back arrow off the home view", async ({
+  page,
+}) => {
   await mockArrivalsApis(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.goto("/");
-  const arrivals = page.locator("a.nav-pill[href='/']");
-  const plan = page.locator("a.nav-pill[href='/plan']");
-  await expect(arrivals).toHaveAttribute("aria-current", "page");
-  await expect(plan).not.toHaveAttribute("aria-current", "page");
-
-  const activeBg = await arrivals.evaluate(
-    (el) => getComputedStyle(el).backgroundColor,
-  );
-  const inactiveBg = await plan.evaluate(
-    (el) => getComputedStyle(el).backgroundColor,
-  );
-  expect(activeBg).not.toBe(inactiveBg);
+  await expect(page.locator(".nav-pill, .st-header, nav[aria-label='Site']")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
 
   await page.goto("/plan");
-  await expect(plan).toHaveAttribute("aria-current", "page");
-  await expect(arrivals).not.toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".nav-pill, .st-header, nav[aria-label='Site']")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
 });

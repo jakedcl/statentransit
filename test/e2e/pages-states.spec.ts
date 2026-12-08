@@ -149,7 +149,7 @@ test("show nearest loads unlimited nearby stops", async ({ page }) => {
   await expect(page.getByText(/18/)).toBeVisible();
 });
 
-test("desktop arrivals uses a 400px panel", async ({ page }) => {
+test("desktop arrivals uses a 400px sidebar over a full-bleed map", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.route("**/api/stops/nearby*", (route) =>
     route.fulfill({
@@ -170,12 +170,15 @@ test("desktop arrivals uses a 400px panel", async ({ page }) => {
     );
   });
   await page.goto("/");
-  const panel = page.locator(".arrivals-panel");
-  await expect(panel).toBeVisible();
+  await expect(page.locator(".arrivals-panel")).toBeVisible();
+  const panel = page.locator(".sheet");
+  await expect(panel).toHaveAttribute("data-snap", "sidebar");
   const box = await panel.boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(395);
   expect(box?.width ?? 0).toBeLessThan(405);
-  const map = page.locator(".arrivals-map-strip");
+  expect(box?.height ?? 0).toBe(800);
+  // The map runs full-bleed behind the sidebar.
+  const map = page.locator(".network-map-host");
   const mapBox = await map.boundingBox();
-  expect(mapBox?.width ?? 0).toBeGreaterThan(700);
+  expect(mapBox?.width ?? 0).toBe(1280);
 });
