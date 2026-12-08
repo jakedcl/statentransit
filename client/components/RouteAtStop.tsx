@@ -12,6 +12,7 @@ import { leaveInMinutes, leaveNowLabel } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { RouteBullet } from "./RouteBullet";
+import { MAX_ARRIVALS_PER_ROUTE } from "../lib/stop-card-arrivals";
 import { ArrivalTime } from "./ui/ArrivalTime";
 
 export function RouteAtStop({
@@ -24,8 +25,9 @@ export function RouteAtStop({
   walkMinutes?: number | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const next = arrivals[0];
-  const more = arrivals.slice(1);
+  const visible = arrivals.slice(0, MAX_ARRIVALS_PER_ROUTE);
+  const next = visible[0];
+  const more = visible.slice(1);
 
   if (!next) return null;
 

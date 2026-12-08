@@ -434,6 +434,13 @@
   min-width: 0;
 }
 
+.arrivals-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
 .arrivals-map-strip__locate {
   position: absolute;
   z-index: 500;
@@ -483,11 +490,29 @@
     grid-column: 1;
     grid-row: 1;
     min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: var(--s-4) var(--pad-x-right) var(--s-4) var(--pad-x);
+    overflow: hidden;
+    gap: 0;
+    padding: 0;
     background: var(--c-surface);
     border-right: 1px solid var(--c-line);
+  }
+
+  .arrivals-panel-chrome {
+    position: static;
+    flex-shrink: 0;
+    margin-left: 0;
+    margin-right: 0;
+    padding: var(--s-2) var(--pad-x) var(--s-3);
+    padding-right: var(--pad-x-right);
+    z-index: 2;
+  }
+
+  .arrivals-panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--s-3) var(--pad-x-right) var(--s-4) var(--pad-x);
   }
 
   .arrivals-map-strip {

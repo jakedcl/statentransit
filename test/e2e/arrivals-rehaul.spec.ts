@@ -52,7 +52,7 @@ for (const width of [360, 390]) {
   });
 }
 
-test("shows every upcoming bus for one route on a 390px nearby card", async ({ page }) => {
+test("shows three upcoming buses per route on a 390px nearby card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await contextHelper(page, [{
     stopId: "200535",
@@ -81,12 +81,54 @@ test("shows every upcoming bus for one route on a 390px nearby card", async ({ p
   );
   await page.goto("/");
   const group = page.locator(".stop-route-group", { has: page.locator(".route-bullet", { hasText: "3C" }) });
-  await expect(group.locator(".stop-route-group__row")).toHaveCount(5);
-  await expect(group.locator(".arrival-time__number")).toHaveCount(5);
+  await expect(group.locator(".stop-route-group__row")).toHaveCount(3);
+  await expect(group.locator(".arrival-time__number")).toHaveCount(3);
   const card = page.locator(".stop-card--arrivals").first();
   const box = await card.boundingBox();
   expect(box?.width ?? 0).toBeLessThanOrEqual(390);
   await expect(card).toBeVisible();
+});
+
+test("shows three upcoming buses per route when two lines serve one stop", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await contextHelper(page, [{
+    stopId: "200535",
+    name: "Victory Blvd / Mountainview Av",
+    lat: 40.6149,
+    lon: -74.1345,
+    walkMinutes: 2,
+    distanceMeters: 55,
+    directionLabel: "To Manhattan",
+  }]);
+  await page.route("**/api/stops/monitoring?*", (route) =>
+    route.fulfill({
+      json: {
+        "200535": {
+          arrivals: [
+            ...[4, 9, 14, 19, 24].map((minutesAway, index) => ({
+              routeShortName: "SIM1C",
+              destinationName: "MIDTOWN",
+              minutesAway,
+              vehicleRef: `sim1c-${index}`,
+              trackingState: "live",
+            })),
+            ...[5, 10, 15, 20, 25].map((minutesAway, index) => ({
+              routeShortName: "SIM33C",
+              destinationName: "MIDTOWN",
+              minutesAway,
+              vehicleRef: `sim33c-${index}`,
+              trackingState: "live",
+            })),
+          ],
+          alerts: [],
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  const card = page.locator(".stop-card--arrivals").first();
+  await expect(card.locator(".stop-route-group")).toHaveCount(2);
+  await expect(card.locator(".stop-route-group__row")).toHaveCount(6);
 });
 
 test("offers a primary retry for arrivals errors and a secondary planner link when empty", async ({ page }) => {

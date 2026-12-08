@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { scopedStopArrivals } from "../client/lib/stop-card-arrivals";
+import {
+  MAX_ARRIVALS_PER_ROUTE,
+  scopedStopArrivals,
+} from "../client/lib/stop-card-arrivals";
 import type { StopMonitoringPayload } from "../client/lib/types";
 
-function sim3cArrival(minutesAway: number, vehicleRef: string) {
+function simArrival(
+  routeShortName: string,
+  minutesAway: number,
+  vehicleRef: string,
+) {
   return {
-    routeShortName: "SIM3C",
+    routeShortName,
     destinationName: "MIDTOWN",
     minutesAway,
     vehicleRef,
@@ -12,8 +19,12 @@ function sim3cArrival(minutesAway: number, vehicleRef: string) {
   };
 }
 
+function sim3cArrival(minutesAway: number, vehicleRef: string) {
+  return simArrival("SIM3C", minutesAway, vehicleRef);
+}
+
 describe("scopedStopArrivals", () => {
-  it("returns every upcoming visit for a route with no per-line cap", () => {
+  it(`returns at most ${MAX_ARRIVALS_PER_ROUTE} upcoming visits per route`, () => {
     const data: StopMonitoringPayload = {
       responseTimestamp: new Date().toISOString(),
       fetchedAt: new Date().toISOString(),
@@ -21,22 +32,44 @@ describe("scopedStopArrivals", () => {
       alerts: [],
     };
     const rows = scopedStopArrivals(data);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(MAX_ARRIVALS_PER_ROUTE);
     expect(rows.every((r) => r.routeShortName === "SIM3C")).toBe(true);
-    expect(rows.map((r) => r.minutesAway)).toEqual([3, 8, 14, 21, 29]);
+    expect(rows.map((r) => r.minutesAway)).toEqual([3, 8, 14]);
   });
 
-  it("respects highlightRoute without truncating", () => {
+  it("caps each route independently at one stop", () => {
+    const data: StopMonitoringPayload = {
+      responseTimestamp: new Date().toISOString(),
+      fetchedAt: new Date().toISOString(),
+      arrivals: [
+        ...[4, 9, 14, 19, 24].map((m, i) => simArrival("SIM1C", m, `1c-${i}`)),
+        ...[5, 10, 15, 20, 25].map((m, i) => simArrival("SIM33C", m, `33c-${i}`)),
+      ],
+      alerts: [],
+    };
+    const rows = scopedStopArrivals(data);
+    expect(rows.filter((r) => r.routeShortName === "SIM1C")).toHaveLength(
+      MAX_ARRIVALS_PER_ROUTE,
+    );
+    expect(rows.filter((r) => r.routeShortName === "SIM33C")).toHaveLength(
+      MAX_ARRIVALS_PER_ROUTE,
+    );
+    expect(rows).toHaveLength(MAX_ARRIVALS_PER_ROUTE * 2);
+  });
+
+  it("respects highlightRoute with the same per-line cap", () => {
     const data: StopMonitoringPayload = {
       responseTimestamp: new Date().toISOString(),
       fetchedAt: new Date().toISOString(),
       arrivals: [
         sim3cArrival(5, "a"),
         sim3cArrival(10, "b"),
+        sim3cArrival(15, "c"),
+        sim3cArrival(20, "d"),
         { ...sim3cArrival(15, "c"), routeShortName: "SIM33" },
       ],
       alerts: [],
     };
-    expect(scopedStopArrivals(data, "SIM3C")).toHaveLength(2);
+    expect(scopedStopArrivals(data, "SIM3C")).toHaveLength(MAX_ARRIVALS_PER_ROUTE);
   });
 });

@@ -1,4 +1,5 @@
 import { isInRouteScope } from "@config/scope";
+import { MAX_ARRIVALS_PER_ROUTE } from "./stop-card-arrivals";
 import type { StopArrival, StopMonitoringPayload } from "./types";
 
 const ARRIVAL_BUCKET_MS = 30_000;
@@ -38,6 +39,7 @@ export function mergeMapStopArrivals(
     if (seen.has(key)) continue;
     seen.add(key);
     const rows = byRoute.get(arrival.routeShortName) ?? [];
+    if (rows.length >= MAX_ARRIVALS_PER_ROUTE) continue;
     rows.push(arrival);
     byRoute.set(arrival.routeShortName, rows);
   }
