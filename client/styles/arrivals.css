@@ -475,3 +475,14 @@
     right: var(--s-4);
   }
 }
+
+/* Star toggle (SaveStopButton) and the Saved row on the home view. */
+.save-stop-btn {
+  flex-shrink: 0;
+}
+
+.save-stop-btn--on {
+  color: var(--c-accent);
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}

@@ -121,3 +121,14 @@ export function IconMaximize(p: IconProps) {
     </Svg>
   );
 }
+/** Star: outline by default, filled when `filled` (saved). */
+export function IconStar(p: IconProps & { filled?: boolean }) {
+  return (
+    <Svg {...p}>
+      <path
+        d="M12 2.5l2.95 6 6.55.95-4.75 4.62 1.12 6.53L12 17.5l-5.87 3.1 1.12-6.53L2.5 9.45l6.55-.95z"
+        fill={p.filled ? "currentColor" : "none"}
+      />
+    </Svg>
+  );
+}
