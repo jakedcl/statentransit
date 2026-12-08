@@ -21,7 +21,6 @@
   background: var(--c-map-land);
 }
 
-.arrivals-map-strip__map.leaflet-container,
 .arrivals-map-strip__map.maplibregl-map {
   background: var(--c-map-land);
 }
@@ -37,12 +36,6 @@
   box-shadow: var(--shadow-1);
   text-decoration: none;
   color: var(--c-text);
-}
-
-.arrivals-map-strip__map .leaflet-control-attribution {
-  font-size: 9px;
-  opacity: 0.75;
-  background: transparent;
 }
 
 /* Pinned search row: opaque band so stop cards never show through while scrolling. */

@@ -42,6 +42,20 @@ async function openPlan(page: Page) {
   await expect(page.getByLabel("From", { exact: true })).toHaveValue("Flatiron");
 }
 
+/** The fitted trip sits inside the map with `pad` px to spare on every side. */
+async function routeFitsWithin(page: Page, pad: number) {
+  return page.evaluate((margin) => {
+    const host = document.querySelector<HTMLElement>(".plan-map-host");
+    const box = host?.dataset.tripBox?.split(",").map(Number);
+    if (!host || !box || box.length !== 4) return false;
+    const [x0, y0, x1, y1] = box;
+    return (
+      x0 >= margin - 2 && y0 >= margin - 2 &&
+      x1 <= host.clientWidth - margin + 2 && y1 <= host.clientHeight - margin + 2
+    );
+  }, pad);
+}
+
 async function chooseCollege(page: Page) {
   await page.getByLabel("To", { exact: true }).fill("College");
   await page.getByRole("option", { name: /college of staten island/i }).click();
@@ -51,10 +65,10 @@ test("desktop planner fills the viewport and fits each selected route", async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPlan(page);
   const panel = page.locator(".plan-panel");
-  const map = page.locator(".plan-map-host.leaflet-container");
-  const line = map.locator(".plan-route-line");
-  await expect(map.locator(".leaflet-tile").first()).toBeAttached();
-  await expect(line).toHaveCount(0);
+  const map = page.locator(".plan-map-host.maplibregl-map");
+  await expect(map.locator("canvas.maplibregl-canvas")).toBeVisible();
+  await expect(map).toHaveAttribute("data-basemap", /.+/);
+  await expect(map).not.toHaveAttribute("data-trip-route", /.+/);
   const panelBox = (await panel.boundingBox())!;
   const mapBox = (await map.boundingBox())!;
   expect(Math.abs(panelBox.width - 400)).toBeLessThanOrEqual(1);
@@ -65,18 +79,12 @@ test("desktop planner fills the viewport and fits each selected route", async ({
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
 
   await chooseCollege(page);
-  await expect(line).toHaveAttribute("stroke-width", "6");
-  await expect(map.locator(".plan-start-dot, .plan-board-dot, .plan-alight-dot")).toHaveCount(3);
+  await expect(map).toHaveAttribute("data-trip-route", "SIM33C");
   await expect(map.locator(".bus-marker")).toBeVisible();
-  const route = (await line.boundingBox())!;
-  expect(route.x).toBeGreaterThanOrEqual(mapBox.x + 44);
-  expect(route.y).toBeGreaterThanOrEqual(mapBox.y + 44);
-  expect(route.x + route.width).toBeLessThanOrEqual(mapBox.x + mapBox.width - 44);
-  expect(route.y + route.height).toBeLessThanOrEqual(mapBox.y + mapBox.height - 44);
-  const path = await line.getAttribute("d");
+  await expect.poll(() => routeFitsWithin(page, 48)).toBe(true);
   await page.locator(".plan-result").filter({ hasText: "SIM31" }).getByRole("button").click();
-  await expect(line).not.toHaveAttribute("d", path!);
-  await expect(line).toHaveCount(1);
+  await expect(map).toHaveAttribute("data-trip-route", "SIM31");
+  await expect.poll(() => routeFitsWithin(page, 48)).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 380 });
   expect(await panel.evaluate((element) => element.scrollHeight)).toBeGreaterThan(316);
@@ -86,10 +94,10 @@ test("desktop planner fills the viewport and fits each selected route", async ({
 test("mobile planner puts a 280px map below the results", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openPlan(page);
-  const map = page.locator(".plan-map-host.leaflet-container");
+  const map = page.locator(".plan-map-host.maplibregl-map");
   await expect(map).toHaveCount(0);
   await chooseCollege(page);
-  await expect(map.locator(".plan-route-line")).toBeVisible();
+  await expect(map).toHaveAttribute("data-trip-route", "SIM33C");
   const mapBox = (await map.boundingBox())!;
   const panelBox = (await page.locator(".plan-panel").boundingBox())!;
   expect(mapBox.height).toBe(280);

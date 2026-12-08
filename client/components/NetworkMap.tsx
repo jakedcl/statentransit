@@ -17,7 +17,7 @@ import {
   type RouteDirectionShapes,
 } from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
-import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
+import { readNetworkMapUrlZoom } from "../lib/map-url-zoom";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import {
   buildNetworkStopClusters,
