@@ -117,9 +117,6 @@
   color: var(--c-text);
   background: var(--c-bg);
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .plan-suggestion:last-child {
