@@ -23,7 +23,7 @@ test.describe("network map WebKit iPhone smoke", () => {
     );
   });
 
-  test("lines visible and legend toggle stays fast (filters only)", async ({
+  test("lines visible and route highlight stays fast (filters only)", async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -55,17 +55,11 @@ test.describe("network map WebKit iPhone smoke", () => {
           __maplibreMap?: import("maplibre-gl").Map;
         }
       ).__maplibreMap;
-      if (!map?.getLayer("network-line-solid")) return -1;
-      const hidden = ["SIM3"];
-      const routeFilter = [
-        "!",
-        ["in", ["get", "route"], ["literal", hidden]],
-      ];
-      const base = ["==", ["get", "kind"], "solid"];
+      if (!map?.getLayer("network-line-highlight")) return -1;
       const t0 = performance.now();
       for (let i = 0; i < 20; i++) {
-        map.setFilter("network-line-solid", ["all", base, routeFilter]);
-        map.setFilter("network-line-solid", base);
+        map.setFilter("network-line-highlight", ["==", ["get", "route"], "SIM3"]);
+        map.setFilter("network-line-highlight", ["==", ["get", "route"], ""]);
       }
       return (performance.now() - t0) / 20;
     });
@@ -74,13 +68,12 @@ test.describe("network map WebKit iPhone smoke", () => {
 
     const uiToggleMs = await page.evaluate(async () => {
       const t0 = performance.now();
-      (
-        window as unknown as { __benchToggleRoute?: (r: string) => void }
-      ).__benchToggleRoute?.("SIM3");
+      const select = (
+        window as unknown as { __selectNetworkRoute?: (r: string | null) => void }
+      ).__selectNetworkRoute;
+      select?.("SIM3");
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      (
-        window as unknown as { __benchToggleRoute?: (r: string) => void }
-      ).__benchToggleRoute?.("SIM3");
+      select?.(null);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return performance.now() - t0;
     });

@@ -43,3 +43,21 @@ export async function mockNetworkMapLinesOnly(page: Page) {
 }
 
 export { FULL_JSON as NETWORK_MAP_FULL_JSON, LINES_JSON as NETWORK_MAP_LINES_JSON };
+type LineFeature = {
+  properties: { route: string; dir: number };
+  geometry:
+    | { type: "LineString"; coordinates: [number, number][] }
+    | { type: "MultiLineString"; coordinates: [number, number][][] };
+};
+
+/** [lat, lon] polyline for one route-direction from the committed lines artifact. */
+export function routeDirectionShape(route: string, dir: 0 | 1): [number, number][] {
+  const lines = JSON.parse(LINES_JSON) as { lines: { features: LineFeature[] } };
+  const f = lines.lines.features.find(
+    (x) => x.properties.route === route && x.properties.dir === dir,
+  );
+  if (!f) throw new Error(`no line for ${route}:${dir}`);
+  const runs =
+    f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.coordinates;
+  return runs.flat().map(([lon, lat]) => [lat, lon]);
+}

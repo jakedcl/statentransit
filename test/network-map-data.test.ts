@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { networkMapData, networkMapRouteList } from "../src/gtfs/network-map-data";
+import {
+  networkMapData,
+  networkMapPublicData,
+  networkMapRouteList,
+} from "../src/gtfs/network-map-data";
 
 describe("gtfs-network-map.json", () => {
   it("includes every SIM route from Staten Island GTFS", () => {
@@ -11,8 +15,10 @@ describe("gtfs-network-map.json", () => {
     }
   });
 
-  it("stays under 2 MiB raw JSON (densified GTFS shapes)", () => {
-    const bytes = new TextEncoder().encode(JSON.stringify(networkMapData)).length;
+  it("keeps the public map shell under 2 MiB (lines ship separately)", () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify(networkMapPublicData),
+    ).length;
     expect(bytes).toBeLessThan(2 * 1024 * 1024);
   });
 });

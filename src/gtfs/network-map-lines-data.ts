@@ -3,11 +3,8 @@ import lines from "../data/network-map-lines.json";
 export type NetworkMapLinesArtifact = {
   builtAt: string;
   etag: string;
+  geometrySource: string | null;
   lines: {
-    type: "FeatureCollection";
-    features: unknown[];
-  };
-  chevrons: {
     type: "FeatureCollection";
     features: unknown[];
   };
@@ -17,7 +14,6 @@ export type NetworkMapLinesArtifact = {
   };
   stats?: {
     lineFeatures: number;
-    chevronFeatures: number;
     stopFeatures: number;
   };
 };

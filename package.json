@@ -12,8 +12,9 @@
     "gtfs:build": "node scripts/gtfs-build.mjs",
     "gtfs:lines": "node --experimental-strip-types scripts/build-network-map-lines.mjs",
     "bench:map": "node --experimental-strip-types scripts/benchmark-map-perf.mjs",
-    "gtfs:validate-shapes": "node scripts/validate-network-shapes.mjs",
-    "gtfs:osrm": "GTFS_USE_OSRM=1 GTFS_OSRM_REFRESH=1 npm run gtfs:build",
+    "gtfs:shapes": "node scripts/mta-route-shapes.mjs",
+    "gtfs:street-index": "node scripts/build-street-index.mjs",
+    "gtfs:check-streets": "node scripts/check-route-streets.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json"

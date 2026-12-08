@@ -248,17 +248,16 @@ export type NetworkMapData = {
   linesEtag?: string;
   /** Present in committed GTFS fixture files / server bundle only. */
   shapes?: Record<string, [number, number][]>;
-  multiEdges?: Array<[string, string[]]>;
-  multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
-  osrm?: { matched: number; fallback: number; cached: number };
+  shapeGaps?: Record<string, number[]>;
 };
 
 export type NetworkMapLinesPayload = {
   builtAt?: string;
   etag?: string;
+  geometrySource?: string;
   lines: GeoJSON.FeatureCollection;
-  chevrons: GeoJSON.FeatureCollection;
   stops: GeoJSON.FeatureCollection;
+  /** Derived client-side from `lines` (route + dir per feature). */
   directionShapes?: import("./bus-route-bearing").RouteDirectionShapes;
 };
 

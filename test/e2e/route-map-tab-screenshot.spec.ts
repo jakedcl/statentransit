@@ -1,13 +1,8 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
-const LINES = JSON.parse(
-  readFileSync("src/data/network-map-lines.json", "utf8"),
-) as {
-  directionShapes: Record<string, Record<string, [number, number][]>>;
-};
 
 test("route page Map tab uses MapLibre lines and buses at 390x844", async ({
   page,
@@ -16,7 +11,7 @@ test("route page Map tab uses MapLibre lines and buses at 390x844", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await mockNetworkMapApi(page);
 
-  const poly = LINES.directionShapes.SIM3C["0"];
+  const poly = routeDirectionShape("SIM3C", 0);
   const [lat, lon] = poly[Math.floor(poly.length / 3)];
 
   await page.route("**/api/routes/SIM3C/vehicles", (route) =>
@@ -80,13 +75,9 @@ test("route page Map tab uses MapLibre lines and buses at 390x844", async ({
       };
       const map = host?.__maplibreMap;
       if (!map?.loaded?.()) return false;
-      const layers = [
-        "network-line-solid",
-        "network-line-shared",
-        "network-chevrons",
-        "network-chevrons-bi",
-      ].filter((id) => map.getLayer(id));
-      const feats = map.queryRenderedFeatures(undefined, { layers });
+      const feats = map.queryRenderedFeatures(undefined, {
+        layers: ["network-line-highlight"],
+      });
       const routes = new Set(
         feats
           .map((f) => f.properties?.route)

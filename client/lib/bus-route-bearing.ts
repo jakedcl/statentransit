@@ -10,6 +10,26 @@ export type RouteDirectionShapes = Record<
 
 export const MAX_ROUTE_SNAP_METERS = 80;
 
+/** Route → direction_id → [lat, lon] polyline, from line features with `route` + `dir`. */
+export function directionShapesFromLines(
+  lines: GeoJSON.FeatureCollection,
+): RouteDirectionShapes {
+  const out: RouteDirectionShapes = {};
+  for (const f of lines.features) {
+    const route = f.properties?.route;
+    const dir = f.properties?.dir;
+    if (typeof route !== "string" || (dir !== 0 && dir !== 1)) continue;
+    const g = f.geometry;
+    const runs =
+      g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+    const poly: ShapeCoord[] = [];
+    for (const run of runs) for (const [lon, lat] of run) poly.push([lat, lon]);
+    if (poly.length < 2) continue;
+    (out[route] ??= {})[String(dir)] = poly;
+  }
+  return out;
+}
+
 function pointToSegmentMeters(
   p: ShapeCoord,
   a: ShapeCoord,

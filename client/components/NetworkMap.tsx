@@ -21,7 +21,6 @@ import { readNetworkMapUrlZoom } from "../lib/leaflet-basemap";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import {
   buildNetworkStopClusters,
-  stopMarkersVisible,
   type NetworkStopCluster,
 } from "../lib/network-map-stop-clusters";
 import {
@@ -53,10 +52,12 @@ function vehicleKey(v: CompactNetworkVehicle): string {
 function busMarkerEl(
   v: CompactNetworkVehicle,
   selected: boolean,
+  faded: boolean,
   pointerBearing: number | null,
 ): HTMLElement {
   const el = document.createElement("div");
   el.className = "bus-marker";
+  el.classList.toggle("bus-marker--faded", faded);
   el.innerHTML = buildNetworkBusMarkerHtml({
     routeShort: v.route,
     color: routeMapColor(v.route),
@@ -83,10 +84,11 @@ const NetworkMap = forwardRef(function NetworkMap(
     hostClass = "map-page__map network-map-host",
     ariaLabel = "SIM express network map",
     vehicles,
-    hidden,
+    selectedRoute,
     selectedBusId,
     onStopPick,
     onBusPick,
+    onRoutePick,
     onMapPress,
   }: {
     data: NetworkMapData;
@@ -99,13 +101,16 @@ const NetworkMap = forwardRef(function NetworkMap(
     hostClass?: string;
     ariaLabel?: string;
     vehicles: CompactNetworkVehicle[];
-    hidden: Set<string>;
+    /** Drawn at full color on top of the faded network. */
+    selectedRoute: string | null;
     selectedBusId: string | null;
     onStopPick: (
       stop: Pick<NetworkStopCluster, "key" | "name" | "stopIds">,
       opener: HTMLElement | null,
     ) => void;
     onBusPick: (vehicle: CompactNetworkVehicle) => void;
+    /** Routes under a tapped line, in legend order. */
+    onRoutePick?: (routes: string[]) => void;
     onMapPress: () => void;
   },
   ref,
@@ -126,6 +131,7 @@ const NetworkMap = forwardRef(function NetworkMap(
         route: string;
         pointerBearing: number | null;
         selected: boolean;
+        faded: boolean;
         vehicle: CompactNetworkVehicle;
       }
     >
@@ -133,20 +139,20 @@ const NetworkMap = forwardRef(function NetworkMap(
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const clustersRef = useRef<NetworkStopCluster[]>([]);
   const clusterByKeyRef = useRef<Map<string, NetworkStopCluster>>(new Map());
-  const hiddenRef = useRef(hidden);
   const directionShapesRef = useRef<RouteDirectionShapes | undefined>(
     lines.directionShapes,
   );
   directionShapesRef.current = lines.directionShapes;
-  hiddenRef.current = hidden;
   const animRef = useRef<number | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const initialViewAppliedRef = useRef(false);
   const onStopPickRef = useRef(onStopPick);
   const onBusPickRef = useRef(onBusPick);
+  const onRoutePickRef = useRef(onRoutePick);
   const onMapPressRef = useRef(onMapPress);
   onStopPickRef.current = onStopPick;
   onBusPickRef.current = onBusPick;
+  onRoutePickRef.current = onRoutePick;
   onMapPressRef.current = onMapPress;
 
   useImperativeHandle(ref, () => ({
@@ -194,6 +200,10 @@ const NetworkMap = forwardRef(function NetworkMap(
       try {
         handle = createNetworkMaplibre(host, {
           onStopKeyPick: pickByKey,
+          onRouteLinePick: (routes) => {
+            if (onRoutePickRef.current) onRoutePickRef.current(routes);
+            else onMapPressRef.current();
+          },
           onMapClick: () => onMapPressRef.current(),
           onMoveEnd: () => {
             if (mapRef.current) recordMapView(host, mapRef.current);
@@ -228,7 +238,6 @@ const NetworkMap = forwardRef(function NetworkMap(
         let best: NetworkStopCluster | null = null;
         let bestD = (40 / 111_000) ** 2;
         for (const c of clustersRef.current) {
-          if (c.routes.every((r) => hiddenRef.current.has(r))) continue;
           const d = (c.lat - lat) ** 2 + (c.lon - lon) ** 2;
           if (d <= bestD) {
             bestD = d;
@@ -248,15 +257,6 @@ const NetworkMap = forwardRef(function NetworkMap(
       };
       if (map.loaded()) sizeMap();
       else map.once("load", sizeMap);
-      map.on("zoomend", () => {
-        const nRoutes = Object.keys(data.routes).length;
-        const visible = stopMarkersVisible(
-          map.getZoom(),
-          nRoutes,
-          hiddenRef.current.size,
-        );
-        handle.setStopsLayerVisible(visible);
-      });
       const observer = new ResizeObserver(sizeMap);
       observer.observe(host);
       resizeObserverRef.current = observer;
@@ -301,25 +301,7 @@ const NetworkMap = forwardRef(function NetworkMap(
     const handle = mapHandleRef.current;
     if (cancelled || !handle) return;
 
-    if (fitRouteId) {
-      handle.setRouteVisibility({ kind: "only", routeId: fitRouteId });
-    } else {
-      handle.setRouteVisibility({
-        kind: "legend",
-        hidden: hiddenRef.current,
-      });
-    }
     handle.setGeometry(lines);
-    const totalRoutes = Object.keys(data.routes).length;
-    const hiddenCount = fitRouteId
-      ? Math.max(0, totalRoutes - 1)
-      : hiddenRef.current.size;
-    const stopsVisible = stopMarkersVisible(
-      handle.map.getZoom(),
-      totalRoutes,
-      hiddenCount,
-    );
-    handle.setStopsLayerVisible(stopsVisible);
 
     const tryApplyInitialView = () => {
       const hostEl = hostRef.current;
@@ -398,22 +380,8 @@ const NetworkMap = forwardRef(function NetworkMap(
   ]);
 
   useEffect(() => {
-    const handle = mapHandleRef.current;
-    if (!handle || !data) return;
-    if (fitRouteId) {
-      handle.setRouteVisibility({ kind: "only", routeId: fitRouteId });
-    } else {
-      handle.setRouteVisibility({ kind: "legend", hidden });
-    }
-    const totalRoutes = Object.keys(data.routes).length;
-    const hiddenCount = fitRouteId ? Math.max(0, totalRoutes - 1) : hidden.size;
-    const visible = stopMarkersVisible(
-      handle.map.getZoom(),
-      totalRoutes,
-      hiddenCount,
-    );
-    handle.setStopsLayerVisible(visible);
-  }, [hidden, data, fitRouteId]);
+    mapHandleRef.current?.setSelectedRoute(selectedRoute);
+  }, [selectedRoute, data]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -424,10 +392,10 @@ const NetworkMap = forwardRef(function NetworkMap(
     const reduceMotion = reduceMotionPreferred();
 
     for (const v of vehicles) {
-      if (hidden.has(v.route)) continue;
       const id = vehicleKey(v);
       activeIds.add(id);
       const selected = selectedBusId === id;
+      const faded = selectedRoute !== null && v.route !== selectedRoute;
       const pointerBearing = pointerBearingFromRouteShape(
         v.lat,
         v.lon,
@@ -437,7 +405,7 @@ const NetworkMap = forwardRef(function NetworkMap(
       );
       const existing = markers.get(id);
       if (!existing) {
-        const el = busMarkerEl(v, selected, pointerBearing);
+        const el = busMarkerEl(v, selected, faded, pointerBearing);
         const marker = new maplibregl.Marker({
           element: el,
           anchor: "center",
@@ -446,7 +414,7 @@ const NetworkMap = forwardRef(function NetworkMap(
           .addTo(map);
         el.addEventListener("click", (e) => {
           e.stopPropagation();
-          onBusPickRef.current(v);
+          onBusPickRef.current(markers.get(id)?.vehicle ?? v);
         });
         markers.set(id, {
           marker,
@@ -455,6 +423,7 @@ const NetworkMap = forwardRef(function NetworkMap(
           route: v.route,
           pointerBearing,
           selected,
+          faded,
           vehicle: v,
         });
         continue;
@@ -462,6 +431,10 @@ const NetworkMap = forwardRef(function NetworkMap(
 
       const entry = existing;
       entry.vehicle = v;
+      if (entry.faded !== faded) {
+        entry.marker.getElement().classList.toggle("bus-marker--faded", faded);
+        entry.faded = faded;
+      }
       if (
         entry.route !== v.route ||
         entry.pointerBearing !== pointerBearing ||
@@ -513,7 +486,7 @@ const NetworkMap = forwardRef(function NetworkMap(
     return () => {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
-  }, [vehicles, hidden, selectedBusId]);
+  }, [vehicles, selectedRoute, selectedBusId]);
 
   useEffect(() => {
     return () => {

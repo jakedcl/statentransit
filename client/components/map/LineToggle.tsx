@@ -3,37 +3,38 @@ import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marke
 
 export function LineToggle({
   route,
-  pressed,
-  onToggle,
+  selected,
+  dimmed,
+  onSelect,
 }: {
   route: string;
-  pressed: boolean;
-  onToggle: (route: string) => void;
+  selected: boolean;
+  dimmed: boolean;
+  onSelect: (route: string) => void;
 }) {
   const color = routeMapColor(route);
   const onColor = routeChipTextColor(color);
   const suffix = routeMarkerLabel(route);
   const tight = routeMarkerLabelSizeClass(suffix);
+  const state = selected
+    ? " map-legend-route--selected"
+    : dimmed
+      ? " map-legend-route--dimmed"
+      : "";
 
   return (
     <button
       type="button"
-      class={`map-legend-route${pressed ? " map-legend-route--on" : " map-legend-route--off"}`}
-      style={
-        pressed
-          ? {
-              background: color,
-              color: onColor,
-              borderColor: color,
-            }
-          : {
-              color,
-              borderColor: color,
-            }
-      }
-      aria-pressed={pressed}
-      aria-label={`${pressed ? "Hide" : "Show"} ${route} on the map`}
-      onClick={() => onToggle(route)}
+      class={`map-legend-route${state}`}
+      style={{
+        background: color,
+        color: onColor,
+        borderColor: color,
+        "--route-color": color,
+      }}
+      aria-pressed={selected}
+      aria-label={`Highlight ${route} on the map`}
+      onClick={() => onSelect(route)}
     >
       <span class={`map-legend-route__label ${tight}`} aria-hidden="true">
         {suffix || route}

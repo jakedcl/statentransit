@@ -4,36 +4,36 @@ import { LineToggle } from "./LineToggle";
 
 export function MapLegend({
   routes,
-  hidden,
-  onToggle,
-  onShowAll,
-  onHideAll,
+  selected,
+  onSelect,
+  onClear,
 }: {
   routes: string[];
-  hidden: Set<string>;
-  onToggle: (route: string) => void;
-  onShowAll: () => void;
-  onHideAll: () => void;
+  selected: string | null;
+  onSelect: (route: string) => void;
+  onClear: () => void;
 }) {
   const ordered = legendRouteOrder(routes);
 
   return (
-    <div class="map-legend" aria-label="Route layers">
+    <div class="map-legend" aria-label="Routes">
       <div class="map-legend__toolbar">
-        <Button variant="secondary" onClick={onShowAll}>
-          All lines
-        </Button>
-        <Button variant="secondary" onClick={onHideAll}>
-          None
-        </Button>
+        {selected ? (
+          <Button variant="secondary" onClick={onClear}>
+            Show all routes
+          </Button>
+        ) : (
+          <p class="map-legend__hint">Tap a route, a line, or a bus to highlight it.</p>
+        )}
       </div>
       <div class="map-legend__routes">
         {ordered.map((route) => (
           <LineToggle
             key={route}
             route={route}
-            pressed={!hidden.has(route)}
-            onToggle={onToggle}
+            selected={selected === route}
+            dimmed={selected !== null && selected !== route}
+            onSelect={onSelect}
           />
         ))}
       </div>

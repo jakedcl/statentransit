@@ -23,10 +23,9 @@ export type NetworkMapData = {
   shapes: Record<string, [number, number][]>;
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<string, NetworkMapRoute>;
-  multiEdges?: Array<[string, string[]]>;
-  multiEdgeDirs?: Record<string, Record<string, 1 | -1>>;
-  osrm?: { matched: number; fallback: number; cached: number; refresh?: boolean };
-  geometry?: { source: string; maxSegmentM?: number };
+  /** Undrawn segment indices per shape (i = segment i→i+1), e.g. bus-terminal breaks. */
+  shapeGaps?: Record<string, number[]>;
+  geometry?: { source: string; dataset?: string; fetchedAt?: string; unmatched?: number };
   shapesRaw?: Record<string, [number, number][]>;
 };
 

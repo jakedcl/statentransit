@@ -16,6 +16,7 @@ import type {
   StopInfoPayload,
   VehicleMonitoringPayload,
 } from "./types";
+import { directionShapesFromLines } from "./bus-route-bearing";
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path, { headers: { Accept: "application/json" } });
@@ -159,8 +160,16 @@ export async function fetchNetworkMap(): Promise<NetworkMapData> {
   return getJson("/api/network/map");
 }
 
+let networkLinesPromise: Promise<NetworkMapLinesPayload> | null = null;
+
 export async function fetchNetworkMapLines(): Promise<NetworkMapLinesPayload> {
-  return getJson("/api/network/lines");
+  networkLinesPromise ??= getJson<NetworkMapLinesPayload>("/api/network/lines").then(
+    (payload) => ({ ...payload, directionShapes: directionShapesFromLines(payload.lines) }),
+  );
+  return networkLinesPromise.catch((error: unknown) => {
+    networkLinesPromise = null;
+    throw error;
+  });
 }
 
 /** Map metadata + line geometry in parallel (no client-side GeoJSON build). */
