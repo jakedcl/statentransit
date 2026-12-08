@@ -472,15 +472,12 @@ api.get("/agencies/:agencyId/routes", async (c) => {
   const cacheRequest = new Request(agencyRoutesCacheKey(agencyId, query));
   return cachedFetch(cacheRequest, async () => {
     if (usingFixtureMode(c.env)) {
-      const simRoutes: AgencyRoute[] = [
-        "SIM3",
-        "SIM3C",
-        "SIM31",
-        "SIM33",
-        "SIM33C",
-        "SIM34",
-        "SIM35",
-      ].map((shortName) => ({
+      const simRoutes: AgencyRoute[] = Object.keys(
+        gtfsSchedule.routeDirectionStops ?? {},
+      )
+        .filter(isInRouteScope)
+        .sort()
+        .map((shortName) => ({
         id: `MTA NYCT_${shortName}`,
         shortName,
         longName: `${shortName} (fixture)`,
