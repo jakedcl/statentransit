@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CommuteDirection, StopFavorite } from "@config/favorites";
-import { fetchRoutesStatus, fetchStopMonitoring, fetchStopsMonitoring } from "../lib/api";
+import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
 import { formatNextBusAt, formatNyTime } from "../lib/format";
 import {
-  mergeCurbMonitoring,
   NEARBY_SERVICE_SOON_MINUTES,
   stopHasServiceWithinMinutes,
   stopNextServiceIso,
 } from "../lib/nearby-stop-service";
 import { commuteDirectionLabel } from "@config/arrivals";
-import { formatCurbIncludesLine } from "../lib/curb-label";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
@@ -44,7 +42,6 @@ export function StopCard({
   direction,
   highlightRoute,
   embedded,
-  memberStops,
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
@@ -52,7 +49,6 @@ export function StopCard({
   direction?: CommuteDirection;
   highlightRoute?: string;
   embedded?: boolean;
-  memberStops?: Array<{ stopId: string; name: string }>;
 }) {
   if (nearby) {
     return nearbyMonitoring ? (
@@ -68,7 +64,6 @@ export function StopCard({
       direction={direction}
       highlightRoute={highlightRoute}
       embedded={embedded}
-      memberStops={memberStops}
     />
   );
 }
@@ -82,10 +77,8 @@ function PollingNearbyStopCard({
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const { loading, error, refresh } = usePolling(async () => {
-    const ids = [stop.stopId, ...(stop.mergedStopIds ?? [])];
-    const batch = await fetchStopsMonitoring(ids);
-    setData(mergeCurbMonitoring(stop, batch));
-  }, [stop.stopId, (stop.mergedStopIds ?? []).join(",")]);
+    setData(await fetchStopMonitoring(stop.stopId));
+  }, [stop.stopId]);
   return (
     <NearbyStopCard stop={stop} highlightRoute={highlightRoute} data={data}
       loading={loading} error={Boolean(error)} refresh={refresh} />
@@ -126,7 +119,6 @@ function NearbyStopCard({
   }, [data]);
 
   const displayName = titleCaseMtaLabel(stop.name);
-  const includesLine = formatCurbIncludesLine(stop.memberStops, stop.name);
   const walkMinutes = stop.walkMinutes ?? walkMinutesForStop(stop.stopId);
   const hasSoonService =
     data != null &&
@@ -154,9 +146,6 @@ function NearbyStopCard({
               {displayName}
             </a>
           </h2>
-          {includesLine ? (
-            <p class="stop-card__includes">{includesLine}</p>
-          ) : null}
           <p class="stop-card__meta">
             {stop.directionLabel}
             {walkMinutes != null ? (
@@ -231,13 +220,11 @@ function FavoriteStopCard({
   direction,
   highlightRoute,
   embedded,
-  memberStops,
 }: {
   favorite: StopFavorite;
   direction?: CommuteDirection;
   highlightRoute?: string;
   embedded?: boolean;
-  memberStops?: Array<{ stopId: string; name: string }>;
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const [routeStatus, setRouteStatus] = useState<
@@ -253,22 +240,9 @@ function FavoriteStopCard({
       .catch(() => undefined);
   }, [direction]);
 
-  const memberIds = (memberStops ?? [])
-    .map((m) => m.stopId)
-    .filter((id) => id !== favorite.stopId);
   const { loading, error, refresh } = usePolling(async () => {
-    if (!memberIds.length) {
-      setData(await fetchStopMonitoring(favorite.stopId));
-      return;
-    }
-    const batch = await fetchStopsMonitoring([favorite.stopId, ...memberIds]);
-    setData(
-      mergeCurbMonitoring(
-        { stopId: favorite.stopId, mergedStopIds: memberIds },
-        batch,
-      ),
-    );
-  }, [favorite.stopId, memberIds.join(",")]);
+    setData(await fetchStopMonitoring(favorite.stopId));
+  }, [favorite.stopId]);
 
   const lineRefs = useMemo(() => {
     if (!data) return [];
@@ -312,7 +286,6 @@ function FavoriteStopCard({
   const nextScheduled = nextAimedTime(arrivals);
 
   const displayLabel = titleCaseMtaLabel(favorite.label);
-  const includesLine = formatCurbIncludesLine(memberStops, favorite.label);
   const walkMinutes = walkMinutesForStop(favorite.stopId);
 
   const hideCard =
@@ -355,9 +328,6 @@ function FavoriteStopCard({
         <header class="stop-card-header">
           <div>
             <h2 class="stop-title">{displayLabel}</h2>
-            {includesLine ? (
-              <p class="stop-card__includes">{includesLine}</p>
-            ) : null}
             <p class="stop-sub">{favorite.subtitle}</p>
             {walkMinutes != null ? (
               <p class="stop-walk-hint">{walkMinutes} min walk</p>

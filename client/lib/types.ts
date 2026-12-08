@@ -62,8 +62,6 @@ export interface StopInfoPayload {
     textColor: string | null;
   }>;
   fetchedAt?: string;
-  /** Other SIM stops folded onto this curb, including this id. */
-  memberStops?: Array<{ stopId: string; name: string }>;
 }
 
 export interface VehiclePosition {
@@ -125,10 +123,6 @@ export type NearbySimStop = {
   walkMinutes: number;
   distanceMeters: number;
   directionLabel: string;
-  /** Other MTA stop ids at the same curb; their arrivals show on this card. */
-  mergedStopIds?: string[];
-  /** Every id at this curb, with the original MTA name (host first). */
-  memberStops?: Array<{ stopId: string; name: string }>;
 };
 
 export type StopsNearbyPayload = {

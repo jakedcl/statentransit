@@ -41,7 +41,6 @@ import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { filterArrivalsToScope, isInRouteScope } from "../../config/scope";
 import {
-  curbMembersForStop,
   findNearbyOrNearestSimStops,
   findNearbySimStops,
 } from "../../config/nearby-sim-stops";
@@ -411,14 +410,7 @@ api.get("/stops/:stopId", async (c) => {
     const payload = parseStopInfoResponse(data, fetchedAt);
     return jsonResponse(payload, { "X-Data-Source": source });
   });
-  const members = curbMembersForStop(gtfsSchedule, stopId);
-  if (members.length < 2 || !response.ok) return response;
-  const payload = (await response.json()) as Record<string, unknown>;
-  const headers = new Headers(response.headers);
-  return new Response(
-    JSON.stringify({ ...payload, memberStops: members }),
-    { status: response.status, headers },
-  );
+  return response;
 });
 
 api.get("/routes/:routeRef/vehicles", async (c) => {

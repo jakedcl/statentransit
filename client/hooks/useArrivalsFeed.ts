@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import {
-  mergeCurbMonitoring,
-  sortNearbyStopsByService,
-} from "../lib/nearby-stop-service";
+import { sortNearbyStopsByService } from "../lib/nearby-stop-service";
 import type { CommuteDirection } from "@config/favorites";
 import { fetchHealth, fetchStopsMonitoring, fetchStopsNearby } from "../lib/api";
 import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
@@ -99,20 +96,11 @@ export function useArrivalsFeed() {
       }
 
       const ids = payload.stops.map((stop) => stop.stopId);
-      const fetchIds = payload.stops.flatMap((stop) => [
-        stop.stopId,
-        ...(stop.mergedStopIds ?? []),
-      ]);
       setMonitoringLoading(ids.length > 0);
-      const batch = await fetchStopsMonitoring(fetchIds);
+      const batch = await fetchStopsMonitoring(ids);
       if (request !== latestNearbyRequest.current) return;
       setLastFetchedAt(new Date().toISOString());
-      setMonitoring((previous) => Object.fromEntries(
-        payload.stops.map((stop) => [
-          stop.stopId,
-          mergeCurbMonitoring(stop, batch) ?? previous[stop.stopId] ?? null,
-        ]),
-      ));
+      setMonitoring((previous) => ({ ...previous, ...batch }));
     } catch (error) {
       if (request === latestNearbyRequest.current) {
         setStops([]);
