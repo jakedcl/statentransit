@@ -113,13 +113,13 @@ test("loading skeletons, retry, and no-route states follow the planner flow", as
   await expect(page.getByLabel("From", { exact: true })).toBeFocused();
 });
 
-test("a route without wait or arrival data displays Scheduled", async ({ page }) => {
+test("a route without wait or arrival data says no live bus yet", async ({ page }) => {
   await page.route("**/api/trip/plan?*", (route) => route.fulfill({ json: {
     options: [{ ...trip, waitMinutes: null, totalMinutesEstimate: null }],
   } }));
   await chooseDestination(page);
   const card = planResult(page, "SIM33C");
-  await expect(card.getByText("Scheduled", { exact: true })).toBeVisible();
+  await expect(card.getByText("No live bus yet", { exact: true })).toBeVisible();
   await expect(card).not.toContainText("—");
   await expect(card.locator(".plan-result__departure")).toHaveCount(0);
 });

@@ -48,7 +48,7 @@ export function ResultCard({
                 Arrive {wait === null ? "about " : ""}{arriveTime}
               </span>
             ) : scheduledHeader ? (
-              <span class="plan-result__arrive">Scheduled</span>
+              <span class="plan-result__arrive">No live bus yet</span>
             ) : null}
           </span>
           {wait === 0 ? (
