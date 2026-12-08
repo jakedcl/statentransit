@@ -7,11 +7,13 @@ import {
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
 
 describe("scopedSimStopIds", () => {
-  it("includes only SIM-scoped routes", () => {
+  it("includes every stop on all SIM express routes", () => {
     const ids = scopedSimStopIds(gtfsSchedule);
-    expect(ids.size).toBeGreaterThan(100);
+    expect(ids.size).toBeGreaterThanOrEqual(600);
+    expect(Object.keys(gtfsSchedule.routeDirectionStops ?? {}).length).toBeGreaterThan(20);
     const sample = [...ids][0];
     expect(gtfsSchedule.stops?.[sample]?.name).toBeTruthy();
+    expect(ids.has("404240")).toBe(true);
   });
 });
 
@@ -66,6 +68,23 @@ describe("findNearbySimStops", () => {
     expect(stops.length).toBeGreaterThan(0);
     expect(stops.length).toBeLessThanOrEqual(5);
     expect(stops[0].distanceMeters).toBeGreaterThan(0.75 * 1609.344);
+  });
+
+  it("includes SIM4 Cortlandt and merges SIM32 into Broadway/Liberty near Financial District", () => {
+    const lat = 40.709;
+    const lon = -74.011;
+    const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
+    expect(commute).toBe("from_city");
+    const cortlandt = stops.find((s) => s.stopId === "404240");
+    expect(cortlandt).toBeDefined();
+    expect(cortlandt!.name).toMatch(/CORTLANDT/i);
+    const liberty = stops.find(
+      (s) => s.stopId === "404934" || s.mergedStopIds?.includes("404934"),
+    );
+    expect(liberty).toBeDefined();
+    expect(liberty!.name).toMatch(/LIBERTY/i);
+    expect(stops.some((s) => s.stopId === "404934" && !s.mergedStopIds)).toBe(false);
+    expect(cortlandt!.mergedStopIds ?? []).not.toContain("404934");
   });
 
   it("excludes stops on the wrong borough side", () => {
