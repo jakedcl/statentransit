@@ -93,40 +93,29 @@ export function HomePage() {
             </div>
           ) : null}
 
-          {geoPhase === "denied" ? (
+          {geoPhase === "denied" || geoPhase === "unavailable" ? (
             <StateBlock
-              message="Location is off."
-              action={
-                <Button
-                  variant="primary"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const bar =
-                      document.querySelector<HTMLElement>(".where-to-bar");
-                    if (!bar) return;
-                    bar.scrollIntoView({ block: "nearest" });
-                    bar.focus();
-                  }}
-                >
-                  Search a stop
-                </Button>
+              message={
+                geoPhase === "denied"
+                  ? "Location is off."
+                  : (geoMessage ?? "This browser can’t share location.")
               }
-            />
-          ) : null}
-
-          {geoPhase === "unavailable" ? (
-            <StateBlock
-              message={geoMessage ?? "This browser can’t share location."}
+              detail={
+                geoPhase === "denied"
+                  ? "Turn it on to see buses near you, or browse every line on the map."
+                  : "Browse every line on the map, or search for a stop above."
+              }
               action={
-                <Button
-                  variant="primary"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    document.querySelector<HTMLElement>(".where-to-bar")?.focus();
-                  }}
-                >
-                  Search a stop
-                </Button>
+                <div class="state-block__actions">
+                  {geoPhase === "denied" ? (
+                    <Button variant="primary" onClick={requestLocation}>
+                      Use my location
+                    </Button>
+                  ) : null}
+                  <a href="/map" class="ui-btn ui-btn--secondary">
+                    Open the map
+                  </a>
+                </div>
               }
             />
           ) : null}

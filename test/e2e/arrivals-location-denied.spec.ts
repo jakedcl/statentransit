@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("arrivals location denied offers search", async ({ page, context }) => {
+test("arrivals location denied offers location, map and search", async ({ page, context }) => {
   await context.clearPermissions();
   await page.addInitScript(() => {
     localStorage.removeItem("statentransit.userLocation");
@@ -41,6 +41,7 @@ test("arrivals location denied offers search", async ({ page, context }) => {
   await expect(page.getByText("Location is off.")).toBeVisible({
     timeout: 10_000,
   });
-  await expect(page.getByRole("button", { name: "Search a stop" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the map" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan a trip, choose destination" })).toBeVisible();
 });
