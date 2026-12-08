@@ -70,21 +70,17 @@ describe("findNearbySimStops", () => {
     expect(stops[0].distanceMeters).toBeGreaterThan(0.75 * 1609.344);
   });
 
-  it("includes SIM4 Cortlandt and merges SIM32 into Broadway/Liberty near Financial District", () => {
+  it("lists separate Liberty and Cortlandt Broadway cards near Financial District", () => {
     const lat = 40.709;
     const lon = -74.011;
     const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
     expect(commute).toBe("from_city");
-    const cortlandt = stops.find((s) => s.stopId === "404240");
-    expect(cortlandt).toBeDefined();
-    expect(cortlandt!.name).toMatch(/CORTLANDT/i);
-    const liberty = stops.find(
-      (s) => s.stopId === "404934" || s.mergedStopIds?.includes("404934"),
-    );
-    expect(liberty).toBeDefined();
-    expect(liberty!.name).toMatch(/LIBERTY/i);
-    expect(stops.some((s) => s.stopId === "404934" && !s.mergedStopIds)).toBe(false);
-    expect(cortlandt!.mergedStopIds ?? []).not.toContain("404934");
+    for (const stopId of ["404221", "404934", "403971", "404240"]) {
+      const row = stops.find((s) => s.stopId === stopId);
+      expect(row, stopId).toBeDefined();
+    }
+    expect(stops.find((s) => s.stopId === "404240")!.name).toMatch(/CORTLANDT/i);
+    expect(stops.find((s) => s.stopId === "404934")!.name).toMatch(/LIBERTY/i);
   });
 
   it("excludes stops on the wrong borough side", () => {
