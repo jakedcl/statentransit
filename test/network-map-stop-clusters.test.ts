@@ -78,4 +78,12 @@ describe("buildNetworkStopClusters", () => {
     expect(merged!.routes.sort()).toEqual(["SIM3", "SIM3C"]);
     expect(clusters.some((c) => c.stopIds.includes("c"))).toBe(true);
   });
+
+  it("resolveStopClusterByKey matches merged keys or a single stop id", () => {
+    const clusters = buildNetworkStopClusters(data);
+    const merged = clusters.find((c) => c.stopIds.length === 2)!;
+    expect(resolveStopClusterByKey(clusters, merged.key)).toBe(merged);
+    expect(resolveStopClusterByKey(clusters, "a")).toBe(merged);
+    expect(resolveStopClusterByKey(clusters, "missing")).toBeUndefined();
+  });
 });
