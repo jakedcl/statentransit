@@ -30,9 +30,51 @@ export const NETWORK_LINE_HIGHLIGHT_LAYER = "network-line-highlight";
 const NETWORK_LINE_CASING_LAYER = "network-line-highlight-casing";
 export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
-const STOP_LAYERS = [NETWORK_STOP_LAYER, NETWORK_STOP_SELECTED_LAYER];
+/** Invisible circles for stop hit-testing (above visual stop layers). */
+export const NETWORK_STOP_HIT_LAYER = "network-stop-hit-circles";
+const STOP_HIT_LAYERS = [NETWORK_STOP_HIT_LAYER];
 const LINE_HIT_LAYERS = [NETWORK_LINE_HIGHLIGHT_LAYER, NETWORK_LINE_BASE_LAYER];
-const LINE_HIT_PX = 10;
+function lineHitPaddingPx(): number {
+  if (typeof window === "undefined") return 10;
+  return window.matchMedia("(pointer: coarse)").matches ? 22 : 10;
+}
+
+/** Screen radius for accepting a stop pick; grows when zoomed in and on touch devices. */
+function stopTouchRadiusPx(zoom: number): number {
+  const coarse =
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  const base = zoom < 12 ? 11 : zoom < 14 ? 15 : 19;
+  return coarse ? base + 6 : base;
+}
+
+function stopFeaturesAt(
+  map: MlMap,
+  point: maplibregl.Point,
+): maplibregl.MapGeoJSONFeature[] {
+  const radius = stopTouchRadiusPx(map.getZoom());
+  const feats = map.queryRenderedFeatures(
+    [
+      [point.x - radius, point.y - radius],
+      [point.x + radius, point.y + radius],
+    ],
+    { layers: STOP_HIT_LAYERS.filter((id) => map.getLayer(id)) },
+  );
+  return feats
+    .map((feat) => {
+      if (feat.geometry.type !== "Point") return null;
+      const [lon, lat] = feat.geometry.coordinates;
+      const p = map.project([lon, lat]);
+      const dist = Math.hypot(p.x - point.x, p.y - point.y);
+      return { feat, dist };
+    })
+    .filter((row): row is { feat: maplibregl.MapGeoJSONFeature; dist: number } =>
+      row != null,
+    )
+    .sort((a, b) => a.dist - b.dist)
+    .filter((row) => row.dist <= radius)
+    .map((row) => row.feat);
+}
 const MAX_ZOOM = 19;
 
 /** Unselected routes: one thin neutral line, opaque so shared streets don't stack darker. */
@@ -68,7 +110,8 @@ export type CreateNetworkMaplibreOptions = {
   interactive?: boolean;
   attributionControl?: boolean;
   navigationControl?: boolean;
-  onStopKeyPick?: (key: string) => void;
+  /** Return true when the stop was handled (opens card, etc.). */
+  onStopKeyPick?: (key: string) => boolean;
   /** Routes under a tapped line (legend order); never called with an empty list. */
   onRouteLinePick?: (routes: string[]) => void;
   onMapClick?: () => void;
@@ -245,6 +288,28 @@ function initialStyle(): StyleSpecification {
           "circle-stroke-width": 2,
         },
       },
+      {
+        id: NETWORK_STOP_HIT_LAYER,
+        type: "circle",
+        source: STOP_SOURCE,
+        minzoom: 11,
+        paint: {
+          "circle-radius": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            11,
+            14,
+            14,
+            18,
+            19,
+            22,
+          ],
+          "circle-color": "#000000",
+          "circle-opacity": 0.001,
+          "circle-stroke-width": 0,
+        },
+      },
     ],
   };
 }
@@ -302,16 +367,20 @@ export function createNetworkMaplibre(
     return map.queryRenderedFeatures(box, { layers: present });
   };
 
+  const lineHitPx = lineHitPaddingPx();
+  const lineHit = (point: maplibregl.Point) =>
+    queryAround(point, LINE_HIT_LAYERS, lineHitPx);
+
   map.on("click", (e) => {
-    const stopFeats = queryAround(e.point, STOP_LAYERS, 4);
-    const key = stopFeats[0]?.properties?.key;
-    if (options?.onStopKeyPick && typeof key === "string") {
-      options.onStopKeyPick(key);
-      return;
+    if (options?.onStopKeyPick) {
+      for (const feat of stopFeaturesAt(map, e.point)) {
+        const key = feat.properties?.key;
+        if (typeof key === "string" && options.onStopKeyPick(key)) return;
+      }
     }
     if (options?.onRouteLinePick) {
       const routes = new Set<string>();
-      for (const f of queryAround(e.point, LINE_HIT_LAYERS, LINE_HIT_PX)) {
+      for (const f of lineHit(e.point)) {
         const r = f.properties?.route;
         if (typeof r === "string") routes.add(r);
       }
@@ -324,9 +393,10 @@ export function createNetworkMaplibre(
   });
 
   if (options?.interactive !== false) {
-    const hoverLayers = [...STOP_LAYERS, ...LINE_HIT_LAYERS];
     map.on("mousemove", (e) => {
-      const hit = queryAround(e.point, hoverLayers, 4).length > 0;
+      const hit =
+        stopFeaturesAt(map, e.point).length > 0 ||
+        lineHit(e.point).length > 0;
       map.getCanvas().style.cursor = hit ? "pointer" : "";
     });
   }
@@ -385,10 +455,10 @@ export function pickNetworkStopAt(
   onPick: (key: string) => void,
 ): boolean {
   map.setCenter([lon, lat], { duration: 0 });
-  if (map.getZoom() < 13) map.setZoom(13, { duration: 0 });
+  if (map.getZoom() < 11) map.setZoom(11, { duration: 0 });
   map.triggerRepaint();
   const pt = map.project([lon, lat]);
-  const feats = map.queryRenderedFeatures(pt, { layers: STOP_LAYERS });
+  const feats = stopFeaturesAt(map, pt as maplibregl.Point);
   const key = feats[0]?.properties?.key;
   if (typeof key === "string") {
     onPick(key);

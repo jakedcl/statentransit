@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildNetworkStopClusters } from "../client/lib/network-map-stop-clusters";
+import {
+  buildNetworkStopClusters,
+  resolveStopClusterByKey,
+} from "../client/lib/network-map-stop-clusters";
 import type { NetworkMapData } from "../client/lib/types";
 
 const data: NetworkMapData = {

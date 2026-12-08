@@ -108,3 +108,17 @@ export function buildNetworkStopClusters(
 
   return clusters;
 }
+
+/** Resolve a GeoJSON stop `key` to a cluster (merged keys or single stop id). */
+export function resolveStopClusterByKey(
+  clusters: NetworkStopCluster[],
+  key: string,
+): NetworkStopCluster | undefined {
+  for (const c of clusters) {
+    if (c.key === key) return c;
+  }
+  for (const c of clusters) {
+    if (c.stopIds.includes(key)) return c;
+  }
+  return undefined;
+}
