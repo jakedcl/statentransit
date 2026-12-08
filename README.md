@@ -38,7 +38,7 @@ npx wrangler deploy
 | `npm run dev` | Build client + `wrangler dev` |
 | `npm run build` | Production client build + `wrangler types` |
 | `npm run typecheck` | Worker + client TypeScript |
-| `npm test` | SIRI + GTFS schedule logic tests |
+| `npm test` | Unit tests (SIRI, GTFS, planner, map, security) |
 | `npm run gtfs:build` | Download [Staten Island GTFS](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip) and regenerate `src/data/gtfs-schedule.json` and `src/data/gtfs-network-map.json` (all SIM routes) |
 | `npm run lint` | ESLint |
 
@@ -55,18 +55,44 @@ git add src/data/gtfs-schedule.json
 
 The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/api/routes/status` is useful for tests.
 
-## Routes
+## Pages
 
-- `/` — home (default stops + route shortcuts)
+- `/` — home (default stops + route shortcuts, direction toggle, Near me)
+- `/plan` — trip planner (SIM express, origin/destination search)
+- `/map` — network map (route lines, stops, live vehicles)
 - `/stop/:id` — any stop, e.g. `/stop/200535`
-- `/route/:id` — live vehicles, e.g. `/route/SIM3C`
+- `/route/:id` — live vehicles and stop list, e.g. `/route/SIM3C`
 
-Defaults live in `config/favorites.ts`, not in server logic.
+Defaults live in `config/favorites.ts`, not in server logic. Routes in scope are set by `config/scope.ts` (currently the `SIM` prefix).
 
-**API**
+Home has a **To the city / From the city** toggle (defaults by time of day, remembered in `localStorage`) and a **Near me** button (geolocation on tap only; no location is stored).
 
-- `GET /api/routes/status?direction=to_city|from_city` — schedule window per GTFS direction
-- `GET /api/routes/nearby?lat=&lon=&direction=` — nearest stop per **running** favorite route (no location stored)
-- `GET /api/gtfs/geo` — stop coordinates + per-route stop lists (cached)
+## API
 
-Home has a **To the city / From the city** toggle (defaults by time of day, remembered in `localStorage`) and a **Near me** button (geolocation on tap only).
+All under `/api`; the browser never sees the MTA key.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /health` | Status and whether fixture mode is on |
+| `GET /routes/status?direction=to_city\|from_city` | Schedule window per GTFS direction (`?at=<ISO8601>` for tests) |
+| `GET /routes/nearby?lat=&lon=&direction=` | Nearest stop per running route |
+| `GET /routes/:routeRef/layout` | Stop layout for a route |
+| `GET /routes/:routeRef/vehicles` | Live vehicles on a route |
+| `GET /stops/nearby?lat=&lon=` | Nearby stops |
+| `GET /stops/:stopId` | Stop info |
+| `GET /stops/:stopId/monitoring` | Live arrivals at a stop |
+| `GET /stops/monitoring` | Batched arrivals for several stops |
+| `GET /vehicles` | Network-wide live vehicles |
+| `GET /alerts` | Service alerts |
+| `GET /gtfs/geo` | Stop coordinates + per-route stop lists (cached) |
+| `GET /network/map`, `GET /network/lines` | Network map stops and line geometry |
+| `GET /geocode`, `GET /geocode/stops` | Address and stop search |
+| `GET /trip/plan` | Trip planner |
+| `GET /agencies/:agencyId/routes` | Routes for an agency |
+
+Requests are origin-checked and rate-limited (`src/security/`).
+
+## Testing
+
+- `npm test` — Vitest unit tests (fixtures in `test/fixtures/`)
+- `npm run test:e2e` — Playwright specs in `test/e2e/`
