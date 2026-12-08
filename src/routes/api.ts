@@ -400,7 +400,7 @@ api.get("/stops/:stopId", async (c) => {
   const fixtureKey = url.pathname;
 
   const cacheRequest = new Request(stopInfoCacheKey(stopId));
-  return cachedFetch(cacheRequest, async () => {
+  const response = await cachedFetch(cacheRequest, async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(
       c.env,
       url,
@@ -410,6 +410,7 @@ api.get("/stops/:stopId", async (c) => {
     const payload = parseStopInfoResponse(data, fetchedAt);
     return jsonResponse(payload, { "X-Data-Source": source });
   });
+  return response;
 });
 
 api.get("/routes/:routeRef/vehicles", async (c) => {
