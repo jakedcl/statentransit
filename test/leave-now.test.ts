@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   leaveInMinutes,
   leaveNowLabel,
+  tooFarToCatch,
   walkMinutesForDistance,
 } from "../config/walking";
 
@@ -28,5 +29,13 @@ describe("leaveNowLabel", () => {
     expect(leaveNowLabel(0)).toBe("Leave now");
     expect(leaveNowLabel(5)).toBe("Leave in 5 min");
     expect(leaveNowLabel(null)).toBeNull();
+  });
+});
+describe("tooFarToCatch", () => {
+  it("flags a bus that arrives before you can walk there", () => {
+    expect(tooFarToCatch(1, 15)).toBe(true);
+    expect(tooFarToCatch(14, 15)).toBe(false);
+    expect(tooFarToCatch(20, 15)).toBe(false);
+    expect(tooFarToCatch(null, 15)).toBe(false);
   });
 });

@@ -20,3 +20,11 @@ export function leaveNowLabel(leaveIn: number | null): string | null {
   if (leaveIn <= 0) return "Leave now";
   return `Leave in ${leaveIn} min`;
 }
+/** True when the bus arrives well before you could walk there (one minute of slack). */
+export function tooFarToCatch(
+  busMinutesAway: number | null | undefined,
+  walkMinutes: number,
+): boolean {
+  if (busMinutesAway === null || busMinutesAway === undefined) return false;
+  return busMinutesAway < walkMinutes - 1;
+}

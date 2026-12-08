@@ -8,7 +8,7 @@ import {
   stopsAwayLabel,
 } from "../lib/format";
 import { shortHeadsign } from "../lib/mta-label";
-import { leaveInMinutes, leaveNowLabel } from "@config/walking";
+import { leaveInMinutes, leaveNowLabel, tooFarToCatch } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { RouteBullet } from "./RouteBullet";
@@ -33,7 +33,9 @@ export function RouteAtStop({
 
   const leaveIn =
     walkMinutes != null ? leaveInMinutes(next.minutesAway, walkMinutes) : null;
-  const leaveLabel = leaveNowLabel(leaveIn);
+  const missed =
+    walkMinutes != null && tooFarToCatch(next.minutesAway, walkMinutes);
+  const leaveLabel = missed ? "Too far to catch" : leaveNowLabel(leaveIn);
   const showLeave = leaveLabel != null;
 
   return (

@@ -77,9 +77,14 @@ export function milesFromMeters(m: number | null): string | null {
 
 export function stopsAwayLabel(n: number | null, proximity: string | null): string {
   if (n === null && !proximity) return "";
-  if (n === 0 || proximity === "approaching") return "Approaching";
+  // MTA sends 0 stops away for most buses (the next stop counts as current),
+  // so prefer its presentable text ("< 1 stop away", "9.7 miles away").
+  if (proximity === "approaching") return "Approaching";
+  if (proximity === "at stop") return "At stop";
+  if (proximity) return proximity;
   if (n !== null && n > 0) return `${n} stops away`;
-  return proximity ?? "";
+  if (n === 0) return "Approaching";
+  return "";
 }
 
 /** Friendly status for vehicle rows (feet/miles, approaching, stops away). */
