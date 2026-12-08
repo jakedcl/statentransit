@@ -39,7 +39,7 @@ npx wrangler deploy
 | `npm run build` | Production client build + `wrangler types` |
 | `npm run typecheck` | Worker + client TypeScript |
 | `npm test` | SIRI + GTFS schedule logic tests |
-| `npm run gtfs:build` | Download [Staten Island GTFS](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip) and regenerate `src/data/gtfs-schedule.json` and `src/data/gtfs-network-map.json` (favorite SIM routes only) |
+| `npm run gtfs:build` | Download [Staten Island GTFS](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip) and regenerate `src/data/gtfs-schedule.json` and `src/data/gtfs-network-map.json` (all SIM routes) |
 | `npm run lint` | ESLint |
 
 ### Refreshing static schedules

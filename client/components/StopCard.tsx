@@ -21,7 +21,8 @@ import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import { stopPageHref } from "./ui/RouteBadge";
 import type { RouteStatusItem } from "../lib/types";
 
-const MAX_ARRIVAL_ROWS = 3;
+/** Next buses shown per line on a nearby card; every line at the stop gets a row. */
+const MAX_ARRIVALS_PER_ROUTE = 2;
 /** Beyond the 0.5 mi Arrivals range, show the distance as well as the walk time. */
 const FAR_STOP_METERS = 0.5 * 1609.344;
 
@@ -76,8 +77,7 @@ function PollingNearbyStopCard({
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const { loading, error, refresh } = usePolling(async () => {
-    const payload = await fetchStopMonitoring(stop.stopId);
-    setData(payload);
+    setData(await fetchStopMonitoring(stop.stopId));
   }, [stop.stopId]);
   return (
     <NearbyStopCard stop={stop} highlightRoute={highlightRoute} data={data}
@@ -100,7 +100,12 @@ function NearbyStopCard({
     if (highlightRoute) {
       list = list.filter((a) => a.routeShortName === highlightRoute);
     }
-    return list.slice(0, MAX_ARRIVAL_ROWS);
+    const perRoute = new Map<string, number>();
+    return list.filter((a) => {
+      const n = perRoute.get(a.routeShortName) ?? 0;
+      perRoute.set(a.routeShortName, n + 1);
+      return n < MAX_ARRIVALS_PER_ROUTE;
+    });
   }, [data, highlightRoute]);
 
   const byRoute = useMemo(
@@ -236,8 +241,7 @@ function FavoriteStopCard({
   }, [direction]);
 
   const { loading, error, refresh } = usePolling(async () => {
-    const payload = await fetchStopMonitoring(favorite.stopId);
-    setData(payload);
+    setData(await fetchStopMonitoring(favorite.stopId));
   }, [favorite.stopId]);
 
   const lineRefs = useMemo(() => {

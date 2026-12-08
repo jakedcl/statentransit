@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Downloads MTA Staten Island GTFS and emits compact schedule JSON for favorite routes.
+ * Downloads MTA Staten Island GTFS and emits compact schedule JSON for all SIM routes.
  * SIM express routes live in gtfs_si.zip (not MTABC).
  */
 import { createHash } from "node:crypto";
@@ -12,15 +12,7 @@ import { applyMtaShapes, resolveMtaSnapshot } from "./mta-route-shapes.mjs";
 import { finalizeShapeCoords } from "./shape-geometry.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
-const FAVORITE_ROUTES = [
-  "SIM3",
-  "SIM3C",
-  "SIM31",
-  "SIM33",
-  "SIM33C",
-  "SIM34",
-  "SIM35",
-];
+/** Commute-anchor stops for first/last departure windows in stopDepartures. */
 const FAVORITE_STOPS = ["200535", "203614"];
 const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
@@ -203,9 +195,14 @@ async function main() {
     console.warn("shapes.txt missing — network map polylines will be empty");
   }
 
+  const scheduleRouteShorts = routes
+    .map((r) => r.route_short_name)
+    .filter((short) => short.startsWith(NETWORK_MAP_ROUTE_PREFIX))
+    .sort();
+
   const routeIdByShort = new Map();
   for (const r of routes) {
-    if (FAVORITE_ROUTES.includes(r.route_short_name)) {
+    if (scheduleRouteShorts.includes(r.route_short_name)) {
       routeIdByShort.set(r.route_short_name, r.route_id);
     }
   }
@@ -271,7 +268,7 @@ async function main() {
   }
 
   const windowsByRoute = {};
-  for (const short of FAVORITE_ROUTES) {
+  for (const short of scheduleRouteShorts) {
     windowsByRoute[short] = {
       routeId: routeIdByShort.get(short) ?? short,
       windows: [],
@@ -338,7 +335,7 @@ async function main() {
   }
 
   const routeDirectionPatterns = {};
-  for (const short of FAVORITE_ROUTES) {
+  for (const short of scheduleRouteShorts) {
     routeDirectionPatterns[short] = { 0: new Map(), 1: new Map() };
   }
 
@@ -362,7 +359,7 @@ async function main() {
 
   const routeDirectionStops = {};
   const patternsOut = {};
-  for (const short of FAVORITE_ROUTES) {
+  for (const short of scheduleRouteShorts) {
     routeDirectionStops[short] = { 0: [], 1: [] };
     patternsOut[short] = { 0: [], 1: [] };
     for (const d of [0, 1]) {

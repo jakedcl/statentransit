@@ -100,9 +100,7 @@ export function useArrivalsFeed() {
       const batch = await fetchStopsMonitoring(ids);
       if (request !== latestNearbyRequest.current) return;
       setLastFetchedAt(new Date().toISOString());
-      setMonitoring((previous) => Object.fromEntries(
-        ids.map((id) => [id, batch[id] ?? previous[id] ?? null]),
-      ));
+      setMonitoring((previous) => ({ ...previous, ...batch }));
     } catch (error) {
       if (request === latestNearbyRequest.current) {
         setStops([]);

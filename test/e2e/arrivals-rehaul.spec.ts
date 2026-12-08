@@ -28,7 +28,8 @@ for (const width of [360, 390]) {
       route.fulfill({
         json: { "200535": {
           arrivals: [27, 0, null].map((minutesAway, index) => ({
-            routeShortName: "SIM3C",
+            // One bus per line so the per-route row cap keeps all three samples.
+            routeShortName: ["SIM3C", "SIM33", "SIM34"][index],
             destinationName: "MARINERS HARBOR VIA N GANNON AV",
             minutesAway,
             vehicleRef: `test-${index}`,

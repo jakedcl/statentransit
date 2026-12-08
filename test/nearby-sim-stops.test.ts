@@ -7,11 +7,13 @@ import {
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
 
 describe("scopedSimStopIds", () => {
-  it("includes only SIM-scoped routes", () => {
+  it("includes every stop on all SIM express routes", () => {
     const ids = scopedSimStopIds(gtfsSchedule);
-    expect(ids.size).toBeGreaterThan(100);
+    expect(ids.size).toBeGreaterThanOrEqual(600);
+    expect(Object.keys(gtfsSchedule.routeDirectionStops ?? {}).length).toBeGreaterThan(20);
     const sample = [...ids][0];
     expect(gtfsSchedule.stops?.[sample]?.name).toBeTruthy();
+    expect(ids.has("404240")).toBe(true);
   });
 });
 
@@ -32,6 +34,33 @@ describe("findNearbySimStops", () => {
     expect(stops.map((s) => s.stopId)).toEqual(sorted.map((s) => s.stopId));
   });
 
+  it("lists separate Broadway Worth and Thomas stops near Worth & Thomas St", () => {
+    const { commute, stops } = findNearbySimStops(gtfsSchedule, 40.7166, -74.0056);
+    expect(commute).toBe("from_city");
+    const worth = stops.find((s) => s.stopId === "404208");
+    const thomas = stops.filter(
+      (s) => s.stopId === "905216" || s.stopId === "400163",
+    );
+    expect(worth?.name).toMatch(/WORTH/i);
+    expect(thomas).toHaveLength(2);
+    for (const row of thomas) {
+      expect(row.name).toMatch(/THOMAS/i);
+    }
+    const routesAt = (stopId: string) => {
+      const found: string[] = [];
+      const byRoute = gtfsSchedule.routeDirectionStops ?? {};
+      for (const [route, dirs] of Object.entries(byRoute)) {
+        for (const ids of Object.values(dirs)) {
+          if (ids.includes(stopId)) found.push(route);
+        }
+      }
+      return found;
+    };
+    expect(routesAt("404208")).toContain("SIM3C");
+    expect(routesAt("905216")).toContain("SIM33C");
+    expect(routesAt("400163")).toContain("SIM34");
+  });
+
   it("returns nearest stops without a distance cap when nearMiles is null", () => {
     const lat = 40.6437;
     const lon = -74.0777;
@@ -39,6 +68,19 @@ describe("findNearbySimStops", () => {
     expect(stops.length).toBeGreaterThan(0);
     expect(stops.length).toBeLessThanOrEqual(5);
     expect(stops[0].distanceMeters).toBeGreaterThan(0.75 * 1609.344);
+  });
+
+  it("lists separate Liberty and Cortlandt Broadway cards near Financial District", () => {
+    const lat = 40.709;
+    const lon = -74.011;
+    const { commute, stops } = findNearbySimStops(gtfsSchedule, lat, lon);
+    expect(commute).toBe("from_city");
+    for (const stopId of ["404221", "404934", "403971", "404240"]) {
+      const row = stops.find((s) => s.stopId === stopId);
+      expect(row, stopId).toBeDefined();
+    }
+    expect(stops.find((s) => s.stopId === "404240")!.name).toMatch(/CORTLANDT/i);
+    expect(stops.find((s) => s.stopId === "404934")!.name).toMatch(/LIBERTY/i);
   });
 
   it("excludes stops on the wrong borough side", () => {

@@ -400,7 +400,7 @@ api.get("/stops/:stopId", async (c) => {
   const fixtureKey = url.pathname;
 
   const cacheRequest = new Request(stopInfoCacheKey(stopId));
-  return cachedFetch(cacheRequest, async () => {
+  const response = await cachedFetch(cacheRequest, async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(
       c.env,
       url,
@@ -410,6 +410,7 @@ api.get("/stops/:stopId", async (c) => {
     const payload = parseStopInfoResponse(data, fetchedAt);
     return jsonResponse(payload, { "X-Data-Source": source });
   });
+  return response;
 });
 
 api.get("/routes/:routeRef/vehicles", async (c) => {
@@ -471,15 +472,12 @@ api.get("/agencies/:agencyId/routes", async (c) => {
   const cacheRequest = new Request(agencyRoutesCacheKey(agencyId, query));
   return cachedFetch(cacheRequest, async () => {
     if (usingFixtureMode(c.env)) {
-      const simRoutes: AgencyRoute[] = [
-        "SIM3",
-        "SIM3C",
-        "SIM31",
-        "SIM33",
-        "SIM33C",
-        "SIM34",
-        "SIM35",
-      ].map((shortName) => ({
+      const simRoutes: AgencyRoute[] = Object.keys(
+        gtfsSchedule.routeDirectionStops ?? {},
+      )
+        .filter(isInRouteScope)
+        .sort()
+        .map((shortName) => ({
         id: `MTA NYCT_${shortName}`,
         shortName,
         longName: `${shortName} (fixture)`,
