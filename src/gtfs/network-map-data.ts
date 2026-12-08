@@ -1,4 +1,5 @@
-import data from "../data/gtfs-network-map.json";
+/** Worker copy: routes + stops only; full shapes live in gtfs-network-map.json (build tooling). */
+import data from "../data/gtfs-network-map.worker.json";
 import { networkMapLinesData } from "./network-map-lines-data";
 
 export type NetworkMapDirection = {
@@ -20,7 +21,8 @@ export type NetworkMapData = {
   builtAt: string;
   sourceUrl: string;
   routeCount: number;
-  shapes: Record<string, [number, number][]>;
+  /** Absent in the Worker bundle; present in gtfs-network-map.json. */
+  shapes?: Record<string, [number, number][]>;
   stops: Record<string, NetworkMapStopEntry>;
   routes: Record<string, NetworkMapRoute>;
   /** Undrawn segment indices per shape (i = segment i→i+1), e.g. bus-terminal breaks. */
