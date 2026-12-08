@@ -218,6 +218,23 @@ function installVectorBasemap(map: MlMap, style: StyleSpecification) {
   }
 }
 
+/** Standalone style for maps without network lines (trip planner): vector basemap, Esri raster if it's down. */
+export async function loadStandaloneBasemapStyle(): Promise<StyleSpecification> {
+  const style = await loadBasemapStyle();
+  if (style) return style;
+  return {
+    version: 8,
+    sources: {
+      "esri-base": { type: "raster", tiles: [ESRI_BASE], tileSize: 256, maxzoom: 16, attribution: "Tiles © Esri" },
+      "esri-labels": { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 16 },
+    },
+    layers: [
+      { id: "esri-base", type: "raster", source: "esri-base" },
+      { id: "esri-labels", type: "raster", source: "esri-labels" },
+    ],
+  };
+}
+
 function installRasterBasemap(map: MlMap) {
   map.addSource("esri-base", {
     type: "raster",
