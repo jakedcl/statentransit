@@ -66,14 +66,15 @@
 .plan-locate-slot {
   grid-area: locate;
   align-self: center;
-  margin-right: calc(var(--tap) * 0.45 + var(--s-1));
+  margin-right: var(--s-2);
   z-index: 2;
 }
 
 .plan-swap-btn {
   position: absolute;
   right: var(--s-2);
-  top: 50%;
+  /* Centre of the second row (52px field + 1px divider + half a field), so it never overlaps Locate. */
+  top: 79px;
   transform: translateY(-50%);
   z-index: 2;
   border-radius: 50%;
@@ -397,4 +398,11 @@
     border-radius: 0;
     box-shadow: none;
   }
+}
+
+.plan-hint {
+  margin: var(--s-4) var(--s-1) 0;
+  color: var(--c-text-muted, var(--c-muted));
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
 }

@@ -21,3 +21,18 @@ describe("autocompleteStops", () => {
     expect(hits.map((h) => h.stopId)).toContain("404942");
   });
 });
+describe("autocompleteStops ranking", () => {
+  const stops = {
+    "100": { name: "MAPLE PKWY / WALLOON ST", lat: 0, lon: 0 },
+    "200": { name: "WATER ST / WALL ST", lat: 0, lon: 0 },
+    "300": { name: "WALL ST / BROAD ST", lat: 0, lon: 0 },
+    "200535": { name: "VICTORY BLVD / MOUNTAINVIEW AV", lat: 0, lon: 0 },
+  };
+  it("puts names that start with the query first, even past the result limit", () => {
+    const rows = autocompleteStops(stops, "wall", 2);
+    expect(rows[0].stopId).toBe("300");
+  });
+  it("finds a stop by its number", () => {
+    expect(autocompleteStops(stops, "200535")[0].stopId).toBe("200535");
+  });
+});

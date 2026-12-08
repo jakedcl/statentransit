@@ -289,6 +289,7 @@
 }
 
 .alert-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
@@ -303,6 +304,13 @@
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
   cursor: pointer;
+}
+
+/* Keep the pill small but give it a 44px touch target. */
+.alert-chip::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
 }
 
 .alert-chip__icon {

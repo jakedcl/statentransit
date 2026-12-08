@@ -400,17 +400,28 @@ api.get("/stops/:stopId", async (c) => {
   const fixtureKey = url.pathname;
 
   const cacheRequest = new Request(stopInfoCacheKey(stopId));
-  const response = await cachedFetch(cacheRequest, async () => {
-    const { data, source, fetchedAt } = await fetchMtaJson(
-      c.env,
-      url,
-      fixtureKey,
-      loadFixture,
-    );
-    const payload = parseStopInfoResponse(data, fetchedAt);
-    return jsonResponse(payload, { "X-Data-Source": source });
-  });
-  return response;
+  try {
+    return await cachedFetch(cacheRequest, async () => {
+      const { data, source, fetchedAt } = await fetchMtaJson(
+        c.env,
+        url,
+        fixtureKey,
+        loadFixture,
+      );
+      const payload = parseStopInfoResponse(data, fetchedAt);
+      return jsonResponse(payload, { "X-Data-Source": source });
+    });
+  } catch (err) {
+    // An unknown stop is "not found", not a server fault: MTA answers either a 4xx or a
+    // 200 with a null body (which our parser reports as "Invalid stop response").
+    if (
+      err instanceof Error &&
+      (/^MTA API 4\d\d/.test(err.message) || err.message === "Invalid stop response")
+    ) {
+      return c.json({ error: "stop_not_found" }, 404);
+    }
+    throw err;
+  }
 });
 
 api.get("/routes/:routeRef/vehicles", async (c) => {

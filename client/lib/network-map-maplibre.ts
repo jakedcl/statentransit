@@ -32,7 +32,12 @@ export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
 /** Invisible circles for stop hit-testing (above visual stop layers). */
 export const NETWORK_STOP_HIT_LAYER = "network-stop-hit-circles";
-const STOP_HIT_LAYERS = [NETWORK_STOP_HIT_LAYER];
+/**
+ * Stops are only pickable where their dots are drawn: every stop from zoom 13, and the
+ * highlighted route's stops from zoom 11. Otherwise the large hit area steals clicks
+ * meant for the route line.
+ */
+const STOP_HIT_LAYERS = [NETWORK_STOP_HIT_LAYER, NETWORK_STOP_SELECTED_LAYER];
 const LINE_HIT_LAYERS = [NETWORK_LINE_HIGHLIGHT_LAYER, NETWORK_LINE_BASE_LAYER];
 function lineHitPaddingPx(): number {
   if (typeof window === "undefined") return 10;
@@ -292,7 +297,7 @@ function initialStyle(): StyleSpecification {
         id: NETWORK_STOP_HIT_LAYER,
         type: "circle",
         source: STOP_SOURCE,
-        minzoom: 11,
+        minzoom: 13,
         paint: {
           "circle-radius": [
             "interpolate",
