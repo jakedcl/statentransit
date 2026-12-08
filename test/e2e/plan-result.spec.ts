@@ -147,6 +147,6 @@ test("options without a live wait show next scheduled departures instead of inve
   await expect(scheduled.locator(".plan-result__arrive")).toHaveCount(0);
 
   const nothing = planResult(page, "SIM31");
-  await expect(nothing.getByText("Scheduled", { exact: true })).toBeVisible();
+  await expect(nothing.getByText("No live bus yet", { exact: true })).toBeVisible();
   await expect(nothing).not.toContainText("Next scheduled");
 });
