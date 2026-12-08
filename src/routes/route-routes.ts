@@ -1,0 +1,147 @@
+import type { Context } from "hono";
+import { cachedFetch } from "../mta/cache";
+import {
+  buildAgencyRoutesUrl,
+  buildVehicleMonitoringUrl,
+  fetchMtaJson,
+  normalizeLineRef,
+} from "../mta/client";
+import { loadFixture, usingFixtureMode } from "../mta/load-fixture";
+import {
+  parseAgencyRoutes,
+  parseVehicleMonitoringResponse,
+} from "../mta/parse-siri";
+import { gtfsSchedule } from "../gtfs/schedule-data";
+import { computeAllRouteStatuses } from "../gtfs/route-status";
+import { isInRouteScope } from "../../config/scope";
+import type { AgencyRoute, VehicleMonitoringPayload } from "../mta/types";
+import {
+  agencyRoutesCacheKey,
+  vehicleMonitoringCacheKey,
+} from "../mta/api-cache-keys";
+import { gateMtaLiveTraffic } from "../security/upstream-gate";
+import { parseOptionalAtParam } from "../security/query-params";
+import { jsonResponse, parseCommuteDirection } from "./route-helpers";
+import type { AppEnv } from "./api";
+
+type RouteCtx = Context<AppEnv>;
+type RouteVehiclesCtx = Context<AppEnv, "/routes/:routeRef/vehicles">;
+type AgencyRoutesCtx = Context<AppEnv, "/agencies/:agencyId/routes">;
+
+export function routesStatusHandler(c: RouteCtx) {
+  const atParsed = parseOptionalAtParam(c.req.query("at"));
+  if (!atParsed.ok) {
+    return c.json({ error: "invalid_at", message: atParsed.message }, 400);
+  }
+  const now = atParsed.date;
+  const commute = parseCommuteDirection(c.req.query("direction"));
+  const routes = computeAllRouteStatuses(now, commute);
+  return c.json({
+    timezone: "America/New_York",
+    asOf: now.toISOString(),
+    scheduleBuiltAt: gtfsSchedule.builtAt,
+    direction: commute ?? "all",
+    routes,
+  });
+}
+
+export async function routeVehiclesHandler(c: RouteVehiclesCtx) {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
+  const routeRef = decodeURIComponent(c.req.param("routeRef"));
+  const lineRef = normalizeLineRef(routeRef);
+  const url = buildVehicleMonitoringUrl(lineRef);
+  const fixtureKey = `${url.pathname}:${lineRef}`;
+
+  const cacheRequest = new Request(vehicleMonitoringCacheKey(lineRef));
+  return cachedFetch(cacheRequest, async () => {
+    try {
+      const { data, source, fetchedAt } = await fetchMtaJson(
+        c.env,
+        url,
+        fixtureKey,
+        loadFixture,
+      );
+      const parsed = parseVehicleMonitoringResponse(data);
+      const payload: VehicleMonitoringPayload = {
+        lineRef: parsed.lineRef || lineRef,
+        responseTimestamp: parsed.responseTimestamp,
+        fetchedAt,
+        cacheAgeSeconds: null,
+        vehicles: parsed.vehicles,
+        alerts: parsed.alerts,
+      };
+      return jsonResponse(payload, { "X-Data-Source": source });
+    } catch (err) {
+      if (!usingFixtureMode(c.env)) throw err;
+      const fetchedAt = new Date().toISOString();
+      const payload: VehicleMonitoringPayload = {
+        lineRef,
+        responseTimestamp: fetchedAt,
+        fetchedAt,
+        cacheAgeSeconds: null,
+        vehicles: [],
+        alerts: [],
+      };
+      return jsonResponse(payload, { "X-Data-Source": "fixture-empty" });
+    }
+  });
+}
+
+export async function agencyRoutesHandler(c: AgencyRoutesCtx) {
+  const blocked = await gateMtaLiveTraffic(c);
+  if (blocked) return blocked;
+
+  const agencyId = decodeURIComponent(c.req.param("agencyId"));
+  const url = buildAgencyRoutesUrl(agencyId);
+  const queryRaw = c.req.query("q");
+  const query = queryRaw?.toLowerCase().trim().replace(/\s+/g, " ");
+  if (query && query.length > 80) {
+    return c.json({ error: "q too long (max 80 characters)" }, 400);
+  }
+
+  const cacheRequest = new Request(agencyRoutesCacheKey(agencyId, query));
+  return cachedFetch(cacheRequest, async () => {
+    if (usingFixtureMode(c.env)) {
+      const simRoutes: AgencyRoute[] = Object.keys(
+        gtfsSchedule.routeDirectionStops ?? {},
+      )
+        .filter(isInRouteScope)
+        .sort()
+        .map((shortName) => ({
+        id: `MTA NYCT_${shortName}`,
+        shortName,
+        longName: `${shortName} (fixture)`,
+        color: "00933C",
+        textColor: "FFFFFF",
+        agencyId: "MTA NYCT",
+      }));
+      const filtered = query
+        ? simRoutes.filter(
+            (r) =>
+              r.shortName.toLowerCase().includes(query) ||
+              r.longName.toLowerCase().includes(query),
+          )
+        : simRoutes;
+      return jsonResponse({ routes: filtered, fetchedAt: new Date().toISOString() });
+    }
+
+    const { data, source, fetchedAt } = await fetchMtaJson(
+      c.env,
+      url,
+      url.pathname,
+      loadFixture,
+    );
+    let routes = parseAgencyRoutes(data);
+    if (query) {
+      routes = routes.filter(
+        (r) =>
+          r.shortName.toLowerCase().includes(query) ||
+          r.longName.toLowerCase().includes(query) ||
+          r.id.toLowerCase().includes(query),
+      );
+    }
+    return jsonResponse({ routes, fetchedAt }, { "X-Data-Source": source });
+  });
+}

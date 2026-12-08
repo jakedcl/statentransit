@@ -65,7 +65,7 @@ The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/
 
 Defaults live in `config/favorites.ts`, not in server logic. Routes in scope are set by `config/scope.ts` (currently the `SIM` prefix).
 
-Home has a **To the city / From the city** toggle (defaults by time of day, remembered in `localStorage`) and a **Near me** button (geolocation on tap only; no location is stored).
+Home infers direction from your location (on Staten Island: toward Manhattan) and has a **Locate** button (geolocation on tap only; no location is stored).
 
 ## API
 

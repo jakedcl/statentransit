@@ -17,6 +17,18 @@ describe("scopedSimStopIds", () => {
   });
 });
 
+describe("direction filtering", () => {
+  it("never lists a stop that only serves buses heading the other way", () => {
+    // Watchogue Rd / Smith Ct is served only toward Staten Island (direction 1).
+    const toCity = scopedSimStopIds(gtfsSchedule, "to_city");
+    const fromCity = scopedSimStopIds(gtfsSchedule, "from_city");
+    expect(toCity.has("203165")).toBe(false);
+    expect(fromCity.has("203165")).toBe(true);
+    const { stops } = findNearbySimStops(gtfsSchedule, 40.6215, -74.1308);
+    expect(stops.some((s) => s.stopId === "203165")).toBe(false);
+  });
+});
+
 describe("findNearbySimStops", () => {
   it("returns Staten Island pickups toward Manhattan within 0.75 mi", () => {
   const lat = 40.6149;

@@ -87,4 +87,11 @@ test.describe("map clicks on faded network (desktop)", () => {
     await tapMapAt(page, BROADWAY_E13);
     await expect(page.locator(".map-card--stop")).toBeVisible();
   });
+  test("stops are not clickable while their dots are hidden (zoomed out)", async ({ page }) => {
+    await openMapDesktop(page);
+    // Below zoom 13 unselected stops are not drawn, so a click there must not open a stop card.
+    await jumpTo(page, BROADWAY_E13, 12);
+    await tapMapAt(page, BROADWAY_E13);
+    await expect(page.locator(".map-card--stop")).toHaveCount(0);
+  });
 });

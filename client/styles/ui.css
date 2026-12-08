@@ -365,3 +365,10 @@
   gap: var(--s-2);
   justify-content: center;
 }
+
+.state-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-3);
+}

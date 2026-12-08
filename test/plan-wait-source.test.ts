@@ -28,15 +28,34 @@ describe("trip plan waitSource", () => {
     const res = await app.request(`${origin}/api/trip/plan?${params}`, { headers: { Origin: origin } }, env);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      options: Array<{ waitSource: string; waitMinutes: number | null; totalMinutesEstimate: number | null }>;
+      asOf: string;
+      options: Array<{
+        waitSource: string;
+        waitMinutes: number | null;
+        totalMinutesEstimate: number | null;
+        scheduledDepartures?: string[];
+      }>;
     };
+    // Weekday 8am: the timetable has upcoming service for at least one scheduled option.
+    expect(
+      body.options.some((o) => o.waitSource === "scheduled" && (o.scheduledDepartures?.length ?? 0) > 0),
+    ).toBe(true);
     for (const o of body.options) {
       expect(["live", "scheduled"]).toContain(o.waitSource);
       if (o.waitSource === "scheduled") {
         expect(o.waitMinutes).toBeNull();
         expect(o.totalMinutesEstimate).toBeNull();
+        // Timetable departures are extra info only: ISO, ascending, upcoming, at most 3.
+        expect(Array.isArray(o.scheduledDepartures)).toBe(true);
+        const times = o.scheduledDepartures ?? [];
+        expect(times.length).toBeLessThanOrEqual(3);
+        expect(times).toEqual([...times].sort());
+        for (const iso of times) {
+          expect(new Date(iso).getTime()).toBeGreaterThanOrEqual(new Date(body.asOf).getTime());
+        }
       } else {
         expect(o.waitMinutes).not.toBeNull();
+        expect(o.scheduledDepartures).toBeUndefined();
       }
     }
   });

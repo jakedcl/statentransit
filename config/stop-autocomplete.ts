@@ -7,6 +7,15 @@ export type StopSuggestion = {
   lon: number;
 };
 
+/** Lower is better: exact stop number, then name/word starts, then any containment. */
+function matchRank(stopId: string, name: string, q: string, tokens: string[]): number {
+  if (stopId === q) return 0;
+  if (name.startsWith(q)) return 1;
+  const words = name.split(/[^a-z0-9]+/);
+  if (tokens.every((tok) => words.some((w) => w.startsWith(tok)))) return 2;
+  return 3;
+}
+
 export function autocompleteStops(
   stops: Record<string, GeoStop>,
   query: string,
@@ -15,12 +24,21 @@ export function autocompleteStops(
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
   const tokens = q.split(/\s+/).filter(Boolean);
-  const hits: StopSuggestion[] = [];
+  const hits: Array<StopSuggestion & { rank: number }> = [];
   for (const [stopId, stop] of Object.entries(stops)) {
     const name = stop.name.toLowerCase();
-    if (!tokens.every((tok) => name.includes(tok))) continue;
-    hits.push({ stopId, name: stop.name, lat: stop.lat, lon: stop.lon });
-    if (hits.length >= limit) break;
+    const byId = stopId === q;
+    if (!byId && !tokens.every((tok) => name.includes(tok))) continue;
+    hits.push({
+      stopId,
+      name: stop.name,
+      lat: stop.lat,
+      lon: stop.lon,
+      rank: matchRank(stopId, name, q, tokens),
+    });
   }
-  return hits.sort((a, b) => a.name.localeCompare(b.name));
+  return hits
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+    .slice(0, limit)
+    .map(({ rank: _rank, ...row }) => row);
 }

@@ -1,0 +1,111 @@
+import { dateAddDaysYmd, nyParts } from "./route-status-core";
+
+/**
+ * Compact per-stop SIM timetable (src/data/gtfs-timetable.json). The short-key
+ * layout is documented in scripts/gtfs-timetable.mjs.
+ */
+export type TimetableGroup = [
+  /** "1"/"0" for Mon..Sun */
+  days: string,
+  startYmd: string,
+  endYmd: string,
+  /** calendar_dates exception_type 1 */
+  addedYmds: string[],
+  /** calendar_dates exception_type 2 */
+  removedYmds: string[],
+];
+
+export type Timetable = {
+  v: 1;
+  /** builtAt */
+  b: string;
+  /** route short names */
+  r: string[];
+  /** service groups (identical calendar + exceptions merged) */
+  g: TimetableGroup[];
+  /** stopId -> [routeIndex * 2 + directionId, groupIndex, firstMinute, ...deltaMinutes] */
+  t: Record<string, number[][]>;
+};
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+/** Service days scanned: yesterday (after-midnight trips) through three days ahead. */
+const FIRST_DAY_OFFSET = -1;
+const LAST_DAY_OFFSET = 3;
+
+function ymdParts(ymd: string): [number, number, number] {
+  return [Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8))];
+}
+
+/** Index into the Mon..Sun day mask for a calendar date. */
+function dayMaskIndex(ymd: string): number {
+  const [y, m, d] = ymdParts(ymd);
+  return (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
+}
+
+function groupRunsOn(group: TimetableGroup, ymd: string): boolean {
+  const [days, start, end, added, removed] = group;
+  if (added.includes(ymd)) return true;
+  if (removed.includes(ymd)) return false;
+  return ymd >= start && ymd <= end && days[dayMaskIndex(ymd)] === "1";
+}
+
+/**
+ * GTFS service-day origin: noon in America/New_York minus 12h. That is local
+ * midnight except on DST days, where it is the spec's "noon minus 12h" instant.
+ */
+function serviceDayOriginMs(ymd: string): number {
+  const [y, m, d] = ymdParts(ymd);
+  // Probe mid-afternoon UTC: DST switches at 2am local, so the offset there is
+  // the offset at local noon.
+  const probeLocal = nyParts(new Date(Date.UTC(y, m, d, 16)));
+  const offsetMs = (probeLocal.minutes - 16 * 60) * MINUTE_MS;
+  return Date.UTC(y, m, d, 12) - offsetMs - 12 * HOUR_MS;
+}
+
+/**
+ * Next scheduled departures (ISO strings, ascending) from `stopId` for one
+ * route + direction at or after `now`, honoring weekday/Saturday/Sunday service
+ * and calendar_dates exceptions in America/New_York. GTFS times past 24:00 are
+ * attributed to the previous service day, so a 00:30 departure on Saturday
+ * comes from Friday's service. Returns [] when nothing is scheduled.
+ */
+export function nextScheduledDepartures(
+  timetable: Timetable,
+  stopId: string,
+  routeShortName: string,
+  directionId: number,
+  now: Date,
+  count: number,
+): string[] {
+  if (count <= 0) return [];
+  const routeIdx = timetable.r.indexOf(routeShortName.trim().toUpperCase());
+  const entries = timetable.t[stopId];
+  if (routeIdx < 0 || !entries) return [];
+  const rd = routeIdx * 2 + (directionId === 1 ? 1 : 0);
+  const matching = entries.filter((entry) => entry[0] === rd);
+  if (!matching.length) return [];
+
+  const nowMs = now.getTime();
+  const today = nyParts(now).ymd;
+  const found = new Set<number>();
+  for (let offset = FIRST_DAY_OFFSET; offset <= LAST_DAY_OFFSET; offset++) {
+    const ymd = dateAddDaysYmd(today, offset);
+    let origin: number | null = null;
+    for (const entry of matching) {
+      const group = timetable.g[entry[1]];
+      if (!group || !groupRunsOn(group, ymd)) continue;
+      origin ??= serviceDayOriginMs(ymd);
+      let minute = 0;
+      for (let i = 2; i < entry.length; i++) {
+        minute += entry[i];
+        const at = origin + minute * MINUTE_MS;
+        if (at >= nowMs) found.add(at);
+      }
+    }
+  }
+  return [...found]
+    .sort((a, b) => a - b)
+    .slice(0, count)
+    .map((at) => new Date(at).toISOString());
+}

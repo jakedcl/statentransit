@@ -372,6 +372,13 @@ export function TripPlannerPage() {
           ))}
         </ul>
 
+        {phase === "idle" && !endQuery.trim() && !suggestions.length ? (
+          <p class="plan-hint">
+            Where are you headed? Enter an address, a landmark, or a stop name or number.
+            This planner finds direct SIM express routes.
+          </p>
+        ) : null}
+
         {phase === "no-route" ? (
           <StateBlock
             message="No direct SIM for this trip."

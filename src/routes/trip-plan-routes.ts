@@ -21,6 +21,8 @@ import { parseStopMonitoringResponse } from "../mta/parse-siri";
 import { findNextTripService, runningTripDirections } from "../gtfs/trip-plan-service";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { nextWaitMinutesForRoute } from "../gtfs/trip-plan-wait";
+import { nextScheduledDepartures } from "../gtfs/timetable";
+import { gtfsTimetable } from "../gtfs/timetable-data";
 import { isAllowedBrowserRequest } from "../security/origin";
 import {
   parseLatParam,
@@ -35,6 +37,7 @@ const trip = new Hono<AppEnv>();
 
 const MONITOR_BOARD_STOPS = 5;
 const MAX_OPTIONS = 8;
+const SCHEDULED_DEPARTURES_PER_OPTION = 3;
 
 const NO_GOOD_ROUTE_MESSAGE =
   "No good direct SIM route to this destination";
@@ -44,6 +47,11 @@ export type TripPlanOption = TripPlanCandidate & {
   /** "live" when the wait comes from SIRI; "scheduled" when no grounded wait exists (numbers stay null). */
   waitSource: "live" | "scheduled";
   totalMinutesEstimate: number | null;
+  /**
+   * Next timetable departures (ISO) from the board stop. Only set when there is
+   * no live wait; never used to derive waitMinutes/totalMinutesEstimate.
+   */
+  scheduledDepartures?: string[];
   nextArrivals: StopArrival[];
   boardLat: number;
   boardLon: number;
@@ -220,6 +228,18 @@ trip.get("/plan", async (c) => {
       waitMinutes: wait,
       waitSource: wait === null ? "scheduled" : "live",
       totalMinutesEstimate: total,
+      ...(wait === null
+        ? {
+            scheduledDepartures: nextScheduledDepartures(
+              gtfsTimetable,
+              row.boardStopId,
+              row.routeShortName,
+              row.directionId,
+              now,
+              SCHEDULED_DEPARTURES_PER_OPTION,
+            ),
+          }
+        : {}),
       nextArrivals: routeArrivals,
       boardLat: board?.lat ?? 0,
       boardLon: board?.lon ?? 0,
@@ -238,7 +258,7 @@ trip.get("/plan", async (c) => {
       destWalkMaxMiles: TRIP_DEST_WALK_MAX_MILES,
       monitoredBoardStops: MONITOR_BOARD_STOPS,
       waitSource:
-        "Live SIRI only. The schedule bundle has no per-stop timetable, so options without live data are marked scheduled and carry no wait.",
+        "Live SIRI only. Options without live data are marked scheduled and carry no wait; they list scheduledDepartures from the static timetable instead.",
       rideTimeEstimate:
         "Rough segment guess from stop count — not from GTFS times.",
     },

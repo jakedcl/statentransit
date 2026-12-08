@@ -35,7 +35,12 @@ export function ResultCard({
   const nextTimes = [...new Set(times.filter((time) => time !== "—"))]
     .slice(0, 2)
     .map((time) => time.replace(/ [AP]M$/, ""));
-  const scheduledHeader = wait === null && arriveTime === null;
+  const scheduledTimes = live || nextTimes.length > 0
+    ? []
+    : [...new Set((option.scheduledDepartures ?? []).map((iso) => formatNyTime(iso)))]
+        .filter((time) => time !== "—")
+        .map((time) => time.replace(/ [AP]M$/, ""));
+  const scheduledHeader = wait === null && arriveTime === null && scheduledTimes.length === 0;
 
   return (
     <div role="listitem" class={`plan-result${selected ? " plan-result--selected" : ""}`}>
@@ -48,7 +53,7 @@ export function ResultCard({
                 Arrive {wait === null ? "about " : ""}{arriveTime}
               </span>
             ) : scheduledHeader ? (
-              <span class="plan-result__arrive">Scheduled</span>
+              <span class="plan-result__arrive">No live bus yet</span>
             ) : null}
           </span>
           {wait === 0 ? (
@@ -90,7 +95,9 @@ export function ResultCard({
           </span>
         </span>
 
-        {!scheduledHeader || live || nextTimes.length > 0 ? (
+        {scheduledTimes.length > 0 ? (
+          <span class="plan-result__footer">Next scheduled {scheduledTimes.join(", ")}</span>
+        ) : !scheduledHeader || live || nextTimes.length > 0 ? (
           <span class={`plan-result__footer${live ? " plan-result__footer--live" : ""}`}>
             {service}{nextTimes.length ? ` · next ${nextTimes.join(", ")}` : ""}
           </span>

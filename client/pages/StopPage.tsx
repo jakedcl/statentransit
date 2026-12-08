@@ -2,10 +2,11 @@ import {
   DEFAULT_STOP_FAVORITES,
   buildFromCityStopFavorites,
 } from "@config/favorites";
-import { commuteDirectionLabel, commuteFromPosition } from "@config/arrivals";
+import { commuteFromPosition } from "@config/arrivals";
 import { isInRouteScope } from "@config/scope";
 import { StopCard } from "../components/StopCard";
 import { IconButton } from "../components/ui/IconButton";
+import { StateBlock } from "../components/ui/StateBlock";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { fetchStopInfo } from "../lib/api";
 import { readUserLocation } from "../lib/user-location";
@@ -19,6 +20,7 @@ export function StopPage() {
   const [labelOverride, setLabelOverride] = useState<string | undefined>();
   const [fetchedName, setFetchedName] = useState<string | undefined>();
   const [fetchedRoutes, setFetchedRoutes] = useState<string[] | undefined>();
+  const [notFound, setNotFound] = useState(false);
 
   const direction = useMemo(() => {
     const stored = readUserLocation();
@@ -32,6 +34,7 @@ export function StopPage() {
     setLabelOverride(qs.get("label") ?? undefined);
     setFetchedName(undefined);
     setFetchedRoutes(undefined);
+    setNotFound(false);
   }, [stopId]);
 
   useEffect(() => {
@@ -47,7 +50,11 @@ export function StopPage() {
             .filter((shortName) => isInRouteScope(shortName)),
         );
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        if (!cancelled && err instanceof Error && err.message === "API 404") {
+          setNotFound(true);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -85,7 +92,6 @@ export function StopPage() {
   }, [stopId, highlightRoute, labelOverride, fetchedName, fetchedRoutes]);
 
   const pageTitle = titleCaseMtaLabel(favorite.label);
-  const directionLabel = commuteDirectionLabel(direction);
 
   useEffect(() => {
     document.title = `${pageTitle} · Staten Transit`;
@@ -93,6 +99,20 @@ export function StopPage() {
       document.title = "Staten Transit";
     };
   }, [pageTitle]);
+
+  if (notFound) {
+    return (
+      <StateBlock
+        message={`We couldn't find stop ${stopId}.`}
+        detail="Check the number, or search for a stop by name."
+        action={
+          <a href="/" class="ui-btn ui-btn--secondary">
+            Go to Arrivals
+          </a>
+        }
+      />
+    );
+  }
 
   return (
     <section class="detail-page stop-page" aria-label={pageTitle}>
@@ -109,7 +129,7 @@ export function StopPage() {
         </IconButton>
         <div class="detail-header__titles">
           <h1 class="detail-title">{pageTitle}</h1>
-          <p class="detail-meta">{directionLabel}</p>
+          <p class="detail-meta">Stop {stopId}</p>
         </div>
       </header>
       <StopCard

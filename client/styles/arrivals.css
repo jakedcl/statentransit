@@ -89,10 +89,6 @@
   margin-top: var(--s-2);
 }
 
-.stop-card--arrivals {
-  position: relative;
-}
-
 .stop-card__overlay {
   position: absolute;
   inset: 0;
@@ -124,6 +120,9 @@
 }
 
 .stop-card--arrivals {
+  position: relative;
+  max-width: 100%;
+  overflow-x: clip;
   padding: var(--s-4);
   border-radius: var(--r-md);
   background: var(--c-bg);
@@ -181,56 +180,10 @@
   color: var(--c-text-muted);
 }
 
-.stop-card--arrivals {
-  max-width: 100%;
-  overflow-x: clip;
-}
-
 .stop-card__rows {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-}
-
-.stop-route-groups {
-  gap: var(--s-3);
-}
-
-.stop-route-group {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-}
-
-.stop-route-group__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.stop-route-group__row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
-}
-
-.stop-route-group__row.arrival-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.stop-route-group__dest {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
 }
 
 .arrival-row {
@@ -289,6 +242,7 @@
 }
 
 .alert-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
@@ -303,6 +257,13 @@
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
   cursor: pointer;
+}
+
+/* Keep the pill small but give it a 44px touch target. */
+.alert-chip::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
 }
 
 .alert-chip__icon {
@@ -439,14 +400,6 @@
   flex-direction: column;
   gap: var(--s-3);
   min-width: 0;
-}
-
-.arrivals-map-strip__locate {
-  position: absolute;
-  z-index: 500;
-  right: var(--s-3);
-  bottom: var(--s-3);
-  box-shadow: var(--shadow-2);
 }
 
 @media (min-width: 1024px) {

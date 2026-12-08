@@ -5,7 +5,7 @@ import {
   commuteDirectionLabel,
   commuteFromPosition,
 } from "./arrivals";
-import type { CommuteDirection } from "./favorites";
+import { GTFS_DIRECTION_ID, type CommuteDirection } from "./favorites";
 import { haversineMeters } from "./geo";
 import { isInRouteScope } from "./scope";
 import { walkMinutesForDistance } from "./walking";
@@ -23,12 +23,22 @@ export type NearbySimStopRow = {
   directionLabel: string;
 };
 
-export function scopedSimStopIds(bundle: GtfsScheduleBundle): Set<string> {
+/**
+ * Stops served by in-scope routes. With `commute`, only stops that serve that
+ * commute's GTFS direction (a stop used only by buses heading the other way
+ * is excluded, so "To Manhattan" never lists a stop for Staten Island-bound buses).
+ */
+export function scopedSimStopIds(
+  bundle: GtfsScheduleBundle,
+  commute?: CommuteDirection,
+): Set<string> {
   const ids = new Set<string>();
   const byRoute = bundle.routeDirectionStops ?? {};
+  const wanted = commute ? String(GTFS_DIRECTION_ID[commute]) : null;
   for (const route of Object.keys(byRoute)) {
     if (!isInRouteScope(route)) continue;
-    for (const list of Object.values(byRoute[route] ?? {})) {
+    for (const [directionId, list] of Object.entries(byRoute[route] ?? {})) {
+      if (wanted !== null && directionId !== wanted) continue;
       for (const stopId of list ?? []) ids.add(stopId);
     }
   }
@@ -81,7 +91,7 @@ function collectSimStops(
   maxMeters: number,
 ): NearbySimStopRow[] {
   const directionLabel = commuteDirectionLabel(commute);
-  const eligibleIds = scopedSimStopIds(bundle);
+  const eligibleIds = scopedSimStopIds(bundle, commute);
   const catalog = bundle.stops ?? {};
   const results: NearbySimStopRow[] = [];
 

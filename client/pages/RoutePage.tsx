@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useRoute } from "wouter";
 import { fetchBusAlerts, fetchRouteLayout, fetchRouteVehicles } from "../lib/api";
 import type { RouteLayoutPayload, ServiceAlert, VehicleMonitoringPayload } from "../lib/types";
+import { isInRouteScope } from "@config/scope";
 import { readUserLocation } from "../lib/user-location";
 import { usePolling } from "../hooks/usePolling";
 import { VehicleList } from "../components/VehicleList";
@@ -25,6 +26,7 @@ export function RoutePage() {
   const [layout, setLayout] = useState<RouteLayoutPayload | null>(null);
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
   const [view, setView] = useState<RouteView>("buses");
+  const [routeMissing, setRouteMissing] = useState(false);
   const userLocation = readUserLocation();
 
   const { loading, error, refresh } = usePolling(async () => {
@@ -44,9 +46,16 @@ export function RoutePage() {
   }, [routeId]);
 
   useEffect(() => {
+    setRouteMissing(false);
     void fetchRouteLayout(routeId)
       .then(setLayout)
-      .catch(() => setLayout(null));
+      .catch((err: unknown) => {
+        setLayout(null);
+        // Only a route outside the SIM scope counts as "not found"; a real route with no layout yet is not.
+        if (err instanceof Error && err.message === "API 404" && !isInRouteScope(routeId)) {
+          setRouteMissing(true);
+        }
+      });
   }, [routeId]);
 
   useEffect(() => {
@@ -59,6 +68,20 @@ export function RoutePage() {
   const empty = !loading && !error && data && data.vehicles.length === 0;
   const liveCount = data?.vehicles.length ?? 0;
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
+
+  if (routeMissing) {
+    return (
+      <StateBlock
+        message={`We couldn't find route ${routeId}.`}
+        detail="This app tracks SIM express routes."
+        action={
+          <a href="/map" class="ui-btn ui-btn--secondary">
+            See all routes on the map
+          </a>
+        }
+      />
+    );
+  }
 
   return (
     <section class="detail-page route-page" aria-busy={loading}>

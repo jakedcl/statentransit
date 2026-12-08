@@ -10,12 +10,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyMtaShapes, resolveMtaSnapshot } from "./mta-route-shapes.mjs";
 import { finalizeShapeCoords } from "./shape-geometry.mjs";
+import { buildTimetable } from "./gtfs-timetable.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 /** Commute-anchor stops for first/last departure windows in stopDepartures. */
 const FAVORITE_STOPS = ["200535", "203614"];
 const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
+/** Per-stop SIM timetable (separate file; format documented in gtfs-timetable.mjs). */
+const TIMETABLE_PATH = join(import.meta.dirname, "../src/data/gtfs-timetable.json");
 /** Must match config/network-map.ts NETWORK_MAP_ROUTE_PREFIX */
 const NETWORK_MAP_ROUTE_PREFIX = "SIM";
 
@@ -646,6 +649,21 @@ async function main() {
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });
   writeFileSync(OUT_PATH, JSON.stringify(output));
   console.log(`Wrote ${OUT_PATH} (${(JSON.stringify(output).length / 1024).toFixed(1)} KiB)`);
+  // scheduleRouteShorts uses the same "SIM" prefix as config/scope.ts isInRouteScope.
+  const timetable = buildTimetable({
+    routeShorts: scheduleRouteShorts,
+    tripMeta,
+    stopTimes,
+    calendar,
+    calendarDates,
+    normStopCode,
+    builtAt: output.builtAt,
+  });
+  const timetableJson = JSON.stringify(timetable);
+  writeFileSync(TIMETABLE_PATH, timetableJson);
+  console.log(
+    `Wrote ${TIMETABLE_PATH} (${(timetableJson.length / 1024).toFixed(1)} KiB) stops=${Object.keys(timetable.t).length}`,
+  );
   writeFileSync(NETWORK_MAP_PATH, JSON.stringify(networkMap));
   console.log(
     `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(networkMap).length / 1024).toFixed(1)} KiB) geometry=${networkMap.geometry.source}`,
