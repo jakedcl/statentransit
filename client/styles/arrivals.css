@@ -45,16 +45,28 @@
   background: transparent;
 }
 
+/* Pinned search row: opaque band so stop cards never show through while scrolling. */
+.arrivals-panel-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-shrink: 0;
+  margin-left: calc(-1 * var(--pad-x));
+  margin-right: calc(-1 * var(--pad-x-right));
+  padding: var(--s-2) var(--pad-x) var(--s-3);
+  padding-right: var(--pad-x-right);
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+  box-shadow: 0 6px 16px rgba(11, 31, 61, 0.08);
+}
+
 .where-to-row {
   display: flex;
   align-items: stretch;
   gap: var(--s-2);
-  position: sticky;
-  top: calc(var(--header-h) + var(--s-2));
-  z-index: 20;
-  margin: 0 calc(-1 * var(--pad-x));
-  padding: var(--s-2) var(--pad-x);
-  background: var(--c-surface);
+  margin: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .where-to-bar {
@@ -196,6 +208,9 @@
   margin: 0;
   padding: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
 }
 
 .stop-route-group__row {
@@ -203,6 +218,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
+}
+
+.stop-route-group__row.arrival-row {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .stop-route-group__dest {
@@ -369,6 +389,9 @@
   margin: 0;
   padding: 0;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
 }
 
 .stop-route-group__row {
@@ -376,6 +399,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
+}
+
+.stop-route-group__row.arrival-row {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .stop-route-group__dest {

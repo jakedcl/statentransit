@@ -54,12 +54,14 @@ export function HomePage() {
             </Banner>
           ) : null}
 
-          <WhereToBar onLocate={requestLocation} locating={locating} />
-          {geoMessage && geoPhase !== "denied" ? (
-            <p class="where-to-locate-msg" role="status">
-              {geoMessage}
-            </p>
-          ) : null}
+          <div class="arrivals-panel-chrome">
+            <WhereToBar onLocate={requestLocation} locating={locating} />
+            {geoMessage && geoPhase !== "denied" ? (
+              <p class="where-to-locate-msg" role="status">
+                {geoMessage}
+              </p>
+            ) : null}
+          </div>
 
           {showingSkeletons ? (
             <div aria-busy="true" aria-label="Nearby stops">
