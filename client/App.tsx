@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks";
 import { lazy, Suspense } from "preact/compat";
 import { Redirect, Route, Switch, useSearch } from "wouter";
-import { HomePage } from "./pages/Home";
+import { HomeView } from "./views/HomeView";
 import { StopPage } from "./pages/StopPage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { E2eThrowProbe } from "./components/E2eThrowProbe";
@@ -47,7 +47,7 @@ export function App() {
         <E2eThrowProbe />
         <Suspense fallback={<p class="state-friendly">Loading…</p>}>
           <Switch>
-            <Route path="/">{() => <HomePage showMap={false} />}</Route>
+            <Route path="/" component={HomeView} />
             <Route path="/plan" component={TripPlannerPage} />
             <Route path="/map" component={MapRedirect} />
             <Route path="/stop/:id" component={StopPage} />

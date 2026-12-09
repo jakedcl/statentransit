@@ -5,37 +5,11 @@
   padding-bottom: var(--s-6);
 }
 
-.arrivals-map-strip {
-  position: relative;
-  display: block;
-  height: var(--strip-h);
-  border-radius: var(--r-md);
-  overflow: hidden;
-  box-shadow: var(--shadow-1);
-  background: var(--c-map-land);
-}
-
-.arrivals-map-strip__map {
-  width: 100%;
-  height: 100%;
-  background: var(--c-map-land);
-}
-
-.arrivals-map-strip__map.maplibregl-map {
-  background: var(--c-map-land);
-}
-
-.arrivals-map-strip__expand {
-  position: absolute;
-  z-index: 500;
-  top: var(--s-2);
-  right: max(var(--s-2), var(--pad-x-right));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--shadow-1);
-  text-decoration: none;
-  color: var(--c-text);
+.arrivals-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
 }
 
 /* Pinned search row: opaque band so stop cards never show through while scrolling. */
@@ -375,107 +349,6 @@
   color: var(--c-text-muted);
 }
 
-.arrivals-shell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-
-.arrivals-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-}
-
-.arrivals-panel-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-}
-
-@media (min-width: 1024px) {
-  .app-frame--arrivals {
-    height: calc(100dvh - env(safe-area-inset-bottom, 0px));
-    min-height: 0;
-  }
-
-  .app-frame--arrivals .st-header {
-    flex-shrink: 0;
-  }
-
-  .app-frame--arrivals .main {
-    flex: 1;
-    min-height: 0;
-    padding: 0;
-  }
-
-  .app-frame--arrivals .main-inner--arrivals {
-    display: block;
-    max-width: none;
-    height: 100%;
-    margin: 0;
-    gap: 0;
-  }
-
-  .arrivals-page {
-    height: 100%;
-    padding-bottom: 0;
-  }
-
-  .arrivals-shell {
-    display: grid;
-    grid-template-columns: var(--panel-w) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    height: 100%;
-    gap: 0;
-  }
-
-  .arrivals-panel {
-    grid-column: 1;
-    grid-row: 1;
-    min-height: 0;
-    overflow: hidden;
-    gap: 0;
-    padding: 0;
-    background: var(--c-surface);
-    border-right: 1px solid var(--c-line);
-  }
-
-  .arrivals-panel-chrome {
-    position: static;
-    flex-shrink: 0;
-    margin-left: 0;
-    margin-right: 0;
-    padding: var(--s-2) var(--pad-x) var(--s-3);
-    padding-right: var(--pad-x-right);
-    z-index: 2;
-  }
-
-  .arrivals-panel-body {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: var(--s-3) var(--pad-x-right) var(--s-4) var(--pad-x);
-  }
-
-  .arrivals-map-strip {
-    grid-column: 2;
-    grid-row: 1;
-    height: 100%;
-    min-height: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .arrivals-map-strip__expand {
-    top: var(--s-4);
-    right: var(--s-4);
-  }
-}
-
 /* Star toggle (SaveStopButton) and the Saved row on the home view. */
 .save-stop-btn {
   flex-shrink: 0;
@@ -485,4 +358,73 @@
   color: var(--c-accent);
   border-color: var(--c-accent);
   background: var(--c-accent-soft);
+}
+
+.saved-stops {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.saved-stops__title {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+}
+
+.saved-stops__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-stop {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.saved-stop__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--c-accent);
+}
+
+.saved-stop__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-strong);
+}
+
+.saved-stop__next {
+  flex-shrink: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-2);
+}
+
+.saved-stops__more {
+  align-self: flex-start;
+  min-height: var(--tap);
+  padding: 0 var(--s-2);
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: var(--fw-strong);
+  cursor: pointer;
 }
