@@ -103,7 +103,7 @@ const NO_ROUTE = "";
 const lineColor = (muted: boolean, k?: number): ExpressionSpecification =>
   ["get", k === undefined ? (muted ? "lm" : "lc") : `${muted ? "m" : "c"}${k}`];
 /** One stripe's length, in line widths. */
-const STRIPE_DASH = 3.5;
+const STRIPE_DASH = 5;
 
 /**
  * Stripe `k` of `n` on a shared stretch: a dash of one stripe length every `n` stripes,
@@ -117,6 +117,10 @@ export function stripeDasharray(n: number, k: number): number[] {
 
 const mutedWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 1.25, 13, 2, 16, 3.5, 19, 5,
+];
+/** Shared streets are a touch wider than single lines so the stripes stay legible. */
+const overlapWidth: ExpressionSpecification = [
+  "interpolate", ["linear"], ["zoom"], 10, 1.75, 13, 2.8, 16, 4.6, 19, 6.5,
 ];
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -299,7 +303,7 @@ function overlapDashLayers(): LayerSpecification[] {
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
           "line-color": lineColor(false, k),
-          "line-width": mutedWidth,
+          "line-width": overlapWidth,
           "line-dasharray": stripeDasharray(n, k),
         },
       });
@@ -332,7 +336,7 @@ function initialStyle(): StyleSpecification {
         type: "line",
         source: OVERLAP_SOURCE,
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": lineColor(false, 0), "line-width": mutedWidth },
+        paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
       },
       ...overlapDashLayers(),
       {
