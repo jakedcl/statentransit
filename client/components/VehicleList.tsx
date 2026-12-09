@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { formatObservationAge, vehicleProximityLabel } from "../lib/format";
 import {
   headsignGroupKey,
@@ -13,17 +13,39 @@ import { OccupancyMeter } from "./OccupancyMeter";
 
 export function VehicleList({
   vehicles,
+  selectedBusId,
+  onSelect,
 }: {
   vehicles: VehiclePosition[];
   routeId: string;
+  /** Bus (vehicleRef) to highlight; scrolled into view once per selection. */
+  selectedBusId?: string | null;
+  /** Called with the vehicleRef when a row is tapped (the shared map follows the URL). */
+  onSelect?: (vehicleRef: string) => void;
 }) {
   const groups = useMemo(() => groupAndSortVehicles(vehicles), [vehicles]);
   const showSectionHeadings = groups.length > 1;
+  const listRef = useRef<HTMLDivElement>(null);
+  const scrolledFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedBusId) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (scrolledFor.current === selectedBusId) return;
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-bus-id]") ?? [])].find(
+      (el) => el.dataset.busId === selectedBusId,
+    );
+    if (!row) return;
+    scrolledFor.current = selectedBusId;
+    row.scrollIntoView({ block: "nearest" });
+  }, [selectedBusId, vehicles]);
 
   if (!vehicles.length) return null;
 
   return (
-    <div class="bus-groups">
+    <div class="bus-groups" ref={listRef}>
       {groups.map((group) => (
         <section key={group.key} class="bus-group">
           {showSectionHeadings ? (
@@ -36,6 +58,8 @@ export function VehicleList({
               <BusRowCompact
                 key={v.vehicleRef ?? `${v.currentStopName}-${v.observationAgeSeconds}`}
                 vehicle={v}
+                selected={Boolean(selectedBusId) && v.vehicleRef === selectedBusId}
+                onSelect={onSelect}
               />
             ))}
           </ul>
@@ -68,18 +92,33 @@ function groupAndSortVehicles(vehicles: VehiclePosition[]) {
   return groups;
 }
 
-function BusRowCompact({ vehicle }: { vehicle: VehiclePosition }) {
+function BusRowCompact({
+  vehicle,
+  selected,
+  onSelect,
+}: {
+  vehicle: VehiclePosition;
+  selected: boolean;
+  onSelect?: (vehicleRef: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const location = titleCaseMtaLabel(vehicle.currentStopName);
   const status = vehicleProximityLabel(vehicle);
 
   return (
-    <li class="bus-row bus-row--compact">
+    <li
+      class={`bus-row bus-row--compact${selected ? " bus-row--selected" : ""}`}
+      data-bus-id={vehicle.vehicleRef ?? undefined}
+    >
       <button
         type="button"
         class="bus-row-compact-btn"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => !v);
+          if (vehicle.vehicleRef) onSelect?.(vehicle.vehicleRef);
+        }}
         aria-expanded={open}
+        aria-current={selected ? "true" : undefined}
       >
         <span class="bus-row-compact-loc">{location}</span>
         <span class="bus-row-compact-mid">{status}</span>

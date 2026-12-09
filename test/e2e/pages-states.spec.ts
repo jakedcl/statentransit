@@ -19,8 +19,8 @@ test.describe("404 and error boundary", () => {
   });
 });
 
-test.describe("stop and route pages", () => {
-  test("stop page title from API", async ({ page }) => {
+test.describe("stop and route views", () => {
+  test("stop view title from API", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.route("**/api/stops/203608", (route) =>
       route.fulfill({
@@ -57,7 +57,7 @@ test.describe("stop and route pages", () => {
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   });
 
-  test("route page segmented tabs meet tap size", async ({ page }) => {
+  test("route view shows buses then stops and meets tap size", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.route("**/api/routes/SIM33C/vehicles", (route) =>
       route.fulfill({
@@ -65,23 +65,64 @@ test.describe("stop and route pages", () => {
           lineRef: "SIM33C",
           responseTimestamp: new Date().toISOString(),
           fetchedAt: new Date().toISOString(),
-          vehicles: [],
+          vehicles: [
+            {
+              vehicleRef: "bus-1",
+              routeShortName: "SIM33C",
+              destinationName: "Midtown",
+              currentStopName: "Hylan Blvd / Richmond Av",
+              numberOfStopsAway: 2,
+              distanceFromStopMeters: 100,
+              proximityText: null,
+              occupancy: null,
+              trackingState: "live",
+              observationAgeSeconds: 10,
+            },
+          ],
           alerts: [],
+        },
+      }),
+    );
+    await page.route("**/api/routes/SIM33C/layout", (route) =>
+      route.fulfill({
+        json: {
+          route: "SIM33C",
+          directions: [
+            {
+              directionId: 0,
+              directionLabel: "To Midtown",
+              stops: [{ stopId: "200535", name: "HYLAN BL/RICHMOND AV" }],
+            },
+          ],
         },
       }),
     );
     await page.route("**/api/alerts*", (route) =>
       route.fulfill({ json: { alerts: [] } }),
     );
-    await page.goto("/route/SIM33C");
-    for (const name of ["Buses", "Stops", "Map"]) {
-      const box = await page.getByRole("tab", { name }).boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    }
+    await page.goto("/route/SIM33C?bus=bus-1");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Route SIM33C");
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    const buses = page.getByRole("region", { name: "Buses" });
+    const stops = page.getByRole("region", { name: "Stops" });
+    await expect(buses.locator(".bus-row--selected")).toHaveCount(1);
+    await expect(stops.getByRole("link", { name: /Hylan Bl/i })).toHaveAttribute(
+      "href",
+      "/stop/200535",
+    );
     const back = await page.getByRole("button", { name: "Back" }).boundingBox();
     expect(back?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(back?.width ?? 0).toBeGreaterThanOrEqual(44);
+  });
+
+  test("route view says so for a route outside SIM", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route("**/api/routes/B63/**", (route) =>
+      route.fulfill({ status: 404, json: { error: "not found" } }),
+    );
+    await page.route("**/api/alerts*", (route) => route.fulfill({ json: { alerts: [] } }));
+    await page.goto("/route/B63");
+    await expect(page.getByText("We couldn't find route B63.")).toBeVisible();
   });
 });
 

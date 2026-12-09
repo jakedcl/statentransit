@@ -41,6 +41,7 @@ export function StopCard({
   direction,
   highlightRoute,
   embedded,
+  detail,
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
@@ -48,10 +49,17 @@ export function StopCard({
   direction?: CommuteDirection;
   highlightRoute?: string;
   embedded?: boolean;
+  /** Stop view: the view header already names the stop, so the card drops its own title row and link. */
+  detail?: boolean;
 }) {
   if (nearby) {
     return nearbyMonitoring ? (
-      <NearbyStopCard stop={nearby} highlightRoute={highlightRoute} {...nearbyMonitoring} />
+      <NearbyStopCard
+        stop={nearby}
+        highlightRoute={highlightRoute}
+        detail={detail}
+        {...nearbyMonitoring}
+      />
     ) : (
       <PollingNearbyStopCard stop={nearby} highlightRoute={highlightRoute} />
     );
@@ -92,7 +100,8 @@ function NearbyStopCard({
   error,
   refresh,
   asOf,
-}: { stop: NearbySimStop; highlightRoute?: string } & NearbyMonitoring) {
+  detail,
+}: { stop: NearbySimStop; highlightRoute?: string; detail?: boolean } & NearbyMonitoring) {
   const arrivals = useMemo(
     () => scopedStopArrivals(data, highlightRoute),
     [data, highlightRoute],
@@ -121,14 +130,17 @@ function NearbyStopCard({
 
   return (
     <section
-      class={`stop-card stop-card--arrivals${deferred ? " stop-card--deferred" : ""}`}
+      class={`stop-card stop-card--arrivals${deferred ? " stop-card--deferred" : ""}${detail ? " stop-card--detail" : ""}`}
       aria-busy={loading}
     >
-      <a
-        class="stop-card__overlay"
-        href={stopPageHref(stop.stopId)}
-        aria-label={`${displayName}, ${stop.directionLabel}`}
-      />
+      {detail ? null : (
+        <a
+          class="stop-card__overlay"
+          href={stopPageHref(stop.stopId)}
+          aria-label={`${displayName}, ${stop.directionLabel}`}
+        />
+      )}
+      {detail ? null : (
       <header class="stop-card__head">
         <div class="stop-card__titles">
           <h2 class="stop-card__title">
@@ -159,6 +171,7 @@ function NearbyStopCard({
           {loading ? "…" : "↻"}
         </button>
       </header>
+      )}
 
       {loading && !data ? (
         <ul class="arrivals-skeleton" aria-hidden="true">

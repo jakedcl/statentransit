@@ -2,14 +2,14 @@ import { useEffect } from "preact/hooks";
 import { lazy, Suspense } from "preact/compat";
 import { Redirect, Route, Switch, useSearch } from "wouter";
 import { HomePage } from "./pages/Home";
-import { StopPage } from "./pages/StopPage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { E2eThrowProbe } from "./components/E2eThrowProbe";
 import { StateBlock } from "./components/ui/StateBlock";
 import { AppShell } from "./shell/AppShell";
 
 // Heavy pages load on demand so the first screen stays small.
-const RoutePage = lazy(() => import("./pages/RoutePage").then((m) => ({ default: m.RoutePage })));
+const StopView = lazy(() => import("./views/StopView").then((m) => ({ default: m.StopView })));
+const RouteView = lazy(() => import("./views/RouteView").then((m) => ({ default: m.RouteView })));
 const TripPlannerPage = lazy(() =>
   import("./pages/TripPlannerPage").then((m) => ({ default: m.TripPlannerPage })),
 );
@@ -50,8 +50,8 @@ export function App() {
             <Route path="/">{() => <HomePage showMap={false} />}</Route>
             <Route path="/plan" component={TripPlannerPage} />
             <Route path="/map" component={MapRedirect} />
-            <Route path="/stop/:id" component={StopPage} />
-            <Route path="/route/:id" component={RoutePage} />
+            <Route path="/stop/:id" component={StopView} />
+            <Route path="/route/:id" component={RouteView} />
             <Route component={NotFoundPage} />
           </Switch>
         </Suspense>
