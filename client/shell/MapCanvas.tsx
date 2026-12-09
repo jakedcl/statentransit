@@ -5,6 +5,7 @@ import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { routeMapColor } from "@config/route-palette";
+import { isPlanApproachingBus } from "@config/plan-trip-vehicles";
 import { sortSimRouteShortNames } from "@config/scope";
 import { fetchNetworkMapBundle, fetchActiveRoutes, fetchNetworkVehicles } from "../lib/api";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
@@ -168,6 +169,7 @@ export default function MapCanvas() {
   const [mapReady, setMapReady] = useState(false);
   const [viewReady, setViewReady] = useState(false);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [planTripBusCount, setPlanTripBusCount] = useState<number | null>(null);
   /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
   const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
@@ -719,10 +721,27 @@ export default function MapCanvas() {
     const reduceMotion = reduceMotionPreferred();
     const selectedRoute = scene.selectedRoute;
     const selectedBusId = scene.selectedBusId;
+    const trip = scene.trip;
+    let tripBusesShown = 0;
 
     for (const v of vehicles) {
       // With a line highlighted, only that line's buses are drawn.
       if (selectedRoute !== null && v.route !== selectedRoute) continue;
+      if (
+        trip &&
+        !isPlanApproachingBus(
+          {
+            route: v.route,
+            directionId: v.directionId,
+            nextStopId: v.nextStopId,
+            trackingState: "live",
+          },
+          trip.option,
+        )
+      ) {
+        continue;
+      }
+      if (trip) tripBusesShown += 1;
       const id = vehicleKey(v);
       activeIds.add(id);
       const selected = selectedBusId === id;
@@ -804,10 +823,12 @@ export default function MapCanvas() {
       }
     }
 
+    setPlanTripBusCount(trip && scene.showBuses ? tripBusesShown : null);
+
     return () => {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
-  }, [vehicles, scene.selectedRoute, scene.selectedBusId, scene.showBuses, mapReady]);
+  }, [vehicles, scene.selectedRoute, scene.selectedBusId, scene.showBuses, scene.trip, mapReady]);
 
   // Planned trip (walk, ride, stops, live bus) from scene.trip; see trip-overlay.ts.
   const tripRef = useRef<TripOverlay | null>(null);
@@ -888,6 +909,10 @@ export default function MapCanvas() {
       ) : busFailures >= 2 ? (
         <p class="state-friendly shell-map__status" role="status">
           Buses aren't on the map yet.
+        </p>
+      ) : scene.trip && scene.showBuses && vehiclesKnown && planTripBusCount === 0 ? (
+        <p class="state-friendly shell-map__status map-trip-bus-empty" role="status">
+          No buses on the way yet
         </p>
       ) : null}
     </div>

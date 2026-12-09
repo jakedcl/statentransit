@@ -279,6 +279,7 @@ export type CompactNetworkVehicle = {
   bearing: number | null;
   occupancy: string | null;
   id: string | null;
+  nextStopId: string | null;
 };
 
 export type NetworkVehiclesPayload = {

@@ -98,7 +98,7 @@ export function RouteStopsList({
   );
 }
 
-function TimelineBus({
+export function TimelineBus({
   vehicle,
   selected,
   onSelect,

@@ -217,7 +217,7 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       ],
     });
     host.dataset.tripRoute = option.routeShortName;
-    startBus(option);
+    stopBus();
 
     // fitBounds counts the padding the camera already carries; start from none.
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });

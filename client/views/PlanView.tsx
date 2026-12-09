@@ -280,7 +280,11 @@ export function PlanView() {
     () => (mappedTrip ? { option: mappedTrip, start, end } : null),
     [mappedTrip, start, end],
   );
-  useSceneFields({ trip: sceneTrip });
+  useSceneFields({
+    trip: sceneTrip,
+    selectedRoute: sceneTrip?.option.routeShortName ?? null,
+    selectedBusId: null,
+  });
   useSheetSnap(mappedTrip ? "half" : "full");
 
   return (

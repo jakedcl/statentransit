@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { StopArrival, TripPlanOption } from "../../client/lib/types";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const destination = { label: "College of Staten Island", lat: 40.608772, lon: -74.153263 };
 const liveArrival = {
@@ -19,12 +20,24 @@ const trip = {
 } satisfies TripPlanOption;
 
 function planResult(page: Page, routeShort: string) {
-  return page.locator(".plan-result").filter({
-    has: page.getByRole("link", { name: `Route ${routeShort}`, exact: true }),
-  });
+  return page.locator(
+    `[role='listitem']:has(.route-badge:text-is("${routeShort}")) button.plan-result`,
+  );
 }
 
 async function chooseDestination(page: Page) {
+  await mockNetworkMapApi(page);
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({
+      json: {
+        asOf: "2026-12-02T12:00:00.000Z",
+        fetchedAt: "2026-12-02T12:00:00.000Z",
+        source: "fixture",
+        vehicles: [],
+        routes: [],
+      },
+    }),
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().setGeolocation({ latitude: 40.741, longitude: -73.9897 });
   await page.context().grantPermissions(["geolocation"]);
@@ -66,15 +79,14 @@ test("result cards show departure wait, stop names, and honest service labels", 
   await chooseDestination(page);
 
   const live = planResult(page, "SIM33C");
-  const liveBody = live.locator("button.plan-result__hit");
   await expect(live).toContainText("W 23 St / 8 Av");
   await expect(live).toContainText("Victory Blvd / Willowbrook Pk");
   await expect(live.locator(".plan-result__stop").first()).toHaveCSS("-webkit-line-clamp", "2");
   await expect(live.locator(".plan-result__departure")).toHaveText(/4\s*min/);
   await expect(live.locator(".plan-result__footer")).toHaveText("Live · next 6:58, 7:20");
   await expect(live.locator(".plan-result__footer")).not.toHaveCSS("color", "rgb(0, 147, 60)");
-  await liveBody.click();
-  await expect(liveBody).toHaveAttribute("aria-pressed", "true");
+  await live.click();
+  await expect(live).toHaveAttribute("aria-pressed", "true");
 
   const due = planResult(page, "SIM31");
   await expect(due).toContainText("Now");

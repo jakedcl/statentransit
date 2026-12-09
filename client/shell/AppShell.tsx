@@ -42,15 +42,18 @@ function SceneUrlSync() {
     const qs = new URLSearchParams(search);
     const routeMatch = /^\/route\/([^/]+)/.exec(path);
     const stopMatch = /^\/stop\/([^/]+)/.exec(path);
-    setScene({
-      selectedRoute: routeMatch
-        ? decodeURIComponent(routeMatch[1])
-        : path === "/"
-          ? qs.get("route") || null
-          : null,
+    const patch: Parameters<typeof setScene>[0] = {
       selectedBusId: routeMatch ? qs.get("bus") || null : null,
       selectedStopKey: stopMatch ? decodeURIComponent(stopMatch[1]) : null,
-    });
+    };
+    if (routeMatch) {
+      patch.selectedRoute = decodeURIComponent(routeMatch[1]);
+    } else if (path === "/") {
+      patch.selectedRoute = qs.get("route") || null;
+    } else if (path !== "/plan") {
+      patch.selectedRoute = null;
+    }
+    setScene(patch);
   }, [path, search, setScene]);
   return null;
 }

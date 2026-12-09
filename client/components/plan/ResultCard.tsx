@@ -1,7 +1,15 @@
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { filterPlanApproachingBuses } from "@config/plan-trip-vehicles";
 import { IconBus, IconWalk } from "../ui/Icons";
-import { RouteBadgeLink } from "../ui/RouteBadgeLink";
+import { RouteBadge } from "../ui/RouteBadge";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
-import type { TripPlanOption } from "../../lib/types";
+import { fetchRouteVehicles } from "../../lib/api";
+import { vehicleProgressScore } from "../../lib/mta-label";
+import type { TripPlanOption, VehiclePosition } from "../../lib/types";
+import { TimelineBus } from "../RouteStopsList";
+
+const LIVE_BUS_POLL_MS = 30_000;
+const MAX_LIVE_BUSES = 3;
 
 export function ResultCard({
   option,
@@ -11,7 +19,7 @@ export function ResultCard({
   option: TripPlanOption;
   selected: boolean;
   onSelect: () => void;
-  }) {
+}) {
   const now = Date.now();
   const wait = option.waitMinutes == null
     ? null
@@ -19,6 +27,31 @@ export function ResultCard({
   const arriveTime = option.totalMinutesEstimate == null
     ? null
     : formatNyTime(new Date(now + option.totalMinutesEstimate * 60_000).toISOString());
+  const [liveBuses, setLiveBuses] = useState<VehiclePosition[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const { vehicles } = await fetchRouteVehicles(option.routeShortName);
+        if (cancelled) return;
+        const approaching = filterPlanApproachingBuses(vehicles, option)
+          .filter((v) => v.trackingState === "live")
+          .sort((a, b) => vehicleProgressScore(a) - vehicleProgressScore(b))
+          .slice(0, MAX_LIVE_BUSES);
+        setLiveBuses(approaching);
+      } catch {
+        if (!cancelled) setLiveBuses([]);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), LIVE_BUS_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [option]);
+
   const liveArrivals = option.nextArrivals.filter((arrival) => arrival.trackingState === "live");
   const live = liveArrivals.length > 0;
   const service = live ? "Live" : "Scheduled";
@@ -35,19 +68,29 @@ export function ResultCard({
   const nextTimes = [...new Set(times.filter((time) => time !== "—"))]
     .slice(0, 2)
     .map((time) => time.replace(/ [AP]M$/, ""));
-  const scheduledTimes = live || nextTimes.length > 0
-    ? []
-    : [...new Set((option.scheduledDepartures ?? []).map((iso) => formatNyTime(iso)))]
-        .filter((time) => time !== "—")
-        .map((time) => time.replace(/ [AP]M$/, ""));
+  const scheduledTimes = useMemo(
+    () =>
+      live || nextTimes.length > 0 || liveBuses.length > 0
+        ? []
+        : [...new Set((option.scheduledDepartures ?? []).map((iso) => formatNyTime(iso)))]
+            .filter((time) => time !== "—")
+            .map((time) => time.replace(/ [AP]M$/, "")),
+    [live, nextTimes.length, liveBuses.length, option.scheduledDepartures],
+  );
   const scheduledHeader = wait === null && arriveTime === null && scheduledTimes.length === 0;
 
   return (
-    <div role="listitem" class={`plan-result${selected ? " plan-result--selected" : ""}`}>
-      <div class="plan-result__chrome">
+    <div role="listitem">
+    <button
+      type="button"
+      class={`plan-result plan-result__hit${selected ? " plan-result--selected" : ""}`}
+      aria-pressed={selected}
+      onClick={onSelect}
+    >
+      <span class="plan-result__chrome">
         <span class="plan-result__head">
           <span class="plan-result__head-main">
-            <RouteBadgeLink route={option.routeShortName} />
+            <RouteBadge route={option.routeShortName} />
             {arriveTime ? (
               <span class="plan-result__arrive">
                 Arrive {wait === null ? "about " : ""}{arriveTime}
@@ -65,44 +108,47 @@ export function ResultCard({
             </span>
           ) : null}
         </span>
-      </div>
-      <button
-        type="button"
-        class="plan-result__hit plan-result__hit--body"
-        onClick={onSelect}
-        aria-pressed={selected}
-      >
-        <span class="plan-result__steps">
-          <span class="plan-result__step">
-            <IconWalk class="plan-result__step-icon" />
-            <span>
-              <span class="plan-result__stop">{titleCaseMtaLabel(option.boardStopName)}</span>
-              <span class="plan-result__detail">Walk {option.walkToMinutes} min · board here</span>
-            </span>
-          </span>
-          <span class="plan-result__step">
-            <IconBus class="plan-result__step-icon" />
-            <span>
-              <span class="plan-result__stop">{titleCaseMtaLabel(option.alightStopName)}</span>
-              <span class="plan-result__detail">
-                Ride {Math.round(option.rideMinutesEstimate)} min · get off here
-              </span>
-            </span>
-          </span>
-          <span class="plan-result__step">
-            <IconWalk class="plan-result__step-icon" />
-            <span class="plan-result__detail">Walk {option.walkFromMinutes} min to destination</span>
+      </span>
+
+      <span class="plan-result__steps">
+        <span class="plan-result__step">
+          <IconWalk class="plan-result__step-icon" />
+          <span>
+            <span class="plan-result__stop">{titleCaseMtaLabel(option.boardStopName)}</span>
+            <span class="plan-result__detail">Walk {option.walkToMinutes} min · board here</span>
           </span>
         </span>
-
-        {scheduledTimes.length > 0 ? (
-          <span class="plan-result__footer">Next scheduled {scheduledTimes.join(", ")}</span>
-        ) : !scheduledHeader || live || nextTimes.length > 0 ? (
-          <span class={`plan-result__footer${live ? " plan-result__footer--live" : ""}`}>
-            {service}{nextTimes.length ? ` · next ${nextTimes.join(", ")}` : ""}
+        <span class="plan-result__step">
+          <IconBus class="plan-result__step-icon" />
+          <span>
+            <span class="plan-result__stop">{titleCaseMtaLabel(option.alightStopName)}</span>
+            <span class="plan-result__detail">
+              Ride {Math.round(option.rideMinutesEstimate)} min · get off here
+            </span>
           </span>
-        ) : null}
-      </button>
+        </span>
+        <span class="plan-result__step">
+          <IconWalk class="plan-result__step-icon" />
+          <span class="plan-result__detail">Walk {option.walkFromMinutes} min to destination</span>
+        </span>
+      </span>
+
+      {liveBuses.length > 0 ? (
+        <ul class="plan-result__buses route-stops__buses" aria-label="Buses approaching your stop">
+          {liveBuses.map((vehicle) => (
+            <TimelineBus key={vehicle.vehicleRef ?? `${vehicle.lat}-${vehicle.lon}`} vehicle={vehicle} selected={false} />
+          ))}
+        </ul>
+      ) : scheduledTimes.length > 0 ? (
+        <span class="plan-result__footer">Next scheduled {scheduledTimes.join(", ")}</span>
+      ) : !scheduledHeader || live || nextTimes.length > 0 ? (
+        <span class={`plan-result__footer${live ? " plan-result__footer--live" : ""}`}>
+          {liveBuses.length === 0 && !scheduledTimes.length && !live && !nextTimes.length
+            ? "No buses on the way yet"
+            : `${service}${nextTimes.length ? ` · next ${nextTimes.join(", ")}` : ""}`}
+        </span>
+      ) : null}
+    </button>
     </div>
   );
 }

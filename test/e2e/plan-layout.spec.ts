@@ -11,7 +11,11 @@ const trip: TripPlanOption = {
   boardLat: flatiron.latitude, boardLon: flatiron.longitude,
   alightLat: college.lat, alightLon: college.lon,
   walkToMinutes: 4, rideMinutesEstimate: 51, walkFromMinutes: 9,
-  waitMinutes: 4, totalMinutesEstimate: 68, nextArrivals: [], pathStopIds: [],
+  waitMinutes: 4,
+  waitSource: "scheduled",
+  totalMinutesEstimate: 68,
+  nextArrivals: [],
+  pathStopIds: ["1", "2"],
   pathCoords: [
     { lat: flatiron.latitude, lon: flatiron.longitude, name: "Board" },
     { lat: 40.677, lon: -74.003, name: "Via" },
@@ -21,9 +25,6 @@ const trip: TripPlanOption = {
 
 async function openPlan(page: Page) {
   await mockNetworkMapApi(page);
-  await page.route("**/api/network/vehicles", (route) =>
-    route.fulfill({ json: { vehicles: [], routes: [], source: "fixture" } }),
-  );
   await page.context().setGeolocation(flatiron);
   await page.context().grantPermissions(["geolocation"]);
   await page.route("**/api/routes/nearby?*", (route) =>
@@ -41,8 +42,36 @@ async function openPlan(page: Page) {
     }],
   } }));
   await page.route("**/api/routes/*/vehicles", (route) => route.fulfill({ json: {
-    vehicles: [{ trackingState: "live", lat: 40.681, lon: -74.004 }],
+    vehicles: [{
+      trackingState: "live",
+      routeShortName: "SIM33C",
+      directionId: 0,
+      lat: 40.681,
+      lon: -74.004,
+      vehicleRef: "MTA NYCT_1234",
+      nextStopId: "1",
+    }],
   } }));
+  await page.route("**/api/vehicles", (route) => route.fulfill({
+    json: {
+      asOf: "2026-12-02T12:00:00.000Z",
+      fetchedAt: "2026-12-02T12:00:00.000Z",
+      source: "fixture",
+      vehicles: [{
+        route: "SIM33C",
+        lineRef: "MTA NYCT_SIM33C",
+        directionId: 0,
+        lat: 40.681,
+        lon: -74.004,
+        bearing: null,
+        occupancy: null,
+        id: "MTA NYCT_1234",
+        nextStopId: "1",
+        direction: null,
+      }],
+      routes: ["SIM33C"],
+    },
+  }));
   await page.goto("/plan");
   await expect(page.getByLabel("From", { exact: true })).toHaveValue("Flatiron");
 }
@@ -84,9 +113,9 @@ test("desktop planner lives in the sidebar and fits each selected route on the s
 
   await chooseCollege(page);
   await expect(map).toHaveAttribute("data-trip-route", "SIM33C");
-  await expect(map.locator(".bus-marker").first()).toBeVisible();
+  await expect.poll(async () => map.locator(".bus-marker").count(), { timeout: 15_000 }).toBeGreaterThan(0);
   await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
-  await page.locator(".plan-result").filter({ hasText: "SIM31" }).getByRole("button").click();
+  await page.getByRole("button", { name: /SIM31/i }).click();
   await expect(map).toHaveAttribute("data-trip-route", "SIM31");
   await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
 
@@ -106,7 +135,7 @@ test("mobile planner opens full, drops to half with the trip above the sheet", a
   await expect(sheet).toHaveAttribute("data-snap", "half");
   await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
   // Choosing another option re-draws the trip without moving the sheet.
-  await page.locator(".plan-result").filter({ hasText: "SIM31" }).getByRole("button").click();
+  await page.getByRole("button", { name: /SIM31/i }).click();
   await expect(map).toHaveAttribute("data-trip-route", "SIM31");
   await expect(sheet).toHaveAttribute("data-snap", "half");
   await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
