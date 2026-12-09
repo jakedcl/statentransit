@@ -84,12 +84,10 @@ test.describe("map clicks on faded network (desktop)", () => {
 
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/$/);
-    // Let the URL -> scene sync settle before forcing a selection through the test hook.
     await expect(host).toHaveAttribute("data-selected-route", "");
 
-    await page.evaluate(() =>
-      (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute("SIM33"),
-    );
+    // Share-link highlight on home (URL is the source of truth for the scene).
+    await page.goto("/?route=SIM33");
     await expect(host).toHaveAttribute("data-selected-route", "SIM33");
 
     await jumpTo(page, BROADWAY_E13, 15);
