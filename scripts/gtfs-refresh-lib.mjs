@@ -6,6 +6,8 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const DATA_DIR = "src/data";
+/** Seasonal express routes that borrow base shapes via gtfs-network-shapes.mjs (#67). */
+const BORROWED_CORRIDOR_ROUTES = ["SIM4X", "SIM8X"];
 
 export const GTFS_DATA_FILES = [
   `${DATA_DIR}/gtfs-schedule.json`,
@@ -170,6 +172,35 @@ export function validateGtfsRefresh(input) {
         issues.push(`missing shape for ${route} dir ${dir.directionId}`);
       }
     }
+  }
+
+  for (const route of BORROWED_CORRIDOR_ROUTES) {
+    const dirs = networkMap.routes?.[route]?.directions ?? [];
+    if (dirs.length < 2) {
+      issues.push(
+        `missing GTFS-fallback corridor route ${route} (expected borrowExpressXRouteShapes in gtfs:build)`,
+      );
+      continue;
+    }
+    for (const dir of dirs) {
+      if (!shapeFingerprint(networkMap, route, dir.directionId)) {
+        issues.push(`missing shape for borrowed corridor ${route} dir ${dir.directionId}`);
+      }
+    }
+  }
+
+  try {
+    const lines = readJsonFile(root, `${DATA_DIR}/network-map-lines.json`);
+    const lineRoutes = new Set(
+      (lines.lines?.features ?? []).map((f) => f.properties?.route).filter(Boolean),
+    );
+    for (const route of BORROWED_CORRIDOR_ROUTES) {
+      if (!lineRoutes.has(route)) {
+        issues.push(`network-map-lines missing borrowed route ${route}`);
+      }
+    }
+  } catch (err) {
+    issues.push(err instanceof Error ? err.message : String(err));
   }
 
   if (baseline?.networkMap) {
