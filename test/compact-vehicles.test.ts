@@ -22,6 +22,8 @@ function vehicle(partial: Partial<VehiclePosition>): VehiclePosition {
     numberOfStopsAway: 2,
     distanceFromStopMeters: 120,
     proximityText: null,
+    nextStopId: null,
+    minutesAway: null,
     observationAgeSeconds: 15,
     ...partial,
   };

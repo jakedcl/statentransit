@@ -225,6 +225,7 @@ trip.get("/plan", async (c) => {
       .map((s) => ({ lat: s!.lat, lon: s!.lon, name: s!.name }));
     return {
       ...row,
+      patternStopIds: row.patternStopIds,
       waitMinutes: wait,
       waitSource: wait === null ? "scheduled" : "live",
       totalMinutesEstimate: total,

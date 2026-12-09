@@ -23,11 +23,22 @@ describe("network-map-lines.json", () => {
     expect(artifact).not.toHaveProperty("chevrons");
   });
 
-  it("is drawn from MTA Current Bus Routes geometry with every route matched", () => {
+  it("draws every route in the SIM timetable", () => {
+    const timetable = readJson("gtfs-timetable.json");
+    const artifact = readJson("network-map-lines.json");
+    const features = artifact.lines.features as LineFeature[];
+    const routesWithLines = new Set(features.map((f) => f.properties.route));
+    for (const short of timetable.r as string[]) {
+      expect(routesWithLines.has(short)).toBe(true);
+    }
+  });
+
+  it("uses MTA Current Bus Routes for in-dataset routes with GTFS fallback for the rest", () => {
     const artifact = readJson("network-map-lines.json");
     const map = readJson("gtfs-network-map.json");
     expect(artifact.geometrySource).toBe("mta-current-bus-routes");
     expect(map.geometry.source).toBe("mta-current-bus-routes");
     expect(map.geometry.unmatched).toBe(0);
+    expect(map.geometry.gtfsShapeFallback).toBeGreaterThan(0);
   });
 });

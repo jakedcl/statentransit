@@ -28,11 +28,21 @@ async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number
       (document.querySelector(".network-map-host") as MapHost).__maplibreMap?.jumpTo({
         center: [lon, lat],
         zoom,
+        // Same padding the app uses: targets sit above the sheet, clear of the attribution strip.
+        padding: { top: 64, bottom: 400, left: 0, right: 0 },
       });
     },
     { ...at, zoom },
   );
   await waitForMapSettled(page);
+}
+
+async function readCamera(page: Page) {
+  return page.evaluate(() => {
+    const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
+    const c = map.getCenter();
+    return { lat: c.lat, lon: c.lng, zoom: map.getZoom() };
+  });
 }
 
 async function tapMapAt(page: Page, at: { lat: number; lon: number }) {
@@ -50,7 +60,24 @@ test.describe("faded network selection", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("tapping a line highlights its route; tapping it again or empty map clears", async ({
+  test("dismissing a route selection does not pan the map", async ({ page }) => {
+    await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
+    await openMap(page);
+    await jumpTo(page, SIM22_ONLY, 14);
+    await tapMapAt(page, SIM22_ONLY);
+    await expect(page).toHaveURL(/\/route\/SIM22$/);
+    await jumpTo(page, OPEN_WATER, 13);
+    const beforeDismiss = await readCamera(page);
+    await tapMapAt(page, OPEN_WATER);
+    await expect(page).toHaveURL(/\/$/);
+    await waitForMapSettled(page);
+    const afterDismiss = await readCamera(page);
+    expect(Math.abs(afterDismiss.lat - beforeDismiss.lat)).toBeLessThan(0.0005);
+    expect(Math.abs(afterDismiss.lon - beforeDismiss.lon)).toBeLessThan(0.0005);
+    expect(Math.abs(afterDismiss.zoom - beforeDismiss.zoom)).toBeLessThan(0.05);
+  });
+
+  test("tapping a line opens its route view; tapping it again or empty map goes home", async ({
     page,
   }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
@@ -60,37 +87,42 @@ test.describe("faded network selection", () => {
     await jumpTo(page, SIM22_ONLY, 12);
     await tapMapAt(page, SIM22_ONLY);
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
-    await expect(page).toHaveURL(/[?&]route=SIM22/);
-    await expect(page.locator(".map-sheet")).toContainText("SIM22 highlighted");
+    await expect(page).toHaveURL(/\/route\/SIM22$/);
 
-    await page.waitForTimeout(400);
+    // The route view frames the whole line; come back to the same spot to tap it again.
+    await jumpTo(page, SIM22_ONLY, 12);
     await tapMapAt(page, SIM22_ONLY);
     await expect(host).toHaveAttribute("data-selected-route", "");
+    await expect(page).toHaveURL(/\/$/);
 
-    await page.waitForTimeout(400);
+    await jumpTo(page, SIM22_ONLY, 12);
     await tapMapAt(page, SIM22_ONLY);
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
     await jumpTo(page, OPEN_WATER, 13);
     await tapMapAt(page, OPEN_WATER);
     await expect(host).toHaveAttribute("data-selected-route", "");
-    await expect(page).not.toHaveURL(/[?&]route=/);
+    await expect(page).toHaveURL(/\/$/);
   });
 
-  test("tapping a shared street cycles through the routes on it", async ({ page }) => {
+  test("tapping a shared street offers every line there; the pick opens that route", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
     await jumpTo(page, W42ND_SHARED, 15);
 
     await tapMapAt(page, W42ND_SHARED);
-    await expect(host).toHaveAttribute("data-selected-route", /^SIM/);
-    const first = await host.getAttribute("data-selected-route");
-    await page.waitForTimeout(400);
-    await tapMapAt(page, W42ND_SHARED);
-    await expect(host).not.toHaveAttribute("data-selected-route", first!);
-    await expect(host).toHaveAttribute("data-selected-route", /^SIM/);
+    const choice = page.getByRole("group", { name: "Lines on this street" });
+    await expect(choice).toBeVisible();
+    const chips = choice.getByRole("button");
+    expect(await chips.count()).toBeGreaterThan(1);
+    const label = (await chips.nth(1).getAttribute("aria-label")) ?? "";
+    const route = /Highlight (\S+) on the map/.exec(label)![1];
+    await chips.nth(1).click();
+    await expect(choice).toHaveCount(0);
+    await expect(host).toHaveAttribute("data-selected-route", route);
+    await expect(page).toHaveURL(new RegExp(`/route/${route}$`));
   });
 
-  test("tapping a bus highlights its route; tapping it again clears", async ({ page }) => {
+  test("tapping a bus opens its route view with the bus selected; tapping it again drops the bus", async ({ page }) => {
     await page.route("**/api/vehicles", (route) =>
       route.fulfill({
         json: {
@@ -121,18 +153,17 @@ test.describe("faded network selection", () => {
 
     await bus.click();
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
-    const chip = page.getByRole("button", { name: "Highlight SIM22 on the map" });
-    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/\/route\/SIM22\?bus=bus-22$/);
 
     await bus.click();
-    await expect(host).toHaveAttribute("data-selected-route", "");
-    await expect(chip).toHaveCount(0);
+    await expect(page).toHaveURL(/\/route\/SIM22$/);
+    await expect(host).toHaveAttribute("data-selected-route", "SIM22");
   });
 
-  test("the legend selects one route and reselecting clears it", async ({ page }) => {
+  test("the layers panel switches the highlighted route and clears it", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
-    await page.getByRole("button", { name: "Expand panel" }).click();
+    await page.getByRole("button", { name: "Map layers" }).click();
     const sim8 = page.getByRole("button", { name: "Highlight SIM8 on the map" });
     const sim22 = page.getByRole("button", { name: "Highlight SIM22 on the map" });
 
@@ -141,15 +172,17 @@ test.describe("faded network selection", () => {
     await sim22.click();
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
     await expect(sim8).toHaveAttribute("aria-pressed", "false");
-    await expect(sim8).toHaveClass(/map-legend-route--dimmed/);
+    await expect(sim8).toHaveClass(/layers-line--dimmed/);
 
     await sim22.click();
     await expect(host).toHaveAttribute("data-selected-route", "");
 
     await sim8.click();
-    await page.getByRole("button", { name: "Show all routes" }).click();
+    await page.getByRole("button", { name: "Show all lines" }).click();
     await expect(host).toHaveAttribute("data-selected-route", "");
+    await expect(page).toHaveURL(/\/$/);
   });
+
 
   test("?route= opens with that route highlighted", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));

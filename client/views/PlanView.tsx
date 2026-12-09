@@ -1,6 +1,7 @@
-import { lazy, Suspense } from "preact/compat";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ResultCard, ResultCardSkeleton } from "../components/plan/ResultCard";
+import { useSheetSnap } from "../shell/BottomSheet";
+import { useSceneFields, type SceneTrip } from "../shell/scene";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
@@ -28,8 +29,6 @@ import {
   type StoredUserLocation,
 } from "../lib/user-location";
 
-const TripPlanMap = lazy(() => import("../components/TripPlanMap"));
-
 type Endpoint = {
   label: string;
   lat: number;
@@ -47,19 +46,10 @@ function isReady(point: Endpoint): boolean {
 type TripField = "start" | "end";
 type Lookup = { field: TripField; query: string };
 const SUGGESTIONS_ID = "plan-suggestions";
-const DESKTOP_QUERY = "(min-width: 1024px)";
 
 const MAX_OPTIONS = 3;
 
-export function TripPlannerPage() {
-  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
-  useEffect(() => {
-    const viewport = window.matchMedia(DESKTOP_QUERY);
-    const onChange = () => setDesktop(viewport.matches);
-    viewport.addEventListener("change", onChange);
-    onChange();
-    return () => viewport.removeEventListener("change", onChange);
-  }, []);
+export function PlanView() {
   const offline = useOnlineStatus();
   const [start, setStart] = useState<Endpoint>(emptyEndpoint());
   const [end, setEnd] = useState<Endpoint>(emptyEndpoint());
@@ -284,160 +274,159 @@ export function TripPlannerPage() {
   const mappedTrip = selected && isReady(start) && isReady(end) && phase === "results"
     ? selected : null;
 
+  // The trip is drawn on the shared map (shell/trip-overlay.ts). Full sheet while
+  // choosing the destination, half once a trip is on the map so the map is visible.
+  const sceneTrip = useMemo<SceneTrip | null>(
+    () => (mappedTrip ? { option: mappedTrip, start, end } : null),
+    [mappedTrip, start, end],
+  );
+  useSceneFields({
+    trip: sceneTrip,
+    selectedRoute: sceneTrip?.option.routeShortName ?? null,
+    selectedBusId: null,
+  });
+  useSheetSnap(mappedTrip ? "half" : "full");
+
   return (
-    <div class="plan-shell">
-      <section class="plan-page plan-panel" aria-label="Trip planner">
-        {offline ? (
-          <div class="plan-banner-slot">
-            <Banner>
-              {lastPlanAt && options.length > 0
-                ? `Offline · times from ${formatNyTime(lastPlanAt)}`
-                : "Offline · trip planning needs a connection"}
-            </Banner>
-          </div>
-        ) : null}
-
-        <div class="plan-fields-bar">
-          <div class="plan-fields-card">
-            <div class="plan-field-from">
-              <SearchField
-                id="trip-start"
-                label="From"
-                value={startQuery}
-                placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
-                icon={<IconSearch />}
-                focused={activeField === "start"}
-                aria-busy={locating}
-                listbox={listboxFor("start")}
-                onInput={(value) => onFieldInput("start", value)}
-                onFocus={() => setActiveField("start")}
-                onBlur={onFieldBlur}
-                onKeyDown={(e) => onFieldKeyDown("start", e)}
-              />
-            </div>
-            <div class="plan-field-to">
-            <SearchField
-              id="trip-end"
-              label="To"
-              value={endQuery}
-              placeholder="Where to?"
-              icon={<IconSearch />}
-              focused={activeField === "end"}
-              listbox={listboxFor("end")}
-              onInput={(value) => onFieldInput("end", value)}
-              onFocus={() => setActiveField("end")}
-              onBlur={onFieldBlur}
-              onKeyDown={(e) => onFieldKeyDown("end", e)}
-            />
-            </div>
-            <div class="plan-locate-slot">
-              <LocateButton
-                label="Use my current location"
-                locating={locating}
-                onClick={() => void locateStart(null, "button")}
-              />
-            </div>
-            <IconButton
-              class="plan-swap-btn"
-              label="Swap start and destination"
-              onClick={swap}
-            >
-              <IconSwap />
-            </IconButton>
-          </div>
+    <section class="plan-page plan-panel" aria-label="Trip planner">
+      {offline ? (
+        <div class="plan-banner-slot">
+          <Banner>
+            {lastPlanAt && options.length > 0
+              ? `Offline · times from ${formatNyTime(lastPlanAt)}`
+              : "Offline · trip planning needs a connection"}
+          </Banner>
         </div>
-
-        <span class="sr-only" role="status" aria-live="polite">
-          {currentResponse ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
-        </span>
-        <ul
-          id={SUGGESTIONS_ID}
-          class="plan-suggestions"
-          role="listbox"
-          aria-label={suggestionField === "start" ? "From suggestions" : "To suggestions"}
-          hidden={!suggestions.length}
-        >
-          {suggestionField && suggestions.map((item, index) => (
-            <li
-              id={optionId(index)}
-              key={item.kind === "stop" ? `stop-${item.stopId}` : `addr-${item.lat}-${item.lon}-${index}`}
-              class="plan-suggestion"
-              role="option"
-              aria-selected={index === activeIndex}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => applySuggestion(suggestionField, item)}
-            >
-              {suggestionDisplayLabel(item)}
-            </li>
-          ))}
-        </ul>
-
-        {phase === "idle" && !endQuery.trim() && !suggestions.length ? (
-          <p class="plan-hint">
-            Where are you headed? Enter an address, a landmark, or a stop name or number.
-            This planner finds direct SIM express routes.
-          </p>
-        ) : null}
-
-        {phase === "no-route" ? (
-          <StateBlock
-            message="No direct SIM for this trip."
-            detail={nextService}
-            action={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setPhase("idle");
-                  document.getElementById("trip-start")?.focus();
-                }}
-              >
-                Change start
-              </Button>
-            }
-          />
-        ) : null}
-
-        {phase === "error" ? (
-          <StateBlock
-            message="Couldn’t plan this trip."
-            action={
-              <Button onClick={() => void runPlan(start, end)}>
-                Retry
-              </Button>
-            }
-          />
-        ) : null}
-
-        {phase === "loading" || options.length > 0 ? (
-          <div class="plan-results" role="list" aria-busy={phase === "loading"}>
-            {phase === "loading" ? (
-              <>
-                <ResultCardSkeleton />
-                <ResultCardSkeleton />
-              </>
-            ) : options.map((opt) => (
-              <ResultCard
-                key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
-                option={opt}
-                selected={selected === opt}
-                onSelect={() => setSelected(opt)}
-              />
-            ))}
-          </div>
-        ) : null}
-      </section>
-
-      {desktop || mappedTrip ? (
-        <Suspense
-          fallback={
-            <div class="plan-map-host" aria-busy="true">
-              <p class="plan-status">Loading map…</p>
-            </div>
-          }
-        >
-          <TripPlanMap start={start} end={end} option={mappedTrip} />
-        </Suspense>
       ) : null}
-    </div>
+
+      <div class="plan-fields-bar">
+        <div class="plan-fields-card">
+          <div class="plan-field-from">
+            <SearchField
+              id="trip-start"
+              label="From"
+              value={startQuery}
+              placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
+              icon={<IconSearch />}
+              focused={activeField === "start"}
+              aria-busy={locating}
+              listbox={listboxFor("start")}
+              onInput={(value) => onFieldInput("start", value)}
+              onFocus={() => setActiveField("start")}
+              onBlur={onFieldBlur}
+              onKeyDown={(e) => onFieldKeyDown("start", e)}
+            />
+          </div>
+          <div class="plan-field-to">
+          <SearchField
+            id="trip-end"
+            label="To"
+            value={endQuery}
+            placeholder="Where to?"
+            icon={<IconSearch />}
+            focused={activeField === "end"}
+            listbox={listboxFor("end")}
+            onInput={(value) => onFieldInput("end", value)}
+            onFocus={() => setActiveField("end")}
+            onBlur={onFieldBlur}
+            onKeyDown={(e) => onFieldKeyDown("end", e)}
+          />
+          </div>
+          <div class="plan-locate-slot">
+            <LocateButton
+              label="Use my current location"
+              locating={locating}
+              onClick={() => void locateStart(null, "button")}
+            />
+          </div>
+          <IconButton
+            class="plan-swap-btn"
+            label="Swap start and destination"
+            onClick={swap}
+          >
+            <IconSwap />
+          </IconButton>
+        </div>
+      </div>
+
+      <span class="sr-only" role="status" aria-live="polite">
+        {currentResponse ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
+      </span>
+      <ul
+        id={SUGGESTIONS_ID}
+        class="plan-suggestions"
+        role="listbox"
+        aria-label={suggestionField === "start" ? "From suggestions" : "To suggestions"}
+        hidden={!suggestions.length}
+      >
+        {suggestionField && suggestions.map((item, index) => (
+          <li
+            id={optionId(index)}
+            key={item.kind === "stop" ? `stop-${item.stopId}` : `addr-${item.lat}-${item.lon}-${index}`}
+            class="plan-suggestion"
+            role="option"
+            aria-selected={index === activeIndex}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => applySuggestion(suggestionField, item)}
+          >
+            {suggestionDisplayLabel(item)}
+          </li>
+        ))}
+      </ul>
+
+      {phase === "idle" && !endQuery.trim() && !suggestions.length ? (
+        <p class="plan-hint">
+          Where are you headed? Enter an address, a landmark, or a stop name or number.
+          This planner finds direct SIM express routes.
+        </p>
+      ) : null}
+
+      {phase === "no-route" ? (
+        <StateBlock
+          message="No direct SIM for this trip."
+          detail={nextService}
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPhase("idle");
+                document.getElementById("trip-start")?.focus();
+              }}
+            >
+              Change start
+            </Button>
+          }
+        />
+      ) : null}
+
+      {phase === "error" ? (
+        <StateBlock
+          message="Couldn’t plan this trip."
+          action={
+            <Button onClick={() => void runPlan(start, end)}>
+              Retry
+            </Button>
+          }
+        />
+      ) : null}
+
+      {phase === "loading" || options.length > 0 ? (
+        <div class="plan-results" role="list" aria-busy={phase === "loading"}>
+          {phase === "loading" ? (
+            <>
+              <ResultCardSkeleton />
+              <ResultCardSkeleton />
+            </>
+          ) : options.map((opt) => (
+            <ResultCard
+              key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
+              option={opt}
+              selected={selected === opt}
+              onSelect={() => setSelected(opt)}
+            />
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 }

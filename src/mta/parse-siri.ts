@@ -282,6 +282,18 @@ export function parseStopMonitoringResponse(
   return { responseTimestamp, arrivals, alerts };
 }
 
+/** "MTA_404206" -> "404206" (the id the layout and stop pages use). */
+function gtfsStopId(ref: string | null): string | null {
+  if (!ref) return null;
+  const id = ref.includes("_") ? ref.slice(ref.lastIndexOf("_") + 1) : ref;
+  return id.trim() || null;
+}
+
+function expectedMinutes(expected: string | null, asOf: string): number | null {
+  if (!expected) return null;
+  return minutesBetween(asOf, expected);
+}
+
 export function parseVehicleMonitoringResponse(body: unknown): {
   lineRef: string;
   responseTimestamp: string;
@@ -340,6 +352,11 @@ export function parseVehicleMonitoringResponse(body: unknown): {
       distanceFromStopMeters:
         typeof call?.DistanceFromStop === "number" ? call.DistanceFromStop : null,
       proximityText: firstString(call?.ArrivalProximityText),
+      nextStopId: gtfsStopId(firstString(call?.StopPointRef)),
+      minutesAway: expectedMinutes(
+        firstString(call?.ExpectedArrivalTime),
+        responseTimestamp,
+      ),
       observationAgeSeconds: vehicleObservationAgeSeconds(
         recordedAt,
         responseTimestamp,

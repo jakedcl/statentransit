@@ -1,0 +1,993 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLocation } from "wouter";
+import maplibregl from "maplibre-gl";
+import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
+import { isInNycServiceArea } from "@config/nyc-area";
+import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
+import { routeMapColor } from "@config/route-palette";
+import {
+  filterPlanApproachingBuses,
+  planShapeFromOption,
+} from "@config/plan-trip-vehicles";
+import { sortSimRouteShortNames } from "@config/scope";
+import {
+  fetchNetworkMapBundle,
+  fetchActiveRoutes,
+  fetchNetworkVehicles,
+  fetchRouteVehicles,
+} from "../lib/api";
+import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
+import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
+import {
+  pointerBearingFromRouteShape,
+  type RouteDirectionShapes,
+} from "../lib/bus-route-bearing";
+import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
+import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
+import { readNetworkMapUrlZoom } from "../lib/map-url-zoom";
+import {
+  createNetworkMaplibre,
+  fitMapToRouteShapes,
+  networkMapFitBounds,
+  pickNetworkStopAt,
+  recordMapView,
+} from "../lib/network-map-maplibre";
+import { nextRouteForLineTap } from "../lib/network-map-selection";
+import {
+  buildNetworkStopClusters,
+  resolveStopClusterByKey,
+  type NetworkStopCluster,
+} from "../lib/network-map-stop-clusters";
+import type {
+  CompactNetworkVehicle,
+  NetworkMapData,
+  NetworkMapLinesPayload,
+} from "../lib/types";
+import { saveUserLocation, readUserLocation } from "../lib/user-location";
+import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
+import { LineChip } from "../views/LayersPanel";
+import { useScene, vehicleKey } from "./scene";
+import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
+import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
+
+(
+  window as unknown as {
+    __buildNetworkStopClusters?: typeof buildNetworkStopClusters;
+  }
+).__buildNetworkStopClusters = buildNetworkStopClusters;
+
+const ANIM_MS = 1000;
+/** Schedule status changes slowly (and the API caches it): refresh it far less than buses. */
+const ROUTE_STATUS_POLL_MS = 5 * 60_000;
+/** Retry quickly after a transient vehicles miss instead of waiting for the 30s poll. */
+const BUS_FAST_RETRY_MS = 2_500;
+/** Ignore visibility/focus churn right after mount (it stacks with the initial fetch). */
+const BUS_MOUNT_VISIBILITY_GRACE_MS = 1_500;
+/** Room under the floating bar. */
+const TOP_PAD_PX = 64;
+/** Never let the sheet padding swallow more than this share of the map. */
+const MAX_BOTTOM_PAD_SHARE = 0.6;
+const STOP_FOCUS_ZOOM = 15;
+const TARGET_MIN_ZOOM = 14;
+
+function reduceMotionPreferred(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Camera padding that keeps targets clear of the sheet (bottom) or sidebar (left). */
+export function readCameraPadding(host: HTMLElement): Required<PaddingOptions> {
+  const desktop = window.matchMedia(DESKTOP_QUERY).matches;
+  const shell = host.closest<HTMLElement>(".shell");
+  const sheetH = shell
+    ? parseFloat(getComputedStyle(shell).getPropertyValue("--sheet-h")) || 0
+    : 0;
+  const mapH = host.clientHeight || window.innerHeight;
+  return {
+    top: TOP_PAD_PX,
+    right: 0,
+    left: desktop ? DESKTOP_PANEL_PX : 0,
+    bottom: desktop ? 0 : Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE)),
+  };
+}
+
+function withMargin(p: Required<PaddingOptions>, m: number): Required<PaddingOptions> {
+  return {
+    top: p.top + m,
+    right: p.right + m,
+    bottom: p.bottom + m,
+    left: p.left + m,
+  };
+}
+
+function busMarkerEl(
+  v: CompactNetworkVehicle,
+  selected: boolean,
+  pointerBearing: number | null,
+): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "bus-marker bus-marker--clickable";
+  el.innerHTML = buildNetworkBusMarkerHtml({
+    routeShort: v.route,
+    color: routeMapColor(v.route),
+    bearing: pointerBearing,
+    selected,
+  });
+  return el;
+}
+
+function userDotEl(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "network-user-location";
+  el.setAttribute("aria-hidden", "true");
+  el.style.width = "14px";
+  el.style.height = "14px";
+  el.style.borderRadius = "50%";
+  el.style.border = "3px solid #0039a6";
+  el.style.background = "#5b9fff";
+  el.style.boxSizing = "border-box";
+  return el;
+}
+
+function stopMarkerEl(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "scene-stop-marker";
+  el.setAttribute("aria-hidden", "true");
+  return el;
+}
+
+export function stopPath(stopIds: string[]): string {
+  const first = encodeURIComponent(stopIds[0] ?? "");
+  return stopIds.length > 1
+    ? `/stop/${first}?stops=${stopIds.map(encodeURIComponent).join(",")}`
+    : `/stop/${first}`;
+}
+
+type BusEntry = {
+  marker: maplibregl.Marker;
+  lat: number;
+  lon: number;
+  route: string;
+  pointerBearing: number | null;
+  selected: boolean;
+  vehicle: CompactNetworkVehicle;
+};
+
+/**
+ * The one always-mounted map. Reads the scene, never owns selection state:
+ * picks navigate, and the routed view puts the result back into the scene.
+ */
+export default function MapCanvas() {
+  const scene = useScene();
+  const sheet = useSheet();
+  const [path, navigate] = useLocation();
+
+  const hostRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MlMap | null>(null);
+  const handleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(null);
+  const busMarkersRef = useRef<Map<string, BusEntry>>(new Map());
+  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const animRef = useRef<number | null>(null);
+  const initialViewAppliedRef = useRef(false);
+  const lastFitRouteRef = useRef<string | null>(null);
+  const lastBusFocusRef = useRef<string | null>(null);
+
+  const [mapData, setMapData] = useState<NetworkMapData | null>(null);
+  const [linesData, setLinesData] = useState<NetworkMapLinesPayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [initError, setInitError] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [viewReady, setViewReady] = useState(false);
+  const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [planTripVehicles, setPlanTripVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [planTripVehiclesKnown, setPlanTripVehiclesKnown] = useState(false);
+  const [planTripBusCount, setPlanTripBusCount] = useState<number | null>(null);
+  /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
+  const [vehiclesKnown, setVehiclesKnown] = useState(false);
+  const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
+  const [busFailures, setBusFailures] = useState(0);
+  const pendingVehicles = useRef<Promise<void> | null>(null);
+  const refreshVehiclesRef = useRef<() => void>(() => undefined);
+
+  const clusters = useMemo(
+    () => (mapData ? buildNetworkStopClusters(mapData) : []),
+    [mapData],
+  );
+  const clustersRef = useRef<NetworkStopCluster[]>([]);
+  clustersRef.current = clusters;
+  const clusterByKey = useMemo(
+    () => new Map(clusters.map((c) => [c.key, c])),
+    [clusters],
+  );
+  const clusterByKeyRef = useRef(clusterByKey);
+  clusterByKeyRef.current = clusterByKey;
+
+  // Latest values for event handlers that outlive a render.
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const vehiclesRef = useRef(vehicles);
+  vehiclesRef.current = vehicles;
+  const directionShapesRef = useRef<RouteDirectionShapes | undefined>(undefined);
+  directionShapesRef.current = linesData?.directionShapes;
+
+  // --- Data -----------------------------------------------------------------
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchNetworkMapBundle()
+      .then(({ map: data, lines }) => {
+        if (cancelled) return;
+        setMapData(data);
+        setLinesData(lines);
+        sceneRef.current.setScene({
+          networkRoutes: sortSimRouteShortNames(Object.keys(data.routes)),
+        });
+        (
+          window as unknown as { __lastNetworkMapData?: typeof data }
+        ).__lastNetworkMapData = data;
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Couldn’t load route shapes. Try again in a moment.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let intervalId = 0;
+    let fastRetryId = 0;
+    const mountedAt = Date.now();
+
+    const loadVehicles = (): Promise<void> => {
+      if (pendingVehicles.current) return pendingVehicles.current;
+      const request = fetchNetworkVehicles()
+        .then((payload) => {
+          if (payload.error || payload.feedStatus === "operator_failed") {
+            throw new Error("Bus positions unavailable");
+          }
+          if (!cancelled) {
+            setVehicles(payload.vehicles);
+            setVehiclesKnown(true);
+            setBusFailures(0);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) {
+            setBusFailures((failures) => failures + 1);
+            window.clearTimeout(fastRetryId);
+            fastRetryId = window.setTimeout(() => {
+              if (!cancelled) void loadVehicles().catch(() => undefined);
+            }, BUS_FAST_RETRY_MS);
+          }
+          throw error;
+        })
+        .finally(() => {
+          pendingVehicles.current = null;
+        });
+      pendingVehicles.current = request;
+      return request;
+    };
+
+    const refresh = () => {
+      void loadVehicles().catch(() => undefined);
+    };
+    refreshVehiclesRef.current = refresh;
+
+    void loadVehicles().catch(() => undefined);
+
+    intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, NETWORK_VEHICLES_POLL_MS);
+
+    const onVis = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - mountedAt < BUS_MOUNT_VISIBILITY_GRACE_MS) return;
+      refresh();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.clearTimeout(fastRetryId);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  useEffect(() => {
+    const trip = scene.trip;
+    if (!trip) {
+      setPlanTripVehicles([]);
+      setPlanTripVehiclesKnown(false);
+      return;
+    }
+    let cancelled = false;
+    const plan = planShapeFromOption(trip.option);
+    const load = async () => {
+      try {
+        const { vehicles: routeRows } = await fetchRouteVehicles(trip.option.routeShortName);
+        if (cancelled) return;
+        const approaching = filterPlanApproachingBuses(routeRows, plan).filter(
+          (v) => v.trackingState === "live",
+        );
+        setPlanTripVehicles(
+          approaching
+            .map((v) => routeVehicleToCompact(v, trip.option.routeShortName))
+            .filter((v): v is CompactNetworkVehicle => v !== null),
+        );
+        setPlanTripVehiclesKnown(true);
+      } catch {
+        if (!cancelled) {
+          setPlanTripVehicles([]);
+          setPlanTripVehiclesKnown(false);
+        }
+      }
+    };
+    void load();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, NETWORK_VEHICLES_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [scene.trip]);
+
+  useEffect(() => {
+    const onFocus = () => refreshVehiclesRef.current();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
+  // Scheduled-active routes: once on load, then every few minutes while visible. A failure keeps the
+  // last good answer (or none, which falls back to the vehicles feed alone).
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void fetchActiveRoutes()
+        .then((payload) => {
+          if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, ROUTE_STATUS_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
+  useEffect(() => {
+    const next = computeActiveRoutes(vehiclesKnown ? vehicles : null, routeStatus);
+    if (!sameRouteSet(next, sceneRef.current.activeRoutes)) {
+      sceneRef.current.setScene({ activeRoutes: next });
+    }
+  }, [vehicles, vehiclesKnown, routeStatus]);
+
+  // --- Picks -> navigation ---------------------------------------------------
+
+  const pickStopByKey = useCallback((key: string): boolean => {
+    const cluster =
+      clusterByKeyRef.current.get(key) ??
+      resolveStopClusterByKey(clustersRef.current, key);
+    if (!cluster) return false;
+    navigateRef.current(stopPath(cluster.stopIds));
+    return true;
+  }, []);
+
+  // Overlapping lines: a tap on a shared street lists every line there to choose from.
+  const [lineChoice, setLineChoice] = useState<
+    { routes: string[]; x: number; y: number } | null
+  >(null);
+
+  const clearOrHome = useCallback(() => {
+    setLineChoice(null);
+    // Tapping empty map (or a trip dot) must not drop a plan in progress.
+    if (pathRef.current === "/plan") return;
+    if (pathRef.current !== "/") {
+      suppressNextHomeMapFocus();
+      navigateRef.current("/");
+      return;
+    }
+    const s = sceneRef.current;
+    const qs = new URLSearchParams(window.location.search);
+    const clearing =
+      Boolean(s.selectedRoute || s.selectedBusId) || qs.has("route") || qs.has("bus");
+    if (!clearing) return;
+    if (qs.has("route") || qs.has("bus")) {
+      qs.delete("route");
+      qs.delete("bus");
+      const tail = qs.toString();
+      navigateRef.current(tail ? `/?${tail}` : "/", { replace: true });
+    }
+    s.setScene({ selectedRoute: null, selectedBusId: null, focus: null });
+  }, []);
+
+  const pickRoutes = useCallback((tapped: string[], point: { x: number; y: number }) => {
+    if (tapped.length > 1) {
+      setLineChoice({ routes: tapped, ...point });
+      return;
+    }
+    setLineChoice(null);
+    const next = nextRouteForLineTap(sceneRef.current.selectedRoute, tapped);
+    if (!next) suppressNextHomeMapFocus();
+    navigateRef.current(next ? `/route/${encodeURIComponent(next)}` : "/");
+  }, []);
+
+  const pickBus = useCallback((v: CompactNetworkVehicle) => {
+    const id = vehicleKey(v);
+    const route = encodeURIComponent(v.route);
+    navigateRef.current(
+      sceneRef.current.selectedBusId === id
+        ? `/route/${route}`
+        : `/route/${route}?bus=${encodeURIComponent(id)}`,
+    );
+  }, []);
+
+  const pickRef = useRef({ pickStopByKey, clearOrHome, pickRoutes, pickBus });
+  pickRef.current = { pickStopByKey, clearOrHome, pickRoutes, pickBus };
+
+  // Test and tooling hooks (kept from the old network map page).
+  useEffect(() => {
+    const w = window as unknown as {
+      __selectNetworkRoute?: (route: string | null) => void;
+      __openStopCluster?: (c: NetworkStopCluster) => void;
+    };
+    w.__selectNetworkRoute = (route) =>
+      sceneRef.current.setScene({ selectedRoute: route, selectedBusId: null });
+    w.__openStopCluster = (cluster) => navigateRef.current(stopPath(cluster.stopIds));
+    return () => {
+      delete w.__selectNetworkRoute;
+      delete w.__openStopCluster;
+    };
+  }, []);
+
+  // --- Map lifecycle ---------------------------------------------------------
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !mapData || !linesData || handleRef.current) return;
+
+    let handle: ReturnType<typeof createNetworkMaplibre>;
+    try {
+      handle = createNetworkMaplibre(host, {
+        onStopKeyPick: (key) => pickRef.current.pickStopByKey(key),
+        onRouteLinePick: (routes, point) => pickRef.current.pickRoutes(routes, point),
+        onMapClick: () => pickRef.current.clearOrHome(),
+        onMoveEnd: () => {
+          if (mapRef.current) recordMapView(host, mapRef.current);
+        },
+      });
+    } catch (error) {
+      host.dataset.mapError = error instanceof Error ? error.message : "Map could not start";
+      setInitError("Map could not start. Try refreshing this page.");
+      return;
+    }
+    const map = handle.map;
+    map.on("error", (e) => {
+      host.dataset.mapError = e.error?.message ?? "Map error";
+      setInitError("Map hit a display error. Try refreshing this page.");
+    });
+    handleRef.current = handle;
+    mapRef.current = map;
+
+    const hostWithHooks = host as HTMLDivElement & {
+      __maplibreMap?: MlMap;
+      __tapStopAt?: (lat: number, lon: number) => boolean;
+    };
+    hostWithHooks.__maplibreMap = map;
+    hostWithHooks.__tapStopAt = (lat, lon) => {
+      let best: NetworkStopCluster | null = null;
+      let bestD = (40 / 111_000) ** 2;
+      for (const c of clustersRef.current) {
+        const d = (c.lat - lat) ** 2 + (c.lon - lon) ** 2;
+        if (d <= bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      if (best) {
+        pickRef.current.pickStopByKey(best.key);
+        return true;
+      }
+      return pickNetworkStopAt(map, lat, lon, (key) => {
+        pickRef.current.pickStopByKey(key);
+      });
+    };
+
+    const sizeMap = () => map.resize();
+    if (map.loaded()) sizeMap();
+    else map.once("load", sizeMap);
+    const observer = new ResizeObserver(sizeMap);
+    observer.observe(host);
+
+    handle.setGeometry(linesData);
+    setMapReady(true);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [mapData, linesData]);
+
+  useEffect(() => {
+    return () => {
+      handleRef.current?.destroy();
+      handleRef.current = null;
+      mapRef.current = null;
+      busMarkersRef.current.clear();
+      userMarkerRef.current = null;
+      stopMarkerRef.current = null;
+      if (animRef.current != null) cancelAnimationFrame(animRef.current);
+    };
+  }, []);
+
+  // --- Initial camera --------------------------------------------------------
+
+  useEffect(() => {
+    const host = hostRef.current;
+    const map = mapRef.current;
+    if (!mapReady || !host || !map || !linesData || initialViewAppliedRef.current) return;
+    let cancelled = false;
+
+    const run = () => {
+      if (cancelled || initialViewAppliedRef.current) return;
+      const s = sceneRef.current;
+      const padding = readCameraPadding(host);
+      const margin = withMargin(padding, 24);
+      const stored = readUserLocation();
+      const saved =
+        stored && isInNycServiceArea(stored.lat, stored.lon) ? stored : null;
+      const urlZoom = readNetworkMapUrlZoom();
+      const stopCluster = s.selectedStopKey
+        ? (clusterByKeyRef.current.get(s.selectedStopKey) ??
+          resolveStopClusterByKey(clustersRef.current, s.selectedStopKey))
+        : undefined;
+      let mode: string;
+      if (s.focus) {
+        map.jumpTo({
+          center: [s.focus.lon, s.focus.lat],
+          zoom: s.focus.zoom ?? urlZoom ?? 13,
+          padding,
+        });
+        mode = "focus";
+      } else if (s.selectedRoute && fitMapToRouteShapes(map, s.selectedRoute, linesData.directionShapes, margin)) {
+        lastFitRouteRef.current = s.selectedRoute;
+        mode = "route";
+      } else if (stopCluster) {
+        map.jumpTo({
+          center: [stopCluster.lon, stopCluster.lat],
+          zoom: urlZoom ?? STOP_FOCUS_ZOOM,
+          padding,
+        });
+        mode = "stop";
+      } else if (saved) {
+        map.jumpTo({
+          center: [saved.lon, saved.lat],
+          zoom: urlZoom ?? 13,
+          padding,
+        });
+        mode = "saved";
+      } else {
+        networkMapFitBounds(map, withMargin(padding, 12));
+        if (urlZoom !== null) map.setZoom(urlZoom);
+        mode = urlZoom !== null ? "url" : "fit";
+      }
+      initialViewAppliedRef.current = true;
+      host.dataset.mapInit = mode;
+      recordMapView(host, map);
+      setViewReady(true);
+
+      // First visit with location already granted: center on the rider once.
+      if (!saved && mode === "fit" && urlZoom === null && navigator.permissions && navigator.geolocation) {
+        void navigator.permissions
+          .query({ name: "geolocation" })
+          .then((permission) => {
+            if (permission.state !== "granted" || mapRef.current !== map) return;
+            navigator.geolocation.getCurrentPosition(
+              ({ coords }) => {
+                const { latitude, longitude } = coords;
+                if (mapRef.current !== map || !isInNycServiceArea(latitude, longitude)) return;
+                saveUserLocation(latitude, longitude);
+                sceneRef.current.setUserLocation({ lat: latitude, lon: longitude });
+                if (sceneRef.current.selectedRoute || sceneRef.current.selectedStopKey) return;
+                map.jumpTo({
+                  center: [longitude, latitude],
+                  zoom: 13,
+                  padding: readCameraPadding(host),
+                });
+                recordMapView(host, map);
+              },
+              () => undefined,
+              { maximumAge: 60_000, timeout: 2_500 },
+            );
+          })
+          .catch(() => undefined);
+      }
+    };
+
+    if (map.loaded()) run();
+    else map.once("load", run);
+    return () => {
+      cancelled = true;
+    };
+  }, [mapReady, linesData]);
+
+  // --- Scene -> map ----------------------------------------------------------
+
+  const easeTarget = useCallback(
+    (center: [number, number], zoom?: number) => {
+      const map = mapRef.current;
+      const host = hostRef.current;
+      if (!map || !host) return;
+      map.easeTo({
+        center,
+        zoom: zoom ?? Math.max(map.getZoom(), TARGET_MIN_ZOOM),
+        padding: readCameraPadding(host),
+        duration: reduceMotionPreferred() ? 0 : 400,
+      });
+    },
+    [],
+  );
+
+  // Selected route: draw it and frame it once per route.
+  useEffect(() => {
+    if (!mapReady) return;
+    handleRef.current?.setSelectedRoute(scene.selectedRoute, {
+      highlight: !scene.trip,
+    });
+  }, [scene.selectedRoute, scene.trip, mapReady, mapData]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    handleRef.current?.setActiveRoutes(scene.activeRoutes);
+  }, [scene.activeRoutes, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!viewReady || !map || !host || !linesData) return;
+    const route = scene.selectedRoute;
+    if (!route) {
+      lastFitRouteRef.current = null;
+      return;
+    }
+    if (lastFitRouteRef.current === route) return;
+    lastFitRouteRef.current = route;
+    if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
+    fitMapToRouteShapes(
+      map,
+      route,
+      linesData.directionShapes,
+      withMargin(readCameraPadding(host), 24),
+      15,
+      reduceMotionPreferred() ? 0 : 500,
+    );
+  }, [scene.selectedRoute, viewReady, linesData]);
+
+  // Selected stop: ring marker + camera.
+  const selectedCluster = useMemo(() => {
+    if (!scene.selectedStopKey) return undefined;
+    return (
+      clusterByKey.get(scene.selectedStopKey) ??
+      resolveStopClusterByKey(clusters, scene.selectedStopKey)
+    );
+  }, [scene.selectedStopKey, clusterByKey, clusters]);
+
+  const lastStopKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!viewReady || !map) return;
+    stopMarkerRef.current?.remove();
+    stopMarkerRef.current = null;
+    if (!selectedCluster) {
+      lastStopKeyRef.current = null;
+      return;
+    }
+    stopMarkerRef.current = new maplibregl.Marker({ element: stopMarkerEl(), anchor: "center" })
+      .setLngLat([selectedCluster.lon, selectedCluster.lat])
+      .addTo(map);
+    if (lastStopKeyRef.current !== selectedCluster.key) {
+      lastStopKeyRef.current = selectedCluster.key;
+      if (!sceneRef.current.focus) {
+        easeTarget(
+          [selectedCluster.lon, selectedCluster.lat],
+          Math.max(map.getZoom(), STOP_FOCUS_ZOOM),
+        );
+      }
+    }
+  }, [selectedCluster, viewReady, easeTarget]);
+
+  // Explicit focus from a view.
+  useEffect(() => {
+    if (!viewReady || !scene.focus) return;
+    const f = scene.focus;
+    easeTarget([f.lon, f.lat], f.zoom);
+  }, [scene.focus, viewReady, easeTarget]);
+
+  // Selected bus: center on it once per selection.
+  useEffect(() => {
+    if (!viewReady) return;
+    const id = scene.selectedBusId;
+    if (!id) {
+      lastBusFocusRef.current = null;
+      return;
+    }
+    if (lastBusFocusRef.current === id) return;
+    const v = vehicles.find((x) => vehicleKey(x) === id);
+    if (!v) return;
+    lastBusFocusRef.current = id;
+    if (sceneRef.current.focus) return;
+    easeTarget([v.lon, v.lat]);
+  }, [scene.selectedBusId, vehicles, viewReady, easeTarget]);
+
+  // Sheet moved (snap change, resize, desktop <-> mobile): keep the target in view.
+  const firstSheetRef = useRef(true);
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!viewReady || !map || !host) return;
+    if (firstSheetRef.current) {
+      firstSheetRef.current = false;
+      return;
+    }
+    map.easeTo({
+      padding: readCameraPadding(host),
+      duration: reduceMotionPreferred() ? 0 : 250,
+    });
+  }, [sheet.snap, sheet.desktop, sheet.height, viewReady]);
+
+  // User location dot.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    userMarkerRef.current?.remove();
+    userMarkerRef.current = null;
+    const loc = scene.userLocation;
+    if (!loc) return;
+    userMarkerRef.current = new maplibregl.Marker({ element: userDotEl(), anchor: "center" })
+      .setLngLat([loc.lon, loc.lat])
+      .addTo(map);
+  }, [scene.userLocation, mapReady]);
+
+  // Buses.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+
+    const markers = busMarkersRef.current;
+    if (!scene.showBuses) {
+      for (const entry of markers.values()) entry.marker.remove();
+      markers.clear();
+      return;
+    }
+    const activeIds = new Set<string>();
+    const reduceMotion = reduceMotionPreferred();
+    const selectedRoute = scene.selectedRoute;
+    const selectedBusId = scene.selectedBusId;
+    const trip = scene.trip;
+    const busFeed = trip ? planTripVehicles : vehicles;
+    let tripBusesShown = 0;
+
+    for (const v of busFeed) {
+      // With a line highlighted, only that line's buses are drawn.
+      if (selectedRoute !== null && v.route !== selectedRoute) continue;
+      if (trip) tripBusesShown += 1;
+      const id = vehicleKey(v);
+      activeIds.add(id);
+      const selected = selectedBusId === id;
+      const pointerBearing = pointerBearingFromRouteShape(
+        v.lat,
+        v.lon,
+        v.route,
+        v.directionId,
+        directionShapesRef.current,
+      );
+      const entry = markers.get(id);
+      if (!entry) {
+        const el = busMarkerEl(v, selected, pointerBearing);
+        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
+          .setLngLat([v.lon, v.lat])
+          .addTo(map);
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          pickRef.current.pickBus(markers.get(id)?.vehicle ?? v);
+        });
+        markers.set(id, {
+          marker,
+          lat: v.lat,
+          lon: v.lon,
+          route: v.route,
+          pointerBearing,
+          selected,
+          vehicle: v,
+        });
+        continue;
+      }
+
+      entry.vehicle = v;
+      if (
+        entry.route !== v.route ||
+        entry.pointerBearing !== pointerBearing ||
+        entry.selected !== selected
+      ) {
+        entry.marker.getElement().innerHTML = buildNetworkBusMarkerHtml({
+          routeShort: v.route,
+          color: routeMapColor(v.route),
+          bearing: pointerBearing,
+          selected,
+        });
+        entry.route = v.route;
+        entry.pointerBearing = pointerBearing;
+        entry.selected = selected;
+      }
+      const from: [number, number] = [entry.lon, entry.lat];
+      const to: [number, number] = [v.lon, v.lat];
+      if (from[0] === to[0] && from[1] === to[1]) continue;
+      if (reduceMotion) {
+        entry.marker.setLngLat(to);
+        entry.lat = v.lat;
+        entry.lon = v.lon;
+        continue;
+      }
+      const start = performance.now();
+      const step = (t: number) => {
+        const p = Math.min(1, (t - start) / ANIM_MS);
+        entry.marker.setLngLat([
+          from[0] + (to[0] - from[0]) * p,
+          from[1] + (to[1] - from[1]) * p,
+        ]);
+        if (p < 1) {
+          animRef.current = requestAnimationFrame(step);
+        } else {
+          entry.lat = v.lat;
+          entry.lon = v.lon;
+        }
+      };
+      animRef.current = requestAnimationFrame(step);
+    }
+
+    for (const [id, entry] of markers) {
+      if (!activeIds.has(id)) {
+        entry.marker.remove();
+        markers.delete(id);
+      }
+    }
+
+    setPlanTripBusCount(trip && scene.showBuses ? tripBusesShown : null);
+
+    return () => {
+      if (animRef.current != null) cancelAnimationFrame(animRef.current);
+    };
+  }, [
+    vehicles,
+    planTripVehicles,
+    scene.selectedRoute,
+    scene.selectedBusId,
+    scene.showBuses,
+    scene.trip,
+    mapReady,
+  ]);
+
+  // Planned trip (walk, ride, stops, live bus) from scene.trip; see trip-overlay.ts.
+  const tripRef = useRef<TripOverlay | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!mapReady || !map || !host) return;
+    const trip = attachTripOverlay(map, () => readCameraPadding(host));
+    tripRef.current = trip;
+    const initial = sceneRef.current.trip;
+    trip.setTrip(
+      initial
+        ? {
+            option: initial.option,
+            start: initial.start,
+            end: initial.end,
+            rideLine: tripRideLineCoordinates(
+              initial.option,
+              directionShapesRef.current,
+            ),
+          }
+        : null,
+    );
+    return () => {
+      trip.destroy();
+      tripRef.current = null;
+    };
+  }, [mapReady]);
+  useEffect(() => {
+    const overlay = tripRef.current;
+    if (!overlay) return;
+    const trip = scene.trip;
+    if (!trip) {
+      overlay.setTrip(null);
+      return;
+    }
+    overlay.setTrip({
+      option: trip.option,
+      start: trip.start,
+      end: trip.end,
+      rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
+    });
+  }, [scene.trip, mapReady, linesData]);
+
+  // The chooser belongs to one tap: drop it when the view changes or on Escape.
+  useEffect(() => setLineChoice(null), [path]);
+  useEffect(() => {
+    if (!lineChoice) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLineChoice(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [lineChoice]);
+
+  const overlay = loadError ?? initError;
+
+  return (
+    <div class="shell-map">
+      <div
+        class="map-page__map network-map-host"
+        ref={hostRef}
+        role="application"
+        aria-label="SIM express network map"
+      />
+      {lineChoice ? (
+        <div
+          class="line-choice"
+          role="group"
+          aria-label="Lines on this street"
+          style={{
+            left: `${Math.min(
+              Math.max(lineChoice.x, 120),
+              Math.max(120, (hostRef.current?.clientWidth ?? 400) - 120),
+            )}px`,
+            top: `${lineChoice.y}px`,
+          }}
+        >
+          <p class="line-choice__title">Which line?</p>
+          <div class="line-choice__routes">
+            {lineChoice.routes.map((route) => (
+              <LineChip
+                key={route}
+                route={route}
+                selected={scene.selectedRoute === route}
+                dimmed={false}
+                inactive={scene.activeRoutes ? !scene.activeRoutes.has(route) : false}
+                onSelect={(r) => {
+                  setLineChoice(null);
+                  navigateRef.current(`/route/${encodeURIComponent(r)}`);
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {overlay ? (
+        <p class="state-friendly shell-map__status" role="alert">
+          {overlay}
+        </p>
+      ) : !mapReady ? (
+        <p class="state-friendly shell-map__status">Loading map…</p>
+      ) : busFailures >= 2 && !scene.trip ? (
+        <p class="state-friendly shell-map__status" role="status">
+          Buses aren't on the map yet.
+        </p>
+      ) : scene.trip && scene.showBuses && planTripVehiclesKnown && planTripBusCount === 0 ? (
+        <p class="state-friendly shell-map__status map-trip-bus-empty" role="status">
+          No buses on the way yet
+        </p>
+      ) : null}
+    </div>
+  );
+}

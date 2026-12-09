@@ -14,6 +14,7 @@ export type CompactNetworkVehicle = {
   bearing: number | null;
   occupancy: string | null;
   id: string | null;
+  nextStopId: string | null;
 };
 
 export type CompactFilterDebug = {
@@ -73,6 +74,7 @@ export function toCompactVehicle(v: VehiclePosition): CompactNetworkVehicle | nu
     bearing: v.bearing ?? null,
     occupancy: v.occupancy?.summary ?? null,
     id: v.vehicleRef,
+    nextStopId: v.nextStopId ?? null,
   };
 }
 

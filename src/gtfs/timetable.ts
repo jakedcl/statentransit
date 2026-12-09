@@ -109,3 +109,49 @@ export function nextScheduledDepartures(
     .slice(0, count)
     .map((at) => new Date(at).toISOString());
 }
+
+/**
+ * Routes with a scheduled stop departure in [now - graceMin, now + windowMin] at any stop,
+ * i.e. a trip is on the road or about to leave. Covers every route in the timetable.
+ */
+export function activeRoutesSoon(
+  timetable: Timetable,
+  now: Date,
+  windowMin = 30,
+  graceMin = 5,
+): string[] {
+  const nowMs = now.getTime();
+  const from = nowMs - graceMin * MINUTE_MS;
+  const to = nowMs + windowMin * MINUTE_MS;
+  const today = nyParts(now).ymd;
+  const active = new Set<number>();
+  for (let offset = FIRST_DAY_OFFSET; offset <= 0; offset++) {
+    const ymd = dateAddDaysYmd(today, offset);
+    const origin = serviceDayOriginMs(ymd);
+    const running = new Map<number, boolean>();
+    for (const entries of Object.values(timetable.t)) {
+      for (const entry of entries) {
+        const routeIdx = entry[0] >> 1;
+        if (active.has(routeIdx)) continue;
+        let ok = running.get(entry[1]);
+        if (ok === undefined) {
+          const group = timetable.g[entry[1]];
+          ok = !!group && groupRunsOn(group, ymd);
+          running.set(entry[1], ok);
+        }
+        if (!ok) continue;
+        let minute = 0;
+        for (let i = 2; i < entry.length; i++) {
+          minute += entry[i];
+          const at = origin + minute * MINUTE_MS;
+          if (at > to) break;
+          if (at >= from) {
+            active.add(routeIdx);
+            break;
+          }
+        }
+      }
+    }
+  }
+  return [...active].map((i) => timetable.r[i]).sort();
+}

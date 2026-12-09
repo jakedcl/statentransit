@@ -13,7 +13,9 @@ import {
 } from "../mta/parse-siri";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
-import { isInRouteScope } from "../../config/scope";
+import { activeRoutesSoon } from "../gtfs/timetable";
+import { gtfsTimetable } from "../gtfs/timetable-data";
+import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
 import type { AgencyRoute, VehicleMonitoringPayload } from "../mta/types";
 import {
   agencyRoutesCacheKey,
@@ -42,6 +44,20 @@ export function routesStatusHandler(c: RouteCtx) {
     scheduleBuiltAt: gtfsSchedule.builtAt,
     direction: commute ?? "all",
     routes,
+  });
+}
+
+/** Routes with a scheduled departure in the next 30 minutes (any SIM route, not just favorites). */
+export function routesActiveHandler(c: RouteCtx) {
+  const atParsed = parseOptionalAtParam(c.req.query("at"));
+  if (!atParsed.ok) {
+    return c.json({ error: "invalid_at", message: atParsed.message }, 400);
+  }
+  const now = atParsed.date;
+  return c.json({
+    asOf: now.toISOString(),
+    windowMinutes: 30,
+    routes: activeRoutesSoon(gtfsTimetable, now, 30),
   });
 }
 
@@ -104,12 +120,9 @@ export async function agencyRoutesHandler(c: AgencyRoutesCtx) {
   const cacheRequest = new Request(agencyRoutesCacheKey(agencyId, query));
   return cachedFetch(cacheRequest, async () => {
     if (usingFixtureMode(c.env)) {
-      const simRoutes: AgencyRoute[] = Object.keys(
-        gtfsSchedule.routeDirectionStops ?? {},
-      )
-        .filter(isInRouteScope)
-        .sort()
-        .map((shortName) => ({
+      const simRoutes: AgencyRoute[] = sortSimRouteShortNames(
+        Object.keys(gtfsSchedule.routeDirectionStops ?? {}).filter(isInRouteScope),
+      ).map((shortName) => ({
         id: `MTA NYCT_${shortName}`,
         shortName,
         longName: `${shortName} (fixture)`,

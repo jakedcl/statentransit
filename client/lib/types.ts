@@ -77,6 +77,10 @@ export interface VehiclePosition {
   numberOfStopsAway: number | null;
   distanceFromStopMeters: number | null;
   proximityText: string | null;
+  /** Stop the bus is next approaching (matches the stop ids in the route layout). */
+  nextStopId?: string | null;
+  /** Whole minutes until it gets there, when the feed has an expected time. */
+  minutesAway?: number | null;
   occupancy: StopArrival["occupancy"];
   trackingState: TrackingState;
   observationAgeSeconds: number | null;
@@ -206,6 +210,7 @@ export type TripPlanOption = {
   alightLon: number;
   pathCoords: Array<{ lat: number; lon: number; name: string }>;
   pathStopIds: string[];
+  patternStopIds?: string[];
 };
 
 export type NetworkMapDirection = {
@@ -258,6 +263,8 @@ export type NetworkMapLinesPayload = {
   etag?: string;
   geometrySource?: string;
   lines: GeoJSON.FeatureCollection;
+  /** Route sets that `lines` features' `ov` ranges point into (shared streets). */
+  overlapSets?: string[];
   stops: GeoJSON.FeatureCollection;
   /** Derived client-side from `lines` (route + dir per feature). */
   directionShapes?: import("./bus-route-bearing").RouteDirectionShapes;
@@ -273,6 +280,7 @@ export type CompactNetworkVehicle = {
   bearing: number | null;
   occupancy: string | null;
   id: string | null;
+  nextStopId: string | null;
 };
 
 export type NetworkVehiclesPayload = {

@@ -1,0 +1,172 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+const NOW = () => new Date().toISOString();
+
+const stop = (stopId: string, name: string) => ({ stopId, name, lat: 40.6, lon: -74.1, dropOffOnly: false });
+
+const TO_CITY = Array.from({ length: 24 }, (_, i) => stop(`10${i}`, `STOP ${i + 1} ST/${i + 1} AV`));
+const TO_SI = Array.from({ length: 24 }, (_, i) => stop(`20${i}`, `RETURN ${i + 1} ST/${i + 1} AV`));
+
+function bus(partial: Record<string, unknown>) {
+  return {
+    routeShortName: "SIM1",
+    destinationName: "MIDTOWN",
+    currentStopName: null,
+    numberOfStopsAway: 0,
+    distanceFromStopMeters: 100,
+    proximityText: "approaching",
+    trackingState: "live",
+    observationAgeSeconds: 5,
+    occupancy: null,
+    ...partial,
+  };
+}
+
+async function mockRoute(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.removeItem("statentransit.userLocation");
+    localStorage.setItem("statentransit.commuteDirection", "to_city");
+    sessionStorage.removeItem("statentransit.directionManualOverride");
+  });
+  await mockNetworkMapApi(page);
+  await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+  const emptyVehicles = {
+    asOf: NOW(),
+    fetchedAt: NOW(),
+    source: "fixture",
+    routes: [],
+    vehicles: [],
+    feedStatus: "ok",
+  };
+  await page.route("**/api/vehicles", (route) => route.fulfill({ json: emptyVehicles }));
+  await page.route("**/api/network/vehicles", (route) => route.fulfill({ json: emptyVehicles }));
+  await page.route("**/api/routes/active*", (route) =>
+    route.fulfill({ json: { routes: [] } }),
+  );
+  await page.route("**/api/alerts*", (route) => route.fulfill({ json: { alerts: [] } }));
+  await page.route("**/api/routes/SIM1/layout", (route) =>
+    route.fulfill({
+      json: {
+        route: "SIM1",
+        directions: [
+          { directionId: 0, directionLabel: "To Manhattan", stops: TO_CITY },
+          { directionId: 1, directionLabel: "To Staten Island", stops: TO_SI },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/routes/SIM1/vehicles", (route) =>
+    route.fulfill({
+      json: {
+        lineRef: "MTA NYCT_SIM1",
+        responseTimestamp: NOW(),
+        fetchedAt: NOW(),
+        alerts: [],
+        vehicles: [
+          bus({
+            vehicleRef: "MTA NYCT_1697",
+            directionId: 0,
+            nextStopId: "103",
+            minutesAway: 0,
+            currentStopName: "STOP 4 ST/4 AV",
+            occupancy: { summary: "seatsAvailable", passengerCount: 11, capacity: 65, loadFactor: "fewSeatsAvailable" },
+          }),
+          bus({
+            vehicleRef: "MTA NYCT_1702",
+            directionId: 0,
+            nextStopId: "1018",
+            minutesAway: 14,
+            proximityText: "3 stops away",
+            numberOfStopsAway: 3,
+          }),
+          bus({
+            vehicleRef: "MTA NYCT_1560",
+            directionId: 1,
+            nextStopId: "205",
+            minutesAway: 2,
+            proximityText: "< 1 stop away",
+            destinationName: "PT RCHMND",
+          }),
+        ],
+      },
+    }),
+  );
+}
+
+test.describe("route timeline", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockRoute(page);
+  });
+
+  test("buses sit under the stop they are approaching, with details", async ({ page }) => {
+    await page.goto("/route/SIM1");
+    const stops = page.getByRole("region", { name: "Stops" });
+    const row = stops.locator(".route-timeline__stop", { hasText: "Stop 4 St" });
+    const card = row.locator(".route-bus");
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText("<1 min");
+    await expect(card).toContainText("Approaching");
+    await expect(card).toContainText("1697");
+    await expect(card).toContainText("~11 passengers");
+    await expect(card).toContainText("Some seats");
+
+    // Default direction is the commute side (to Manhattan): the other bus is further down the list.
+    await expect(stops.locator(".route-bus")).toHaveCount(2);
+    await expect(stops.locator(".route-timeline__stop", { hasText: "Stop 19 St" })).toContainText(
+      "3 stops away",
+    );
+    await expect(stops.locator(".route-timeline__stop", { hasText: "Return 6 St" })).toHaveCount(0);
+  });
+
+  test("direction toggle swaps the stop list and buses", async ({ page }) => {
+    await page.goto("/route/SIM1");
+    const group = page.getByRole("group", { name: "Direction" });
+    await expect(group.getByRole("button", { name: /To Manhattan/ })).toHaveAttribute("aria-pressed", "true");
+    await group.getByRole("button", { name: /To Staten Island/ }).click();
+    const stops = page.getByRole("region", { name: "Stops" });
+    await expect(stops.locator(".route-timeline__stop", { hasText: "Return 6 St" })).toContainText("1560");
+    await expect(stops.locator(".route-bus")).toHaveCount(1);
+  });
+
+  test("a selected bus opens its direction, scrolls into view and is highlighted", async ({ page }) => {
+    await page.goto("/route/SIM1?bus=MTA%20NYCT_1560");
+    const selected = page.locator(".route-bus--selected");
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toContainText("1560");
+    await expect(selected).toBeInViewport();
+    await expect(page.getByRole("button", { name: /To Staten Island/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  test("tapping a bus selects it (?bus=) and a stop opens the stop view", async ({ page }) => {
+    await page.goto("/route/SIM1");
+    await page.locator(".route-bus__btn", { hasText: "1697" }).click();
+    await expect(page).toHaveURL(/\/route\/SIM1\?bus=MTA%20NYCT_1697$/);
+    await expect(page.locator(".route-bus--selected")).toContainText("1697");
+    await page.getByRole("link", { name: /Stop 4 St/ }).click();
+    await expect(page).toHaveURL(/\/stop\/103$/);
+  });
+
+  test("the stop list scrolls inside the half-height sheet on phones", async ({ page }) => {
+    await page.goto("/route/SIM1");
+    const sheet = page.locator(".sheet");
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+    const content = page.locator(".sheet__content");
+    await expect(content).toHaveClass(/sheet__content--scroll/);
+    await expect(page.locator(".route-timeline__stop").first()).toBeVisible();
+    await page.mouse.move(195, 700);
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+  });
+
+  test("desktop sidebar shows the timeline", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/route/SIM1");
+    await expect(page.locator(".route-bus")).toHaveCount(2);
+  });
+});

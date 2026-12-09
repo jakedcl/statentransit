@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("arrivals location denied offers location, map and search", async ({ page, context }) => {
+test("arrivals location denied offers location, map peek and search", async ({ page, context }) => {
   await context.clearPermissions();
   await page.addInitScript(() => {
     localStorage.removeItem("statentransit.userLocation");
@@ -42,6 +42,10 @@ test("arrivals location denied offers location, map and search", async ({ page, 
     timeout: 10_000,
   });
   await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open the map" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the map" })).toHaveCount(0);
+  await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
+  await expect(page.getByRole("button", { name: "Show the map" })).toHaveCount(0);
+  await page.getByRole("button", { name: "All lines" }).click();
+  await expect(page.getByRole("group", { name: "Map layers" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan a trip, choose destination" })).toBeVisible();
 });

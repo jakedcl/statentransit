@@ -1,0 +1,173 @@
+import type { ComponentChildren } from "preact";
+import { createContext } from "preact";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "preact/hooks";
+import { isInNycServiceArea } from "@config/nyc-area";
+import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
+import { readUserLocation } from "../lib/user-location";
+
+/** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold. */
+export function vehicleKey(v: Pick<CompactNetworkVehicle, "id" | "route" | "lat" | "lon">): string {
+  return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
+}
+
+export type LatLon = { lat: number; lon: number };
+
+/** A planned trip the map should draw (Phase 1 plan view feeds this). */
+export type SceneTrip = {
+  option: TripPlanOption;
+  start: LatLon;
+  end: LatLon;
+};
+
+/** Where the map should go; a new object always re-targets the camera. */
+export type SceneFocus = { lat: number; lon: number; zoom?: number };
+
+/**
+ * What the one map shows. Views write it, MapCanvas only reads it.
+ * URLs stay the source of truth: views derive these fields from the route.
+ */
+export type SceneState = {
+  /** Route short name drawn at full color (e.g. "SIM8"). */
+  selectedRoute: string | null;
+  /** Stop cluster key (`id` or `id+id`) or a plain stop id. */
+  selectedStopKey: string | null;
+  /** Vehicle id (see `vehicleKey`) shown as selected. */
+  selectedBusId: string | null;
+  trip: SceneTrip | null;
+  focus: SceneFocus | null;
+  layersOpen: boolean;
+  /** Draw live buses (Layers panel toggle). Default true. */
+  showBuses: boolean;
+  /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
+  networkRoutes: string[];
+  /**
+   * Routes that are running (live vehicle, or scheduled to be within 30 minutes), set by
+   * MapCanvas. `null` while unknown: lines are drawn normally, never grey.
+   */
+  activeRoutes: Set<string> | null;
+  /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
+  userLocation: LatLon | null;
+};
+
+export const EMPTY_SCENE: SceneState = {
+  selectedRoute: null,
+  selectedStopKey: null,
+  selectedBusId: null,
+  trip: null,
+  focus: null,
+  layersOpen: false,
+  showBuses: true,
+  networkRoutes: [],
+  activeRoutes: null,
+  userLocation: null,
+};
+
+function initialScene(): SceneState {
+  const stored = readUserLocation();
+  const userLocation =
+    stored && isInNycServiceArea(stored.lat, stored.lon)
+      ? { lat: stored.lat, lon: stored.lon }
+      : null;
+  return { ...EMPTY_SCENE, userLocation };
+}
+
+type Action = { type: "patch"; patch: Partial<SceneState> };
+
+function reducer(state: SceneState, action: Action): SceneState {
+  const next = { ...state, ...action.patch };
+  for (const key of Object.keys(action.patch) as (keyof SceneState)[]) {
+    if (next[key] !== state[key]) return next;
+  }
+  return state;
+}
+
+export type SceneApi = SceneState & {
+  /** Merge several fields in one update. */
+  setScene: (patch: Partial<SceneState>) => void;
+  setSelectedRoute: (route: string | null) => void;
+  setSelectedStopKey: (key: string | null) => void;
+  setSelectedBusId: (id: string | null) => void;
+  setTrip: (trip: SceneTrip | null) => void;
+  setFocus: (focus: SceneFocus | null) => void;
+  setLayersOpen: (open: boolean) => void;
+  setShowBuses: (show: boolean) => void;
+  setUserLocation: (loc: LatLon | null) => void;
+};
+
+const SceneContext = createContext<SceneApi | null>(null);
+
+export function SceneProvider({ children }: { children: ComponentChildren }) {
+  const [state, dispatch] = useReducer(reducer, undefined, initialScene);
+  const setScene = useCallback(
+    (patch: Partial<SceneState>) => dispatch({ type: "patch", patch }),
+    [],
+  );
+  const api = useMemo<SceneApi>(
+    () => ({
+      ...state,
+      setScene,
+      setSelectedRoute: (selectedRoute) => setScene({ selectedRoute }),
+      setSelectedStopKey: (selectedStopKey) => setScene({ selectedStopKey }),
+      setSelectedBusId: (selectedBusId) => setScene({ selectedBusId }),
+      setTrip: (trip) => setScene({ trip }),
+      setFocus: (focus) => setScene({ focus }),
+      setLayersOpen: (layersOpen) => setScene({ layersOpen }),
+      setShowBuses: (showBuses) => setScene({ showBuses }),
+      setUserLocation: (userLocation) => setScene({ userLocation }),
+    }),
+    [state, setScene],
+  );
+  return <SceneContext.Provider value={api}>{children}</SceneContext.Provider>;
+}
+
+export function useScene(): SceneApi {
+  const ctx = useContext(SceneContext);
+  if (!ctx) throw new Error("useScene must be used inside <SceneProvider>");
+  return ctx;
+}
+
+function focusKey(focus: SceneFocus | null | undefined): string {
+  return focus ? `${focus.lat},${focus.lon},${focus.zoom ?? ""}` : "";
+}
+
+/**
+ * For views: set scene fields while mounted, reset exactly those fields to their
+ * empty value on unmount. Re-applies when a value changes (focus compares by
+ * lat/lon/zoom, other fields by identity). Pass a stable set of keys per call site.
+ *
+ *   useSceneFields({ selectedRoute: routeId, selectedBusId: bus ?? null });
+ */
+export function useSceneFields(fields: Partial<SceneState>): void {
+  const { setScene } = useScene();
+  const keys = Object.keys(fields) as (keyof SceneState)[];
+  const keysRef = useRef(keys);
+  keysRef.current = keys;
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
+
+  const deps = keys.map((k) =>
+    k === "focus" ? focusKey(fields.focus) : fields[k],
+  );
+
+  useEffect(() => {
+    setScene(fieldsRef.current);
+  }, deps);
+
+  useEffect(
+    () => () => {
+      const reset: Partial<SceneState> = {};
+      for (const k of keysRef.current) {
+        (reset as Record<string, unknown>)[k] = EMPTY_SCENE[k];
+      }
+      setScene(reset);
+    },
+    [setScene],
+  );
+}

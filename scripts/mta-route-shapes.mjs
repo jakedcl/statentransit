@@ -238,13 +238,32 @@ export function applyMtaShapes(networkMap, snapshot) {
   const shapes = {};
   const shapesRaw = {};
   const shapeGaps = {};
-  const report = { source: snapshot.source, fetchedAt: snapshot.fetchedAt, fitted: [], unmatched: [] };
+  const mtaRoutes = new Set(snapshot.shapes.map((s) => s.route));
+  const report = {
+    source: snapshot.source,
+    fetchedAt: snapshot.fetchedAt,
+    fitted: [],
+    unmatched: [],
+    gtfsShapeFallback: [],
+  };
   const routes = {};
   for (const [short, route] of Object.entries(networkMap.routes ?? {})) {
     const directions = [];
     for (const dir of route.directions ?? []) {
       const raw = dir.shapeRef ? (rawCatalog[dir.shapeRef] ?? networkMap.shapes?.[dir.shapeRef]) : null;
       if (!raw || raw.length < 2) {
+        directions.push(dir);
+        continue;
+      }
+      if (!mtaRoutes.has(short)) {
+        const ref = dir.shapeRef;
+        shapes[ref] = raw;
+        shapesRaw[ref] = raw;
+        report.gtfsShapeFallback.push({
+          route: short,
+          directionId: dir.directionId,
+          reason: "not in MTA Current Bus Routes",
+        });
         directions.push(dir);
         continue;
       }
@@ -288,6 +307,7 @@ export function applyMtaShapes(networkMap, snapshot) {
     dataset: snapshot.source,
     fetchedAt: snapshot.fetchedAt,
     unmatched: report.unmatched.length,
+    gtfsShapeFallback: report.gtfsShapeFallback.length,
   };
   return { networkMap: next, report };
 }
@@ -303,8 +323,13 @@ async function main() {
       `${f.route}:${f.directionId} ← ${f.shapeId} pts=${f.points} meanΔ=${f.meanDistanceM}m ends=${f.startOffsetM}/${f.endOffsetM}m`,
     );
   }
+  for (const f of report.gtfsShapeFallback) {
+    console.log(`GTFS shapes fallback: ${f.route}:${f.directionId} (${f.reason})`);
+  }
   for (const u of report.unmatched) console.warn(`UNMATCHED ${u.route}:${u.directionId} (${u.reason})`);
-  console.log(`Wrote ${NETWORK_MAP_PATH} fitted=${report.fitted.length} unmatched=${report.unmatched.length}`);
+  console.log(
+    `Wrote ${NETWORK_MAP_PATH} fitted=${report.fitted.length} unmatched=${report.unmatched.length} gtfsFallback=${report.gtfsShapeFallback.length}`,
+  );
   execSync("node --experimental-strip-types scripts/build-network-map-lines.mjs", {
     stdio: "inherit",
     cwd: join(import.meta.dirname, ".."),

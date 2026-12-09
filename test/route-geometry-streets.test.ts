@@ -18,6 +18,12 @@ const ROOT = join(import.meta.dirname, "..");
 const readJson = (rel: string) => JSON.parse(readFileSync(join(ROOT, rel), "utf8"));
 const index = buildStreetIndex(readJson("test/fixtures/osm-street-index.json"));
 const lines = readJson("src/data/network-map-lines.json").lines.features as LineFeature[];
+/** Routes drawn from raw GTFS shapes (not MTA Current Bus Routes); skip chord checks. */
+const mtaDrawnRoutes = new Set(
+  (readJson("src/data/mta-route-shapes.json").shapes as { route: string }[]).map(
+    (s) => s.route,
+  ),
+);
 
 function runs(f: LineFeature): LatLon[][] {
   const parts =
@@ -37,6 +43,7 @@ describe("drawn route geometry stays on streets", () => {
   it("no segment crosses a block or runs >150 m off a street", { timeout: 60_000 }, () => {
     const bad: string[] = [];
     for (const f of lines) {
+      if (!mtaDrawnRoutes.has(f.properties.route)) continue;
       for (const run of runs(f)) {
         for (const v of checkPolylineOnStreets(run, index)) {
           bad.push(`${f.properties.route}:${f.properties.dir} ${v.kind} ${v.lengthM}m at ${v.at}`);

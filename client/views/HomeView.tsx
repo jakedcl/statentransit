@@ -1,0 +1,272 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { StopCard } from "../components/StopCard";
+import { WhereToBar } from "../components/WhereToBar";
+import { Banner } from "../components/ui/Banner";
+import { Button } from "../components/ui/Button";
+import { StateBlock } from "../components/ui/StateBlock";
+import { formatNyTime } from "../lib/format";
+import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
+import { IconStar } from "../components/ui/Icons";
+import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
+import { stopNextServiceIso } from "../lib/nearby-stop-service";
+import { formatMinutesWithUnit } from "../lib/format";
+import { stopPageHref } from "../components/ui/RouteBadge";
+import { useSavedStops, type SavedStop } from "../lib/saved-stops";
+import type { StopMonitoringPayload } from "../lib/types";
+import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
+import { useScene } from "../shell/scene";
+
+const SAVED_COLLAPSED = 2;
+const MAP_ZOOM = 14;
+const NEARBY_TITLE_ID = "nearby-stops-title";
+
+/** "5 min" for the soonest bus we already have times for, else null. */
+function savedNextLabel(
+  payload: StopMonitoringPayload | null | undefined,
+): string | null {
+  const iso = stopNextServiceIso(payload);
+  if (!iso) return null;
+  const minutes = Math.max(
+    0,
+    Math.round((Date.parse(iso) - Date.now()) / 60_000),
+  );
+  return formatMinutesWithUnit(minutes);
+}
+
+/**
+ * Saved stops under "Where to?". Name only unless the stop is also a nearby card,
+ * whose times we already fetched (no extra requests on first load).
+ */
+function SavedStops({
+  saved,
+  monitoring,
+}: {
+  saved: SavedStop[];
+  monitoring: Partial<Record<string, StopMonitoringPayload | null>>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (saved.length === 0) return null;
+  const shown = expanded ? saved : saved.slice(0, SAVED_COLLAPSED);
+  return (
+    <section class="saved-stops" aria-label="Saved stops">
+      <h2 class="saved-stops__title">Saved</h2>
+      <ul class="saved-stops__list">
+        {shown.map((stop) => {
+          const next = savedNextLabel(monitoring[stop.stopId]);
+          return (
+            <li key={stop.stopId}>
+              <a class="saved-stop" href={stopPageHref(stop.stopId)}>
+                <span class="saved-stop__icon" aria-hidden="true">
+                  <IconStar filled />
+                </span>
+                <span class="saved-stop__name">{stop.name}</span>
+                {next ? <span class="saved-stop__next">{next}</span> : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      {saved.length > SAVED_COLLAPSED ? (
+        <button
+          type="button"
+          class="saved-stops__more"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show fewer" : `Show all ${saved.length}`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
+export function HomeView() {
+  const { setFocus, setLayersOpen } = useScene();
+  const { saved } = useSavedStops();
+  const {
+    fixtureMode,
+    geoPhase,
+    commute,
+    stops,
+    monitoring,
+    monitoringLoading,
+    coords,
+    offline,
+    beyondRange,
+    lastFetchedAt,
+    nearbyLoading,
+    nearbyError,
+    refresh,
+    nearestMode,
+    showNearest,
+    requestLocation,
+    locating,
+    geoMessage,
+  } = useArrivalsFeed();
+
+  // Point the map at you once per location (not on every poll); nearby stops are drawn around you.
+  const focusedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (geoPhase !== "ready" || !coords) return;
+    const key = `${coords.lat},${coords.lon}`;
+    if (consumeSuppressHomeMapFocus()) {
+      focusedFor.current = key;
+      return;
+    }
+    if (focusedFor.current === key) return;
+    focusedFor.current = key;
+    setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
+  }, [geoPhase, coords, setFocus]);
+
+  const showingSkeletons =
+    geoPhase === "locating" ||
+    (geoPhase === "ready" && nearbyLoading && stops.length === 0);
+  const showingStops = geoPhase === "ready" && !showingSkeletons && stops.length > 0;
+
+  return (
+    <div class="arrivals-page">
+      <div class="arrivals-panel-chrome">
+        <WhereToBar onLocate={requestLocation} locating={locating} />
+        {geoMessage && geoPhase !== "denied" ? (
+          <p class="where-to-locate-msg" role="status">
+            {geoMessage}
+          </p>
+        ) : null}
+      </div>
+
+      <div class="arrivals-panel-body">
+        <SavedStops saved={saved} monitoring={monitoring} />
+        {fixtureMode ? <Banner>Demo mode — recorded MTA data</Banner> : null}
+        {offline ? (
+          <Banner>
+            {lastFetchedAt
+              ? `Offline · times from ${formatNyTime(lastFetchedAt)}`
+              : "Offline · no saved times"}
+          </Banner>
+        ) : null}
+
+        {showingSkeletons ? (
+          <section class="nearby-stops" aria-busy="true" aria-labelledby={NEARBY_TITLE_ID}>
+            <h2 id={NEARBY_TITLE_ID} class="section-title">
+              Nearby stops
+            </h2>
+            <ul
+              class="arrivals-stop-list arrivals-skeleton--cards"
+              aria-hidden="true"
+            >
+              {[0, 1].map((index) => (
+                <li class="stop-card stop-card--arrivals" key={index}>
+                  <div class="stop-card__head">
+                    <div class="arrivals-skeleton__title" />
+                  </div>
+                  <ul class="arrivals-skeleton">
+                    <li />
+                    <li />
+                    <li />
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {geoPhase === "denied" || geoPhase === "unavailable" ? (
+          <StateBlock
+            message={
+              geoPhase === "denied"
+                ? "Location is off."
+                : (geoMessage ?? "This browser can’t share location.")
+            }
+            detail={
+              geoPhase === "denied"
+                ? "Turn it on to see buses near you, or browse every line on the map."
+                : "Browse every line on the map, or search for a stop above."
+            }
+            action={
+              <div class="state-block__actions">
+                {geoPhase === "denied" ? (
+                  <Button variant="primary" onClick={requestLocation}>
+                    Use my location
+                  </Button>
+                ) : null}
+                <Button variant="secondary" onClick={() => setLayersOpen(true)}>
+                  All lines
+                </Button>
+              </div>
+            }
+          />
+        ) : null}
+
+        {nearbyError && geoPhase === "ready" ? (
+          <StateBlock
+            message="Couldn’t load arrivals."
+            action={
+              <Button variant="primary" onClick={refresh}>
+                Retry
+              </Button>
+            }
+          />
+        ) : null}
+
+        {geoPhase === "ready" &&
+        !nearbyLoading &&
+        !nearbyError &&
+        stops.length === 0 ? (
+          <StateBlock
+            message={
+              nearestMode
+                ? "No SIM stops on your commute side."
+                : "No SIM stops within 0.75 mi."
+            }
+            action={
+              <div class="state-block__actions">
+                {!nearestMode ? (
+                  <Button variant="secondary" onClick={showNearest}>
+                    Show nearest
+                  </Button>
+                ) : null}
+                <a href="/plan" class="ui-btn ui-btn--secondary">
+                  Plan a trip
+                </a>
+              </div>
+            }
+          />
+        ) : null}
+
+        {showingStops ? (
+          <section class="nearby-stops" aria-labelledby={NEARBY_TITLE_ID}>
+            <h2 id={NEARBY_TITLE_ID} class="section-title">
+              Nearby stops
+            </h2>
+            {beyondRange ? (
+              <p class="arrivals-far-note">
+                No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}
+                {stops.length === 1 ? "stop" : "stops"}:
+              </p>
+            ) : null}
+            <ul class="arrivals-stop-list">
+              {stops.map((stop) => (
+                <li key={stop.stopId}>
+                  <StopCard
+                    nearby={stop}
+                    direction={commute ?? undefined}
+                    nearbyMonitoring={{
+                      data: monitoring[stop.stopId] ?? null,
+                      loading:
+                        monitoringLoading ||
+                        monitoring[stop.stopId] === undefined,
+                      error: monitoring[stop.stopId] === null,
+                      refresh,
+                      asOf: offline ? lastFetchedAt : null,
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </div>
+  );
+}

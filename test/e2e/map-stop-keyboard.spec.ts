@@ -3,7 +3,7 @@ import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 import { tapMapStop } from "./map-stop-tap";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
-test("a Willowbrook stop can be opened and dismissed from the map", async ({ page }) => {
+test("a Willowbrook stop opens its view from the map and the map press closes it", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await mockNetworkMapApi(
@@ -31,29 +31,32 @@ test("a Willowbrook stop can be opened and dismissed from the map", async ({ pag
   await expect(map.locator(".maplibregl-canvas")).toBeAttached();
   await expect(map).toHaveAttribute("data-map-zoom", "14", { timeout: 15_000 });
 
+  // A pick navigates: the merged cluster opens as a stop view listing both ids.
   await tapMapStop(page, 40.60887, -74.153);
-  const card = page.locator(".map-card");
-  await expect(card).toBeVisible();
-  await expect(card.getByRole("heading")).toHaveText("Victory Blvd / Willowbrook Pk");
+  await expect(page).toHaveURL(/\/stop\/200535\?stops=200535,200536$/);
+  await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  await expect(page.locator(".network-map-host .scene-stop-marker")).toBeAttached();
 
-  await card.evaluate((el) => (el as HTMLElement).focus());
-  await page.keyboard.press("Escape");
-  await expect(card).toHaveCount(0, { timeout: 10_000 });
+  // Back arrow returns to the map-only home view (no in-app history on a deep link: falls back to /).
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/(\?zoom=14)?$/);
 
   await tapMapStop(page, 40.60887, -74.153);
-  await expect(card).toBeVisible();
+  await expect(page).toHaveURL(/\/stop\/200535/);
+  // Tapping empty map on a detail view goes home.
   await map.evaluate((el) => {
     const host = el as HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
     const m = host.__maplibreMap;
     if (!m) throw new Error("no map");
-    const center = m.getCenter();
-    const point = m.project(center);
+    // The camera follows the picked stop, so press well away from it.
+    const point = new (m.project(m.getCenter()).constructor as new (x: number, y: number) => import("maplibre-gl").Point)(30, 110);
+    const lngLat = m.unproject(point);
     m.fire("click", {
       point,
-      lngLat: center,
+      lngLat,
       features: [],
       originalEvent: new MouseEvent("click"),
     });
   });
-  await expect(card).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
 });

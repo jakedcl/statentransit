@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { MOCK_NETWORK_MAP } from "./network-map-fixtures";
 import { mockNetworkMapLinesOnly } from "./helpers/mock-network-map-api";
 
-test("network map loads shapes, legend sheet, and mocked buses", async ({
+test("network map loads shapes and mocked buses behind the sheet", async ({
   page,
 }) => {
   let releaseMap!: () => void;
@@ -55,7 +55,6 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   await page.goto("/map");
   await vehicleResponse;
   expect(Date.now() - started).toBeLessThan(3000);
-  await expect(page.locator(".map-sheet")).toContainText(/Updated \d+s ago/);
   const map = page.locator(".network-map-host");
   await expect(map).toHaveAttribute("data-map-lat", /^40\.5/);
   await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBeGreaterThan(8);
@@ -65,16 +64,13 @@ test("network map loads shapes, legend sheet, and mocked buses", async ({
   expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.15);
   await expect(map).toHaveAttribute("data-map-lines", "maplibre");
   await expect(map.locator(".maplibregl-canvas")).toBeVisible();
-  await expect(page.locator("a.nav-pill[href='/map']")).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("button", { name: "Center map on your location" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Expand panel" }).click();
-  const chip = page.locator(".map-legend-route").first();
+  await page.getByRole("button", { name: "Map layers" }).click();
+  const chip = page.locator(".layers-line").first();
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("aria-pressed", "false");
   await chip.click();
@@ -100,20 +96,20 @@ test("the map reports bus feed errors after two failures and recovers when focus
   });
 
   await page.goto("/map");
-  const sheet = page.locator(".map-sheet");
-  await expect(sheet).toBeVisible();
+  const status = page.locator(".shell-map__status");
   await expect.poll(() => requests).toBe(1);
-  await expect(sheet).not.toContainText("Couldn’t load buses.");
-  await expect(sheet).not.toContainText("Loading buses");
+  await expect(status).toHaveCount(0);
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(sheet).toContainText("Couldn’t load buses.");
+  await expect.poll(() => requests).toBe(2);
+  await expect(status).toContainText("Buses aren't on the map yet.");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(sheet).toContainText(/Updated \d+s ago/);
+  await expect.poll(() => requests).toBe(3);
+  await expect(status).toHaveCount(0);
 });
 
 
-test("network map opens at zoom 13 on an in-area saved location", async ({ page }) => {
+test("network map opens at zoom 14 on an in-area saved location", async ({ page }) => {
   const saved = { lat: 40.6087, lon: -74.153, at: "2026-12-02T22:00:00Z" };
   await page.addInitScript((location) => {
     localStorage.setItem("statentransit.userLocation", JSON.stringify(location));
@@ -123,7 +119,7 @@ test("network map opens at zoom 13 on an in-area saved location", async ({ page 
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.goto("/map");
   const map = page.locator(".network-map-host");
-  await expect(map).toHaveAttribute("data-map-zoom", "13", { timeout: 25_000 });
+  await expect(map).toHaveAttribute("data-map-zoom", "14", { timeout: 25_000 });
   await expect(map.locator(".network-user-location")).toBeVisible();
   expect(Number(await map.getAttribute("data-map-lat"))).toBeCloseTo(saved.lat, 3);
   expect(Number(await map.getAttribute("data-map-lon"))).toBeCloseTo(saved.lon, 3);

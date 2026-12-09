@@ -48,6 +48,11 @@
 
   color-scheme: light;
 
+  /* Occupancy dots (OccupancyMeter) */
+  --mta-express: var(--c-live);
+  --mta-yellow: #f2b200;
+  --mta-orange: #e0640a;
+
   /* Legacy aliases (phased out) */
   --mta-blue: var(--c-accent);
   --mta-blue-dark: var(--c-accent-press);

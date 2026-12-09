@@ -2,10 +2,28 @@ import type { StopArrival } from "./types";
 
 export type OccupancyLevel = "lots" | "some" | "packed" | "unknown";
 
+/** Shown when the MTA feed omits occupancy for this bus or arrival. */
+export const PASSENGER_INFO_UNAVAILABLE = "Passenger info unavailable";
+
+export function hasOccupancyData(o: StopArrival["occupancy"] | undefined | null): boolean {
+  if (!o) return false;
+  if (o.summary || o.loadFactor) return true;
+  if (
+    typeof o.passengerCount === "number" &&
+    typeof o.capacity === "number" &&
+    o.capacity > 0
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function occupancyLevel(
   o: StopArrival["occupancy"],
 ): { level: OccupancyLevel; label: string } {
-  if (!o) return { level: "unknown", label: "" };
+  if (!o || !hasOccupancyData(o)) {
+    return { level: "unknown", label: PASSENGER_INFO_UNAVAILABLE };
+  }
 
   const load = (o.loadFactor ?? o.summary ?? "").toLowerCase();
   if (load.includes("manyseats") || load.includes("many")) {
@@ -34,5 +52,5 @@ export function occupancyLevel(
     if (s.includes("seats")) return { level: "some", label: "Seats available" };
   }
 
-  return { level: "unknown", label: "" };
+  return { level: "unknown", label: PASSENGER_INFO_UNAVAILABLE };
 }

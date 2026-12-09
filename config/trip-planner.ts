@@ -1,5 +1,5 @@
 import { haversineMeters, METERS_PER_MILE } from "./geo";
-import { isInRouteScope, routeListInScope } from "./scope";
+import { isInRouteScope, routeListInScope, sortSimRouteShortNames } from "./scope";
 import { walkMinutesForDistance } from "./walking";
 
 export type GeoStop = { name: string; lat: number; lon: number };
@@ -37,6 +37,8 @@ export type TripPlanCandidate = {
   rideMinutesEstimate: number;
   /** Pattern slice for map polyline (board through alight). */
   pathStopIds: string[];
+  /** Full stop sequence for this pattern (used to place live buses per board stop). */
+  patternStopIds: string[];
 };
 
 /** Straight-line walk × factor ≈ street distance. */
@@ -67,7 +69,7 @@ export function tripPlannerRoutes(bundle: TripPlannerBundle): string[] {
   const fromPatterns = Object.keys(bundle.routeDirectionPatterns ?? {});
   const fromRoutes = Object.keys(bundle.routes ?? {});
   const merged = new Set([...fromPatterns, ...fromRoutes]);
-  return routeListInScope(merged).sort();
+  return sortSimRouteShortNames(routeListInScope(merged));
 }
 
 function bestAlightOnPattern(
@@ -176,6 +178,7 @@ export function findTripPlanCandidates(
               Math.round(stopSpan * RIDE_MIN_PER_STOP),
             ),
             pathStopIds: pattern.stopIds.slice(boardIndex, alight.index + 1),
+            patternStopIds: pattern.stopIds,
           });
         }
       }
@@ -322,7 +325,7 @@ export function findNearestScopedStopToPoint(
         stopName: stop.name,
         distanceMeters,
         walkMinutes: walkMinutesForDistance(distanceMeters),
-        routes: [...routes].sort(),
+        routes: sortSimRouteShortNames([...routes]),
       };
     }
   }

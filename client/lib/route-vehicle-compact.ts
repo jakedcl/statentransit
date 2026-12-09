@@ -23,5 +23,6 @@ export function routeVehicleToCompact(
     bearing: v.bearing ?? null,
     occupancy: v.occupancy?.summary ?? null,
     id: v.vehicleRef,
+    nextStopId: v.nextStopId ?? null,
   };
 }

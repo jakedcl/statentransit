@@ -37,7 +37,7 @@ test.describe("map DOM budget (390×844)", () => {
     await mockMapRoutes(page);
   });
 
-  test("/map stays under marker and DOM targets", async ({ page }) => {
+  test("home map (/map redirects here) stays under marker and DOM targets", async ({ page }) => {
     await page.goto("/map");
     await page.locator(".network-map-host[data-map-lines='maplibre']").waitFor({
       state: "attached",
@@ -50,7 +50,7 @@ test.describe("map DOM budget (390×844)", () => {
     expect(metrics.domNodes).toBeLessThan(3000);
   });
 
-  test("home arrivals strip map stays light", async ({ page }) => {
+  test("home map with arrivals in the sheet stays light", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem(
         "statentransit.userLocation",
@@ -84,7 +84,7 @@ test.describe("map DOM budget (390×844)", () => {
       route.fulfill({ json: {} }),
     );
     await page.goto("/");
-    await page.waitForSelector(".arrivals-map-strip__map[data-map-lines='maplibre']");
+    await page.waitForSelector(".network-map-host[data-map-lines='maplibre']");
     await page.waitForTimeout(300);
     const metrics = await domMetrics(page);
     expect(metrics.legacyRouteCanvas).toBe(0);

@@ -9,6 +9,43 @@ export type RouteDirectionShapes = Record<
 >;
 
 export const MAX_ROUTE_SNAP_METERS = 80;
+/** Gaps larger than this are not one drivable polyline (concatenated runs, chords). */
+export const MAX_SHAPE_JUMP_METERS = 1_500;
+
+export function splitPolylineAtLongJumps(
+  poly: ShapeCoord[],
+  maxJumpM = MAX_SHAPE_JUMP_METERS,
+): ShapeCoord[][] {
+  if (poly.length < 2) return poly.length ? [poly] : [];
+  const runs: ShapeCoord[][] = [];
+  let run: ShapeCoord[] = [poly[0]];
+  for (let i = 1; i < poly.length; i++) {
+    const d = haversineMeters(
+      poly[i - 1][0],
+      poly[i - 1][1],
+      poly[i][0],
+      poly[i][1],
+    );
+    if (d > maxJumpM && run.length >= 1) {
+      runs.push(run);
+      run = [poly[i]];
+    } else {
+      run.push(poly[i]);
+    }
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
+
+/** Longest continuous vertex run (drops implicit chords between MultiLineString parts). */
+export function longestShapeRun(poly: ShapeCoord[]): ShapeCoord[] {
+  const runs = splitPolylineAtLongJumps(poly);
+  let best = poly;
+  for (const r of runs) {
+    if (r.length > best.length) best = r;
+  }
+  return best.length >= 2 ? best : poly;
+}
 
 /** Route → direction_id → [lat, lon] polyline, from line features with `route` + `dir`. */
 export function directionShapesFromLines(
@@ -24,8 +61,9 @@ export function directionShapesFromLines(
       g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
     const poly: ShapeCoord[] = [];
     for (const run of runs) for (const [lon, lat] of run) poly.push([lat, lon]);
-    if (poly.length < 2) continue;
-    (out[route] ??= {})[String(dir)] = poly;
+    const line = longestShapeRun(poly);
+    if (line.length < 2) continue;
+    (out[route] ??= {})[String(dir)] = line;
   }
   return out;
 }

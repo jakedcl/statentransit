@@ -9,6 +9,10 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyMtaShapes, resolveMtaSnapshot } from "./mta-route-shapes.mjs";
+import {
+  borrowExpressXRouteShapes,
+  enrichBestShapeByRouteDir,
+} from "./gtfs-network-shapes.mjs";
 import { finalizeShapeCoords } from "./shape-geometry.mjs";
 import { buildTimetable } from "./gtfs-timetable.mjs";
 
@@ -574,6 +578,7 @@ async function main() {
     }
     if (best) bestShapeByRouteDir.set(key, best);
   }
+  enrichBestShapeByRouteDir(bestShapeByRouteDir, shapesById, networkRouteShorts);
 
   const shapeCatalog = {};
   const shapeCatalogRaw = {};
@@ -626,6 +631,9 @@ async function main() {
     }
     if (directions.length) networkRoutes[short] = { directions };
   }
+  for (const line of borrowExpressXRouteShapes(networkRoutes, networkRouteShorts)) {
+    console.log(`GTFS shapes fallback: ${line} (no trips in feed)`);
+  }
 
   const snapshot = await resolveMtaSnapshot({
     offline: process.env.GTFS_MTA_SHAPES_OFFLINE === "1",
@@ -642,6 +650,9 @@ async function main() {
     },
     snapshot,
   );
+  for (const f of report.gtfsShapeFallback) {
+    console.log(`GTFS shapes fallback: ${f.route}:${f.directionId} (${f.reason})`);
+  }
   for (const u of report.unmatched) {
     console.warn(`MTA geometry unmatched ${u.route}:${u.directionId} (${u.reason}); using GTFS shape`);
   }

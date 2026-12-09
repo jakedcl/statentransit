@@ -1,4 +1,5 @@
 /** Worker copy: routes + stops only; full shapes live in gtfs-network-map.json (build tooling). */
+import { sortSimRouteShortNames } from "../../config/scope";
 import data from "../data/gtfs-network-map.worker.json";
 import { networkMapLinesData } from "./network-map-lines-data";
 
@@ -27,12 +28,18 @@ export type NetworkMapData = {
   routes: Record<string, NetworkMapRoute>;
   /** Undrawn segment indices per shape (i = segment i→i+1), e.g. bus-terminal breaks. */
   shapeGaps?: Record<string, number[]>;
-  geometry?: { source: string; dataset?: string; fetchedAt?: string; unmatched?: number };
+  geometry?: {
+    source: string;
+    dataset?: string;
+    fetchedAt?: string;
+    unmatched?: number;
+    gtfsShapeFallback?: number;
+  };
   shapesRaw?: Record<string, [number, number][]>;
 };
 
 export function networkMapRouteList(data: NetworkMapData): string[] {
-  return Object.keys(data.routes).sort();
+  return sortSimRouteShortNames(Object.keys(data.routes));
 }
 
 export const networkMapData = data as unknown as NetworkMapData;

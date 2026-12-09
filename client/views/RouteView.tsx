@@ -1,0 +1,244 @@
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { useLocation, useRoute, useSearch } from "wouter";
+import { routeMapColor } from "@config/route-palette";
+import { isInRouteScope } from "@config/scope";
+import { AlertChip } from "../components/AlertChip";
+import { RouteStopsList } from "../components/RouteStopsList";
+import { VehicleList } from "../components/VehicleList";
+import { RouteBadge } from "../components/ui/RouteBadge";
+import { Button } from "../components/ui/Button";
+import { StateBlock } from "../components/ui/StateBlock";
+import { useCommuteDirection } from "../hooks/useCommuteDirection";
+import { usePolling } from "../hooks/usePolling";
+import { fetchBusAlerts, fetchRouteLayout, fetchRouteVehicles } from "../lib/api";
+import { defaultDirectionId } from "../lib/route-timeline";
+import { titleCaseMtaLabel } from "../lib/mta-label";
+import type {
+  RouteLayoutDirection,
+  RouteLayoutPayload,
+  ServiceAlert,
+  VehicleMonitoringPayload,
+} from "../lib/types";
+import { useSheetScrollAtHalf, useSheetSnap } from "../shell/BottomSheet";
+
+/**
+ * Route in the sheet as a timeline: the stops of one direction in order, with each live bus
+ * under the stop it is heading to. The shared map highlights the line (and the `?bus=`
+ * vehicle) from the URL, so there is no map in here.
+ */
+export function RouteView() {
+  const [, params] = useRoute("/route/:id");
+  const routeId = decodeURIComponent(params?.id ?? "");
+  const [path, navigate] = useLocation();
+  const selectedBusId = new URLSearchParams(useSearch()).get("bus");
+  const [data, setData] = useState<VehicleMonitoringPayload | null>(null);
+  const [layout, setLayout] = useState<RouteLayoutPayload | null>(null);
+  const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
+  const [layoutSettled, setLayoutSettled] = useState(false);
+  const [routeMissing, setRouteMissing] = useState(false);
+
+  useSheetSnap("half");
+  useSheetScrollAtHalf();
+  const { direction: commute } = useCommuteDirection();
+  const [pickedDirection, setPickedDirection] = useState<number | null>(null);
+
+  const { loading, error, refresh } = usePolling(async () => {
+    try {
+      setData(await fetchRouteVehicles(routeId));
+    } catch {
+      setData(null);
+      throw new Error("Could not load route");
+    }
+  }, [routeId]);
+
+  useEffect(() => {
+    void fetchBusAlerts([routeId])
+      .then((payload) => setFeedAlerts(payload.alerts))
+      .catch(() => setFeedAlerts([]));
+  }, [routeId]);
+
+  useEffect(() => {
+    setRouteMissing(false);
+    setLayout(null);
+    setLayoutSettled(false);
+    void fetchRouteLayout(routeId)
+      .then((payload) => {
+        setLayout(payload);
+        setLayoutSettled(true);
+      })
+      .catch((err: unknown) => {
+        setLayoutSettled(true);
+        setLayout(null);
+        // Only a route outside the SIM scope counts as "not found"; a real route with no layout yet is not.
+        if (err instanceof Error && err.message === "API 404" && !isInRouteScope(routeId)) {
+          setRouteMissing(true);
+        }
+      });
+  }, [routeId]);
+
+  // A new route or a newly selected bus re-opens on that bus's direction.
+  useEffect(() => {
+    setPickedDirection(null);
+  }, [routeId, selectedBusId]);
+
+  useEffect(() => {
+    document.title = `${routeId} · Staten Transit`;
+    return () => {
+      document.title = "Staten Transit";
+    };
+  }, [routeId]);
+
+  const liveCount = data?.vehicles.length ?? 0;
+  const empty = !loading && !error && data && liveCount === 0;
+  const directions = layout?.directions ?? [];
+  const autoDirection = useMemo(
+    () => defaultDirectionId(directions, data?.vehicles ?? [], selectedBusId, commute),
+    [directions, data, selectedBusId, commute],
+  );
+  const activeDirection =
+    directions.find((d) => d.directionId === (pickedDirection ?? autoDirection)) ??
+    directions[0] ??
+    null;
+  const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
+
+  const selectBus = (ref: string) =>
+    navigate(`${path}?bus=${encodeURIComponent(ref)}`, { replace: true });
+
+  if (routeMissing) {
+    return (
+      <StateBlock
+        message={`We couldn't find route ${routeId}.`}
+        detail="This app tracks SIM express routes."
+        action={
+          <a href="/" class="ui-btn ui-btn--secondary">
+            See all routes on the map
+          </a>
+        }
+      />
+    );
+  }
+
+  return (
+    <section
+      class="detail-page route-view"
+      aria-busy={loading}
+      style={{ "--route-line": routeMapColor(routeId) }}
+    >
+      <header class="detail-header">
+        <div class="detail-header__main">
+          <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
+            <RouteBadge route={routeId} />
+          </h1>
+          {liveCount > 0 ? (
+            <p class="detail-meta detail-meta--live" aria-live="polite">
+              <span class="detail-live-dot" aria-hidden="true" />
+              <span>{liveCount} live</span>
+            </p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          onClick={refresh}
+          disabled={loading}
+          aria-label="Refresh"
+          title="Refresh"
+        >
+          {loading ? "…" : "↻"}
+        </button>
+      </header>
+
+      {mergedAlerts.length ? <AlertChip alerts={mergedAlerts} lineFilter={[routeId]} /> : null}
+
+      {error ? (
+        <StateBlock
+          message="Couldn't load this route."
+          action={
+            <Button variant="primary" onClick={refresh}>
+              Retry
+            </Button>
+          }
+        />
+      ) : null}
+
+      {empty ? <StateBlock message="No buses on this route right now." /> : null}
+
+      {directions.length > 1 && activeDirection ? (
+        <DirectionToggle
+          directions={directions}
+          activeId={activeDirection.directionId}
+          onPick={setPickedDirection}
+        />
+      ) : null}
+
+      {activeDirection ? (
+        <section class="route-view__section" aria-label="Stops">
+          <RouteStopsList
+            direction={activeDirection}
+            directions={directions}
+            vehicles={data?.vehicles ?? []}
+            selectedBusId={selectedBusId}
+            onSelectBus={selectBus}
+          />
+        </section>
+      ) : !layoutSettled ? (
+        <p class="detail-meta" role="status">
+          Loading stops…
+        </p>
+      ) : (
+        <>
+          {data && !error && liveCount > 0 ? (
+            <section class="route-view__section" aria-label="Buses">
+              <h2 class="route-view__heading">Buses</h2>
+              <VehicleList
+                vehicles={data.vehicles}
+                routeId={routeId}
+                selectedBusId={selectedBusId}
+                onSelect={selectBus}
+              />
+            </section>
+          ) : null}
+          <section class="route-view__section" aria-label="Stops">
+            <p class="detail-meta">Stop list isn't available for this route.</p>
+          </section>
+        </>
+      )}
+    </section>
+  );
+}
+
+function terminalName(direction: RouteLayoutDirection): string {
+  const last = direction.stops[direction.stops.length - 1];
+  return last ? titleCaseMtaLabel(last.name) : "";
+}
+
+/** "To Manhattan / To Staten Island", each with the last stop underneath. */
+function DirectionToggle({
+  directions,
+  activeId,
+  onPick,
+}: {
+  directions: RouteLayoutDirection[];
+  activeId: number;
+  onPick: (directionId: number) => void;
+}) {
+  return (
+    <div class="route-direction" role="group" aria-label="Direction">
+      {directions.map((dir) => {
+        const active = dir.directionId === activeId;
+        return (
+          <button
+            key={dir.directionId}
+            type="button"
+            class={`route-direction__btn${active ? " route-direction__btn--active" : ""}`}
+            aria-pressed={active}
+            onClick={() => onPick(dir.directionId)}
+          >
+            <span class="route-direction__label">{dir.directionLabel}</span>
+            <span class="route-direction__terminal">{terminalName(dir)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

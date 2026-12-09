@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { isInRouteScope } from "../../config/scope";
+import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
 import { autocompleteStops } from "../../config/stop-autocomplete";
 import {
   fetchGeosearch,
@@ -103,7 +103,7 @@ function routesServingStop(stopId: string): string[] {
       if (ids.includes(stopId)) found.add(shortName);
     }
   }
-  return [...found].filter(isInRouteScope).sort();
+  return sortSimRouteShortNames([...found].filter(isInRouteScope));
 }
 
 function geocodeStopsHandler(c: GeoCtx) {

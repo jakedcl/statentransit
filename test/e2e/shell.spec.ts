@@ -1,0 +1,209 @@
+import { expect, test } from "@playwright/test";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+test.describe("map-first shell", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockNetworkMapApi(page);
+    await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+    await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
+    await page.route("**/api/network/vehicles", (route) =>
+      route.fulfill({
+        json: {
+          asOf: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+          source: "fixture",
+          routes: [],
+          vehicles: [],
+        },
+      }),
+    );
+  });
+
+  test("one map behind a half-height sheet, no top nav", async ({ page }) => {
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host.locator(".maplibregl-canvas")).toBeAttached({ timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-map-init", /.+/);
+
+    const sheet = page.locator(".sheet");
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+    const box = await sheet.boundingBox();
+    expect(Math.round(box!.height)).toBe(Math.round(844 * 0.45));
+
+    await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
+    await expect(page.locator(".nav-pill")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Staten Transit home" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Center map on your location" })).toBeVisible();
+    await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
+  });
+
+  test("the handle button cycles snaps and sets --sheet-h", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const handle = page.locator(".sheet__handle");
+    const sheetH = () =>
+      page.locator(".shell").evaluate((el) => el.style.getPropertyValue("--sheet-h"));
+
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+    expect(await sheetH()).toBe(`${Math.round(844 * 0.45)}px`);
+    await handle.click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await handle.click();
+    await expect(sheet).toHaveAttribute("data-snap", "peek");
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.height)).toBe(120);
+    expect(await sheetH()).toBe("120px");
+    await handle.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+  });
+
+  test("dragging the handle snaps the sheet", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const handle = page.locator(".sheet__handle");
+    const b = (await handle.boundingBox())!;
+    const x = b.x + b.width / 2;
+    const y = b.y + b.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 150, { steps: 6 });
+    await page.mouse.move(x, y - 300, { steps: 6 });
+    await page.mouse.up();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect
+      .poll(async () => Math.round((await sheet.boundingBox())!.height))
+      .toBe(Math.round(844 * 0.92));
+
+    const b2 = (await handle.boundingBox())!;
+    const y2 = b2.y + b2.height / 2;
+    await page.mouse.move(x, y2);
+    await page.mouse.down();
+    await page.mouse.move(x, y2 + 200, { steps: 6 });
+    await page.mouse.move(x, y2 + 500, { steps: 6 });
+    await page.mouse.up();
+    await expect(sheet).toHaveAttribute("data-snap", "peek");
+  });
+
+  test("dragging the content up at half expands; content scrolls only at full", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const content = page.locator(".sheet__content");
+    await expect(content).not.toHaveClass(/sheet__content--scroll/);
+    const box = (await content.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height - 20;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 120, { steps: 6 });
+    await page.mouse.move(x, y - 260, { steps: 6 });
+    await page.mouse.up();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect(content).toHaveClass(/sheet__content--scroll/);
+  });
+
+  test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const strip = page.getByRole("button", { name: "Show the map" });
+    await expect(strip).toHaveCount(0);
+    await page.locator(".sheet__handle").click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect(strip).toBeVisible();
+
+    // The strip covers the map above the sheet and leaves the right gutter (layers button) alone.
+    await expect
+      .poll(async () => {
+        const sheetBox = (await sheet.boundingBox())!;
+        const stripBox = (await strip.boundingBox())!;
+        return Math.abs(stripBox.y + stripBox.height - sheetBox.y);
+      })
+      .toBeLessThanOrEqual(1);
+    const stripBox = (await strip.boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
+    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layers.x);
+    await page.mouse.click(60, 20);
+    await expect(sheet).toHaveAttribute("data-snap", "peek");
+    await expect(strip).toHaveCount(0);
+
+    // The layers button still works at full.
+    await page.locator(".sheet__handle").click();
+    await page.locator(".sheet__handle").click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await page.getByRole("button", { name: "Map layers" }).click();
+    await expect(page.getByRole("button", { name: "Map layers" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+  });
+
+  test("/map redirects to / and keeps the map", async ({ page }) => {
+    await page.goto("/map?zoom=14");
+    await expect(page).toHaveURL(/\/\?zoom=14$/);
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-zoom", "14", {
+      timeout: 20_000,
+    });
+  });
+
+  test("detail views show a back arrow and keep the same map", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
+    const host = page.locator(".network-map-host");
+    await expect(host.locator(".maplibregl-canvas")).toBeAttached({ timeout: 20_000 });
+    await host.evaluate((el) => {
+      (el as HTMLElement & { __same?: boolean }).__same = true;
+    });
+    await page.locator(".shell").evaluate(() => {
+      history.pushState({}, "", "/stop/200535");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+    await expect(
+      host.evaluate((el) => (el as HTMLElement & { __same?: boolean }).__same === true),
+    ).resolves.toBe(true);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("desktop: 400px sidebar, map fills the rest, controls on the right", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+    const sheet = page.locator(".sheet");
+    await expect(sheet).toHaveAttribute("data-snap", "sidebar");
+    await expect(page.getByRole("button", { name: "Show the map" })).toHaveCount(0);
+    const box = (await sheet.boundingBox())!;
+    expect(Math.round(box.width)).toBe(400);
+    expect(Math.round(box.height)).toBe(800);
+    await expect(page.locator(".sheet__handle")).toHaveCount(0);
+
+    // Moving the camera (a stop pick) keeps targets clear of the sidebar.
+    await page.locator(".sheet").evaluate(() => {
+      history.pushState({}, "", "/stop/200535");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect
+      .poll(() =>
+        host.evaluate(
+          (el) =>
+            (el as HTMLElement & { __maplibreMap?: { getPadding(): { left: number } } })
+              .__maplibreMap?.getPadding().left,
+        ),
+      )
+      .toBe(400);
+
+    const locate = (await page.getByRole("button", { name: "Center map on your location" }).boundingBox())!;
+    const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
+    const compass = (await page.locator(".maplibregl-ctrl-compass").boundingBox())!;
+    for (const b of [locate, zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
+    // One column down the top-right: layers, zoom, compass, locate.
+    expect(zoomIn.y).toBeGreaterThan(layers.y + layers.height);
+    expect(compass.y).toBeGreaterThan(zoomIn.y);
+    expect(locate.y).toBeGreaterThan(compass.y + compass.height);
+    expect(locate.y).toBeLessThan(300);
+  });
+});

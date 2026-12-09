@@ -15,3 +15,20 @@ export function filterArrivalsToScope<T extends { routeShortName: string }>(
 export function routeListInScope(routes: Iterable<string>): string[] {
   return [...routes].filter(isInRouteScope);
 }
+
+/** Numeric route id then optional suffix (3 before 31; 4 before 4C before 4X). */
+export function compareSimRouteShortNames(a: string, b: string): number {
+  const parse = (name: string): [number, string] => {
+    const m = /^SIM(\d+)([A-Za-z]*)$/.exec(name.trim());
+    if (!m) return [Number.POSITIVE_INFINITY, name];
+    return [Number(m[1]), m[2].toUpperCase()];
+  };
+  const [na, sa] = parse(a);
+  const [nb, sb] = parse(b);
+  if (na !== nb) return na - nb;
+  return sa.localeCompare(sb);
+}
+
+export function sortSimRouteShortNames(routes: readonly string[]): string[] {
+  return [...routes].sort(compareSimRouteShortNames);
+}
