@@ -46,7 +46,11 @@ import type {
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "../lib/types";
-import { saveUserLocation, readUserLocation } from "../lib/user-location";
+import {
+  readUserLocation,
+  saveGpsUserLocation,
+  isCustomUserLocation,
+} from "../lib/user-location";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
@@ -128,6 +132,13 @@ function busMarkerEl(
   return el;
 }
 
+function pickPinEl(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "network-location-pick";
+  el.setAttribute("aria-hidden", "true");
+  return el;
+}
+
 function userDotEl(): HTMLElement {
   const el = document.createElement("div");
   el.className = "network-user-location";
@@ -179,6 +190,7 @@ export default function MapCanvas() {
   const handleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(null);
   const busMarkersRef = useRef<Map<string, BusEntry>>(new Map());
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
   const animRef = useRef<number | null>(null);
   const initialViewAppliedRef = useRef(false);
@@ -611,6 +623,7 @@ export default function MapCanvas() {
       mapRef.current = null;
       busMarkersRef.current.clear();
       userMarkerRef.current = null;
+      pickMarkerRef.current = null;
       stopMarkerRef.current = null;
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
@@ -682,8 +695,13 @@ export default function MapCanvas() {
               ({ coords }) => {
                 const { latitude, longitude } = coords;
                 if (mapRef.current !== map || !isInNycServiceArea(latitude, longitude)) return;
-                saveUserLocation(latitude, longitude);
-                sceneRef.current.setUserLocation({ lat: latitude, lon: longitude });
+                const stored = readUserLocation();
+                if (stored && isCustomUserLocation(stored)) return;
+                saveGpsUserLocation(latitude, longitude);
+                sceneRef.current.setScene({
+                  userLocation: { lat: latitude, lon: longitude },
+                  userLocationIsCustom: false,
+                });
                 if (sceneRef.current.selectedRoute || sceneRef.current.selectedStopKey) return;
                 map.jumpTo({
                   center: [longitude, latitude],
@@ -831,10 +849,37 @@ export default function MapCanvas() {
     });
   }, [sheet.snap, sheet.desktop, sheet.height, viewReady]);
 
-  // User location dot.
+  // Custom location pick pin (draggable).
   useEffect(() => {
     const map = mapRef.current;
+    const { setScene } = sceneRef.current;
     if (!mapReady || !map) return;
+    pickMarkerRef.current?.remove();
+    pickMarkerRef.current = null;
+    const pick = scene.locationPick;
+    if (!pick) return;
+    const marker = new maplibregl.Marker({
+      element: pickPinEl(),
+      anchor: "center",
+      draggable: true,
+    })
+      .setLngLat([pick.lon, pick.lat])
+      .addTo(map);
+    marker.on("dragend", () => {
+      const ll = marker.getLngLat();
+      setScene({ locationPick: { lat: ll.lat, lon: ll.lng } });
+    });
+    pickMarkerRef.current = marker;
+    return () => {
+      marker.remove();
+      if (pickMarkerRef.current === marker) pickMarkerRef.current = null;
+    };
+  }, [scene.locationPick, mapReady]);
+
+  // User location dot (hidden while picking a custom spot).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || scene.locationPick) return;
     userMarkerRef.current?.remove();
     userMarkerRef.current = null;
     const loc = scene.userLocation;
@@ -842,7 +887,7 @@ export default function MapCanvas() {
     userMarkerRef.current = new maplibregl.Marker({ element: userDotEl(), anchor: "center" })
       .setLngLat([loc.lon, loc.lat])
       .addTo(map);
-  }, [scene.userLocation, mapReady]);
+  }, [scene.userLocation, scene.locationPick, mapReady]);
 
   // Buses.
   useEffect(() => {

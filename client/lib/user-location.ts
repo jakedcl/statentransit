@@ -4,10 +4,15 @@ import type { NearbyStopResult } from "./types";
 const LOCATION_KEY = "statentransit.userLocation";
 const WALK_KEY = "statentransit.nearMeWalk";
 
+export type UserLocationSource = "gps" | "custom";
+
 export type StoredUserLocation = {
   lat: number;
   lon: number;
   at: string;
+  source?: UserLocationSource;
+  /** Geocoded label when the rider set a custom point. */
+  label?: string;
 };
 
 export type WalkByStop = Record<
@@ -33,12 +38,46 @@ function safeWrite(key: string, value: unknown) {
   }
 }
 
-export function saveUserLocation(lat: number, lon: number) {
+export function saveGpsUserLocation(lat: number, lon: number) {
   safeWrite(LOCATION_KEY, {
     lat,
     lon,
     at: new Date().toISOString(),
+    source: "gps",
   } satisfies StoredUserLocation);
+}
+
+/** @deprecated Use {@link saveGpsUserLocation} or {@link saveCustomUserLocation}. */
+export function saveUserLocation(lat: number, lon: number) {
+  saveGpsUserLocation(lat, lon);
+}
+
+export function saveCustomUserLocation(
+  lat: number,
+  lon: number,
+  label?: string,
+) {
+  safeWrite(LOCATION_KEY, {
+    lat,
+    lon,
+    at: new Date().toISOString(),
+    source: "custom",
+    label: label?.trim() || undefined,
+  } satisfies StoredUserLocation);
+}
+
+export function isCustomUserLocation(
+  row: StoredUserLocation | null | undefined,
+): boolean {
+  return row?.source === "custom";
+}
+
+export function clearStoredUserLocation() {
+  try {
+    localStorage.removeItem(LOCATION_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function readUserLocation(): StoredUserLocation | null {

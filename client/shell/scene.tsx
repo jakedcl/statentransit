@@ -15,7 +15,7 @@ import {
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
 import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
-import { readUserLocation } from "../lib/user-location";
+import { isCustomUserLocation, readUserLocation } from "../lib/user-location";
 
 /** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold. */
 export function vehicleKey(v: Pick<CompactNetworkVehicle, "id" | "route" | "lat" | "lon">): string {
@@ -63,6 +63,10 @@ export type SceneState = {
   activeRoutes: Set<string> | null;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
   userLocation: LatLon | null;
+  /** True when `userLocation` came from a saved custom pin, not GPS. */
+  userLocationIsCustom: boolean;
+  /** Draggable pin while picking a custom location on the map. */
+  locationPick: LatLon | null;
 };
 
 export const EMPTY_SCENE: SceneState = {
@@ -78,6 +82,8 @@ export const EMPTY_SCENE: SceneState = {
   networkRoutes: [],
   activeRoutes: null,
   userLocation: null,
+  userLocationIsCustom: false,
+  locationPick: null,
 };
 
 function initialScene(): SceneState {
@@ -89,6 +95,7 @@ function initialScene(): SceneState {
   return {
     ...EMPTY_SCENE,
     userLocation,
+    userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
     showInactiveLines: readStoredShowInactiveLines(),
   };
