@@ -156,7 +156,10 @@ export function overlapStripeFeatures(
   for (const seg of segments) {
     const colors = stripeColors(seg.routes, isActive, routeMapColor, MAX_STRIPES, INACTIVE_LINE_COLOR);
     const list = colors.length ? colors : [INACTIVE_LINE_COLOR];
-    const props: Record<string, string | number> = { n: list.length };
+    const props: Record<string, string | number> = {
+      n: list.length,
+      routes: seg.routes.join(" "),
+    };
     list.forEach((c, k) => {
       props[`c${k}`] = c;
       props[`m${k}`] = c === INACTIVE_LINE_COLOR ? c : mutedColor(c);
@@ -186,7 +189,7 @@ export function overlapBundleFeatures(
     const list = colors.length ? colors : [INACTIVE_LINE_COLOR];
     const n = list.length;
     for (let k = 0; k < n; k++) {
-      const props: Record<string, string | number> = { n, k };
+      const props: Record<string, string | number> = { n, k, routes: seg.routes.join(" ") };
       list.forEach((c, i) => {
         props[`c${i}`] = c;
         props[`m${i}`] = c === INACTIVE_LINE_COLOR ? c : mutedColor(c);
@@ -198,6 +201,21 @@ export function overlapBundleFeatures(
       });
     }
   }
+  return { type: "FeatureCollection", features };
+}
+
+/** One centerline per shared stretch for invisible hit-testing (all zooms). */
+export function overlapHitFeatures(
+  segments: readonly OverlapSegment[],
+): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = segments.map((seg) => ({
+    type: "Feature",
+    properties: { routes: seg.routes.join(" ") },
+    geometry: {
+      type: "LineString",
+      coordinates: refineLineForMap(seg.coordinates as LonLat[]),
+    },
+  }));
   return { type: "FeatureCollection", features };
 }
 

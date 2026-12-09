@@ -16,6 +16,7 @@ import {
   MAX_STRIPES,
   activityFor,
   overlapBundleFeatures,
+  overlapHitFeatures,
   overlapStripeFeatures,
   sharedStreetSegments,
   styledLineFeatures,
@@ -35,10 +36,14 @@ const ESRI_LABELS =
 const LINE_SOURCE = "network-lines";
 /** Stretches shared by several routes, drawn as alternating colored dashes. */
 const OVERLAP_SOURCE = "network-overlaps";
-/** Pre-offset stripe geometries for zoomed-out bundles (no `line-offset`). */
+/** Pre-offset stripe geometries for zoomed-out bundles (`line-offset` per stripe). */
 const OVERLAP_BUNDLE_SOURCE = "network-overlap-bundles";
+/** Wide invisible lines on shared stretches for tap hit-testing. */
+const OVERLAP_HIT_SOURCE = "network-overlap-hit";
+export const NETWORK_OVERLAP_HIT_LAYER = "network-overlap-hit";
 const STOP_SOURCE = "network-stops";
 export const NETWORK_LINE_BASE_LAYER = "network-line-base";
+export const NETWORK_LINE_HIT_LAYER = "network-line-hit";
 export const NETWORK_LINE_HIGHLIGHT_LAYER = "network-line-highlight";
 const OVERLAP_SOLID_LAYER = "network-overlap-solid";
 const OVERLAP_DASH_BASE_LAYER = "network-overlap-dash-base";
@@ -61,10 +66,15 @@ export const NETWORK_STOP_HIT_LAYER = "network-stop-hit-circles";
  * meant for the route line.
  */
 const STOP_HIT_LAYERS = [NETWORK_STOP_HIT_LAYER, NETWORK_STOP_SELECTED_LAYER];
-const LINE_HIT_LAYERS = [NETWORK_LINE_HIGHLIGHT_LAYER, NETWORK_LINE_BASE_LAYER];
+const LINE_HIT_LAYER_IDS = [
+  NETWORK_OVERLAP_HIT_LAYER,
+  NETWORK_LINE_HIT_LAYER,
+  NETWORK_LINE_BASE_LAYER,
+  NETWORK_LINE_HIGHLIGHT_LAYER,
+];
 function lineHitPaddingPx(): number {
-  if (typeof window === "undefined") return 10;
-  return window.matchMedia("(pointer: coarse)").matches ? 22 : 10;
+  if (typeof window === "undefined") return 12;
+  return window.matchMedia("(pointer: coarse)").matches ? 28 : 12;
 }
 
 /** Screen radius for accepting a stop pick; grows when zoomed in and on touch devices. */
@@ -103,6 +113,73 @@ function stopFeaturesAt(
     .filter((row) => row.dist <= radius)
     .map((row) => row.feat);
 }
+
+function distPointToSegment(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function screenDistToLineFeature(
+  map: MlMap,
+  point: maplibregl.Point,
+  feat: maplibregl.MapGeoJSONFeature,
+): number {
+  const geom = feat.geometry;
+  const runs =
+    geom.type === "LineString"
+      ? [geom.coordinates]
+      : geom.type === "MultiLineString"
+        ? geom.coordinates
+        : [];
+  let min = Infinity;
+  for (const run of runs) {
+    for (let i = 1; i < run.length; i++) {
+      const a = map.project(run[i - 1] as [number, number]);
+      const b = map.project(run[i] as [number, number]);
+      min = Math.min(min, distPointToSegment(point.x, point.y, a.x, a.y, b.x, b.y));
+    }
+  }
+  return min;
+}
+
+function routesOnLineFeature(feat: maplibregl.MapGeoJSONFeature): string[] {
+  const routes: string[] = [];
+  const r = feat.properties?.route;
+  if (typeof r === "string" && r) routes.push(r);
+  const shared = feat.properties?.routes;
+  if (typeof shared === "string") {
+    for (const name of shared.split(" ")) {
+      if (name) routes.push(name);
+    }
+  }
+  return routes;
+}
+
+/** Closest line under the tap; ties within a few px merge (same shared stretch). */
+function linePickRoutes(
+  map: MlMap,
+  point: maplibregl.Point,
+  feats: maplibregl.MapGeoJSONFeature[],
+): string[] {
+  const ranked = feats
+    .map((feat) => ({ feat, dist: screenDistToLineFeature(map, point, feat) }))
+    .filter((row) => row.dist < Infinity)
+    .sort((a, b) => a.dist - b.dist);
+  if (!ranked.length) return [];
+  return legendRouteOrder(routesOnLineFeature(ranked[0].feat));
+}
+
 const MAX_ZOOM = 19;
 
 const NO_ROUTE = "";
@@ -152,13 +229,13 @@ const mutedWidth: ExpressionSpecification = [
 const overlapWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 8, 2.4, 10, 3, 13, 3.6, 16, 5.2, 19, 7,
 ];
-/** One stripe of a zoomed-out bundle (geographic offset, not `line-offset`). */
+/** One stripe of a zoomed-out bundle; adjacent stripes are flush (offset step = width). */
 const BUNDLE_WIDTH_STOPS: ReadonlyArray<readonly [number, number]> = [
-  [6, 1.1],
-  [10, 1.4],
-  [12, 1.9],
-  [14, 2.4],
-  [16, 2.8],
+  [6, 1.35],
+  [10, 1.65],
+  [12, 2.1],
+  [14, 2.6],
+  [16, 3.1],
 ];
 const bundleWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], ...BUNDLE_WIDTH_STOPS.flat(),
@@ -168,18 +245,26 @@ const bundleStripeIndex: ExpressionSpecification = [
   ["get", "k"],
   ["/", ["-", ["get", "n"], 1], 2],
 ];
-/** Stripe index relative to center, scaled by zoom (MapLibre requires zoom at top level). */
+/** Flush adjacent stripes: offset = stripe index × width (`zoom` only at top level). */
 const bundleLineOffset: ExpressionSpecification = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  8,
-  ["*", bundleStripeIndex, 2.2],
-  11,
-  ["*", bundleStripeIndex, 3.4],
-  14,
-  ["*", bundleStripeIndex, 4.8],
+  ...BUNDLE_WIDTH_STOPS.flatMap(([z, w]) => [z, ["*", bundleStripeIndex, w]]),
 ] as ExpressionSpecification;
+const overlapHitWidth: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  8,
+  22,
+  11,
+  26,
+  14,
+  30,
+  17,
+  34,
+];
 
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -369,8 +454,25 @@ function overlapDashLayers(): LayerSpecification[] {
       });
     }
   }
-  // Zoomed out: one offset line per color.
+  // Zoomed out: one shared outline per bundle, then flush adjacent stripes.
   for (let n = 2; n <= MAX_STRIPES; n++) {
+    layers.push({
+      id: `network-overlap-bundle-casing-n${n}`,
+      type: "line",
+      source: OVERLAP_BUNDLE_SOURCE,
+      maxzoom: OVERLAP_DASH_MIN_ZOOM,
+      filter: ["all", ["==", ["get", "n"], n], ["==", ["get", "k"], 0]],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": "#ffffff",
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          ...BUNDLE_WIDTH_STOPS.flatMap(([z, w]) => [z, ["+", ["*", ["get", "n"], w], 2]]),
+        ],
+      },
+    });
     for (let k = 0; k < n; k++) {
       layers.push({
         id: overlapBundleLayer(n, k),
@@ -399,6 +501,7 @@ function initialStyle(): StyleSpecification {
       [LINE_SOURCE]: { type: "geojson", data: empty },
       [OVERLAP_SOURCE]: { type: "geojson", data: empty },
       [OVERLAP_BUNDLE_SOURCE]: { type: "geojson", data: empty },
+      [OVERLAP_HIT_SOURCE]: { type: "geojson", data: empty },
       [STOP_SOURCE]: { type: "geojson", data: empty },
     },
     layers: [
@@ -428,6 +531,28 @@ function initialStyle(): StyleSpecification {
         paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
       },
       ...overlapDashLayers(),
+      {
+        id: NETWORK_OVERLAP_HIT_LAYER,
+        type: "line",
+        source: OVERLAP_HIT_SOURCE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#000000",
+          "line-opacity": 0.001,
+          "line-width": overlapHitWidth,
+        },
+      },
+      {
+        id: NETWORK_LINE_HIT_LAYER,
+        type: "line",
+        source: LINE_SOURCE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#000000",
+          "line-opacity": 0.001,
+          "line-width": overlapHitWidth,
+        },
+      },
       {
         id: NETWORK_LINE_CASING_LAYER,
         type: "line",
@@ -551,8 +676,9 @@ export function createNetworkMaplibre(
   };
 
   const lineHitPx = lineHitPaddingPx();
+  const lineHitLayers = () => LINE_HIT_LAYER_IDS.filter((id) => map.getLayer(id));
   const lineHit = (point: maplibregl.Point) =>
-    queryAround(point, LINE_HIT_LAYERS, lineHitPx);
+    queryAround(point, lineHitLayers(), lineHitPx);
 
   map.on("click", (e) => {
     if (options?.onStopKeyPick) {
@@ -562,13 +688,9 @@ export function createNetworkMaplibre(
       }
     }
     if (options?.onRouteLinePick) {
-      const routes = new Set<string>();
-      for (const f of lineHit(e.point)) {
-        const r = f.properties?.route;
-        if (typeof r === "string") routes.add(r);
-      }
-      if (routes.size) {
-        options.onRouteLinePick(legendRouteOrder([...routes]), { x: e.point.x, y: e.point.y });
+      const routes = linePickRoutes(map, e.point, lineHit(e.point));
+      if (routes.length) {
+        options.onRouteLinePick(routes, { x: e.point.x, y: e.point.y });
         return;
       }
     }
@@ -638,6 +760,9 @@ export function createNetworkMaplibre(
     );
     (map.getSource(OVERLAP_BUNDLE_SOURCE) as GeoJSONSource | undefined)?.setData(
       overlapBundleFeatures(segments, isActive),
+    );
+    (map.getSource(OVERLAP_HIT_SOURCE) as GeoJSONSource | undefined)?.setData(
+      overlapHitFeatures(segments),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };
