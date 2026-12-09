@@ -247,15 +247,21 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     apply();
   };
 
-  // Layers need a loaded style; the basemap install can briefly unload it again.
+  // Layers need a loaded style; the basemap install can briefly unload it again,
+  // so retry on style/source/idle events until it settles.
   const onStyleData = () => {
-    if (map.isStyleLoaded()) {
-      map.off("styledata", onStyleData);
-      init();
-    }
+    if (!map.isStyleLoaded()) return;
+    map.off("styledata", onStyleData);
+    map.off("sourcedata", onStyleData);
+    map.off("idle", onStyleData);
+    init();
   };
   if (map.isStyleLoaded()) init();
-  else map.on("styledata", onStyleData);
+  else {
+    map.on("styledata", onStyleData);
+    map.on("sourcedata", onStyleData);
+    map.on("idle", onStyleData);
+  }
 
   return {
     setTrip(trip) {
@@ -265,6 +271,8 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     destroy() {
       destroyed = true;
       map.off("styledata", onStyleData);
+      map.off("sourcedata", onStyleData);
+      map.off("idle", onStyleData);
       stopBus();
       popup?.remove();
       if (ready && map.getStyle()) {
