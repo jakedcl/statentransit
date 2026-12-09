@@ -1,4 +1,30 @@
+import {
+  gtfsDirectionIdForTravelFilter,
+  type TravelDirectionFilter,
+} from "@config/travel-direction-filter";
+import {
+  semanticDirectionForRouteGtfs,
+  type RouteTravelSemanticSource,
+} from "@config/route-travel-semantic";
 import type { CompactNetworkVehicle } from "./types";
+
+function vehicleCountsForFilter(
+  vehicle: Pick<CompactNetworkVehicle, "route" | "directionId">,
+  filter: TravelDirectionFilter,
+  geo?: RouteTravelSemanticSource,
+): boolean {
+  if (filter === "all") return true;
+  const wanted = gtfsDirectionIdForTravelFilter(filter);
+  if (wanted === null) return true;
+  if (vehicle.directionId !== 0 && vehicle.directionId !== 1) return false;
+  if (geo?.routeDirectionPatterns?.[vehicle.route]) {
+    return (
+      semanticDirectionForRouteGtfs(geo, vehicle.route, vehicle.directionId) ===
+      wanted
+    );
+  }
+  return vehicle.directionId === wanted;
+}
 
 /**
  * Routes to draw in color: those with a live vehicle in the vehicles feed, plus those the
@@ -7,12 +33,16 @@ import type { CompactNetworkVehicle } from "./types";
  * there is no answer yet (`null`) and the map draws every line normally.
  */
 export function computeActiveRoutes(
-  vehicles: ReadonlyArray<Pick<CompactNetworkVehicle, "route">> | null,
+  vehicles: ReadonlyArray<Pick<CompactNetworkVehicle, "route" | "directionId">> | null,
   scheduled: ReadonlyArray<string> | null,
+  filter: TravelDirectionFilter = "all",
+  geo?: RouteTravelSemanticSource,
 ): Set<string> | null {
   if (!vehicles && !scheduled) return null;
   const active = new Set<string>();
-  for (const v of vehicles ?? []) active.add(v.route);
+  for (const v of vehicles ?? []) {
+    if (vehicleCountsForFilter(v, filter, geo)) active.add(v.route);
+  }
   for (const r of scheduled ?? []) active.add(r);
   return active;
 }

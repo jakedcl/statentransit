@@ -119,6 +119,10 @@ export function activeRoutesSoon(
   now: Date,
   windowMin = 30,
   graceMin = 5,
+  acceptTrip?: (
+    routeShortName: string,
+    gtfsDirectionId: 0 | 1,
+  ) => boolean,
 ): string[] {
   const nowMs = now.getTime();
   const from = nowMs - graceMin * MINUTE_MS;
@@ -131,7 +135,11 @@ export function activeRoutesSoon(
     const running = new Map<number, boolean>();
     for (const entries of Object.values(timetable.t)) {
       for (const entry of entries) {
-        const routeIdx = entry[0] >> 1;
+        const rd = entry[0]!;
+        const routeIdx = rd >> 1;
+        const gtfsDirectionId = (rd & 1) as 0 | 1;
+        const routeShortName = timetable.r[routeIdx]!;
+        if (acceptTrip && !acceptTrip(routeShortName, gtfsDirectionId)) continue;
         if (active.has(routeIdx)) continue;
         let ok = running.get(entry[1]);
         if (ok === undefined) {

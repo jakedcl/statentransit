@@ -395,7 +395,7 @@ export default function MapCanvas() {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      void fetchActiveRoutes()
+      void fetchActiveRoutes(scene.travelDirectionFilter)
         .then((payload) => {
           if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
         })
@@ -409,15 +409,26 @@ export default function MapCanvas() {
       cancelled = true;
       clearInterval(id);
     };
-  }, []);
+  }, [scene.travelDirectionFilter]);
 
   // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
   useEffect(() => {
-    const next = computeActiveRoutes(vehiclesKnown ? vehicles : null, routeStatus);
+    const next = computeActiveRoutes(
+      vehiclesKnown ? vehicles : null,
+      routeStatus,
+      scene.travelDirectionFilter,
+      travelGeo ?? undefined,
+    );
     if (!sameRouteSet(next, sceneRef.current.activeRoutes)) {
       sceneRef.current.setScene({ activeRoutes: next });
     }
-  }, [vehicles, vehiclesKnown, routeStatus]);
+  }, [
+    vehicles,
+    vehiclesKnown,
+    routeStatus,
+    scene.travelDirectionFilter,
+    travelGeo,
+  ]);
 
   // --- Picks -> navigation ---------------------------------------------------
 

@@ -1,4 +1,14 @@
-import type { CommuteDirection } from "../../config/favorites";
+import type { CommuteDirection } from "../../config/favorites.ts";
+import type { TravelDirectionFilter } from "../../config/travel-direction-filter.ts";
+
+export function parseTravelDirectionFilter(
+  raw: string | undefined,
+): TravelDirectionFilter {
+  if (raw === "to_manhattan" || raw === "to_staten_island" || raw === "all") {
+    return raw;
+  }
+  return "all";
+}
 
 export function parseCommuteDirection(
   raw: string | undefined,

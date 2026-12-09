@@ -89,8 +89,14 @@ export async function fetchRoutesStatus(
 }
 
 /** Routes with a scheduled departure in the next 30 minutes (every SIM route). */
-export async function fetchActiveRoutes(): Promise<{ routes: string[] }> {
-  return getJson("/api/routes/active");
+export async function fetchActiveRoutes(
+  travelDirection: import("@config/travel-direction-filter").TravelDirectionFilter = "all",
+): Promise<{ routes: string[] }> {
+  const q =
+    travelDirection !== "all"
+      ? `?travelDirection=${encodeURIComponent(travelDirection)}`
+      : "";
+  return getJson(`/api/routes/active${q}`);
 }
 
 export async function fetchNearbyRoutes(
