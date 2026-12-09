@@ -79,16 +79,24 @@ export function vehicleRelativeToBoard<T extends PlanVehicleInput>(
   const nextIdx = stopIndex(pattern, vehicle.nextStopId);
   if (boardIdx < 0 || nextIdx < 0 || nextIdx > boardIdx) return vehicle;
   const stopsAway = boardIdx - nextIdx;
+  const MIN_PER_STOP = 2.5;
   let minutesAway = vehicle.minutesAway;
-  if (
+  if (stopsAway <= 0) {
+    if (typeof minutesAway !== "number" || !Number.isFinite(minutesAway)) {
+      minutesAway = 0.5;
+    }
+  } else if (
     typeof minutesAway === "number" &&
     Number.isFinite(minutesAway) &&
     typeof vehicle.numberOfStopsAway === "number" &&
-    vehicle.numberOfStopsAway > 0 &&
-    stopsAway !== vehicle.numberOfStopsAway
+    vehicle.numberOfStopsAway > 0
   ) {
-  const perStop = minutesAway / vehicle.numberOfStopsAway;
-    minutesAway = Math.max(0, perStop * stopsAway);
+    minutesAway = Math.max(
+      (minutesAway / vehicle.numberOfStopsAway) * stopsAway,
+      stopsAway * MIN_PER_STOP,
+    );
+  } else {
+    minutesAway = stopsAway * MIN_PER_STOP;
   }
   const proximityText =
     stopsAway === 0

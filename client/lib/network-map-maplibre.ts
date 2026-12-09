@@ -189,7 +189,10 @@ function stopServesRoute(route: string): ExpressionSpecification {
 export type NetworkMaplibreHandle = {
   map: MlMap;
   setGeometry: (lines: NetworkMapLinesPayload) => void;
-  setSelectedRoute: (route: string | null) => void;
+  setSelectedRoute: (
+    route: string | null,
+    options?: { highlight?: boolean },
+  ) => void;
   /** Routes that are running; `null` (unknown yet) draws every line in its color. */
   setActiveRoutes: (routes: ReadonlySet<string> | null) => void;
   destroy: () => void;
@@ -508,6 +511,7 @@ export function createNetworkMaplibre(
 
   let destroyed = false;
   let selectedRoute: string | null = null;
+  let highlightSelectedRoute = true;
   let payload: NetworkMapLinesPayload | null = null;
   let segments: ReturnType<typeof sharedStreetSegments> = [];
   let activeRoutes: ReadonlySet<string> | null = null;
@@ -607,8 +611,10 @@ export function createNetworkMaplibre(
 
   const applySelection = () => {
     const route = selectedRoute ?? NO_ROUTE;
-    map.setFilter(NETWORK_LINE_CASING_LAYER, routeFilter(route));
-    map.setFilter(NETWORK_LINE_HIGHLIGHT_LAYER, routeFilter(route));
+    const highlightRoute =
+      selectedRoute !== null && highlightSelectedRoute ? route : NO_ROUTE;
+    map.setFilter(NETWORK_LINE_CASING_LAYER, routeFilter(highlightRoute));
+    map.setFilter(NETWORK_LINE_HIGHLIGHT_LAYER, routeFilter(highlightRoute));
     map.setFilter(NETWORK_STOP_SELECTED_LAYER, stopServesRoute(route));
     const muted = selectedRoute !== null;
     if (muted !== mutedState) setLineColors(muted);
@@ -651,8 +657,16 @@ export function createNetworkMaplibre(
     });
   };
 
-  const setSelectedRoute = (route: string | null) => {
+  const setSelectedRoute = (
+    route: string | null,
+    options?: { highlight?: boolean },
+  ) => {
     selectedRoute = route;
+    if (options && typeof options.highlight === "boolean") {
+      highlightSelectedRoute = options.highlight;
+    } else if (route === null) {
+      highlightSelectedRoute = true;
+    }
     whenStyleReady(applySelection);
   };
 

@@ -5,6 +5,7 @@ import maplibregl, {
   type Map as MlMap,
   type PaddingOptions,
 } from "maplibre-gl";
+import { maxSegmentMeters } from "../lib/trip-ride-geometry";
 import type { TripPlanOption } from "../lib/types";
 
 const ACCENT = "#0039a6";
@@ -137,26 +138,29 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     const board: Pt = [option.boardLon, option.boardLat];
     const alight: Pt = [option.alightLon, option.alightLat];
     const route: Pt[] =
-      trip.rideLine && trip.rideLine.length >= 2
-        ? trip.rideLine
-        : option.pathCoords.length >= 2
-          ? option.pathCoords.map(({ lat, lon }) => [lon, lat])
-          : [board, alight];
+      trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
     const bounds = new maplibregl.LngLatBounds();
     for (const c of [from, board, ...route, alight, to]) bounds.extend(c);
-    source.setData({
-      type: "FeatureCollection",
-      features: [
+    const features: Feature[] = [
         line("walkTo", [from, board]),
-        line("ride", route),
+        ...(route.length >= 2 ? [line("ride", route)] : []),
         line("walkFrom", [alight, to]),
         dot("start", from, start.label ?? "Start"),
         dot("end", to, end.label ?? "Destination"),
         dot("board", board, option.boardStopName),
         dot("alight", alight, option.alightStopName),
-      ],
+    ];
+    source.setData({
+      type: "FeatureCollection",
+      features,
     });
     host.dataset.tripRoute = option.routeShortName;
+    if (route.length >= 2) {
+      const latLon = route.map(([lon, lat]) => [lat, lon] as [number, number]);
+      host.dataset.tripRideMaxSegM = String(Math.round(maxSegmentMeters(latLon)));
+    } else {
+      delete host.dataset.tripRideMaxSegM;
+    }
 
     // fitBounds counts the padding the camera already carries; start from none.
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });

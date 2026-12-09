@@ -85,6 +85,7 @@ describe("plan trip vehicle filter", () => {
     expect(atA.find((v) => v.vehicleRef === "1644")?.numberOfStopsAway).toBe(0);
     expect(atA.find((v) => v.vehicleRef === "1742")?.numberOfStopsAway).toBe(1);
     expect(atB.find((v) => v.vehicleRef === "1644")?.numberOfStopsAway).toBe(2);
+    expect(atB.find((v) => v.vehicleRef === "1644")!.minutesAway!).toBeGreaterThanOrEqual(5);
     expect(atB.find((v) => v.vehicleRef === "1742")?.numberOfStopsAway).toBe(3);
   });
 

@@ -642,8 +642,10 @@ export default function MapCanvas() {
   // Selected route: draw it and frame it once per route.
   useEffect(() => {
     if (!mapReady) return;
-    handleRef.current?.setSelectedRoute(scene.selectedRoute);
-  }, [scene.selectedRoute, mapReady, mapData]);
+    handleRef.current?.setSelectedRoute(scene.selectedRoute, {
+      highlight: !scene.trip,
+    });
+  }, [scene.selectedRoute, scene.trip, mapReady, mapData]);
 
   useEffect(() => {
     if (!mapReady) return;

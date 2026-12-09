@@ -94,6 +94,10 @@ test("plan greys other routes and only draws approaching buses", async ({ page }
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM33C");
 
   await expect.poll(() => page.locator(".bus-marker").count(), { timeout: 15_000 }).toBe(1);
+  await expect.poll(async () => {
+    const max = await page.locator(".network-map-host").getAttribute("data-trip-ride-max-seg-m");
+    return max ? Number(max) : null;
+  }, { timeout: 15_000 }).toBeLessThanOrEqual(1500);
 });
 
 test("tap card padding selects another option", async ({ page }) => {
