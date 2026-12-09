@@ -99,9 +99,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # GITHUB_TOKEN pushes from create-pull-request do not trigger pull_request CI.
-          gh workflow run ci.yml --ref main -f ref=chores/gtfs-data-refresh
-          echo "Dispatched CI workflow on chores/gtfs-data-refresh (verify attaches to the new head commit)."
+          # GITHUB_TOKEN pushes do not trigger pull_request CI. Dispatch on the data
+          # branch so the run's head sha matches the refresh PR commit.
+          gh workflow run ci.yml --ref chores/gtfs-data-refresh
+          echo "Dispatched CI on chores/gtfs-data-refresh."
 
       - name: Fail when refresh or pre-PR checks failed
         if: |

@@ -321,7 +321,7 @@ export function buildGtfsRefreshSummary({ baseline, current }) {
     "",
     "### Automation notes",
     "- **Repo setting:** GitHub Actions must be allowed to **create pull requests** (Settings → Actions → General → Workflow permissions). Without this, the refresh job cannot open `chores/gtfs-data-refresh`.",
-    "- **CI on this PR:** Pushes made with `GITHUB_TOKEN` do not fire `pull_request` workflows, so this job also dispatches the `CI` workflow on `chores/gtfs-data-refresh` after updating the PR. The resulting `verify` check should appear on the PR head commit.",
+    "- **CI on this PR:** Pushes made with `GITHUB_TOKEN` do not fire `pull_request` workflows, so this job dispatches `ci.yml` with `--ref chores/gtfs-data-refresh` after updating the PR. The `verify` check attaches to that branch head commit.",
     "",
     "_Overpass street-adherence (`npm run gtfs:check-streets`) is intentionally excluded from this workflow; run it locally when changing geometry logic — it is flaky on CI._",
   ];
