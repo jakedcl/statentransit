@@ -3,6 +3,7 @@ dist/
 .wrangler/
 .dev.vars
 *.log
-.DS_Storetest-results/
-
+.DS_Store
 test-results/
+.gtfs-refresh-baseline/
+.gtfs-refresh-pr-body.md

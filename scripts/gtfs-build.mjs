@@ -637,6 +637,7 @@ async function main() {
 
   const snapshot = await resolveMtaSnapshot({
     offline: process.env.GTFS_MTA_SHAPES_OFFLINE === "1",
+    requireFresh: process.env.GTFS_REFRESH_STRICT === "1",
   });
   const { networkMap, report } = applyMtaShapes(
     {

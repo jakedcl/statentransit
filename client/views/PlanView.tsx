@@ -13,6 +13,7 @@ import { formatNextService, formatNyTime } from "../lib/format";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import {
   fetchGeocodeSearch,
+  fetchHealth,
   fetchStopSuggestions,
   fetchTripPlan,
 } from "../lib/api";
@@ -67,6 +68,7 @@ export function PlanView() {
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
   const [lastPlanAt, setLastPlanAt] = useState<string | null>(null);
   const [nextService, setNextService] = useState<string | null>(null);
+  const [scheduleReliable, setScheduleReliable] = useState(true);
   const locationRequest = useRef(0);
   const planRequest = useRef(0);
 
@@ -104,6 +106,12 @@ export function PlanView() {
       const focus = place?.ok || source === "destination-link" ? "end" : "start";
       document.getElementById(`trip-${focus}`)?.focus();
     }
+  }, []);
+
+  useEffect(() => {
+    void fetchHealth()
+      .then((h) => setScheduleReliable(h.scheduleReliable !== false))
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -160,8 +168,13 @@ export function PlanView() {
       if (request !== planRequest.current) return;
       const nextOptions = payload.options.slice(0, MAX_OPTIONS);
       setLastPlanAt(new Date().toISOString());
+      const reliable = payload.scheduleReliable !== false;
+      setScheduleReliable(reliable);
       setNextService(
-        !nextOptions.length && payload.reason === "not_running" && payload.nextServiceAt
+        !nextOptions.length &&
+        reliable &&
+        payload.reason === "not_running" &&
+        payload.nextServiceAt
           ? formatNextService(payload.nextServiceAt)
           : null,
       );
@@ -295,6 +308,13 @@ export function PlanView() {
             {lastPlanAt && options.length > 0
               ? `Offline · times from ${formatNyTime(lastPlanAt)}`
               : "Offline · trip planning needs a connection"}
+          </Banner>
+        </div>
+      ) : null}
+      {!scheduleReliable ? (
+        <div class="plan-banner-slot">
+          <Banner>
+            Published schedules may be out of date; trip times from the timetable may be incomplete.
           </Banner>
         </div>
       ) : null}

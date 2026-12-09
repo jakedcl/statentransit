@@ -106,6 +106,8 @@ export type RoutesStatusPayload = {
   timezone: string;
   asOf: string;
   scheduleBuiltAt: string;
+  /** When false, route running windows are omitted (stale static feed). */
+  scheduleReliable?: boolean;
   direction?: string;
   routes: RouteStatusItem[];
 };
@@ -299,9 +301,10 @@ export type NetworkVehiclesPayload = {
 export type TripPlanPayload = {
   asOf: string;
   scheduleBuiltAt?: string;
+  scheduleReliable?: boolean;
   options: TripPlanOption[];
   noGoodRoute?: boolean;
-  reason?: "not_running" | "no_stops_nearby";
+  reason?: "not_running" | "no_stops_nearby" | "schedule_unavailable";
   nextServiceAt?: string | null;
   message?: string;
   nearestDestinationStop?: NearestScopedStop | null;

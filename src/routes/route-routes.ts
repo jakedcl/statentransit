@@ -12,6 +12,7 @@ import {
   parseVehicleMonitoringResponse,
 } from "../mta/parse-siri";
 import { gtfsSchedule } from "../gtfs/schedule-data";
+import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { activeRoutesSoon } from "../gtfs/timetable";
 import { gtfsTimetable } from "../gtfs/timetable-data";
@@ -37,11 +38,15 @@ export function routesStatusHandler(c: RouteCtx) {
   }
   const now = atParsed.date;
   const commute = parseCommuteDirection(c.req.query("direction"));
-  const routes = computeAllRouteStatuses(now, commute);
+  const scheduleReliable = isScheduleReliableForDate(gtfsSchedule, now);
+  const routes = scheduleReliable
+    ? computeAllRouteStatuses(now, commute)
+    : [];
   return c.json({
     timezone: "America/New_York",
     asOf: now.toISOString(),
     scheduleBuiltAt: gtfsSchedule.builtAt,
+    scheduleReliable,
     direction: commute ?? "all",
     routes,
   });

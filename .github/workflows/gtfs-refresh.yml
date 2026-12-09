@@ -1,17 +1,21 @@
-name: Refresh GTFS schedule
+name: Refresh GTFS data
 
+# Weekly: MTA can publish schedule updates mid-month; Monday 14:00 UTC catches
+# East-coast morning and avoids overlapping with nightly deploy noise.
 on:
   schedule:
-    - cron: "0 14 1 * *"
+    - cron: "0 14 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -21,28 +25,98 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run gtfs:build
 
-      - name: Check for schedule data changes
+      - name: Run full GTFS refresh pipeline
+        id: refresh
+        run: node scripts/gtfs-refresh.mjs
+        continue-on-error: true
+
+      - name: Detect data file changes
         id: diff
         run: |
-          if git diff --quiet -- src/data/gtfs-schedule.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No changes in gtfs-schedule.json"
+          changed=false
+          for f in \
+            src/data/gtfs-schedule.json \
+            src/data/gtfs-timetable.json \
+            src/data/gtfs-network-map.json \
+            src/data/gtfs-network-map.worker.json \
+            src/data/network-map-lines.json \
+            src/data/network-map-lines.packed.json \
+            src/data/mta-route-shapes.json
+          do
+            if ! git diff --quiet -- "$f"; then
+              changed=true
+              echo "$f changed"
+            fi
+          done
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      - name: Lint, typecheck, test, and build (before opening PR)
+        id: prepr
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+        continue-on-error: true
+
+      - name: Build PR summary
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GTFS_REFRESH_EXTRA_ISSUES: ${{ steps.prepr.outcome != 'success' && 'lint/typecheck/unit tests/build failed on the refreshed data tree (run locally before merge)' || '' }}
+        run: node scripts/gtfs-refresh-pr-body.mjs /tmp/gtfs-pr-body.md
+
+      - name: Decide PR title
+        if: steps.diff.outputs.changed == 'true'
+        id: prmeta
+        run: |
+          safe=true
+          if [ "${{ steps.refresh.outcome }}" != "success" ] || [ "${{ steps.prepr.outcome }}" != "success" ]; then
+            safe=false
+          fi
+          if [ "$safe" = "true" ]; then
+            echo "title=Refresh GTFS schedule, timetable, and map geometry" >> "$GITHUB_OUTPUT"
           else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "gtfs-schedule.json changed"
+            echo "title=⚠️ GTFS refresh needs review (validation or tests failed)" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Open or update PR when schedule data changed
+      - name: Open or update refresh PR
         if: steps.diff.outputs.changed == 'true'
+        id: openpr
         uses: peter-evans/create-pull-request@v7
         with:
-          commit-message: "chore: refresh GTFS schedule"
-          title: "Refresh GTFS schedule"
-          body: |
-            Monthly scheduled refresh of `src/data/gtfs-schedule.json` from MTA `gtfs_si.zip`.
-
-            CI should pass on this branch before merge (squash by hand; do not auto-merge).
-          branch: chores/gtfs-schedule-refresh
+          commit-message: "chore: refresh GTFS and map data"
+          branch: chores/gtfs-data-refresh
           delete-branch: false
+          title: ${{ steps.prmeta.outputs.title }}
+          body-path: /tmp/gtfs-pr-body.md
+          labels: |
+            gtfs-refresh
+
+      - name: Dispatch full verify (e2e) on refresh PR branch
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # GITHUB_TOKEN pushes do not trigger pull_request CI. Dispatch on the data
+          # branch so the run's head sha matches the refresh PR commit.
+          gh workflow run ci.yml --ref chores/gtfs-data-refresh
+          echo "Dispatched CI on chores/gtfs-data-refresh."
+
+      - name: Fail when refresh or pre-PR checks failed
+        if: |
+          steps.refresh.outcome != 'success' ||
+          (steps.diff.outputs.changed == 'true' && steps.prepr.outcome != 'success')
+        run: |
+          echo "Refresh or pre-PR verification failed."
+          if [ "${{ steps.diff.outputs.changed }}" = "true" ]; then
+            echo "A PR may still have been opened/updated for manual review."
+          fi
+          exit 1
+
+      - name: Fail when refresh failed with no diff
+        if: steps.refresh.outcome != 'success' && steps.diff.outputs.changed != 'true'
+        run: |
+          echo "GTFS refresh failed and produced no commit-worthy diff."
+          exit 1

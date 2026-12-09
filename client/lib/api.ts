@@ -69,7 +69,14 @@ export async function fetchRouteLayout(
   return getJson(`/api/routes/${encodeURIComponent(routeRef)}/layout`);
 }
 
-export async function fetchHealth(): Promise<{ fixtureMode: boolean }> {
+export type HealthPayload = {
+  fixtureMode: boolean;
+  scheduleBuiltAt?: string;
+  scheduleCoverageEnd?: string;
+  scheduleReliable?: boolean;
+};
+
+export async function fetchHealth(): Promise<HealthPayload> {
   return getJson("/api/health");
 }
 
