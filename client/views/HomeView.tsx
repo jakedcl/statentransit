@@ -16,7 +16,7 @@ import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import { useScene } from "../shell/scene";
 import { useSheet } from "../shell/BottomSheet";
 
-const SAVED_COLLAPSED = 4;
+const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 15;
 
 /** "5 min" for the soonest bus we already have times for, else null. */
