@@ -31,23 +31,10 @@ async function mockFeeds(
           },
         }),
   );
-  await page.route("**/api/routes/status*", (r) =>
+  await page.route("**/api/routes/active*", (r) =>
     opts.status === "fail"
       ? r.fulfill({ status: 500, body: "down" })
-      : r.fulfill({
-          json: {
-            timezone: "America/New_York",
-            asOf: new Date().toISOString(),
-            scheduleBuiltAt: "x",
-            routes: ["SIM1", "SIM8", "SIM22", "SIM25"].map((shortName) => ({
-              shortName,
-              running: false,
-              firstBusLabel: null,
-              todayFirstMinutes: null,
-              todayLastMinutes: null,
-            })),
-          },
-        }),
+      : r.fulfill({ json: { asOf: new Date().toISOString(), windowMinutes: 30, routes: [] } }),
   );
 }
 

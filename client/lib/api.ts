@@ -80,6 +80,11 @@ export async function fetchRoutesStatus(
   return getJson(`/api/routes/status${q}`);
 }
 
+/** Routes with a scheduled departure in the next 30 minutes (every SIM route). */
+export async function fetchActiveRoutes(): Promise<{ routes: string[] }> {
+  return getJson("/api/routes/active");
+}
+
 export async function fetchNearbyRoutes(
   lat: number,
   lon: number,

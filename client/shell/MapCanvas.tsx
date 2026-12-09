@@ -5,7 +5,7 @@ import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { routeMapColor } from "@config/route-palette";
-import { fetchNetworkMapBundle, fetchNetworkVehicles, fetchRoutesStatus } from "../lib/api";
+import { fetchNetworkMapBundle, fetchActiveRoutes, fetchNetworkVehicles } from "../lib/api";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
   pointerBearingFromRouteShape,
@@ -30,7 +30,6 @@ import type {
   CompactNetworkVehicle,
   NetworkMapData,
   NetworkMapLinesPayload,
-  RouteStatusItem,
 } from "../lib/types";
 import { saveUserLocation, readUserLocation } from "../lib/user-location";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
@@ -166,7 +165,7 @@ export default function MapCanvas() {
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
   /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
-  const [routeStatus, setRouteStatus] = useState<RouteStatusItem[] | null>(null);
+  const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
   const [busFailures, setBusFailures] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
 
@@ -244,12 +243,12 @@ export default function MapCanvas() {
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
 
-  // Schedule status: once on load, then every few minutes while visible. A failure keeps the
+  // Scheduled-active routes: once on load, then every few minutes while visible. A failure keeps the
   // last good answer (or none, which falls back to the vehicles feed alone).
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      void fetchRoutesStatus()
+      void fetchActiveRoutes()
         .then((payload) => {
           if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
         })

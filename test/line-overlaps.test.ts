@@ -9,7 +9,9 @@ import {
   type OverlapLineFeature,
 } from "../config/line-overlaps";
 import { routeMapColor } from "../config/route-palette";
-import { computeActiveRoutes, routeStatusIsActive } from "../client/lib/active-routes";
+import { activeRoutesSoon } from "../src/gtfs/timetable";
+import { gtfsTimetable } from "../src/gtfs/timetable-data";
+import { computeActiveRoutes } from "../client/lib/active-routes";
 import { mutedColor } from "../client/lib/network-line-style";
 
 function feature(route: string, coordinates: LonLat[]): OverlapLineFeature {
@@ -107,41 +109,38 @@ describe("mutedColor", () => {
 });
 
 describe("computeActiveRoutes", () => {
-  const status = (shortName: string, over: Partial<Parameters<typeof routeStatusIsActive>[0]> = {}) => ({
-    shortName,
-    running: false,
-    firstBusLabel: null,
-    todayFirstMinutes: null,
-    todayLastMinutes: null,
-    ...over,
-  });
-  // 2024-01-15 12:00 in New York = 17:00Z.
-  const noon = new Date("2024-01-15T17:00:00Z");
-
   it("is unknown (null) until a source answers", () => {
-    expect(computeActiveRoutes(null, null, noon)).toBeNull();
+    expect(computeActiveRoutes(null, null)).toBeNull();
   });
 
-  it("uses vehicles alone when the status fetch failed", () => {
-    expect([...computeActiveRoutes([{ route: "SIM1" }], null, noon)!]).toEqual(["SIM1"]);
+  it("uses vehicles alone when the schedule fetch failed", () => {
+    expect([...computeActiveRoutes([{ route: "SIM1" }], null)!]).toEqual(["SIM1"]);
   });
 
-  it("adds running routes and those starting within 30 minutes", () => {
-    const set = computeActiveRoutes(
-      [{ route: "SIM1" }],
-      [
-        status("SIM2", { running: true }),
-        status("SIM3", { todayFirstMinutes: 12 * 60 + 20 }),
-        status("SIM4", { todayFirstMinutes: 12 * 60 + 45 }),
-        status("SIM5", { todayFirstMinutes: 11 * 60 }),
-      ],
-      noon,
-    )!;
-    expect([...set].sort()).toEqual(["SIM1", "SIM2", "SIM3"]);
+  it("unions vehicles with scheduled-active routes", () => {
+    const set = computeActiveRoutes([{ route: "SIM1" }], ["SIM2", "SIM34"])!;
+    expect([...set].sort()).toEqual(["SIM1", "SIM2", "SIM34"]);
   });
 
   it("uses the schedule alone when the vehicles feed is unknown", () => {
-    const set = computeActiveRoutes(null, [status("SIM2", { running: true })], noon)!;
-    expect([...set]).toEqual(["SIM2"]);
+    expect([...computeActiveRoutes(null, ["SIM2"])!]).toEqual(["SIM2"]);
+  });
+});
+
+describe("activeRoutesSoon", () => {
+  // 2026-12-09 (Wed) 12:30 and 07:00 in New York.
+  const noon = new Date("2026-12-09T17:30:00Z");
+  const morning = new Date("2026-12-09T12:00:00Z");
+
+  it("covers many routes, not only the favorites", () => {
+    const routes = activeRoutesSoon(gtfsTimetable, morning);
+    expect(routes.length).toBeGreaterThan(5);
+    expect(routes.some((r) => !["SIM3", "SIM31", "SIM33", "SIM33C", "SIM34", "SIM35"].includes(r))).toBe(true);
+  });
+
+  it("drops peak-only routes at midday", () => {
+    const midday = activeRoutesSoon(gtfsTimetable, noon);
+    const peak = activeRoutesSoon(gtfsTimetable, morning);
+    expect(midday.length).toBeLessThan(peak.length);
   });
 });

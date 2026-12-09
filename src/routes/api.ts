@@ -15,6 +15,7 @@ import { routesNearbyHandler, stopsNearbyHandler } from "./nearby-routes";
 import {
   agencyRoutesHandler,
   routeVehiclesHandler,
+  routesActiveHandler,
   routesStatusHandler,
 } from "./route-routes";
 import {
@@ -38,6 +39,7 @@ const api = new Hono<AppEnv>();
 // parameterised /stops/:stopId and /routes/:routeRef/... routes.
 api.get("/health", healthHandler);
 api.get("/routes/status", routesStatusHandler);
+api.get("/routes/active", routesActiveHandler);
 api.get("/alerts", alertsHandler);
 api.get("/gtfs/geo", gtfsGeoHandler);
 
