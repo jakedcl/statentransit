@@ -25,6 +25,74 @@ export function readJsonFile(root, relPath) {
   return JSON.parse(text);
 }
 
+/** Volatile fields rewritten on every gtfs:build; ignore for refresh PR gating. */
+export const GTFS_COMPARE_STRIP_KEYS = new Set(["builtAt", "fetchedAt", "etag"]);
+
+/**
+ * @param {string} relPath path under repo root (e.g. src/data/gtfs-timetable.json)
+ * @param {unknown} value
+ * @param {number} [depth]
+ */
+export function stripGtfsMetadataForCompare(relPath, value, depth = 0) {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => stripGtfsMetadataForCompare(relPath, item, depth + 1));
+  }
+  const stripTimetableBuiltAt =
+    relPath.endsWith("gtfs-timetable.json") && depth === 0;
+  const out = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (GTFS_COMPARE_STRIP_KEYS.has(key)) continue;
+    if (stripTimetableBuiltAt && key === "b") continue;
+    out[key] = stripGtfsMetadataForCompare(relPath, child, depth + 1);
+  }
+  return out;
+}
+
+/** @param {unknown} value */
+export function stableJsonStringify(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableJsonStringify(item)).join(",")}]`;
+  }
+  const keys = Object.keys(value).sort();
+  return `{${keys
+    .map((key) => `${JSON.stringify(key)}:${stableJsonStringify(value[key])}`)
+    .join(",")}}`;
+}
+
+export function baselineArtifactPath(baselineDir, relPath) {
+  return join(baselineDir, relPath.replaceAll("/", "__"));
+}
+
+/**
+ * Compare post-refresh data files to the pre-refresh baseline (metadata stripped).
+ * @param {{ root: string, baselineDir: string }} input
+ * @returns {{ meaningful: boolean, changedFiles: string[] }}
+ */
+function readJsonAtAbsolute(absPath) {
+  const text = readFileSync(absPath, "utf8").trim();
+  if (!text) throw new Error(`${absPath} is empty`);
+  return JSON.parse(text);
+}
+
+export function gtfsRefreshMeaningfulDiff(input) {
+  const { root, baselineDir } = input;
+  const changedFiles = [];
+  for (const rel of GTFS_DATA_FILES) {
+    const before = readJsonAtAbsolute(baselineArtifactPath(baselineDir, rel));
+    const after = readJsonFile(root, rel);
+    const normBefore = stripGtfsMetadataForCompare(rel, before);
+    const normAfter = stripGtfsMetadataForCompare(rel, after);
+    if (stableJsonStringify(normBefore) !== stableJsonStringify(normAfter)) {
+      changedFiles.push(rel);
+    }
+  }
+  return { meaningful: changedFiles.length > 0, changedFiles };
+}
+
 function routeShortNames(schedule) {
   return Object.keys(schedule.routes ?? {}).sort();
 }

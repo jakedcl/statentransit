@@ -31,25 +31,11 @@ jobs:
         run: node scripts/gtfs-refresh.mjs
         continue-on-error: true
 
-      - name: Detect data file changes
+      - name: Detect meaningful data changes
         id: diff
-        run: |
-          changed=false
-          for f in \
-            src/data/gtfs-schedule.json \
-            src/data/gtfs-timetable.json \
-            src/data/gtfs-network-map.json \
-            src/data/gtfs-network-map.worker.json \
-            src/data/network-map-lines.json \
-            src/data/network-map-lines.packed.json \
-            src/data/mta-route-shapes.json
-          do
-            if ! git diff --quiet -- "$f"; then
-              changed=true
-              echo "$f changed"
-            fi
-          done
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/gtfs-refresh-diff.mjs
 
       - name: Lint, typecheck, test, and build (before opening PR)
         id: prepr
