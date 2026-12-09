@@ -163,11 +163,22 @@ const BUNDLE_WIDTH_STOPS: ReadonlyArray<readonly [number, number]> = [
 const bundleWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], ...BUNDLE_WIDTH_STOPS.flat(),
 ] as ExpressionSpecification;
-/** Stripe index relative to center: (k - (n-1)/2) * px offset at this zoom. */
+const bundleStripeIndex: ExpressionSpecification = [
+  "-",
+  ["get", "k"],
+  ["/", ["-", ["get", "n"], 1], 2],
+];
+/** Stripe index relative to center, scaled by zoom (MapLibre requires zoom at top level). */
 const bundleLineOffset: ExpressionSpecification = [
-  "*",
-  ["-", ["get", "k"], ["/", ["-", ["get", "n"], 1], 2]],
-  ["interpolate", ["linear"], ["zoom"], 8, 2.2, 11, 3.4, 14, 4.8],
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  8,
+  ["*", bundleStripeIndex, 2.2],
+  11,
+  ["*", bundleStripeIndex, 3.4],
+  14,
+  ["*", bundleStripeIndex, 4.8],
 ] as ExpressionSpecification;
 
 const highlightWidth: ExpressionSpecification = [
