@@ -86,6 +86,7 @@ export function HomeView() {
   const { saved } = useSavedStops();
   const {
     fixtureMode,
+    scheduleReliable,
     geoPhase,
     commute,
     stops,
@@ -138,6 +139,11 @@ export function HomeView() {
       <div class="arrivals-panel-body">
         <SavedStops saved={saved} monitoring={monitoring} />
         {fixtureMode ? <Banner>Demo mode — recorded MTA data</Banner> : null}
+        {!fixtureMode && !scheduleReliable ? (
+          <Banner>
+            Published bus schedules may be out of date; live arrivals are still shown.
+          </Banner>
+        ) : null}
         {offline ? (
           <Banner>
             {lastFetchedAt

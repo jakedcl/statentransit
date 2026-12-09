@@ -22,6 +22,7 @@ export type ArrivalsGeoPhase =
 
 export function useArrivalsFeed() {
   const [fixtureMode, setFixtureMode] = useState(false);
+  const [scheduleReliable, setScheduleReliable] = useState(true);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(readUserLocation);
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
@@ -37,7 +38,10 @@ export function useArrivalsFeed() {
 
   useEffect(() => {
     void fetchHealth()
-      .then((h) => setFixtureMode(h.fixtureMode))
+      .then((h) => {
+        setFixtureMode(h.fixtureMode);
+        setScheduleReliable(h.scheduleReliable !== false);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -185,6 +189,7 @@ export function useArrivalsFeed() {
 
   return {
     fixtureMode,
+    scheduleReliable,
     geoPhase,
     geoMessage,
     commute,

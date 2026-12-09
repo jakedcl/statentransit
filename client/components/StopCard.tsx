@@ -233,9 +233,11 @@ function FavoriteStopCard({
   const [routeStatus, setRouteStatus] = useState<
     Record<string, RouteStatusItem>
   >({});
+  const [scheduleReliable, setScheduleReliable] = useState(true);
   useEffect(() => {
     void fetchRoutesStatus(direction)
       .then((status) => {
+        setScheduleReliable(status.scheduleReliable !== false);
         const map: Record<string, RouteStatusItem> = {};
         for (const r of status.routes) map[r.shortName] = r;
         setRouteStatus(map);
@@ -267,13 +269,20 @@ function FavoriteStopCard({
       .filter(isInRouteScope);
     if (!routes.length) return [];
     const present = new Set(arrivals.map((a) => a.routeShortName));
+    if (!scheduleReliable) return [];
     return routes.filter((route) => {
       if (present.has(route)) return false;
       return routeStatus[route]?.running === true;
     });
-  }, [arrivals, favorite.expressRoutes, routeStatus, highlightRoute]);
+  }, [arrivals, favorite.expressRoutes, routeStatus, highlightRoute, scheduleReliable]);
 
-  const genericEmpty = emptyState(data, arrivals, untrackedRunning, error);
+  const genericEmpty = emptyState(
+    data,
+    arrivals,
+    untrackedRunning,
+    error,
+    scheduleReliable,
+  );
   const emptyMessage = embedded
     ? data &&
         !error &&
@@ -430,11 +439,13 @@ function emptyState(
   arrivals: StopArrival[],
   untrackedRunning: string[],
   error: string | null,
+  scheduleReliable = true,
 ): string | null {
   if (!data && !error) return null;
   if (!data) return null;
   if (arrivals.length === 0 && untrackedRunning.length > 0) return null;
   if (arrivals.length === 0) {
+    if (!scheduleReliable) return "No live buses tracked here right now.";
     return "Express buses may be off-peak or not running on this day.";
   }
   if (
