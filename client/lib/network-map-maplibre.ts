@@ -12,6 +12,13 @@ import maplibregl, {
 import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MAX_BOUNDS } from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
 import { ensureMaplibreCss } from "./maplibre-css";
+import {
+  MAX_STRIPES,
+  activityFor,
+  overlapStripeFeatures,
+  sharedStreetSegments,
+  styledLineFeatures,
+} from "./network-line-style";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
 
@@ -25,9 +32,13 @@ const ESRI_LABELS =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
 
 const LINE_SOURCE = "network-lines";
+/** Stretches shared by several routes, drawn as alternating colored dashes. */
+const OVERLAP_SOURCE = "network-overlaps";
 const STOP_SOURCE = "network-stops";
 export const NETWORK_LINE_BASE_LAYER = "network-line-base";
 export const NETWORK_LINE_HIGHLIGHT_LAYER = "network-line-highlight";
+const OVERLAP_SOLID_LAYER = "network-overlap-solid";
+const overlapDashLayer = (n: number, k: number) => `network-overlap-n${n}-k${k}`;
 const NETWORK_LINE_CASING_LAYER = "network-line-highlight-casing";
 export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
@@ -83,9 +94,26 @@ function stopFeaturesAt(
 }
 const MAX_ZOOM = 19;
 
-/** Unselected routes: one thin neutral line, opaque so shared streets don't stack darker. */
-const MUTED_LINE_COLOR = "#a7b0be";
 const NO_ROUTE = "";
+
+/**
+ * Color property for the current state: full route colors while nothing is highlighted,
+ * muted (same hue, less saturated) while a route is. `k` picks a stripe on shared streets.
+ */
+const lineColor = (muted: boolean, k?: number): ExpressionSpecification =>
+  ["get", k === undefined ? (muted ? "lm" : "lc") : `${muted ? "m" : "c"}${k}`];
+/** One stripe's length, in line widths. */
+const STRIPE_DASH = 3.5;
+
+/**
+ * Stripe `k` of `n` on a shared stretch: a dash of one stripe length every `n` stripes,
+ * shifted by `k` stripes via a leading zero-length dash. Stripe 0 is the solid layer
+ * underneath, so the gaps between the others always show a real color.
+ */
+export function stripeDasharray(n: number, k: number): number[] {
+  const d = STRIPE_DASH;
+  return k === n - 1 ? [0, k * d, d, 0] : [0, k * d, d, (n - 1 - k) * d];
+}
 
 const mutedWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 1.25, 13, 2, 16, 3.5, 19, 5,
@@ -109,6 +137,8 @@ export type NetworkMaplibreHandle = {
   map: MlMap;
   setGeometry: (lines: NetworkMapLinesPayload) => void;
   setSelectedRoute: (route: string | null) => void;
+  /** Routes that are running; `null` (unknown yet) draws every line in its color. */
+  setActiveRoutes: (routes: ReadonlySet<string> | null) => void;
   destroy: () => void;
 };
 
@@ -257,6 +287,27 @@ function installRasterBasemap(map: MlMap) {
   );
 }
 
+function overlapDashLayers(): LayerSpecification[] {
+  const layers: LayerSpecification[] = [];
+  for (let n = 2; n <= MAX_STRIPES; n++) {
+    for (let k = 1; k < n; k++) {
+      layers.push({
+        id: overlapDashLayer(n, k),
+        type: "line",
+        source: OVERLAP_SOURCE,
+        filter: ["==", ["get", "n"], n],
+        layout: { "line-join": "round", "line-cap": "butt" },
+        paint: {
+          "line-color": lineColor(false, k),
+          "line-width": mutedWidth,
+          "line-dasharray": stripeDasharray(n, k),
+        },
+      });
+    }
+  }
+  return layers;
+}
+
 function initialStyle(): StyleSpecification {
   const empty = { type: "FeatureCollection" as const, features: [] };
   return {
@@ -264,6 +315,7 @@ function initialStyle(): StyleSpecification {
     glyphs: BASEMAP_GLYPHS,
     sources: {
       [LINE_SOURCE]: { type: "geojson", data: empty },
+      [OVERLAP_SOURCE]: { type: "geojson", data: empty, lineMetrics: true },
       [STOP_SOURCE]: { type: "geojson", data: empty },
     },
     layers: [
@@ -273,8 +325,16 @@ function initialStyle(): StyleSpecification {
         type: "line",
         source: LINE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": MUTED_LINE_COLOR, "line-width": mutedWidth },
+        paint: { "line-color": lineColor(false), "line-width": mutedWidth },
       },
+      {
+        id: OVERLAP_SOLID_LAYER,
+        type: "line",
+        source: OVERLAP_SOURCE,
+        layout: { "line-join": "round", "line-cap": "butt" },
+        paint: { "line-color": lineColor(false, 0), "line-width": mutedWidth },
+      },
+      ...overlapDashLayers(),
       {
         id: NETWORK_LINE_CASING_LAYER,
         type: "line",
@@ -366,6 +426,10 @@ export function createNetworkMaplibre(
 
   let destroyed = false;
   let selectedRoute: string | null = null;
+  let payload: NetworkMapLinesPayload | null = null;
+  let segments: ReturnType<typeof sharedStreetSegments> = [];
+  let activeRoutes: ReadonlySet<string> | null = null;
+  let mutedState = false;
 
   map.on("load", () => {
     container.dataset.mapLines = "maplibre";
@@ -444,18 +508,46 @@ export function createNetworkMaplibre(
     else pending.push(fn);
   };
 
+  const setLineColors = (muted: boolean) => {
+    mutedState = muted;
+    map.setPaintProperty(NETWORK_LINE_BASE_LAYER, "line-color", lineColor(muted));
+    map.setPaintProperty(OVERLAP_SOLID_LAYER, "line-color", lineColor(muted, 0));
+    for (let n = 2; n <= MAX_STRIPES; n++) {
+      for (let k = 1; k < n; k++) {
+        map.setPaintProperty(overlapDashLayer(n, k), "line-color", lineColor(muted, k));
+      }
+    }
+  };
+
   const applySelection = () => {
     const route = selectedRoute ?? NO_ROUTE;
     map.setFilter(NETWORK_LINE_CASING_LAYER, routeFilter(route));
     map.setFilter(NETWORK_LINE_HIGHLIGHT_LAYER, routeFilter(route));
     map.setFilter(NETWORK_STOP_SELECTED_LAYER, stopServesRoute(route));
+    const muted = selectedRoute !== null;
+    if (muted !== mutedState) setLineColors(muted);
     container.dataset.selectedRoute = selectedRoute ?? "";
   };
 
-  const setGeometry = (payload: NetworkMapLinesPayload) => {
+  /** Colors depend on which routes are running, so the line sources are rebuilt when that changes. */
+  const applyLines = () => {
+    if (!payload) return;
+    const isActive = activityFor(activeRoutes);
+    (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(
+      styledLineFeatures(payload.lines, isActive),
+    );
+    (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
+      overlapStripeFeatures(segments, isActive),
+    );
+    container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
+  };
+
+  const setGeometry = (next: NetworkMapLinesPayload) => {
     whenStyleReady(() => {
-      (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(payload.lines);
-      (map.getSource(STOP_SOURCE) as GeoJSONSource | undefined)?.setData(payload.stops);
+      payload = next;
+      segments = sharedStreetSegments(next.lines, next.overlapSets);
+      applyLines();
+      (map.getSource(STOP_SOURCE) as GeoJSONSource | undefined)?.setData(next.stops);
       applySelection();
     });
   };
@@ -465,12 +557,17 @@ export function createNetworkMaplibre(
     whenStyleReady(applySelection);
   };
 
+  const setActiveRoutes = (routes: ReadonlySet<string> | null) => {
+    activeRoutes = routes;
+    whenStyleReady(applyLines);
+  };
+
   const destroy = () => {
     destroyed = true;
     map.remove();
   };
 
-  return { map, setGeometry, setSelectedRoute, destroy };
+  return { map, setGeometry, setSelectedRoute, setActiveRoutes, destroy };
 }
 
 /** For e2e: fire a stop pick at geographic coordinates (zoom ≥ 13). */

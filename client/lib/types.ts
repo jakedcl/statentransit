@@ -258,6 +258,8 @@ export type NetworkMapLinesPayload = {
   etag?: string;
   geometrySource?: string;
   lines: GeoJSON.FeatureCollection;
+  /** Route sets that `lines` features' `ov` ranges point into (shared streets). */
+  overlapSets?: string[];
   stops: GeoJSON.FeatureCollection;
   /** Derived client-side from `lines` (route + dir per feature). */
   directionShapes?: import("./bus-route-bearing").RouteDirectionShapes;

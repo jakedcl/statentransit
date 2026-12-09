@@ -15,6 +15,17 @@ describe("buildNetworkBusMarkerHtml", () => {
     expect(html).toMatch(/>\s*35\s*</);
     expect(html).toContain("rotate(90deg)");
     expect(html).toContain("bus-marker-bearing");
+    expect(html).toContain("bus-marker-arrow");
+  });
+
+  it("draws no arrow without a bearing", () => {
+    const html = buildNetworkBusMarkerHtml({
+      routeShort: "SIM1",
+      color: "#B42318",
+      bearing: null,
+    });
+    expect(html).not.toContain("bus-marker-bearing");
+    expect(html).not.toContain("<svg");
   });
 
   it("marks selected buses", () => {

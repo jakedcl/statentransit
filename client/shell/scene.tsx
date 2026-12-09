@@ -47,6 +47,11 @@ export type SceneState = {
   showBuses: boolean;
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
   networkRoutes: string[];
+  /**
+   * Routes that are running (live vehicle, or scheduled to be within 30 minutes), set by
+   * MapCanvas. `null` while unknown: lines are drawn normally, never grey.
+   */
+  activeRoutes: Set<string> | null;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
   userLocation: LatLon | null;
 };
@@ -60,6 +65,7 @@ export const EMPTY_SCENE: SceneState = {
   layersOpen: false,
   showBuses: true,
   networkRoutes: [],
+  activeRoutes: null,
   userLocation: null,
 };
 

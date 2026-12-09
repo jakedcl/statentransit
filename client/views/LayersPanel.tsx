@@ -2,6 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { useLocation } from "wouter";
 import { legendRouteOrder, routeChipTextColor, routeMapColor } from "@config/route-palette";
 import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
+import { INACTIVE_LINE_COLOR } from "../lib/network-line-style";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
 
@@ -12,14 +13,17 @@ export function LineChip({
   route,
   selected,
   dimmed,
+  inactive = false,
   onSelect,
 }: {
   route: string;
   selected: boolean;
   dimmed: boolean;
+  /** Not running (no live bus, none due within 30 minutes): the chip is grey like its line. */
+  inactive?: boolean;
   onSelect: (route: string) => void;
 }) {
-  const color = routeMapColor(route);
+  const color = inactive ? INACTIVE_LINE_COLOR : routeMapColor(route);
   const suffix = routeMarkerLabel(route);
   const state = selected
     ? " layers-line--selected"
@@ -29,7 +33,7 @@ export function LineChip({
   return (
     <button
       type="button"
-      class={`layers-line${state}`}
+      class={`layers-line${state}${inactive ? " layers-line--idle" : ""}`}
       style={{
         background: color,
         color: routeChipTextColor(color),
@@ -38,6 +42,7 @@ export function LineChip({
       }}
       aria-pressed={selected}
       aria-label={`Highlight ${route} on the map`}
+      title={inactive ? "Not running right now" : undefined}
       onClick={() => onSelect(route)}
     >
       <span
@@ -56,8 +61,15 @@ export function LineChip({
  * leaves the current view exactly as it was.
  */
 export function LayersPanel() {
-  const { layersOpen, setLayersOpen, selectedRoute, networkRoutes, showBuses, setScene } =
-    useScene();
+  const {
+    layersOpen,
+    setLayersOpen,
+    selectedRoute,
+    networkRoutes,
+    activeRoutes,
+    showBuses,
+    setScene,
+  } = useScene();
   const [path, navigate] = useLocation();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -144,6 +156,7 @@ export function LayersPanel() {
                 route={route}
                 selected={selectedRoute === route}
                 dimmed={selectedRoute !== null && selectedRoute !== route}
+                inactive={activeRoutes ? !activeRoutes.has(route) : false}
                 onSelect={select}
               />
             ))}
