@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { filterPlanApproachingBuses } from "@config/plan-trip-vehicles";
+import { filterPlanApproachingBuses, planShapeFromOption } from "@config/plan-trip-vehicles";
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RouteBadge } from "../ui/RouteBadge";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
@@ -35,7 +35,7 @@ export function ResultCard({
       try {
         const { vehicles } = await fetchRouteVehicles(option.routeShortName);
         if (cancelled) return;
-        const approaching = filterPlanApproachingBuses(vehicles, option)
+        const approaching = filterPlanApproachingBuses(vehicles, planShapeFromOption(option))
           .filter((v) => v.trackingState === "live")
           .sort((a, b) => vehicleProgressScore(a) - vehicleProgressScore(b))
           .slice(0, MAX_LIVE_BUSES);
@@ -77,7 +77,13 @@ export function ResultCard({
             .map((time) => time.replace(/ [AP]M$/, "")),
     [live, nextTimes.length, liveBuses.length, option.scheduledDepartures],
   );
-  const scheduledHeader = wait === null && arriveTime === null && scheduledTimes.length === 0;
+  const showNoLiveBusYet =
+    wait === null &&
+    arriveTime === null &&
+    scheduledTimes.length === 0 &&
+    liveBuses.length === 0 &&
+    !live &&
+    nextTimes.length === 0;
 
   return (
     <div role="listitem">
@@ -95,7 +101,7 @@ export function ResultCard({
               <span class="plan-result__arrive">
                 Arrive {wait === null ? "about " : ""}{arriveTime}
               </span>
-            ) : scheduledHeader ? (
+            ) : showNoLiveBusYet ? (
               <span class="plan-result__arrive">No live bus yet</span>
             ) : null}
           </span>
@@ -141,12 +147,12 @@ export function ResultCard({
         </ul>
       ) : scheduledTimes.length > 0 ? (
         <span class="plan-result__footer">Next scheduled {scheduledTimes.join(", ")}</span>
-      ) : !scheduledHeader || live || nextTimes.length > 0 ? (
+      ) : live || nextTimes.length > 0 ? (
         <span class={`plan-result__footer${live ? " plan-result__footer--live" : ""}`}>
-          {liveBuses.length === 0 && !scheduledTimes.length && !live && !nextTimes.length
-            ? "No buses on the way yet"
-            : `${service}${nextTimes.length ? ` · next ${nextTimes.join(", ")}` : ""}`}
+          {`${service}${nextTimes.length ? ` · next ${nextTimes.join(", ")}` : ""}`}
         </span>
+      ) : liveBuses.length === 0 && !scheduledTimes.length ? (
+        <span class="plan-result__footer">No buses on the way yet</span>
       ) : null}
     </button>
     </div>

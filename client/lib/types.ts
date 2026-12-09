@@ -210,6 +210,7 @@ export type TripPlanOption = {
   alightLon: number;
   pathCoords: Array<{ lat: number; lon: number; name: string }>;
   pathStopIds: string[];
+  patternStopIds?: string[];
 };
 
 export type NetworkMapDirection = {

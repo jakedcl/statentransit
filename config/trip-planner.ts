@@ -37,6 +37,8 @@ export type TripPlanCandidate = {
   rideMinutesEstimate: number;
   /** Pattern slice for map polyline (board through alight). */
   pathStopIds: string[];
+  /** Full stop sequence for this pattern (used to place live buses per board stop). */
+  patternStopIds: string[];
 };
 
 /** Straight-line walk × factor ≈ street distance. */
@@ -176,6 +178,7 @@ export function findTripPlanCandidates(
               Math.round(stopSpan * RIDE_MIN_PER_STOP),
             ),
             pathStopIds: pattern.stopIds.slice(boardIndex, alight.index + 1),
+            patternStopIds: pattern.stopIds,
           });
         }
       }

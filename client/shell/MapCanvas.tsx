@@ -5,9 +5,18 @@ import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { routeMapColor } from "@config/route-palette";
-import { isPlanApproachingBus } from "@config/plan-trip-vehicles";
+import {
+  filterPlanApproachingBuses,
+  planShapeFromOption,
+} from "@config/plan-trip-vehicles";
 import { sortSimRouteShortNames } from "@config/scope";
-import { fetchNetworkMapBundle, fetchActiveRoutes, fetchNetworkVehicles } from "../lib/api";
+import {
+  fetchNetworkMapBundle,
+  fetchActiveRoutes,
+  fetchNetworkVehicles,
+  fetchRouteVehicles,
+} from "../lib/api";
+import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
   pointerBearingFromRouteShape,
@@ -38,6 +47,7 @@ import { saveUserLocation, readUserLocation } from "../lib/user-location";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
+import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
 import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
 (
@@ -169,6 +179,8 @@ export default function MapCanvas() {
   const [mapReady, setMapReady] = useState(false);
   const [viewReady, setViewReady] = useState(false);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [planTripVehicles, setPlanTripVehicles] = useState<CompactNetworkVehicle[]>([]);
+  const [planTripVehiclesKnown, setPlanTripVehiclesKnown] = useState(false);
   const [planTripBusCount, setPlanTripBusCount] = useState<number | null>(null);
   /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
@@ -287,6 +299,45 @@ export default function MapCanvas() {
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
+
+  useEffect(() => {
+    const trip = scene.trip;
+    if (!trip) {
+      setPlanTripVehicles([]);
+      setPlanTripVehiclesKnown(false);
+      return;
+    }
+    let cancelled = false;
+    const plan = planShapeFromOption(trip.option);
+    const load = async () => {
+      try {
+        const { vehicles: routeRows } = await fetchRouteVehicles(trip.option.routeShortName);
+        if (cancelled) return;
+        const approaching = filterPlanApproachingBuses(routeRows, plan).filter(
+          (v) => v.trackingState === "live",
+        );
+        setPlanTripVehicles(
+          approaching
+            .map((v) => routeVehicleToCompact(v, trip.option.routeShortName))
+            .filter((v): v is CompactNetworkVehicle => v !== null),
+        );
+        setPlanTripVehiclesKnown(true);
+      } catch {
+        if (!cancelled) {
+          setPlanTripVehicles([]);
+          setPlanTripVehiclesKnown(false);
+        }
+      }
+    };
+    void load();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, NETWORK_VEHICLES_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [scene.trip]);
 
   useEffect(() => {
     const onFocus = () => refreshVehiclesRef.current();
@@ -722,25 +773,12 @@ export default function MapCanvas() {
     const selectedRoute = scene.selectedRoute;
     const selectedBusId = scene.selectedBusId;
     const trip = scene.trip;
+    const busFeed = trip ? planTripVehicles : vehicles;
     let tripBusesShown = 0;
 
-    for (const v of vehicles) {
+    for (const v of busFeed) {
       // With a line highlighted, only that line's buses are drawn.
       if (selectedRoute !== null && v.route !== selectedRoute) continue;
-      if (
-        trip &&
-        !isPlanApproachingBus(
-          {
-            route: v.route,
-            directionId: v.directionId,
-            nextStopId: v.nextStopId,
-            trackingState: "live",
-          },
-          trip.option,
-        )
-      ) {
-        continue;
-      }
       if (trip) tripBusesShown += 1;
       const id = vehicleKey(v);
       activeIds.add(id);
@@ -828,7 +866,15 @@ export default function MapCanvas() {
     return () => {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
-  }, [vehicles, scene.selectedRoute, scene.selectedBusId, scene.showBuses, scene.trip, mapReady]);
+  }, [
+    vehicles,
+    planTripVehicles,
+    scene.selectedRoute,
+    scene.selectedBusId,
+    scene.showBuses,
+    scene.trip,
+    mapReady,
+  ]);
 
   // Planned trip (walk, ride, stops, live bus) from scene.trip; see trip-overlay.ts.
   const tripRef = useRef<TripOverlay | null>(null);
@@ -838,15 +884,40 @@ export default function MapCanvas() {
     if (!mapReady || !map || !host) return;
     const trip = attachTripOverlay(map, () => readCameraPadding(host));
     tripRef.current = trip;
-    trip.setTrip(sceneRef.current.trip);
+    const initial = sceneRef.current.trip;
+    trip.setTrip(
+      initial
+        ? {
+            option: initial.option,
+            start: initial.start,
+            end: initial.end,
+            rideLine: tripRideLineCoordinates(
+              initial.option,
+              directionShapesRef.current,
+            ),
+          }
+        : null,
+    );
     return () => {
       trip.destroy();
       tripRef.current = null;
     };
   }, [mapReady]);
   useEffect(() => {
-    tripRef.current?.setTrip(scene.trip);
-  }, [scene.trip, mapReady]);
+    const overlay = tripRef.current;
+    if (!overlay) return;
+    const trip = scene.trip;
+    if (!trip) {
+      overlay.setTrip(null);
+      return;
+    }
+    overlay.setTrip({
+      option: trip.option,
+      start: trip.start,
+      end: trip.end,
+      rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
+    });
+  }, [scene.trip, mapReady, linesData]);
 
   // The chooser belongs to one tap: drop it when the view changes or on Escape.
   useEffect(() => setLineChoice(null), [path]);
@@ -906,11 +977,11 @@ export default function MapCanvas() {
         </p>
       ) : !mapReady ? (
         <p class="state-friendly shell-map__status">Loading map…</p>
-      ) : busFailures >= 2 ? (
+      ) : busFailures >= 2 && !scene.trip ? (
         <p class="state-friendly shell-map__status" role="status">
           Buses aren't on the map yet.
         </p>
-      ) : scene.trip && scene.showBuses && vehiclesKnown && planTripBusCount === 0 ? (
+      ) : scene.trip && scene.showBuses && planTripVehiclesKnown && planTripBusCount === 0 ? (
         <p class="state-friendly shell-map__status map-trip-bus-empty" role="status">
           No buses on the way yet
         </p>

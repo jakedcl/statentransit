@@ -145,6 +145,10 @@ function stripeDasharrayByZoom(n: number, k: number): ExpressionSpecification {
 const mutedWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 1.25, 13, 2, 16, 3.5, 19, 5,
 ];
+/** Other routes stay readable while one line is highlighted (trip or route view). */
+const mutedWidthWhileSelected: ExpressionSpecification = [
+  "interpolate", ["linear"], ["zoom"], 8, 2, 10, 2.4, 13, 3, 16, 4.5, 19, 6,
+];
 /** Shared streets are a touch wider than single lines so the stripes stay legible. */
 const overlapWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 8, 2.4, 10, 3, 13, 3.6, 16, 5.2, 19, 7,
@@ -608,6 +612,19 @@ export function createNetworkMaplibre(
     map.setFilter(NETWORK_STOP_SELECTED_LAYER, stopServesRoute(route));
     const muted = selectedRoute !== null;
     if (muted !== mutedState) setLineColors(muted);
+    map.setPaintProperty(
+      NETWORK_LINE_BASE_LAYER,
+      "line-width",
+      muted ? mutedWidthWhileSelected : mutedWidth,
+    );
+    const overlapW = muted ? mutedWidthWhileSelected : overlapWidth;
+    map.setPaintProperty(OVERLAP_SOLID_LAYER, "line-width", overlapW);
+    map.setPaintProperty(OVERLAP_DASH_BASE_LAYER, "line-width", overlapW);
+    map.setPaintProperty(
+      NETWORK_LINE_BASE_LAYER,
+      "line-opacity",
+      muted ? 0.92 : 1,
+    );
     container.dataset.selectedRoute = selectedRoute ?? "";
   };
 

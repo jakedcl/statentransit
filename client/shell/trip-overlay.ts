@@ -5,14 +5,10 @@ import maplibregl, {
   type Map as MlMap,
   type PaddingOptions,
 } from "maplibre-gl";
-import { routeMapColor } from "@config/route-palette";
-import { fetchRouteVehicles } from "../lib/api";
-import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import type { TripPlanOption } from "../lib/types";
 
 const ACCENT = "#0039a6";
 const ALIGHT_COLOR = "#ff6319";
-const VEHICLE_POLL_MS = 30_000;
 const FIT_MAX_ZOOM = 15;
 const SOURCE = "trip-plan";
 
@@ -21,7 +17,13 @@ type Feature = GeoFeature<Point | LineString>;
 type TripPoint = { lat: number; lon: number; label?: string };
 
 /** What the overlay draws. `SceneTrip` fits; endpoints may carry a label for the tap popup. */
-export type OverlayTrip = { option: TripPlanOption; start: TripPoint; end: TripPoint };
+export type OverlayTrip = {
+  option: TripPlanOption;
+  start: TripPoint;
+  end: TripPoint;
+  /** When set, follows the route shape between board and alight ([lon, lat]). */
+  rideLine?: Pt[];
+};
 
 export type TripOverlay = {
   /** Draw a trip (and frame it), or clear it with null. */
@@ -92,20 +94,9 @@ function popupText(label: string): HTMLElement {
   return text;
 }
 
-function busMarkerEl(routeShort: string): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "bus-marker";
-  el.innerHTML = buildNetworkBusMarkerHtml({
-    routeShort,
-    color: routeMapColor(routeShort),
-    bearing: null,
-  });
-  return el;
-}
-
 /**
  * Trip layers on the shared map: dashed walk-to, white-cased ride, dashed walk-from,
- * start/end/board/alight dots (tap for the name) and the live boarding bus.
+ * start/end/board/alight dots (tap for the name).
  * `getPadding` returns the sheet-aware camera padding used to frame the trip.
  */
 export function attachTripOverlay(map: MlMap, getPadding: () => Required<PaddingOptions>): TripOverlay {
@@ -113,9 +104,6 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
   let destroyed = false;
   let ready = false;
   let current: OverlayTrip | null = null;
-  let bus: maplibregl.Marker | undefined;
-  let timer: number | undefined;
-  let stopPolling: (() => void) | undefined;
   let popup: maplibregl.Popup | undefined;
 
   const onPointClick = (e: maplibregl.MapLayerMouseEvent) => {
@@ -131,58 +119,6 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
   const onEnter = () => (map.getCanvas().style.cursor = "pointer");
   const onLeave = () => (map.getCanvas().style.cursor = "");
 
-  const stopBus = () => {
-    stopPolling?.();
-    stopPolling = undefined;
-    bus?.remove();
-    bus = undefined;
-  };
-
-  const startBus = (option: TripPlanOption) => {
-    stopBus();
-    let cancelled = false;
-    const boarding = option.nextArrivals.find(
-      (a) => a.trackingState === "live" && a.vehicleRef,
-    )?.vehicleRef;
-    const refresh = async () => {
-      window.clearTimeout(timer);
-      if (document.visibilityState === "visible") {
-        try {
-          const { vehicles } = await fetchRouteVehicles(option.routeShortName);
-          if (cancelled) return;
-          const live = vehicles.filter(
-            (v) => v.trackingState === "live" && Number.isFinite(v.lat) && Number.isFinite(v.lon),
-          );
-          const vehicle = live.find((v) => v.vehicleRef === boarding) ?? live[0];
-          if (vehicle?.lat == null || vehicle.lon == null) {
-            bus?.remove();
-            bus = undefined;
-          } else if (bus) {
-            bus.setLngLat([vehicle.lon, vehicle.lat]);
-          } else {
-            bus = new maplibregl.Marker({ element: busMarkerEl(option.routeShortName), anchor: "center" })
-              .setLngLat([vehicle.lon, vehicle.lat])
-              .setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(popupText(`${option.routeShortName} live`)))
-              .addTo(map);
-          }
-        } catch {
-          // The itinerary still shows when vehicle monitoring fails.
-        }
-      }
-      if (!cancelled) timer = window.setTimeout(() => void refresh(), VEHICLE_POLL_MS);
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    stopPolling = () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-    void refresh();
-  };
-
   const apply = () => {
     if (destroyed || !ready) return;
     const source = map.getSource(SOURCE) as GeoJSONSource | undefined;
@@ -190,7 +126,6 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     popup?.remove();
     const trip = current;
     if (!trip) {
-      stopBus();
       source.setData({ type: "FeatureCollection", features: [] });
       delete host.dataset.tripRoute;
       delete host.dataset.tripBox;
@@ -201,14 +136,19 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     const to: Pt = [end.lon, end.lat];
     const board: Pt = [option.boardLon, option.boardLat];
     const alight: Pt = [option.alightLon, option.alightLat];
-    const route: Pt[] = option.pathCoords.map(({ lat, lon }) => [lon, lat]);
+    const route: Pt[] =
+      trip.rideLine && trip.rideLine.length >= 2
+        ? trip.rideLine
+        : option.pathCoords.length >= 2
+          ? option.pathCoords.map(({ lat, lon }) => [lon, lat])
+          : [board, alight];
     const bounds = new maplibregl.LngLatBounds();
     for (const c of [from, board, ...route, alight, to]) bounds.extend(c);
     source.setData({
       type: "FeatureCollection",
       features: [
         line("walkTo", [from, board]),
-        line("ride", route.length > 1 ? route : [board, alight]),
+        line("ride", route),
         line("walkFrom", [alight, to]),
         dot("start", from, start.label ?? "Start"),
         dot("end", to, end.label ?? "Destination"),
@@ -217,7 +157,6 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       ],
     });
     host.dataset.tripRoute = option.routeShortName;
-    stopBus();
 
     // fitBounds counts the padding the camera already carries; start from none.
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
@@ -275,7 +214,6 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       map.off("styledata", onStyleData);
       map.off("sourcedata", onStyleData);
       map.off("idle", onStyleData);
-      stopBus();
       popup?.remove();
       if (ready && map.getStyle()) {
         map.off("click", "trip-points", onPointClick);

@@ -49,7 +49,32 @@ test("plan greys other routes and only draws approaching buses", async ({ page }
     route.fulfill({ json: { options: [trip] } }),
   );
   await page.route("**/api/routes/*/vehicles", (route) =>
-    route.fulfill({ json: { vehicles: [] } }),
+    route.fulfill({
+      json: {
+        vehicles: [
+          {
+            routeShortName: "SIM33C",
+            directionId: 0,
+            lat: 40.74,
+            lon: -73.99,
+            bearing: null,
+            vehicleRef: "good",
+            nextStopId: "board",
+            trackingState: "live",
+          },
+          {
+            routeShortName: "SIM33C",
+            directionId: 0,
+            lat: 40.7,
+            lon: -74.01,
+            bearing: null,
+            vehicleRef: "passed",
+            nextStopId: "mid",
+            trackingState: "live",
+          },
+        ],
+      },
+    }),
   );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
@@ -58,44 +83,7 @@ test("plan greys other routes and only draws approaching buses", async ({ page }
         fetchedAt: "2026-12-02T12:00:00.000Z",
         source: "fixture",
         routes: ["SIM33C", "SIM31"],
-        vehicles: [
-          {
-            route: "SIM33C",
-            lineRef: "MTA NYCT_SIM33C",
-            directionId: 0,
-            lat: 40.74,
-            lon: -73.99,
-            bearing: null,
-            occupancy: null,
-            id: "good",
-            nextStopId: "board",
-            direction: null,
-          },
-          {
-            route: "SIM33C",
-            lineRef: "MTA NYCT_SIM33C",
-            directionId: 0,
-            lat: 40.7,
-            lon: -74.01,
-            bearing: null,
-            occupancy: null,
-            id: "passed",
-            nextStopId: "mid",
-            direction: null,
-          },
-          {
-            route: "SIM31",
-            lineRef: "MTA NYCT_SIM31",
-            directionId: 0,
-            lat: 40.72,
-            lon: -74.0,
-            bearing: null,
-            occupancy: null,
-            id: "other-route",
-            nextStopId: "x",
-            direction: null,
-          },
-        ],
+        vehicles: [],
       },
     }),
   );

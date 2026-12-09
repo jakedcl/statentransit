@@ -136,7 +136,7 @@
 }
 
 .plan-result__chrome {
-  padding: var(--s-3) var(--s-3) 0;
+  padding: 0;
 }
 
 .plan-result__chrome .plan-result__head {
@@ -170,7 +170,8 @@ button.plan-result {
   display: grid;
   gap: var(--s-3);
   width: 100%;
-  padding: 0;
+  padding: var(--s-4);
+  box-sizing: border-box;
   text-align: left;
   font: inherit;
   color: inherit;
@@ -193,7 +194,7 @@ button.plan-result {
   gap: var(--s-3);
   width: 100%;
   min-height: var(--tap);
-  padding: var(--s-4);
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
