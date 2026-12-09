@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 test("saved stops render under Where to? and open the stop", async ({ page }) => {
   await page.addInitScript(() => {
@@ -15,18 +15,13 @@ test("saved stops render under Where to? and open the stop", async ({ page }) =>
       ]),
     );
   });
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      json: { asOf: new Date().toISOString(), commute: "to_city", stops: [] },
-    }),
-  );
+  await mockGtfsGeoNearbyStops(page, []);
   await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({ json: {} }));
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockGtfsGeoApi(page);
   await page.goto("/");
 
   const saved = page.getByRole("region", { name: "Saved stops" });

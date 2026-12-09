@@ -14,17 +14,6 @@ test("arrivals location denied offers location, map peek and search", async ({ p
       return 0;
     };
   });
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: [],
-      }),
-    }),
-  );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       status: 200,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 // Mocked MTA payloads: this checks offline copy and reconnect behavior, not live data.
 test("offline Arrivals shows the last successful load time and refreshes on reconnect", async ({ page, context }) => {
@@ -11,17 +11,15 @@ test("offline Arrivals shows the last successful load time and refreshes on reco
   });
   let batchCalls = 0;
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
-  await mockGtfsGeoApi(page);
-  await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-  await page.route("**/api/stops/nearby*", (route) => route.fulfill({
-    json: {
-      commute: "to_city",
-      stops: [{
-        stopId: "200535", name: "Victory Blvd / Stop", lat: 40.6087, lon: -74.153,
-        walkMinutes: 2, distanceMeters: 50, directionLabel: "To Manhattan",
-      }],
+  await mockGtfsGeoNearbyStops(page, [
+    {
+      stopId: "200535",
+      name: "Victory Blvd / Stop",
+      lat: 40.6087,
+      lon: -74.153,
     },
-  }));
+  ]);
+  await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.route("**/api/stops/monitoring?*", (route) => {
     batchCalls += 1;
     return route.fulfill({

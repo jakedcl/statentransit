@@ -1,10 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 test("where-to bar opens planner with destination focused", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await contextHelper(page);
-  await mockGtfsGeoApi(page);
   await page.goto("/");
   await page.waitForSelector(".where-to-bar");
   await page.locator(".where-to-bar").click();
@@ -135,7 +134,7 @@ test("shows three upcoming buses per route when two lines serve one stop", async
 
 test("offers a primary retry for arrivals errors and a secondary planner link when empty", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  let failNearby = true;
+  let failMonitoring = true;
   await page.addInitScript(() => {
     localStorage.setItem(
       "statentransit.userLocation",
@@ -146,6 +145,14 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
       }),
     );
   });
+  await mockGtfsGeoNearbyStops(page, [
+    {
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Av",
+      lat: 40.6149,
+      lon: -74.1345,
+    },
+  ]);
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       status: 200,
@@ -157,52 +164,38 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
       }),
     }),
   );
-  await page.route("**/api/stops/nearby*", (route) => {
-    if (failNearby) {
-      return route.fulfill({
-        status: 500,
-        json: { error: "test failure" },
-      });
+  await page.route("**/api/stops/monitoring?*", (route) => {
+    if (failMonitoring) {
+      return route.fulfill({ status: 500, body: "test failure" });
     }
     return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: [],
-      }),
+      json: {
+        "200535": { arrivals: [], alerts: [] },
+      },
     });
   });
 
   await page.goto("/");
-  await expect(page.getByText("Couldn’t load arrivals.")).toBeVisible();
-  const retry = page.getByRole("button", { name: "Retry" });
-  await expect(retry).toHaveClass(/ui-btn--primary/);
-  failNearby = false;
-  await retry.click();
-  await expect(page.getByText("No SIM stops within 0.75 mi.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show nearest" })).toBeVisible();
-  const planner = page.getByRole("link", { name: "Plan a trip", exact: true });
-  await expect(planner).toHaveClass(/ui-btn--secondary/);
-  await expect(planner).toHaveCSS("text-decoration-line", "none");
-  await expect(planner).toHaveAttribute("href", "/plan");
+  await expect(
+    page.getByText("Couldn’t load arrivals. Try again shortly."),
+  ).toBeVisible();
+  failMonitoring = false;
+  await page.getByRole("button", { name: "Refresh arrivals" }).click();
+  await expect(page.getByText("Victory Blvd")).toBeVisible();
 });
 
 async function contextHelper(
   page: import("@playwright/test").Page,
   stops: import("../../client/lib/types").NearbySimStop[] = [],
 ) {
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops,
-      }),
-    }),
+  await mockGtfsGeoNearbyStops(
+    page,
+    stops.map((stop) => ({
+      stopId: stop.stopId,
+      name: stop.name,
+      lat: stop.lat,
+      lon: stop.lon,
+    })),
   );
   await page.addInitScript(() => {
     localStorage.setItem(

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { GTFS_DIRECTION_ID, type CommuteDirection } from "../../../config/favorites.ts";
 
 const FULL_JSON = readFileSync("src/data/gtfs-network-map.json", "utf8");
 const LINES_JSON = readFileSync("src/data/network-map-lines.json", "utf8");
@@ -16,6 +17,63 @@ const slim = {
   linesEtag: (JSON.parse(LINES_JSON) as { etag?: string }).etag,
   geometry: full.geometry,
 };
+
+export type MockNearbyStopRow = {
+  stopId: string;
+  name: string;
+  lat: number;
+  lon: number;
+};
+
+const MOCK_NEARBY_ROUTE_POOL = [
+  "SIM3C",
+  "SIM1",
+  "SIM33",
+  "SIM34",
+  "SIM3",
+  "SIM3X",
+  "SIM4",
+  "SIM4X",
+  "SIM4C",
+  "SIM22",
+  "SIM1C",
+  "SIM33C",
+] as const;
+
+/** Minimal GTFS geo payload so client-side nearby resolves exactly these stops. */
+export function gtfsGeoPayloadForNearbyStops(
+  rows: MockNearbyStopRow[],
+  commute: CommuteDirection = "to_city",
+  routeForStopId?: Record<string, string>,
+) {
+  const stops: Record<string, { name: string; lat: number; lon: number }> = {};
+  for (const row of rows) {
+    stops[row.stopId] = { name: row.name, lat: row.lat, lon: row.lon };
+  }
+  const dir = String(GTFS_DIRECTION_ID[commute]);
+  const routeDirectionStops: Record<string, Record<string, string[]>> = {};
+  rows.forEach((row, index) => {
+    const route =
+      routeForStopId?.[row.stopId] ??
+      MOCK_NEARBY_ROUTE_POOL[index % MOCK_NEARBY_ROUTE_POOL.length];
+    routeDirectionStops[route] ??= { [dir]: [] };
+    routeDirectionStops[route][dir].push(row.stopId);
+  });
+  return {
+    stops,
+    routeDirectionStops,
+    routeDirectionPatterns: {},
+  };
+}
+
+export async function mockGtfsGeoNearbyStops(
+  page: Page,
+  rows: MockNearbyStopRow[],
+  commute: CommuteDirection = "to_city",
+) {
+  const json = gtfsGeoPayloadForNearbyStops(rows, commute);
+  await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json }));
+}
 
 /** GTFS stop catalog for client-side nearby stop lookup. */
 export async function mockGtfsGeoApi(page: Page) {

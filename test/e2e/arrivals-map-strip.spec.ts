@@ -1,31 +1,22 @@
 import { test, expect } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 async function mockMapDeps(
   page: import("@playwright/test").Page,
   lat: number,
   lon: number,
 ) {
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: lat < 40.65 ? "from_city" : "to_city",
-        stops: [
-          {
-            stopId: "200001",
-            name: "Test SIM stop",
-            lat: lat + 0.002,
-            lon: lon + 0.002,
-            walkMinutes: 3,
-            distanceMeters: 200,
-            directionLabel: lat < 40.65 ? "To Staten Island" : "To Manhattan",
-          },
-        ],
-      }),
-    }),
+  await mockGtfsGeoNearbyStops(
+    page,
+    [
+      {
+        stopId: "200001",
+        name: "Test SIM stop",
+        lat: lat + 0.002,
+        lon: lon + 0.002,
+      },
+    ],
+    lat < 40.65 ? "from_city" : "to_city",
   );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({

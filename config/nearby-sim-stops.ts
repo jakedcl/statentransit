@@ -103,8 +103,23 @@ export function findNearbyForTravelFilter(
   if (leg) {
     const maxMeters =
       nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
-    const stops = collectSimStops(bundle, lat, lon, leg, maxMeters);
-    if (stops.length || nearMiles === null) {
+    let stops = collectSimStops(bundle, lat, lon, leg, maxMeters);
+    if (nearMiles === null) {
+      stops = stops.slice(0, nearestFallback);
+      const within = collectSimStops(
+        bundle,
+        lat,
+        lon,
+        leg,
+        ARRIVALS_NEAR_MILES * METERS_PER_MILE,
+      );
+      return {
+        commute: leg,
+        stops,
+        beyondRange: within.length === 0 && stops.length > 0,
+      };
+    }
+    if (stops.length) {
       return { commute: leg, stops, beyondRange: false };
     }
     const fallback = collectSimStops(bundle, lat, lon, leg, Infinity).slice(
@@ -142,6 +157,16 @@ export function findNearbyForTravelFilter(
     });
   }
   results.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  if (nearMiles === null) {
+    const nearCap = ARRIVALS_NEAR_MILES * METERS_PER_MILE;
+    const within = results.filter((r) => r.distanceMeters <= nearCap);
+    const stops = results.slice(0, nearestFallback);
+    return {
+      commute,
+      stops,
+      beyondRange: within.length === 0 && stops.length > 0,
+    };
+  }
   if (results.length) return { commute, stops: results, beyondRange: false };
   const fallback = [...eligible]
     .map((stopId) => {
@@ -168,6 +193,17 @@ export function findNearbyForTravelFilter(
     .sort((a, b) => a.distanceMeters - b.distanceMeters)
     .slice(0, nearestFallback);
   return { commute, stops: fallback, beyondRange: fallback.length > 0 };
+}
+
+/** Wider nearby list after “Show nearest” (still capped). */
+export function findNearestStopsForTravelFilter(
+  bundle: NearbyStopsBundle,
+  lat: number,
+  lon: number,
+  filter: TravelDirectionFilter,
+  limit: number = ARRIVALS_NEAREST_LIMIT,
+): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
+  return findNearbyForTravelFilter(bundle, lat, lon, filter, null, limit);
 }
 
 function collectSimStops(

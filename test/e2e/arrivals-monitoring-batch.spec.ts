@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 test("Arrivals fetches one monitoring batch and preserves cards after a partial failure", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -9,15 +9,15 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
     }));
   });
   const stopIds = Array.from({ length: 10 }, (_, i) => String(200535 + i));
-  await page.route("**/api/stops/nearby*", (route) => route.fulfill({
-    json: {
-      commute: "to_city",
-      stops: stopIds.map((stopId, i) => ({
-        stopId, name: "Victory Blvd / Stop " + i, lat: 40.6087, lon: -74.153 + i * 0.0001,
-        walkMinutes: i + 1, distanceMeters: 50 + i * 15, directionLabel: "To Manhattan",
-      })),
-    },
-  }));
+  await mockGtfsGeoNearbyStops(
+    page,
+    stopIds.map((stopId, i) => ({
+      stopId,
+      name: `Victory Blvd / Stop ${i}`,
+      lat: 40.6087,
+      lon: -74.153 + i * 0.0001,
+    })),
+  );
 
   let batches = 0;
   let singles = 0;
@@ -43,7 +43,6 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
     });
   });
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-  await mockGtfsGeoApi(page);
 
   await page.goto("/");
   await expect(page.locator(".stop-card--arrivals")).toHaveCount(10);

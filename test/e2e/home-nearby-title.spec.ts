@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 test("home titles the nearby stop cards 'Nearby stops'", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -16,17 +16,14 @@ test("home titles the nearby stop cards 'Nearby stops'", async ({ page }) => {
       json: { asOf: new Date().toISOString(), fetchedAt: new Date().toISOString(), source: "fixture", routes: [], vehicles: [] },
     }),
   );
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: [
-          { stopId: "200535", name: "Victory Blvd / Mountainview Av", lat: 40.615, lon: -74.135, walkMinutes: 3, distanceMeters: 80, directionLabel: "To Manhattan" },
-        ],
-      },
-    }),
-  );
+  await mockGtfsGeoNearbyStops(page, [
+    {
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Av",
+      lat: 40.615,
+      lon: -74.135,
+    },
+  ]);
   await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({ json: { "200535": { stopCode: "200535", responseTimestamp: new Date().toISOString(), fetchedAt: new Date().toISOString(), arrivals: [], alerts: [] } } }),
   );

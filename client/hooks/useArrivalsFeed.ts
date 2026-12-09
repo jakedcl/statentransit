@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CommuteDirection } from "@config/favorites";
-import { findNearbyForTravelFilter } from "@config/nearby-sim-stops";
+import {
+  findNearbyForTravelFilter,
+  findNearestStopsForTravelFilter,
+} from "@config/nearby-sim-stops";
 import {
   fetchGtfsGeoBundle,
   fetchHealth,
@@ -90,13 +93,19 @@ export function useArrivalsFeed() {
     const request = ++latestNearbyRequest.current;
     try {
       const bundle = geo;
-      const payload = findNearbyForTravelFilter(
-        bundle,
-        coords.lat,
-        coords.lon,
-        travelDirectionFilter,
-        nearestMode ? null : undefined,
-      );
+      const payload = nearestMode
+        ? findNearestStopsForTravelFilter(
+            bundle,
+            coords.lat,
+            coords.lon,
+            travelDirectionFilter,
+          )
+        : findNearbyForTravelFilter(
+            bundle,
+            coords.lat,
+            coords.lon,
+            travelDirectionFilter,
+          );
       if (request !== latestNearbyRequest.current) return;
       setCommute(payload.commute);
       setStops(payload.stops);
@@ -221,7 +230,9 @@ export function useArrivalsFeed() {
     offline,
     beyondRange,
     lastFetchedAt,
-    nearbyLoading: coords ? nearbyLoading : geoPhase === "locating",
+    nearbyLoading: coords
+      ? nearbyLoading || geo === null
+      : geoPhase === "locating",
     nearbyError,
     refresh,
     requestLocation,

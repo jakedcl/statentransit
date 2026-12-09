@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 import type { NearbySimStop } from "../../client/lib/types";
 
 const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "/opt/cursor/artifacts";
@@ -79,16 +79,14 @@ async function mockArrivals(page: import("@playwright/test").Page) {
       }),
     );
   });
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: manyStops(),
-      }),
-    }),
+  await mockGtfsGeoNearbyStops(
+    page,
+    manyStops().map((stop) => ({
+      stopId: stop.stopId,
+      name: stop.name,
+      lat: stop.lat,
+      lon: stop.lon,
+    })),
   );
   await page.route("**/api/stops/monitoring?*", (route) => {
     const payload = Object.fromEntries(
@@ -158,7 +156,6 @@ for (const { width, height, name } of [
   test(`search chrome flush under header and covers list (${name})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await mockArrivals(page);
-  await mockGtfsGeoApi(page);
     await page.goto("/");
     await page.waitForSelector(".arrivals-stop-list .stop-card--arrivals");
     await assertChromeFlushUnderHeader(page);
