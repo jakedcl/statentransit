@@ -46,7 +46,7 @@ export async function networkMapHandler(c: NetCtx) {
   const blocked = await gateNetworkApi(c);
   if (blocked) return blocked;
   return c.json(networkMapPublicData, 200, {
-    "Cache-Control": "public, max-age=3600",
+    "Cache-Control": "public, max-age=0, must-revalidate",
     ETag: `"${networkMapLinesData.etag}"`,
   });
 }
@@ -60,13 +60,13 @@ export async function networkMapLinesHandler(c: NetCtx) {
       status: 304,
       headers: {
         ETag: etag,
-        "Cache-Control": "public, max-age=86400, immutable",
+        "Cache-Control": "public, max-age=0, must-revalidate",
       },
     });
   }
   return c.json(networkMapLinesData, 200, {
     ETag: etag,
-    "Cache-Control": "public, max-age=86400, immutable",
+    "Cache-Control": "public, max-age=0, must-revalidate",
   });
 }
 
