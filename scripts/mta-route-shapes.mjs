@@ -106,13 +106,17 @@ export function loadMtaSnapshot(path = MTA_SNAPSHOT_PATH) {
 }
 
 /** Live fetch with the committed snapshot as fallback (offline builds, API outages). */
-export async function resolveMtaSnapshot({ offline = false } = {}) {
+export async function resolveMtaSnapshot({
+  offline = false,
+  requireFresh = false,
+} = {}) {
   if (!offline) {
     try {
       const snap = await fetchMtaRouteShapes();
       writeFileSync(MTA_SNAPSHOT_PATH, JSON.stringify(snap));
       return snap;
     } catch (err) {
+      if (requireFresh) throw err;
       console.warn(
         `MTA route shapes fetch failed (${err instanceof Error ? err.message : err}); using committed snapshot`,
       );

@@ -1,0 +1,314 @@
+/**
+ * GTFS refresh safety checks and PR diff summaries. Covered by test/gtfs-refresh-lib.test.ts.
+ */
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const DATA_DIR = "src/data";
+
+export const GTFS_DATA_FILES = [
+  `${DATA_DIR}/gtfs-schedule.json`,
+  `${DATA_DIR}/gtfs-timetable.json`,
+  `${DATA_DIR}/gtfs-network-map.json`,
+  `${DATA_DIR}/gtfs-network-map.worker.json`,
+  `${DATA_DIR}/network-map-lines.json`,
+  `${DATA_DIR}/network-map-lines.packed.json`,
+  `${DATA_DIR}/mta-route-shapes.json`,
+];
+
+export function readJsonFile(root, relPath) {
+  const text = readFileSync(join(root, relPath), "utf8").trim();
+  if (!text) throw new Error(`${relPath} is empty`);
+  return JSON.parse(text);
+}
+
+function routeShortNames(schedule) {
+  return Object.keys(schedule.routes ?? {}).sort();
+}
+
+function stopCount(schedule) {
+  if (typeof schedule.feedStopCount === "number") return schedule.feedStopCount;
+  return Object.keys(schedule.stops ?? {}).length;
+}
+
+function shapeFingerprint(networkMap, route, directionId) {
+  const dir = networkMap.routes?.[route]?.directions?.find(
+    (d) => d.directionId === directionId,
+  );
+  if (!dir?.shapeRef) return null;
+  const coords = networkMap.shapes?.[dir.shapeRef];
+  if (!coords?.length) return null;
+  return createHash("sha1")
+    .update(coords.map((c) => `${c[0]},${c[1]}`).join("|"))
+    .digest("hex")
+    .slice(0, 12);
+}
+
+function formatYmd(ymd) {
+  return `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+}
+
+function calendarSpanSummary(calendars) {
+  let minStart = "99991231";
+  let maxEnd = "00000101";
+  for (const cal of Object.values(calendars ?? {})) {
+    if (cal.startDate < minStart) minStart = cal.startDate;
+    if (cal.endDate > maxEnd) maxEnd = cal.endDate;
+  }
+  return { minStart, maxEnd };
+}
+
+/**
+ * @param {object} input
+ * @param {string} input.root repo root
+ * @param {object} [input.baseline] snapshots before refresh
+ * @param {Date} [input.now]
+ * @param {{ minDaysAhead?: number, maxRouteDrop?: number, maxStopDropRatio?: number }} [input.thresholds]
+ */
+export function validateGtfsRefresh(input) {
+  const {
+    root,
+    baseline = null,
+    now = new Date(),
+    thresholds = {},
+  } = input;
+  const minDaysAhead = thresholds.minDaysAhead ?? 14;
+  const maxRouteDrop = thresholds.maxRouteDrop ?? 0;
+  const maxStopDropRatio = thresholds.maxStopDropRatio ?? 0.08;
+
+  const issues = [];
+  const warnings = [];
+
+  for (const rel of GTFS_DATA_FILES) {
+    const abs = join(root, rel);
+    try {
+      const st = statSync(abs);
+      if (st.size < 32) issues.push(`${rel} is too small (${st.size} bytes)`);
+    } catch {
+      issues.push(`${rel} is missing`);
+    }
+  }
+
+  let schedule;
+  let networkMap;
+  try {
+    schedule = readJsonFile(root, `${DATA_DIR}/gtfs-schedule.json`);
+    networkMap = readJsonFile(root, `${DATA_DIR}/gtfs-network-map.json`);
+    readJsonFile(root, `${DATA_DIR}/gtfs-timetable.json`);
+  } catch (err) {
+    issues.push(err instanceof Error ? err.message : String(err));
+    return { ok: false, safe: false, issues, warnings };
+  }
+
+  const routes = routeShortNames(schedule);
+  const stops = stopCount(schedule);
+  if (routes.length < 20) {
+    issues.push(`route count suspiciously low (${routes.length})`);
+  }
+  if (stops < 500) {
+    issues.push(`stop count suspiciously low (${stops})`);
+  }
+
+  const { minStart, maxEnd } = calendarSpanSummary(schedule.calendars);
+  const nyYmd = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  })
+    .format(now)
+    .replaceAll("-", "");
+  const needThrough = addDaysYmd(nyYmd, minDaysAhead);
+  if (maxEnd < needThrough) {
+    issues.push(
+      `calendar ends ${formatYmd(maxEnd)} but need through ${formatYmd(needThrough)} (${minDaysAhead} NY days ahead)`,
+    );
+  }
+  if (nyYmd > maxEnd) {
+    issues.push(`calendar already expired (today ${formatYmd(nyYmd)}, end ${formatYmd(maxEnd)})`);
+  }
+
+  if (baseline?.schedule) {
+    const beforeRoutes = routeShortNames(baseline.schedule);
+    const removed = beforeRoutes.filter((r) => !routes.includes(r));
+    if (removed.length > maxRouteDrop) {
+      issues.push(`routes removed: ${removed.join(", ")}`);
+    }
+    const beforeStops = stopCount(baseline.schedule);
+    if (beforeStops > 0 && stops < beforeStops * (1 - maxStopDropRatio)) {
+      issues.push(
+        `stop count dropped ${beforeStops} → ${stops} (>${Math.round(maxStopDropRatio * 100)}% loss)`,
+      );
+    }
+  }
+
+  for (const route of routes) {
+    const dirs = networkMap.routes?.[route]?.directions ?? [];
+    for (const dir of dirs) {
+      const fp = shapeFingerprint(networkMap, route, dir.directionId);
+      if (!fp) {
+        issues.push(`missing shape for ${route} dir ${dir.directionId}`);
+      }
+    }
+  }
+
+  if (baseline?.networkMap) {
+    const shapeChanges = [];
+    for (const route of routes) {
+      for (const dir of networkMap.routes?.[route]?.directions ?? []) {
+        const a = shapeFingerprint(baseline.networkMap, route, dir.directionId);
+        const b = shapeFingerprint(networkMap, route, dir.directionId);
+        if (a && b && a !== b) {
+          shapeChanges.push(`${route}:${dir.directionId}`);
+        }
+      }
+    }
+    if (shapeChanges.length > 12) {
+      warnings.push(
+        `large shape churn (${shapeChanges.length} route-directions); spot-check the map`,
+      );
+    }
+  }
+
+  const safe = issues.length === 0;
+  return {
+    ok: true,
+    safe,
+    issues,
+    warnings,
+    stats: {
+      routeCount: routes.length,
+      stopCount: stops,
+      calendarStart: minStart,
+      calendarEnd: maxEnd,
+      builtAt: schedule.builtAt,
+    },
+  };
+}
+
+function addDaysYmd(ymd, delta) {
+  const y = Number(ymd.slice(0, 4));
+  const m = Number(ymd.slice(4, 6)) - 1;
+  const d = Number(ymd.slice(6, 8));
+  const dt = new Date(Date.UTC(y, m, d + delta));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}${mm}${dd}`;
+}
+
+function calendarDatesDiff(before, after) {
+  const key = (row) => `${row.date}:${row.serviceId}:${row.exceptionType}`;
+  const b = new Map((before ?? []).map((r) => [key(r), r]));
+  const a = new Map((after ?? []).map((r) => [key(r), r]));
+  const added = [];
+  const removed = [];
+  for (const [k, row] of a) {
+    if (!b.has(k)) added.push(row);
+  }
+  for (const [k, row] of b) {
+    if (!a.has(k)) removed.push(row);
+  }
+  return { added, removed };
+}
+
+function serviceRangeById(calendars) {
+  const out = {};
+  for (const [id, cal] of Object.entries(calendars ?? {})) {
+    out[id] = { start: cal.startDate, end: cal.endDate };
+  }
+  return out;
+}
+
+/**
+ * Plain-English refresh summary for the automated PR body.
+ */
+export function buildGtfsRefreshSummary({ baseline, current }) {
+  const beforeRoutes = routeShortNames(baseline.schedule);
+  const afterRoutes = routeShortNames(current.schedule);
+  const addedRoutes = afterRoutes.filter((r) => !beforeRoutes.includes(r));
+  const removedRoutes = beforeRoutes.filter((r) => !afterRoutes.includes(r));
+
+  const calBefore = serviceRangeById(baseline.schedule.calendars);
+  const calAfter = serviceRangeById(current.schedule.calendars);
+  const calChanges = [];
+  for (const id of [...new Set([...Object.keys(calBefore), ...Object.keys(calAfter)])].sort()) {
+    const a = calBefore[id];
+    const b = calAfter[id];
+    if (!a && b) calChanges.push(`- **${id}** added (${formatYmd(b.start)} → ${formatYmd(b.end)})`);
+    else if (a && !b) calChanges.push(`- **${id}** removed (was ${formatYmd(a.start)} → ${formatYmd(a.end)})`);
+    else if (a && b && (a.start !== b.start || a.end !== b.end)) {
+      calChanges.push(
+        `- **${id}** ${formatYmd(a.start)}–${formatYmd(a.end)} → ${formatYmd(b.start)}–${formatYmd(b.end)}`,
+      );
+    }
+  }
+
+  const exDiff = calendarDatesDiff(
+    baseline.schedule.calendarDates,
+    current.schedule.calendarDates,
+  );
+  const exLines = [];
+  for (const row of exDiff.added.slice(0, 40)) {
+    const kind = row.exceptionType === 1 ? "added service" : "no service";
+    exLines.push(`- ${formatYmd(row.date)} **${row.serviceId}** (${kind})`);
+  }
+  for (const row of exDiff.removed.slice(0, 20)) {
+    exLines.push(`- ~~${formatYmd(row.date)} ${row.serviceId}~~ removed from feed`);
+  }
+  if (exDiff.added.length > 40) {
+    exLines.push(`- …and ${exDiff.added.length - 40} more calendar_dates rows`);
+  }
+
+  const shapeChanged = [];
+  for (const route of afterRoutes) {
+    for (const dir of current.networkMap.routes?.[route]?.directions ?? []) {
+      const a = shapeFingerprint(baseline.networkMap, route, dir.directionId);
+      const b = shapeFingerprint(current.networkMap, route, dir.directionId);
+      if (a && b && a !== b) shapeChanged.push(`${route} dir ${dir.directionId}`);
+    }
+  }
+
+  const spanBefore = calendarSpanSummary(baseline.schedule.calendars);
+  const spanAfter = calendarSpanSummary(current.schedule.calendars);
+
+  const lines = [
+    "Automated refresh of committed GTFS + map geometry (MTA `gtfs_si.zip` and Current Bus Routes dataset).",
+    "",
+    `**Built:** ${current.schedule.builtAt}`,
+    `**Calendar span:** ${formatYmd(spanAfter.minStart)} → ${formatYmd(spanAfter.maxEnd)} (was ${formatYmd(spanBefore.minStart)} → ${formatYmd(spanBefore.maxEnd)})`,
+    "",
+    "### Routes",
+    addedRoutes.length
+      ? `- Added: ${addedRoutes.join(", ")}`
+      : "- Added: _(none)_",
+    removedRoutes.length
+      ? `- Removed: ${removedRoutes.join(", ")}`
+      : "- Removed: _(none)_",
+    "",
+    "### Service calendars",
+    calChanges.length ? calChanges.join("\n") : "- _(no service_id range changes)_",
+    "",
+    "### Holidays / exceptions (`calendar_dates`)",
+    exLines.length ? exLines.join("\n") : "- _(unchanged)_",
+    "",
+    "### Route shape geometry",
+    shapeChanged.length
+      ? shapeChanged.map((s) => `- ${s}`).join("\n")
+      : "- _(no fitted shape fingerprint changes)_",
+    "",
+    "CI must pass before merge. Squash-merge by hand when reviewed.",
+    "",
+    "_Overpass street-adherence (`npm run gtfs:check-streets`) is intentionally excluded from this workflow; run it locally when changing geometry logic — it is flaky on CI._",
+  ];
+
+  return lines.join("\n");
+}
+
+export function loadRefreshSnapshots(root) {
+  return {
+    schedule: readJsonFile(root, `${DATA_DIR}/gtfs-schedule.json`),
+    networkMap: readJsonFile(root, `${DATA_DIR}/gtfs-network-map.json`),
+  };
+}
