@@ -7,6 +7,7 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { IconButton } from "../components/ui/IconButton";
 import { LocateButton } from "../components/ui/LocateButton";
 import { saveUserLocation } from "../lib/user-location";
+import { LAYERS_PANEL_ID, LAYERS_TOGGLE_ID, LayersPanel } from "../views/LayersPanel";
 import { BottomSheet, SheetProvider, useSheet } from "./BottomSheet";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconLayers } from "./shell-icons";
@@ -71,8 +72,43 @@ function SheetOpenOnNavigate() {
   return null;
 }
 
+/** Brand + layers button, pinned to the top of the map. */
 function FloatingBar() {
-  const { layersOpen, setLayersOpen, setScene } = useScene();
+  const { layersOpen, setLayersOpen } = useScene();
+  const { snap, setSnap } = useSheet();
+
+  const toggleLayers = () => {
+    // The popover hangs under the bar: a full-height sheet would cover the map it edits.
+    if (!layersOpen && snap === "full") setSnap("half");
+    setLayersOpen(!layersOpen);
+  };
+
+  return (
+    <header class="floating-bar">
+      <Link href="/" class="floating-bar__brand" aria-label="ST, Staten Transit home">
+        <span aria-hidden="true">ST</span>
+      </Link>
+      <span class="floating-bar__spacer" />
+      <button
+        type="button"
+        id={LAYERS_TOGGLE_ID}
+        class="icon-btn floating-bar__btn"
+        aria-label="Map layers"
+        title="Map layers"
+        aria-expanded={layersOpen}
+        aria-controls={LAYERS_PANEL_ID}
+        aria-pressed={layersOpen}
+        onClick={toggleLayers}
+      >
+        <IconLayers />
+      </button>
+    </header>
+  );
+}
+
+/** Locate button on the map's right edge, riding just above the sheet (see --sheet-h in shell.css). */
+function LocateDock() {
+  const { setScene } = useScene();
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -108,34 +144,20 @@ function FloatingBar() {
   }, [setScene]);
 
   return (
-    <header class="floating-bar">
-      <Link href="/" class="floating-bar__brand" aria-label="ST, Staten Transit home">
-        <span aria-hidden="true">ST</span>
-      </Link>
-      <span class="floating-bar__spacer" />
-      <button
-        type="button"
-        class="icon-btn floating-bar__btn"
-        aria-label="Map layers"
-        title="Map layers"
-        aria-pressed={layersOpen}
-        onClick={() => setLayersOpen(!layersOpen)}
-      >
-        <IconLayers />
-      </button>
-      <span class="floating-bar__btn floating-bar__locate">
+    <div class="locate-dock">
+      {message ? (
+        <p class="locate-dock__status" role="status">
+          {message}
+        </p>
+      ) : null}
+      <span class="locate-dock__btn">
         <LocateButton
           label="Center map on your location"
           locating={locating}
           onClick={locate}
         />
       </span>
-      {message ? (
-        <p class="floating-bar__status" role="status">
-          {message}
-        </p>
-      ) : null}
-    </header>
+    </div>
   );
 }
 
@@ -189,6 +211,8 @@ function Shell({ children }: { children: ComponentChildren }) {
         </Suspense>
       </ErrorBoundary>
       <FloatingBar />
+      <LocateDock />
+      <LayersPanel />
       <BottomSheet header={path === "/" ? null : <SheetHeader onBack={goBack} />}>
         <div class="sheet__inner">{children}</div>
       </BottomSheet>

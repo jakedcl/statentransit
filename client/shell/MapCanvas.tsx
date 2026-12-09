@@ -198,6 +198,7 @@ export default function MapCanvas() {
         if (cancelled) return;
         setMapData(data);
         setLinesData(lines);
+        sceneRef.current.setScene({ networkRoutes: Object.keys(data.routes).sort() });
         (
           window as unknown as { __lastNetworkMapData?: typeof data }
         ).__lastNetworkMapData = data;
@@ -597,6 +598,11 @@ export default function MapCanvas() {
     if (!mapReady || !map) return;
 
     const markers = busMarkersRef.current;
+    if (!scene.showBuses) {
+      for (const entry of markers.values()) entry.marker.remove();
+      markers.clear();
+      return;
+    }
     const activeIds = new Set<string>();
     const reduceMotion = reduceMotionPreferred();
     const selectedRoute = scene.selectedRoute;
@@ -693,7 +699,7 @@ export default function MapCanvas() {
     return () => {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
-  }, [vehicles, scene.selectedRoute, scene.selectedBusId, mapReady]);
+  }, [vehicles, scene.selectedRoute, scene.selectedBusId, scene.showBuses, mapReady]);
 
   const overlay = loadError ?? initError;
 
