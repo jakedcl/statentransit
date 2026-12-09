@@ -38,7 +38,15 @@ const STOP_SOURCE = "network-stops";
 export const NETWORK_LINE_BASE_LAYER = "network-line-base";
 export const NETWORK_LINE_HIGHLIGHT_LAYER = "network-line-highlight";
 const OVERLAP_SOLID_LAYER = "network-overlap-solid";
+const OVERLAP_DASH_BASE_LAYER = "network-overlap-dash-base";
 const overlapDashLayer = (n: number, k: number) => `network-overlap-n${n}-k${k}`;
+const overlapBundleLayer = (n: number, k: number) => `network-overlap-bundle-n${n}-k${k}`;
+/**
+ * Below this zoom shared streets are drawn as side-by-side colored lines (a bundle, like a
+ * subway map) instead of alternating dashes: dashes restart on every short shared stretch
+ * and turn to noise when zoomed out.
+ */
+const OVERLAP_DASH_MIN_ZOOM = 16;
 const NETWORK_LINE_CASING_LAYER = "network-line-highlight-casing";
 export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
@@ -102,17 +110,36 @@ const NO_ROUTE = "";
  */
 const lineColor = (muted: boolean, k?: number): ExpressionSpecification =>
   ["get", k === undefined ? (muted ? "lm" : "lc") : `${muted ? "m" : "c"}${k}`];
-/** One stripe's length, in line widths. */
-const STRIPE_DASH = 5;
+/**
+ * One stripe's length, in line widths, by zoom. Lines get thinner on screen as you zoom
+ * out, so the stripes grow (in widths) to stay chunky instead of turning into noise.
+ */
+const STRIPE_DASH_BY_ZOOM: ReadonlyArray<readonly [minZoom: number, dash: number]> = [
+  [0, 16],
+  [9, 12],
+  [11, 8],
+  [13, 6],
+  [15, 5],
+];
 
 /**
  * Stripe `k` of `n` on a shared stretch: a dash of one stripe length every `n` stripes,
  * shifted by `k` stripes via a leading zero-length dash. Stripe 0 is the solid layer
  * underneath, so the gaps between the others always show a real color.
  */
-export function stripeDasharray(n: number, k: number): number[] {
-  const d = STRIPE_DASH;
+export function stripeDasharray(n: number, k: number, d: number = 5): number[] {
   return k === n - 1 ? [0, k * d, d, 0] : [0, k * d, d, (n - 1 - k) * d];
+}
+
+/** Zoom-stepped version of `stripeDasharray` for the map style. */
+function stripeDasharrayByZoom(n: number, k: number): ExpressionSpecification {
+  const [[, first], ...rest] = STRIPE_DASH_BY_ZOOM;
+  return [
+    "step",
+    ["zoom"],
+    ["literal", stripeDasharray(n, k, first)],
+    ...rest.flatMap(([z, d]) => [z, ["literal", stripeDasharray(n, k, d)]]),
+  ] as ExpressionSpecification;
 }
 
 const mutedWidth: ExpressionSpecification = [
@@ -122,6 +149,24 @@ const mutedWidth: ExpressionSpecification = [
 const overlapWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 8, 2.4, 10, 3, 13, 3.6, 16, 5.2, 19, 7,
 ];
+/** One line of a bundle on a shared street (n of them sit side by side). */
+const BUNDLE_STOPS: ReadonlyArray<readonly [number, number]> = [
+  [6, 1],
+  [10, 1.5],
+  [12, 2],
+  [14, 2.6],
+  [16, 3],
+];
+const bundleWidth: ExpressionSpecification = [
+  "interpolate", ["linear"], ["zoom"], ...BUNDLE_STOPS.flat(),
+] as ExpressionSpecification;
+/** Offset of line `k` of `n` from the street's center line, in pixels. */
+const bundleOffset = (n: number, k: number): ExpressionSpecification =>
+  [
+    "interpolate", ["linear"], ["zoom"],
+    ...BUNDLE_STOPS.flatMap(([z, w]) => [z, (k - (n - 1) / 2) * w]),
+  ] as ExpressionSpecification;
+
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
 ];
@@ -299,12 +344,31 @@ function overlapDashLayers(): LayerSpecification[] {
         id: overlapDashLayer(n, k),
         type: "line",
         source: OVERLAP_SOURCE,
+        minzoom: OVERLAP_DASH_MIN_ZOOM,
         filter: ["==", ["get", "n"], n],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
           "line-color": lineColor(false, k),
           "line-width": overlapWidth,
-          "line-dasharray": stripeDasharray(n, k),
+          "line-dasharray": stripeDasharrayByZoom(n, k),
+        },
+      });
+    }
+  }
+  // Zoomed out: one offset line per color.
+  for (let n = 2; n <= MAX_STRIPES; n++) {
+    for (let k = 0; k < n; k++) {
+      layers.push({
+        id: overlapBundleLayer(n, k),
+        type: "line",
+        source: OVERLAP_SOURCE,
+        maxzoom: OVERLAP_DASH_MIN_ZOOM,
+        filter: ["==", ["get", "n"], n],
+        layout: { "line-join": "round", "line-cap": "butt" },
+        paint: {
+          "line-color": lineColor(false, k),
+          "line-width": bundleWidth,
+          "line-offset": bundleOffset(n, k),
         },
       });
     }
@@ -319,7 +383,7 @@ function initialStyle(): StyleSpecification {
     glyphs: BASEMAP_GLYPHS,
     sources: {
       [LINE_SOURCE]: { type: "geojson", data: empty },
-      [OVERLAP_SOURCE]: { type: "geojson", data: empty, lineMetrics: true },
+      [OVERLAP_SOURCE]: { type: "geojson", data: empty },
       [STOP_SOURCE]: { type: "geojson", data: empty },
     },
     layers: [
@@ -335,6 +399,16 @@ function initialStyle(): StyleSpecification {
         id: OVERLAP_SOLID_LAYER,
         type: "line",
         source: OVERLAP_SOURCE,
+        filter: ["==", ["get", "n"], 1],
+        layout: { "line-join": "round", "line-cap": "butt" },
+        paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
+      },
+      {
+        id: OVERLAP_DASH_BASE_LAYER,
+        type: "line",
+        source: OVERLAP_SOURCE,
+        minzoom: OVERLAP_DASH_MIN_ZOOM,
+        filter: [">=", ["get", "n"], 2],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
       },
@@ -516,9 +590,13 @@ export function createNetworkMaplibre(
     mutedState = muted;
     map.setPaintProperty(NETWORK_LINE_BASE_LAYER, "line-color", lineColor(muted));
     map.setPaintProperty(OVERLAP_SOLID_LAYER, "line-color", lineColor(muted, 0));
+    map.setPaintProperty(OVERLAP_DASH_BASE_LAYER, "line-color", lineColor(muted, 0));
     for (let n = 2; n <= MAX_STRIPES; n++) {
       for (let k = 1; k < n; k++) {
         map.setPaintProperty(overlapDashLayer(n, k), "line-color", lineColor(muted, k));
+      }
+      for (let k = 0; k < n; k++) {
+        map.setPaintProperty(overlapBundleLayer(n, k), "line-color", lineColor(muted, k));
       }
     }
   };
