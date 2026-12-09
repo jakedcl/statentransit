@@ -52,6 +52,11 @@ import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
 import {
+  filterLineFeaturesByRouteVisibility,
+  filterStopFeaturesByRouteVisibility,
+  routeVisibilityOnMap,
+} from "../lib/map-active-visibility";
+import {
   filterNetworkLineFeatures,
   filterNetworkStopFeatures,
   filterNetworkVehicles,
@@ -206,23 +211,41 @@ export default function MapCanvas() {
 
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
-    const lines = filterNetworkLineFeatures(
+    let lines = filterNetworkLineFeatures(
       linesData.lines,
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
+    let stops = filterNetworkStopFeatures(
+      linesData,
+      mapData,
+      scene.travelDirectionFilter,
+      travelGeo ?? undefined,
+    );
+    const routeVisible = routeVisibilityOnMap(
+      scene.activeRoutes,
+      scene.showInactiveLines,
+      scene.selectedRoute,
+    );
+    if (routeVisible) {
+      lines = filterLineFeaturesByRouteVisibility(lines, routeVisible);
+      stops = filterStopFeaturesByRouteVisibility(stops, routeVisible);
+    }
     return {
       ...linesData,
       lines,
-      stops: filterNetworkStopFeatures(
-        linesData,
-        mapData,
-        scene.travelDirectionFilter,
-        travelGeo ?? undefined,
-      ),
+      stops,
       directionShapes: directionShapesFromLines(lines),
     };
-  }, [linesData, mapData, scene.travelDirectionFilter, travelGeo]);
+  }, [
+    linesData,
+    mapData,
+    scene.travelDirectionFilter,
+    scene.activeRoutes,
+    scene.showInactiveLines,
+    scene.selectedRoute,
+    travelGeo,
+  ]);
 
   const mapVehicles = useMemo(
     () =>

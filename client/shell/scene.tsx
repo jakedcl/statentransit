@@ -9,6 +9,7 @@ import {
   useRef,
 } from "preact/hooks";
 import { isInNycServiceArea } from "@config/nyc-area";
+import { readStoredShowInactiveLines } from "@config/map-layer-prefs";
 import {
   readStoredTravelDirectionFilter,
   type TravelDirectionFilter,
@@ -49,6 +50,8 @@ export type SceneState = {
   layersOpen: boolean;
   /** Draw live buses (Layers panel toggle). Default true. */
   showBuses: boolean;
+  /** When false, map omits route lines/stops that are inactive for the direction filter. */
+  showInactiveLines: boolean;
   /** Map + nearby travel-direction filter (Layers panel). */
   travelDirectionFilter: TravelDirectionFilter;
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
@@ -70,6 +73,7 @@ export const EMPTY_SCENE: SceneState = {
   focus: null,
   layersOpen: false,
   showBuses: true,
+  showInactiveLines: false,
   travelDirectionFilter: "all",
   networkRoutes: [],
   activeRoutes: null,
@@ -86,6 +90,7 @@ function initialScene(): SceneState {
     ...EMPTY_SCENE,
     userLocation,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
+    showInactiveLines: readStoredShowInactiveLines(),
   };
 }
 

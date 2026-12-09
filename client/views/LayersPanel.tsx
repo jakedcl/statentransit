@@ -4,6 +4,7 @@ import { legendRouteOrder, routeChipTextColor, routeMapColor } from "@config/rou
 import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
 import { INACTIVE_LINE_COLOR } from "../lib/network-line-style";
 import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
+import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import {
   persistTravelDirectionFilter,
   travelDirectionFilterLabel,
@@ -80,6 +81,7 @@ export function LayersPanel() {
     networkRoutes,
     activeRoutes,
     showBuses,
+    showInactiveLines,
     travelDirectionFilter,
     setTravelDirectionFilter,
     setScene,
@@ -148,6 +150,23 @@ export function LayersPanel() {
         onClick={() => setScene({ showBuses: !showBuses })}
       >
         <span>Show buses</span>
+        <span class="layers-switch__track" aria-hidden="true">
+          <span class="layers-switch__thumb" />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="layers-switch"
+        role="switch"
+        aria-checked={showInactiveLines}
+        onClick={() => {
+          const next = !showInactiveLines;
+          persistShowInactiveLines(next);
+          setScene({ showInactiveLines: next });
+        }}
+      >
+        <span>Show inactive lines</span>
         <span class="layers-switch__track" aria-hidden="true">
           <span class="layers-switch__thumb" />
         </span>
