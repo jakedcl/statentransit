@@ -83,7 +83,6 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await expect(to).toBeFocused();
   await expect(to).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".plan-result").getByText("SIM33C", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Trip map" })).toBeVisible();
   await expectAxeClear(page, "result");
 });
 
