@@ -1,0 +1,189 @@
+import { isOnStatenIsland } from "./borough.ts";
+import type { GeoStop } from "../src/gtfs/schedule-data.ts";
+import {
+  routesAtStopForDirection,
+  type RouteDirectionStops,
+} from "./travel-direction-filter.ts";
+
+export type RouteDirectionPatterns = Record<
+  string,
+  Record<string, Array<{ patternId: string; stopIds: string[] }>>
+>;
+
+/** Patterns + stops used to classify Manhattan vs Staten Island travel. */
+export type RouteTravelSemanticSource = {
+  stops?: Record<string, GeoStop>;
+  routeDirectionStops?: RouteDirectionStops;
+  routeDirectionPatterns?: RouteDirectionPatterns;
+};
+
+/**
+ * Filter axis: 0 = toward Manhattan, 1 = toward Staten Island.
+ * This is the same encoding as `gtfsDirectionIdForTravelFilter`, not raw GTFS
+ * `direction_id` (which can disagree per route).
+ */
+export type SemanticTravelDirectionId = 0 | 1;
+
+export function semanticDirectionFromTerminal(
+  terminal: Pick<GeoStop, "lat" | "lon"> | null | undefined,
+): SemanticTravelDirectionId | null {
+  if (!terminal) return null;
+  return isOnStatenIsland(terminal.lat, terminal.lon) ? 1 : 0;
+}
+
+function longestPattern(
+  patterns: Array<{ stopIds: string[] }> | undefined,
+): string[] | null {
+  if (!patterns?.length) return null;
+  let best = patterns[0]!.stopIds;
+  for (const p of patterns.slice(1)) {
+    if (p.stopIds.length > best.length) best = p.stopIds;
+  }
+  return best;
+}
+
+export function semanticDirectionForRouteGtfs(
+  source: RouteTravelSemanticSource,
+  route: string,
+  gtfsDirectionId: 0 | 1,
+): SemanticTravelDirectionId | null {
+  const patterns =
+    source.routeDirectionPatterns?.[route]?.[String(gtfsDirectionId)];
+  const stopIds = longestPattern(patterns);
+  if (!stopIds?.length) return null;
+  const terminal = source.stops?.[stopIds[stopIds.length - 1]!];
+  return semanticDirectionFromTerminal(terminal);
+}
+
+export function gtfsDirectionsForRouteAtStop(
+  stopId: string,
+  route: string,
+  routeDirectionStops: RouteDirectionStops,
+  inScope: (route: string) => boolean,
+): (0 | 1)[] {
+  const dirs: (0 | 1)[] = [];
+  for (const d of [0, 1] as const) {
+    if (
+      routesAtStopForDirection(stopId, d, routeDirectionStops, inScope).includes(
+        route,
+      )
+    ) {
+      dirs.push(d);
+    }
+  }
+  return dirs;
+}
+
+export function semanticDirectionsAtStop(
+  stopId: string,
+  source: RouteTravelSemanticSource,
+  inScope: (route: string) => boolean,
+): Set<SemanticTravelDirectionId> {
+  const out = new Set<SemanticTravelDirectionId>();
+  const byRoute = source.routeDirectionStops ?? {};
+  for (const route of Object.keys(byRoute)) {
+    if (!inScope(route)) continue;
+    for (const gtfsDir of gtfsDirectionsForRouteAtStop(
+      stopId,
+      route,
+      byRoute,
+      inScope,
+    )) {
+      const semantic = semanticDirectionForRouteGtfs(source, route, gtfsDir);
+      if (semantic === 0 || semantic === 1) out.add(semantic);
+    }
+  }
+  return out;
+}
+
+export function nearbyStopDirectionLabel(
+  stopId: string,
+  filter: import("./travel-direction-filter.ts").TravelDirectionFilter,
+  source: RouteTravelSemanticSource,
+  inScope: (route: string) => boolean,
+  fallbackCommuteLabel: string,
+): string {
+  if (filter === "to_manhattan") return "To Manhattan";
+  if (filter === "to_staten_island") return "To Staten Island";
+  const legs = semanticDirectionsAtStop(stopId, source, inScope);
+  if (legs.size === 1) {
+    return legs.has(0) ? "To Manhattan" : "To Staten Island";
+  }
+  return fallbackCommuteLabel;
+}
+
+const SI_HEADSIGN =
+  /\b(?:STATEN\s+ISLAND|ST\s+GEORGE|FERRY|MARINERS\s+HARBOR|ELTINGVILLE|ANNADALE|TOTTENVILLE|BAYONNE|PORT\s+RICHMOND|GREAT\s+KILLS|GRANT\s+CITY|HUGUENOT)\b/;
+const CITY_HEADSIGN =
+  /\b(?:MANHATTAN|MIDTOWN|WALL\s+ST|DOWNTOWN|FDR|BATTERY|PARK|LEXINGTON|HOUSTON|CHURCH\s+ST|CENTRAL\s+PARK)\b/;
+
+/** GTFS `direction_id` bucket for route-set dedupe at this stop. */
+export function primaryGtfsDirectionForStopDedupe(
+  stopId: string,
+  filter: import("./travel-direction-filter.ts").TravelDirectionFilter,
+  source: RouteTravelSemanticSource,
+  inScope: (route: string) => boolean,
+): 0 | 1 {
+  const wanted = filter === "to_manhattan" ? 0 : filter === "to_staten_island" ? 1 : null;
+  const byRoute = source.routeDirectionStops ?? {};
+  const gtfsDirs = new Set<0 | 1>();
+  for (const route of Object.keys(byRoute)) {
+    if (!inScope(route)) continue;
+    for (const gtfsDir of gtfsDirectionsForRouteAtStop(
+      stopId,
+      route,
+      byRoute,
+      inScope,
+    )) {
+      const semantic = semanticDirectionForRouteGtfs(source, route, gtfsDir);
+      if (wanted !== null && semantic !== wanted) continue;
+      gtfsDirs.add(gtfsDir);
+    }
+  }
+  if (gtfsDirs.size === 1) return [...gtfsDirs][0]!;
+  if (gtfsDirs.has(0)) return 0;
+  return 1;
+}
+
+export function classifyArrivalSemanticDirection(
+  input: {
+    routeShortName: string;
+    destinationName?: string | null;
+    directionId?: 0 | 1 | null;
+  },
+  stopId: string,
+  source: RouteTravelSemanticSource,
+  inScope: (route: string) => boolean,
+): SemanticTravelDirectionId | null {
+  const route = input.routeShortName?.trim();
+  if (!route || !inScope(route)) return null;
+
+  const atStop = gtfsDirectionsForRouteAtStop(
+    stopId,
+    route,
+    source.routeDirectionStops ?? {},
+    inScope,
+  );
+  if (atStop.length === 1) {
+    return semanticDirectionForRouteGtfs(source, route, atStop[0]!);
+  }
+
+  if (input.directionId === 0 || input.directionId === 1) {
+    const fromFeed = semanticDirectionForRouteGtfs(
+      source,
+      route,
+      input.directionId,
+    );
+    if (fromFeed !== null) return fromFeed;
+  }
+
+  const dest = (input.destinationName ?? "").toUpperCase();
+  if (SI_HEADSIGN.test(dest)) return 1;
+  if (CITY_HEADSIGN.test(dest)) return 0;
+
+  if (atStop.length === 2 && (input.directionId === 0 || input.directionId === 1)) {
+    return semanticDirectionForRouteGtfs(source, route, input.directionId);
+  }
+
+  return null;
+}

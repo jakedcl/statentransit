@@ -1,11 +1,10 @@
-import { isOnStatenIsland } from "@config/borough";
 import {
   filterMonitoringForDisplay,
 } from "@config/nearby-display-dedupe";
+import { primaryGtfsDirectionForStopDedupe } from "@config/route-travel-semantic";
 import { isInRouteScope } from "@config/scope";
 import {
   arrivalMatchesTravelFilter,
-  gtfsDirectionIdForTravelFilter,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
 import { sortNearbyStopsByService } from "./nearby-stop-service";
@@ -14,10 +13,14 @@ import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "./type
 function dedupeDirectionForStop(
   stop: NearbySimStop,
   filter: TravelDirectionFilter,
+  geo: GtfsGeoBundle,
 ): 0 | 1 {
-  const fixed = gtfsDirectionIdForTravelFilter(filter);
-  if (fixed !== null) return fixed;
-  return isOnStatenIsland(stop.lat, stop.lon) ? 0 : 1;
+  return primaryGtfsDirectionForStopDedupe(
+    stop.stopId,
+    filter,
+    geo,
+    isInRouteScope,
+  );
 }
 
 function filterMonitoringByTravelDirection(
@@ -34,13 +37,7 @@ function filterMonitoringByTravelDirection(
     out[stopId] = {
       ...row,
       arrivals: row.arrivals.filter((a) =>
-        arrivalMatchesTravelFilter(
-          a,
-          stopId,
-          filter,
-          geo.routeDirectionStops,
-          isInRouteScope,
-        ),
+        arrivalMatchesTravelFilter(a, stopId, filter, geo, isInRouteScope),
       ),
     };
   }
@@ -62,7 +59,7 @@ export function prepareNearbyArrivalsDisplay(
 
   const byDir = new Map<0 | 1, NearbySimStop[]>();
   for (const stop of stops) {
-    const dir = dedupeDirectionForStop(stop, filter);
+    const dir = dedupeDirectionForStop(stop, filter, geo);
     const list = byDir.get(dir) ?? [];
     list.push(stop);
     byDir.set(dir, list);

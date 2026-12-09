@@ -163,6 +163,10 @@ export type BusAlertsPayload = {
 export type GtfsGeoBundle = {
   stops: Record<string, { name: string; lat: number; lon: number }>;
   routeDirectionStops: Record<string, Record<string, string[]>>;
+  routeDirectionPatterns?: Record<
+    string,
+    Record<string, Array<{ patternId: string; stopIds: string[] }>>
+  >;
 };
 
 export type GeocodeResult = {

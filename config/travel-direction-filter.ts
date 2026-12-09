@@ -1,5 +1,9 @@
 import { GTFS_DIRECTION_ID, type CommuteDirection } from "./favorites.ts";
 import { networkDirectionLabel } from "./network-direction.ts";
+import {
+  classifyArrivalSemanticDirection,
+  type RouteTravelSemanticSource,
+} from "./route-travel-semantic.ts";
 
 /** Map layers + nearby list filter (default: show both travel directions). */
 export type TravelDirectionFilter = "all" | "to_manhattan" | "to_staten_island";
@@ -102,8 +106,7 @@ export function routesAtStopForDirection(
 }
 
 /**
- * Classify travel direction for a stop arrival using GTFS direction_id when present,
- * otherwise the stop's scheduled directions for that route.
+ * Classify Manhattan vs Staten Island travel for an arrival (terminal-based per route).
  */
 export function classifyArrivalTravelDirection(
   input: {
@@ -112,47 +115,10 @@ export function classifyArrivalTravelDirection(
     directionId?: 0 | 1 | null;
   },
   stopId: string,
-  routeDirectionStops: RouteDirectionStops,
+  source: RouteTravelSemanticSource,
   inScope: (route: string) => boolean,
 ): 0 | 1 | null {
-  if (input.directionId === 0 || input.directionId === 1) {
-    return input.directionId;
-  }
-  const route = input.routeShortName?.trim();
-  if (!route || !inScope(route)) return null;
-  const dirs: (0 | 1)[] = [];
-  if (
-    routesAtStopForDirection(stopId, 0, routeDirectionStops, inScope).includes(
-      route,
-    )
-  ) {
-    dirs.push(0);
-  }
-  if (
-    routesAtStopForDirection(stopId, 1, routeDirectionStops, inScope).includes(
-      route,
-    )
-  ) {
-    dirs.push(1);
-  }
-  if (dirs.length === 1) return dirs[0];
-  const dest = (input.destinationName ?? "").toUpperCase();
-  if (
-    /\bSTATEN\s+ISLAND\b/.test(dest) ||
-    /\bST\s+GEORGE\b/.test(dest) ||
-    /\bFERRY\b/.test(dest)
-  ) {
-    return GTFS_DIRECTION_ID.from_city;
-  }
-  if (
-    /\bMANHATTAN\b/.test(dest) ||
-    /\bMIDTOWN\b/.test(dest) ||
-    /\bWALL\s+ST/.test(dest) ||
-    /\bFDR\b/.test(dest)
-  ) {
-    return GTFS_DIRECTION_ID.to_city;
-  }
-  return null;
+  return classifyArrivalSemanticDirection(input, stopId, source, inScope);
 }
 
 export function arrivalMatchesTravelFilter(
@@ -163,15 +129,10 @@ export function arrivalMatchesTravelFilter(
   },
   stopId: string,
   filter: TravelDirectionFilter,
-  routeDirectionStops: RouteDirectionStops,
+  source: RouteTravelSemanticSource,
   inScope: (route: string) => boolean,
 ): boolean {
-  const dir = classifyArrivalTravelDirection(
-    arrival,
-    stopId,
-    routeDirectionStops,
-    inScope,
-  );
+  const dir = classifyArrivalTravelDirection(arrival, stopId, source, inScope);
   return matchesTravelDirectionFilter(dir, filter);
 }
 

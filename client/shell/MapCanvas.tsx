@@ -11,6 +11,7 @@ import {
 } from "@config/plan-trip-vehicles";
 import { sortSimRouteShortNames } from "@config/scope";
 import {
+  fetchGtfsGeoBundle,
   fetchNetworkMapBundle,
   fetchActiveRoutes,
   fetchNetworkVehicles,
@@ -41,6 +42,7 @@ import {
 } from "../lib/network-map-stop-clusters";
 import type {
   CompactNetworkVehicle,
+  GtfsGeoBundle,
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "../lib/types";
@@ -191,27 +193,45 @@ export default function MapCanvas() {
   /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
   const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
+  const [travelGeo, setTravelGeo] = useState<GtfsGeoBundle | null>(null);
   const [busFailures, setBusFailures] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
   const refreshVehiclesRef = useRef<() => void>(() => undefined);
+
+  useEffect(() => {
+    void fetchGtfsGeoBundle()
+      .then(setTravelGeo)
+      .catch(() => undefined);
+  }, []);
 
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
     const lines = filterNetworkLineFeatures(
       linesData.lines,
       scene.travelDirectionFilter,
+      travelGeo ?? undefined,
     );
     return {
       ...linesData,
       lines,
-      stops: filterNetworkStopFeatures(linesData, mapData, scene.travelDirectionFilter),
+      stops: filterNetworkStopFeatures(
+        linesData,
+        mapData,
+        scene.travelDirectionFilter,
+        travelGeo ?? undefined,
+      ),
       directionShapes: directionShapesFromLines(lines),
     };
-  }, [linesData, mapData, scene.travelDirectionFilter]);
+  }, [linesData, mapData, scene.travelDirectionFilter, travelGeo]);
 
   const mapVehicles = useMemo(
-    () => filterNetworkVehicles(vehicles, scene.travelDirectionFilter),
-    [vehicles, scene.travelDirectionFilter],
+    () =>
+      filterNetworkVehicles(
+        vehicles,
+        scene.travelDirectionFilter,
+        travelGeo ?? undefined,
+      ),
+    [vehicles, scene.travelDirectionFilter, travelGeo],
   );
 
   const clusters = useMemo(
