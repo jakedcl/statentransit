@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test("Arrivals fetches one monitoring batch and preserves cards after a partial failure", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -42,6 +43,7 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
     });
   });
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
+  await mockGtfsGeoApi(page);
 
   await page.goto("/");
   await expect(page.locator(".stop-card--arrivals")).toHaveCount(10);

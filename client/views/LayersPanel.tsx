@@ -4,8 +4,19 @@ import { legendRouteOrder, routeChipTextColor, routeMapColor } from "@config/rou
 import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
 import { INACTIVE_LINE_COLOR } from "../lib/network-line-style";
 import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
+import {
+  persistTravelDirectionFilter,
+  travelDirectionFilterLabel,
+  type TravelDirectionFilter,
+} from "@config/travel-direction-filter";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
+
+const TRAVEL_DIRECTION_FILTERS: TravelDirectionFilter[] = [
+  "all",
+  "to_manhattan",
+  "to_staten_island",
+];
 
 export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
@@ -69,6 +80,8 @@ export function LayersPanel() {
     networkRoutes,
     activeRoutes,
     showBuses,
+    travelDirectionFilter,
+    setTravelDirectionFilter,
     setScene,
   } = useScene();
   const [path, navigate] = useLocation();
@@ -139,6 +152,31 @@ export function LayersPanel() {
           <span class="layers-switch__thumb" />
         </span>
       </button>
+
+      <div
+        class="layers-direction"
+        role="group"
+        aria-label="Travel direction"
+      >
+        {TRAVEL_DIRECTION_FILTERS.map((filter) => (
+          <button
+            key={filter}
+            type="button"
+            class={`layers-direction__pill${
+              travelDirectionFilter === filter
+                ? " layers-direction__pill--active"
+                : ""
+            }`}
+            aria-pressed={travelDirectionFilter === filter}
+            onClick={() => {
+              persistTravelDirectionFilter(filter);
+              setTravelDirectionFilter(filter);
+            }}
+          >
+            {travelDirectionFilterLabel(filter)}
+          </button>
+        ))}
+      </div>
 
       <div class="layers-panel__lines">
         <div class="layers-panel__subhead">

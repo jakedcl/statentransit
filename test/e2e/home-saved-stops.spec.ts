@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test("saved stops render under Where to? and open the stop", async ({ page }) => {
   await page.addInitScript(() => {
@@ -25,6 +26,7 @@ test("saved stops render under Where to? and open the stop", async ({ page }) =>
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockGtfsGeoApi(page);
   await page.goto("/");
 
   const saved = page.getByRole("region", { name: "Saved stops" });

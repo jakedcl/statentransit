@@ -185,6 +185,7 @@ function parseVisit(
   return {
     lineRef,
     routeShortName: firstString(journey.PublishedLineName) ?? shortRouteName(lineRef),
+    directionId: parseDirectionRef(journey),
     destinationName: firstString(journey.DestinationName) ?? "Unknown",
     expectedArrivalTime: expectedArrival,
     aimedArrivalTime: aimedArrival,

@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { sortNearbyStopsByService } from "../lib/nearby-stop-service";
 import type { CommuteDirection } from "@config/favorites";
-import { fetchHealth, fetchStopsMonitoring, fetchStopsNearby } from "../lib/api";
-import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
+import { findNearbyForTravelFilter } from "@config/nearby-sim-stops";
+import {
+  fetchGtfsGeoBundle,
+  fetchHealth,
+  fetchStopsMonitoring,
+} from "../lib/api";
+import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
+import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
+import { useScene } from "../shell/scene";
 import {
   readUserLocation,
   saveNearMeWalkContext,
@@ -21,8 +27,10 @@ export type ArrivalsGeoPhase =
   | "unavailable";
 
 export function useArrivalsFeed() {
+  const { travelDirectionFilter } = useScene();
   const [fixtureMode, setFixtureMode] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
+  const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(readUserLocation);
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
@@ -42,6 +50,9 @@ export function useArrivalsFeed() {
         setFixtureMode(h.fixtureMode);
         setScheduleReliable(h.scheduleReliable !== false);
       })
+      .catch(() => undefined);
+    void fetchGtfsGeoBundle()
+      .then(setGeo)
       .catch(() => undefined);
   }, []);
 
@@ -75,13 +86,16 @@ export function useArrivalsFeed() {
   }, [coords]);
 
   const loadNearby = useCallback(async () => {
-    if (!coords) return;
+    if (!coords || !geo) return;
     const request = ++latestNearbyRequest.current;
     try {
-      const payload = await fetchStopsNearby(
+      const bundle = geo;
+      const payload = findNearbyForTravelFilter(
+        bundle,
         coords.lat,
         coords.lon,
-        nearestMode ? "nearest" : "near",
+        travelDirectionFilter,
+        nearestMode ? null : undefined,
       );
       if (request !== latestNearbyRequest.current) return;
       setCommute(payload.commute);
@@ -114,7 +128,7 @@ export function useArrivalsFeed() {
     } finally {
       if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
-  }, [coords, nearestMode]);
+  }, [coords, nearestMode, geo, travelDirectionFilter]);
 
   const {
     loading: nearbyLoading,
@@ -124,6 +138,8 @@ export function useArrivalsFeed() {
     coords?.lat,
     coords?.lon,
     nearestMode,
+    geo,
+    travelDirectionFilter,
   ]);
 
   useEffect(() => {
@@ -167,13 +183,18 @@ export function useArrivalsFeed() {
     );
   }, [refresh]);
 
-  const displayStops = useMemo(
-    () =>
-      sortNearbyStopsByService(stops, monitoring, {
-        monitoringLoading,
-      }),
-    [stops, monitoring, monitoringLoading],
-  );
+  const display = useMemo(() => {
+    if (!geo) {
+      return { stops, monitoring };
+    }
+    return prepareNearbyArrivalsDisplay(
+      stops,
+      monitoring,
+      travelDirectionFilter,
+      geo,
+      { monitoringLoading },
+    );
+  }, [stops, monitoring, monitoringLoading, travelDirectionFilter, geo]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -194,8 +215,8 @@ export function useArrivalsFeed() {
     geoMessage,
     commute,
     coords,
-    stops: displayStops,
-    monitoring,
+    stops: display.stops,
+    monitoring: display.monitoring,
     monitoringLoading,
     offline,
     beyondRange,

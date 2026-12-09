@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test.describe("404 and error boundary", () => {
   test("404 page copy and secondary link", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+  await mockGtfsGeoApi(page);
     await page.goto("/nope");
     await expect(page).toHaveTitle(/Not found · Staten Transit/);
     await expect(page.getByText("That page isn't here.")).toBeVisible();

@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test("where-to bar opens planner with destination focused", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await contextHelper(page);
+  await mockGtfsGeoApi(page);
   await page.goto("/");
   await page.waitForSelector(".where-to-bar");
   await page.locator(".where-to-bar").click();

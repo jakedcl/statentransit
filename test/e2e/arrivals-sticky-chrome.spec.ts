@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 import type { NearbySimStop } from "../../client/lib/types";
 
 const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "/opt/cursor/artifacts";
@@ -157,6 +158,7 @@ for (const { width, height, name } of [
   test(`search chrome flush under header and covers list (${name})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await mockArrivals(page);
+  await mockGtfsGeoApi(page);
     await page.goto("/");
     await page.waitForSelector(".arrivals-stop-list .stop-card--arrivals");
     await assertChromeFlushUnderHeader(page);

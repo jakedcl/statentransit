@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 // Mocked API payloads: checks the display when no stop is within the normal near range.
 test("Arrivals lists the nearest stops with distance when beyond the near range", async ({ page }) => {
@@ -9,6 +10,7 @@ test("Arrivals lists the nearest stops with distance when beyond the near range"
     }));
   });
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+  await mockGtfsGeoApi(page);
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.route("**/api/stops/nearby*", (route) => route.fulfill({
     json: {

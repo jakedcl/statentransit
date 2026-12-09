@@ -4,6 +4,9 @@ import type { Page } from "@playwright/test";
 const FULL_JSON = readFileSync("src/data/gtfs-network-map.json", "utf8");
 const LINES_JSON = readFileSync("src/data/network-map-lines.json", "utf8");
 
+const SCHEDULE_JSON = readFileSync("src/data/gtfs-schedule.json", "utf8");
+const schedule = JSON.parse(SCHEDULE_JSON) as Record<string, unknown>;
+
 const full = JSON.parse(FULL_JSON) as Record<string, unknown>;
 const slim = {
   builtAt: full.builtAt,
@@ -14,8 +17,22 @@ const slim = {
   geometry: full.geometry,
 };
 
+/** GTFS stop catalog for client-side nearby stop lookup. */
+export async function mockGtfsGeoApi(page: Page) {
+  await page.route("**/api/gtfs/geo", (route) =>
+    route.fulfill({
+      json: {
+        stops: schedule.stops ?? {},
+        routeDirectionStops: schedule.routeDirectionStops ?? {},
+        routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+      },
+    }),
+  );
+}
+
 /** Mock slim /api/network/map + precomputed /api/network/lines for e2e. */
 export async function mockNetworkMapApi(page: Page, mapBody?: string) {
+  await mockGtfsGeoApi(page);
   await page.route("**/api/network/lines", (route) =>
     route.fulfill({
       status: 200,

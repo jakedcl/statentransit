@@ -9,6 +9,10 @@ import {
   useRef,
 } from "preact/hooks";
 import { isInNycServiceArea } from "@config/nyc-area";
+import {
+  readStoredTravelDirectionFilter,
+  type TravelDirectionFilter,
+} from "@config/travel-direction-filter";
 import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
 import { readUserLocation } from "../lib/user-location";
 
@@ -45,6 +49,8 @@ export type SceneState = {
   layersOpen: boolean;
   /** Draw live buses (Layers panel toggle). Default true. */
   showBuses: boolean;
+  /** Map + nearby travel-direction filter (Layers panel). */
+  travelDirectionFilter: TravelDirectionFilter;
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
   networkRoutes: string[];
   /**
@@ -64,6 +70,7 @@ export const EMPTY_SCENE: SceneState = {
   focus: null,
   layersOpen: false,
   showBuses: true,
+  travelDirectionFilter: "all",
   networkRoutes: [],
   activeRoutes: null,
   userLocation: null,
@@ -75,7 +82,11 @@ function initialScene(): SceneState {
     stored && isInNycServiceArea(stored.lat, stored.lon)
       ? { lat: stored.lat, lon: stored.lon }
       : null;
-  return { ...EMPTY_SCENE, userLocation };
+  return {
+    ...EMPTY_SCENE,
+    userLocation,
+    travelDirectionFilter: readStoredTravelDirectionFilter(),
+  };
 }
 
 type Action = { type: "patch"; patch: Partial<SceneState> };
@@ -98,6 +109,7 @@ export type SceneApi = SceneState & {
   setFocus: (focus: SceneFocus | null) => void;
   setLayersOpen: (open: boolean) => void;
   setShowBuses: (show: boolean) => void;
+  setTravelDirectionFilter: (filter: TravelDirectionFilter) => void;
   setUserLocation: (loc: LatLon | null) => void;
 };
 
@@ -120,6 +132,8 @@ export function SceneProvider({ children }: { children: ComponentChildren }) {
       setFocus: (focus) => setScene({ focus }),
       setLayersOpen: (layersOpen) => setScene({ layersOpen }),
       setShowBuses: (showBuses) => setScene({ showBuses }),
+      setTravelDirectionFilter: (travelDirectionFilter) =>
+        setScene({ travelDirectionFilter }),
       setUserLocation: (userLocation) => setScene({ userLocation }),
     }),
     [state, setScene],

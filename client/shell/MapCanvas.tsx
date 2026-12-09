@@ -19,6 +19,7 @@ import {
 import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
+  directionShapesFromLines,
   pointerBearingFromRouteShape,
   type RouteDirectionShapes,
 } from "../lib/bus-route-bearing";
@@ -48,6 +49,11 @@ import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
+import {
+  filterNetworkLineFeatures,
+  filterNetworkStopFeatures,
+  filterNetworkVehicles,
+} from "../lib/map-travel-direction";
 import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
 (
@@ -188,6 +194,25 @@ export default function MapCanvas() {
   const [busFailures, setBusFailures] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
   const refreshVehiclesRef = useRef<() => void>(() => undefined);
+
+  const linesForMap = useMemo(() => {
+    if (!linesData || !mapData) return null;
+    const lines = filterNetworkLineFeatures(
+      linesData.lines,
+      scene.travelDirectionFilter,
+    );
+    return {
+      ...linesData,
+      lines,
+      stops: filterNetworkStopFeatures(linesData, mapData, scene.travelDirectionFilter),
+      directionShapes: directionShapesFromLines(lines),
+    };
+  }, [linesData, mapData, scene.travelDirectionFilter]);
+
+  const mapVehicles = useMemo(
+    () => filterNetworkVehicles(vehicles, scene.travelDirectionFilter),
+    [vehicles, scene.travelDirectionFilter],
+  );
 
   const clusters = useMemo(
     () => (mapData ? buildNetworkStopClusters(mapData) : []),
@@ -511,13 +536,19 @@ export default function MapCanvas() {
     const observer = new ResizeObserver(sizeMap);
     observer.observe(host);
 
-    handle.setGeometry(linesData);
+    handle.setGeometry(linesForMap ?? linesData);
     setMapReady(true);
 
     return () => {
       observer.disconnect();
     };
-  }, [mapData, linesData]);
+  }, [mapData, linesData, linesForMap]);
+
+  useEffect(() => {
+    if (!mapReady || !linesForMap) return;
+    handleRef.current?.setGeometry(linesForMap);
+    directionShapesRef.current = linesForMap.directionShapes;
+  }, [mapReady, linesForMap]);
 
   useEffect(() => {
     return () => {
@@ -723,12 +754,12 @@ export default function MapCanvas() {
       return;
     }
     if (lastBusFocusRef.current === id) return;
-    const v = vehicles.find((x) => vehicleKey(x) === id);
+    const v = mapVehicles.find((x) => vehicleKey(x) === id);
     if (!v) return;
     lastBusFocusRef.current = id;
     if (sceneRef.current.focus) return;
     easeTarget([v.lon, v.lat]);
-  }, [scene.selectedBusId, vehicles, viewReady, easeTarget]);
+  }, [scene.selectedBusId, mapVehicles, viewReady, easeTarget]);
 
   // Sheet moved (snap change, resize, desktop <-> mobile): keep the target in view.
   const firstSheetRef = useRef(true);
@@ -775,7 +806,7 @@ export default function MapCanvas() {
     const selectedRoute = scene.selectedRoute;
     const selectedBusId = scene.selectedBusId;
     const trip = scene.trip;
-    const busFeed = trip ? planTripVehicles : vehicles;
+    const busFeed = trip ? planTripVehicles : mapVehicles;
     let tripBusesShown = 0;
 
     for (const v of busFeed) {
@@ -869,7 +900,7 @@ export default function MapCanvas() {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
   }, [
-    vehicles,
+    mapVehicles,
     planTripVehicles,
     scene.selectedRoute,
     scene.selectedBusId,

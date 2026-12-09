@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test("arrivals location denied offers location, map peek and search", async ({ page, context }) => {
   await context.clearPermissions();
@@ -37,6 +38,7 @@ test("arrivals location denied offers location, map peek and search", async ({ p
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockGtfsGeoApi(page);
   await page.goto("/");
   await expect(page.getByText("Location is off.")).toBeVisible({
     timeout: 10_000,

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test("Arrivals uses the saved spot and reserves two cards while stops load", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -19,6 +20,7 @@ test("Arrivals uses the saved spot and reserves two cards while stops load", asy
   let releaseNearby!: () => void;
   const ready = new Promise<void>((resolve) => { releaseNearby = resolve; });
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+  await mockGtfsGeoApi(page);
   await page.route("**/api/stops/nearby*", async (route) => {
     const query = new URL(route.request().url()).searchParams;
     expect(query.get("lat")).toBe("40.6087");

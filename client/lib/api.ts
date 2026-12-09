@@ -15,6 +15,7 @@ import type {
   RouteLayoutPayload,
   StopInfoPayload,
   VehicleMonitoringPayload,
+  GtfsGeoBundle,
 } from "./types";
 import { directionShapesFromLines } from "./bus-route-bearing";
 
@@ -198,6 +199,16 @@ export async function fetchNetworkMapBundle(): Promise<{
 
 export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
   return getJson("/api/vehicles");
+}
+
+let gtfsGeoPromise: Promise<GtfsGeoBundle> | null = null;
+
+export async function fetchGtfsGeoBundle(): Promise<GtfsGeoBundle> {
+  gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo").catch((error: unknown) => {
+    gtfsGeoPromise = null;
+    throw error;
+  });
+  return gtfsGeoPromise;
 }
 
 export async function fetchTripPlan(

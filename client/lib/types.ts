@@ -10,6 +10,7 @@ export type SchedulePunctuality = "early" | "on_time" | "late" | null;
 export interface StopArrival {
   lineRef: string;
   routeShortName: string;
+  directionId?: 0 | 1 | null;
   destinationName: string;
   expectedArrivalTime: string | null;
   aimedArrivalTime: string | null;

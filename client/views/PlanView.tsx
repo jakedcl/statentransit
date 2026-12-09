@@ -23,6 +23,7 @@ import {
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
 import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
+import { dedupeTripPlanOptions } from "@config/trip-plan-display-dedupe";
 import type { TripPlanOption } from "../lib/types";
 import {
   readUserLocation,
@@ -166,7 +167,9 @@ export function PlanView() {
     try {
       const payload = await fetchTripPlan(from.lat, from.lon, to.lat, to.lon);
       if (request !== planRequest.current) return;
-      const nextOptions = payload.options.slice(0, MAX_OPTIONS);
+      const nextOptions = dedupeTripPlanOptions(
+        payload.options,
+      ).slice(0, MAX_OPTIONS) as TripPlanOption[];
       setLastPlanAt(new Date().toISOString());
       const reliable = payload.scheduleReliable !== false;
       setScheduleReliable(reliable);

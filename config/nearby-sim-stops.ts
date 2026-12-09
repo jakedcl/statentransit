@@ -5,6 +5,10 @@ import {
   commuteDirectionLabel,
   commuteFromPosition,
 } from "./arrivals.ts";
+import {
+  commuteDirectionForTravelFilter,
+  type TravelDirectionFilter,
+} from "./travel-direction-filter.ts";
 import { GTFS_DIRECTION_ID, type CommuteDirection } from "./favorites.ts";
 import { haversineMeters } from "./geo.ts";
 import { isInRouteScope } from "./scope.ts";
@@ -28,8 +32,10 @@ export type NearbySimStopRow = {
  * commute's GTFS direction (a stop used only by buses heading the other way
  * is excluded, so "To Manhattan" never lists a stop for Staten Island-bound buses).
  */
+type NearbyStopsBundle = Pick<GtfsScheduleBundle, "stops" | "routeDirectionStops">;
+
 export function scopedSimStopIds(
-  bundle: GtfsScheduleBundle,
+  bundle: NearbyStopsBundle,
   commute?: CommuteDirection,
 ): Set<string> {
   const ids = new Set<string>();
@@ -83,8 +89,89 @@ export function findNearbyOrNearestSimStops(
   return { commute: near.commute, stops, beyondRange: stops.length > 0 };
 }
 
+/** Nearby rows for the map travel-direction filter (All shows both GTFS directions). */
+export function findNearbyForTravelFilter(
+  bundle: NearbyStopsBundle,
+  lat: number,
+  lon: number,
+  filter: TravelDirectionFilter,
+  nearMiles: number | null = ARRIVALS_NEAR_MILES,
+  nearestFallback: number = ARRIVALS_FALLBACK_STOP_COUNT,
+): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
+  const commute = commuteFromPosition(lat, lon);
+  const leg = commuteDirectionForTravelFilter(filter);
+  if (leg) {
+    const maxMeters =
+      nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+    const stops = collectSimStops(bundle, lat, lon, leg, maxMeters);
+    if (stops.length || nearMiles === null) {
+      return { commute: leg, stops, beyondRange: false };
+    }
+    const fallback = collectSimStops(bundle, lat, lon, leg, Infinity).slice(
+      0,
+      nearestFallback,
+    );
+    return { commute: leg, stops: fallback, beyondRange: fallback.length > 0 };
+  }
+
+  const maxMeters =
+    nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+  const eligible = scopedSimStopIds(bundle);
+  const directionLabel = commuteDirectionLabel(commute);
+  const catalog = bundle.stops ?? {};
+  const results: NearbySimStopRow[] = [];
+  for (const stopId of eligible) {
+    const stop = catalog[stopId];
+    if (!stop) continue;
+    if (
+      !stopEligibleForNearMe("to_city", stop.lat, stop.lon) &&
+      !stopEligibleForNearMe("from_city", stop.lat, stop.lon)
+    ) {
+      continue;
+    }
+    const distanceMeters = haversineMeters(lat, lon, stop.lat, stop.lon);
+    if (distanceMeters > maxMeters) continue;
+    results.push({
+      stopId,
+      name: stop.name,
+      lat: stop.lat,
+      lon: stop.lon,
+      walkMinutes: walkMinutesForDistance(distanceMeters),
+      distanceMeters,
+      directionLabel,
+    });
+  }
+  results.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  if (results.length) return { commute, stops: results, beyondRange: false };
+  const fallback = [...eligible]
+    .map((stopId) => {
+      const stop = catalog[stopId];
+      if (!stop) return null;
+      if (
+        !stopEligibleForNearMe("to_city", stop.lat, stop.lon) &&
+        !stopEligibleForNearMe("from_city", stop.lat, stop.lon)
+      ) {
+        return null;
+      }
+      const distanceMeters = haversineMeters(lat, lon, stop.lat, stop.lon);
+      return {
+        stopId,
+        name: stop.name,
+        lat: stop.lat,
+        lon: stop.lon,
+        walkMinutes: walkMinutesForDistance(distanceMeters),
+        distanceMeters,
+        directionLabel,
+      };
+    })
+    .filter((row): row is NearbySimStopRow => row != null)
+    .sort((a, b) => a.distanceMeters - b.distanceMeters)
+    .slice(0, nearestFallback);
+  return { commute, stops: fallback, beyondRange: fallback.length > 0 };
+}
+
 function collectSimStops(
-  bundle: GtfsScheduleBundle,
+  bundle: NearbyStopsBundle,
   lat: number,
   lon: number,
   commute: CommuteDirection,

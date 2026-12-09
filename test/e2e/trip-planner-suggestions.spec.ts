@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test("where-to from arrivals opens planner and plans on first suggestion", async ({
   page,
@@ -103,6 +104,7 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockGtfsGeoApi(page);
   await page.goto("/");
   await page.locator("#where-to").click();
   await expect(page).toHaveURL(/\/plan\?to=1/);
