@@ -119,7 +119,7 @@ export type CreateNetworkMaplibreOptions = {
   /** Return true when the stop was handled (opens card, etc.). */
   onStopKeyPick?: (key: string) => boolean;
   /** Routes under a tapped line (legend order); never called with an empty list. */
-  onRouteLinePick?: (routes: string[]) => void;
+  onRouteLinePick?: (routes: string[], point: { x: number; y: number }) => void;
   onMapClick?: () => void;
   onMoveEnd?: () => void;
 };
@@ -379,10 +379,8 @@ export function createNetworkMaplibre(
   });
 
   if (options?.navigationControl !== false && options?.interactive !== false) {
-    const corner = window.matchMedia("(min-width: 1024px)").matches
-      ? "top-right"
-      : "top-left";
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), corner);
+    // Zoom + compass share one control group in the top-right column.
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
   }
 
   const queryAround = (point: maplibregl.Point, layers: string[], pad: number) => {
@@ -413,7 +411,7 @@ export function createNetworkMaplibre(
         if (typeof r === "string") routes.add(r);
       }
       if (routes.size) {
-        options.onRouteLinePick(legendRouteOrder([...routes]));
+        options.onRouteLinePick(legendRouteOrder([...routes]), { x: e.point.x, y: e.point.y });
         return;
       }
     }

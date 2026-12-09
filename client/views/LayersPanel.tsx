@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { useLocation } from "wouter";
 import { legendRouteOrder, routeChipTextColor, routeMapColor } from "@config/route-palette";
 import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
 import { useScene } from "../shell/scene";
@@ -7,7 +8,7 @@ import { IconClose } from "../shell/shell-icons";
 export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
 
-function LineChip({
+export function LineChip({
   route,
   selected,
   dimmed,
@@ -57,6 +58,7 @@ function LineChip({
 export function LayersPanel() {
   const { layersOpen, setLayersOpen, selectedRoute, networkRoutes, showBuses, setScene } =
     useScene();
+  const [path, navigate] = useLocation();
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -75,8 +77,12 @@ export function LayersPanel() {
   if (!layersOpen) return null;
 
   const routes = legendRouteOrder(networkRoutes);
+  // A legend tap does what tapping the line on the map does: open that route (stops list).
+  const onRouteView = path.startsWith("/route/");
+  const clearRoute = () =>
+    onRouteView ? navigate("/") : setScene({ selectedRoute: null, selectedBusId: null });
   const select = (route: string) =>
-    setScene({ selectedRoute: selectedRoute === route ? null : route, selectedBusId: null });
+    selectedRoute === route ? clearRoute() : navigate(`/route/${encodeURIComponent(route)}`);
 
   return (
     <section
@@ -122,12 +128,12 @@ export function LayersPanel() {
             <button
               type="button"
               class="layers-panel__clear"
-              onClick={() => setScene({ selectedRoute: null, selectedBusId: null })}
+              onClick={clearRoute}
             >
               Show all lines
             </button>
           ) : (
-            <p class="layers-panel__hint">Tap a line to highlight it.</p>
+            <p class="layers-panel__hint">Tap a line to see its stops.</p>
           )}
         </div>
         {routes.length ? (

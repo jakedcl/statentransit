@@ -33,6 +33,7 @@ import type {
 import { saveUserLocation, readUserLocation } from "../lib/user-location";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
+import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
@@ -249,7 +250,13 @@ export default function MapCanvas() {
     return true;
   }, []);
 
+  // Overlapping lines: a tap on a shared street lists every line there to choose from.
+  const [lineChoice, setLineChoice] = useState<
+    { routes: string[]; x: number; y: number } | null
+  >(null);
+
   const clearOrHome = useCallback(() => {
+    setLineChoice(null);
     // Tapping empty map (or a trip dot) must not drop a plan in progress.
     if (pathRef.current === "/plan") return;
     if (pathRef.current !== "/") {
@@ -262,7 +269,12 @@ export default function MapCanvas() {
     }
   }, []);
 
-  const pickRoutes = useCallback((tapped: string[]) => {
+  const pickRoutes = useCallback((tapped: string[], point: { x: number; y: number }) => {
+    if (tapped.length > 1) {
+      setLineChoice({ routes: tapped, ...point });
+      return;
+    }
+    setLineChoice(null);
     const next = nextRouteForLineTap(sceneRef.current.selectedRoute, tapped);
     navigateRef.current(next ? `/route/${encodeURIComponent(next)}` : "/");
   }, []);
@@ -305,7 +317,7 @@ export default function MapCanvas() {
     try {
       handle = createNetworkMaplibre(host, {
         onStopKeyPick: (key) => pickRef.current.pickStopByKey(key),
-        onRouteLinePick: (routes) => pickRef.current.pickRoutes(routes),
+        onRouteLinePick: (routes, point) => pickRef.current.pickRoutes(routes, point),
         onMapClick: () => pickRef.current.clearOrHome(),
         onMoveEnd: () => {
           if (mapRef.current) recordMapView(host, mapRef.current);
@@ -722,6 +734,17 @@ export default function MapCanvas() {
     tripRef.current?.setTrip(scene.trip);
   }, [scene.trip, mapReady]);
 
+  // The chooser belongs to one tap: drop it when the view changes or on Escape.
+  useEffect(() => setLineChoice(null), [path]);
+  useEffect(() => {
+    if (!lineChoice) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLineChoice(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [lineChoice]);
+
   const overlay = loadError ?? initError;
 
   return (
@@ -732,6 +755,36 @@ export default function MapCanvas() {
         role="application"
         aria-label="SIM express network map"
       />
+      {lineChoice ? (
+        <div
+          class="line-choice"
+          role="group"
+          aria-label="Lines on this street"
+          style={{
+            left: `${Math.min(
+              Math.max(lineChoice.x, 120),
+              Math.max(120, (hostRef.current?.clientWidth ?? 400) - 120),
+            )}px`,
+            top: `${lineChoice.y}px`,
+          }}
+        >
+          <p class="line-choice__title">Which line?</p>
+          <div class="line-choice__routes">
+            {lineChoice.routes.map((route) => (
+              <LineChip
+                key={route}
+                route={route}
+                selected={scene.selectedRoute === route}
+                dimmed={false}
+                onSelect={(r) => {
+                  setLineChoice(null);
+                  navigateRef.current(`/route/${encodeURIComponent(r)}`);
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
       {overlay ? (
         <p class="state-friendly shell-map__status" role="alert">
           {overlay}

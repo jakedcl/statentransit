@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { expectFgDiffersFromBg } from "./link-contrast";
 import {
   MOCK_NETWORK_MAP,
   MOCK_NETWORK_VEHICLES_EMPTY,
@@ -117,16 +116,6 @@ for (const size of [
     await assertNoHorizontalOverflow(page);
   });
 }
-
-test("floating brand mark has distinct text and background", async ({
-  page,
-}) => {
-  await mockArrivalsApis(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await page.waitForSelector(".floating-bar__brand");
-  await expectFgDiffersFromBg(page, ".floating-bar__brand");
-});
 
 test("there is no top nav; the sheet shows a back arrow off the home view", async ({
   page,

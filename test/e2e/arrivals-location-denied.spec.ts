@@ -44,8 +44,8 @@ test("arrivals location denied offers location, map peek and search", async ({ p
   await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the map" })).toHaveCount(0);
   await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
-  await page.getByRole("button", { name: "Show the map" }).click();
-  await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "peek");
-  await expect(page.getByRole("link", { name: "Plan a trip, choose destination" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show the map" })).toHaveCount(0);
+  await page.getByRole("button", { name: "All lines" }).click();
+  await expect(page.getByRole("group", { name: "Map layers" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan a trip, choose destination" })).toBeVisible();
 });

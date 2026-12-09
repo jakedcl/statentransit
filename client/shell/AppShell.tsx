@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { Link, useLocation, useSearch } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { IconButton } from "../components/ui/IconButton";
@@ -85,9 +85,6 @@ function FloatingBar() {
 
   return (
     <header class="floating-bar">
-      <Link href="/" class="floating-bar__brand" aria-label="ST, Staten Transit home">
-        <span aria-hidden="true">ST</span>
-      </Link>
       <span class="floating-bar__spacer" />
       <button
         type="button"

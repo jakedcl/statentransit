@@ -40,12 +40,8 @@ body:has(.shell) {
   pointer-events: none;
 }
 
-/* Map controls. Mobile: zoom top-left under the brand; attribution rides above the sheet. */
-.shell .maplibregl-ctrl-top-left {
-  margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
-  margin-left: max(var(--s-2), var(--pad-x));
-}
-
+/* Map controls: one column down the top-right (layers button, zoom + compass, locate);
+   attribution rides above the sheet. */
 .shell .maplibregl-ctrl-top-right {
   margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
   margin-right: var(--pad-x-right);
@@ -107,22 +103,6 @@ body:has(.shell) {
   pointer-events: none;
 }
 
-.floating-bar__brand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: 50%;
-  background: var(--c-accent);
-  color: var(--c-on-accent);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-strong);
-  letter-spacing: -0.02em;
-  text-decoration: none;
-  box-shadow: var(--shadow-2);
-}
-
 .floating-bar__btn {
   border-radius: 50%;
   background: var(--c-bg);
@@ -142,14 +122,13 @@ body:has(.shell) {
   position: absolute;
   z-index: 15;
   right: var(--pad-x-right);
-  bottom: calc(var(--sheet-h) + 44px);
+  top: calc(env(safe-area-inset-top, 0px) + 64px + 3 * var(--tap) + var(--s-3));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--s-2);
   max-width: calc(100% - var(--pad-x) - var(--pad-x-right));
   pointer-events: none;
-  transition: bottom 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .locate-dock > * {
@@ -483,11 +462,7 @@ body:has(.shell) {
     right: var(--s-4);
   }
 
-  .shell .maplibregl-ctrl-top-left {
-    margin-left: calc(var(--panel-w) + var(--s-4));
-  }
-
-  /* Desktop: right-hand column, bottom up: attribution, locate, zoom. */
+  /* Desktop: attribution sits bottom-right of the map area. */
   .shell .maplibregl-ctrl-bottom-right,
   .shell .maplibregl-ctrl-bottom-left {
     margin-bottom: 0;
@@ -499,18 +474,16 @@ body:has(.shell) {
 
   .locate-dock {
     right: var(--s-4);
-    bottom: 44px;
   }
 
   .shell .maplibregl-ctrl-top-right {
-    top: auto;
-    bottom: calc(44px + var(--tap) + var(--s-2));
-    margin: 0 var(--s-4) 0 0;
+    margin-right: var(--s-4);
   }
 
   .layers-panel {
     left: auto;
-    right: var(--s-4);
+    /* Sits left of the zoom/compass/locate column instead of covering it. */
+    right: calc(var(--s-4) + var(--tap) + var(--s-3));
     width: 340px;
     max-height: calc(100dvh - 96px);
   }
@@ -567,4 +540,30 @@ body:has(.shell) {
   .layers-line:active {
     transform: none;
   }
+}
+
+/* --- Overlapping lines chooser ------------------------------------------- */
+
+.line-choice {
+  position: absolute;
+  z-index: 20;
+  transform: translate(-50%, 12px);
+  max-width: min(260px, calc(100% - 16px));
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-2);
+}
+
+.line-choice__title {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+}
+
+.line-choice__routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
 }

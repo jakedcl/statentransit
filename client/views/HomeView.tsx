@@ -12,8 +12,8 @@ import { stopNextServiceIso } from "../lib/nearby-stop-service";
 import { formatMinutesWithUnit } from "../lib/format";
 import { stopPageHref } from "../components/ui/RouteBadge";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
+import type { StopMonitoringPayload } from "../lib/types";
 import { useScene } from "../shell/scene";
-import { useSheet } from "../shell/BottomSheet";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -80,8 +80,7 @@ function SavedStops({
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
-  const { setFocus } = useScene();
-  const { setSnap } = useSheet();
+  const { setFocus, setLayersOpen } = useScene();
   const { saved } = useSavedStops();
   const {
     fixtureMode,
@@ -181,8 +180,8 @@ export function HomeView() {
                     Use my location
                   </Button>
                 ) : null}
-                <Button variant="secondary" onClick={() => setSnap("peek")}>
-                  Show the map
+                <Button variant="secondary" onClick={() => setLayersOpen(true)}>
+                  All lines
                 </Button>
               </div>
             }

@@ -33,7 +33,7 @@ test.describe("map-first shell", () => {
 
     await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
     await expect(page.locator(".nav-pill")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Staten Transit home" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Staten Transit home" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Center map on your location" })).toBeVisible();
     await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
@@ -161,8 +161,12 @@ test.describe("map-first shell", () => {
     const locate = (await page.getByRole("button", { name: "Center map on your location" }).boundingBox())!;
     const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
     const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
-    for (const b of [locate, zoomIn, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
-    expect(zoomIn.y + zoomIn.height).toBeLessThanOrEqual(locate.y);
-    expect(locate.y).toBeGreaterThan(layers.y + layers.height);
+    const compass = (await page.locator(".maplibregl-ctrl-compass").boundingBox())!;
+    for (const b of [locate, zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
+    // One column down the top-right: layers, zoom, compass, locate.
+    expect(zoomIn.y).toBeGreaterThan(layers.y + layers.height);
+    expect(compass.y).toBeGreaterThan(zoomIn.y);
+    expect(locate.y).toBeGreaterThan(compass.y + compass.height);
+    expect(locate.y).toBeLessThan(300);
   });
 });

@@ -35,15 +35,19 @@ test.describe("layers panel", () => {
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
 
+    // A legend tap opens the route (stops list in the sheet), same as tapping the line.
     await sim22.click();
+    await expect(page).toHaveURL(/\/route\/SIM22$/);
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
     await expect(sim22).toHaveAttribute("aria-pressed", "true");
     await expect(sim8).toHaveClass(/layers-line--dimmed/);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(panel).toBeVisible();
 
     await sim8.click();
+    await expect(page).toHaveURL(/\/route\/SIM8$/);
     await expect(host).toHaveAttribute("data-selected-route", "SIM8");
     await sim8.click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(host).toHaveAttribute("data-selected-route", "");
 
     await sim22.click();
@@ -54,23 +58,23 @@ test.describe("layers panel", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(toggle).toBeFocused();
-    await expect(page).toHaveURL(/\/$/);
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
   });
 
-  test("the panel does not leave a detail view and closing keeps it", async ({ page }) => {
+  test("opening and closing the panel keeps the current view; a line tap opens that route", async ({ page }) => {
     await page.goto("/stop/200535");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
     await page.getByRole("button", { name: "Map layers" }).click();
     const panel = page.getByRole("group", { name: "Map layers" });
-    await panel.getByRole("button", { name: "Highlight SIM22 on the map" }).click();
-    await expect(page).toHaveURL(/\/stop\/200535$/);
     await panel.getByRole("button", { name: "Close layers" }).click();
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/\/stop\/200535$/);
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+    await page.getByRole("button", { name: "Map layers" }).click();
+    await panel.getByRole("button", { name: "Highlight SIM22 on the map" }).click();
+    await expect(page).toHaveURL(/\/route\/SIM22$/);
   });
 
   test("Show buses hides and restores the bus markers", async ({ page }) => {

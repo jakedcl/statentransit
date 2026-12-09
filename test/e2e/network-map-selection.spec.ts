@@ -79,18 +79,22 @@ test.describe("faded network selection", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("tapping a shared street cycles through the routes on it", async ({ page }) => {
+  test("tapping a shared street offers every line there; the pick opens that route", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
     await jumpTo(page, W42ND_SHARED, 15);
 
     await tapMapAt(page, W42ND_SHARED);
-    await expect(host).toHaveAttribute("data-selected-route", /^SIM/);
-    const first = await host.getAttribute("data-selected-route");
-    await jumpTo(page, W42ND_SHARED, 15);
-    await tapMapAt(page, W42ND_SHARED);
-    await expect(host).not.toHaveAttribute("data-selected-route", first!);
-    await expect(host).toHaveAttribute("data-selected-route", /^SIM/);
+    const choice = page.getByRole("group", { name: "Lines on this street" });
+    await expect(choice).toBeVisible();
+    const chips = choice.getByRole("button");
+    expect(await chips.count()).toBeGreaterThan(1);
+    const label = (await chips.nth(1).getAttribute("aria-label")) ?? "";
+    const route = /Highlight (\S+) on the map/.exec(label)![1];
+    await chips.nth(1).click();
+    await expect(choice).toHaveCount(0);
+    await expect(host).toHaveAttribute("data-selected-route", route);
+    await expect(page).toHaveURL(new RegExp(`/route/${route}$`));
   });
 
   test("tapping a bus opens its route view with the bus selected; tapping it again drops the bus", async ({ page }) => {

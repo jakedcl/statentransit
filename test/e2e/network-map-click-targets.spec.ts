@@ -60,9 +60,15 @@ test.describe("map clicks on faded network (desktop)", () => {
 
     await expect(host).toHaveAttribute("data-selected-route", "");
 
+    // Shared street: every line there is offered, and the pick opens that route.
     await tapMapAt(page, SIM33_LINE_NEAR_E13);
-    await expect(host).toHaveAttribute("data-selected-route", /^SIM/);
-    await expect(page).toHaveURL(/\/route\/SIM/);
+    const choice = page.getByRole("group", { name: "Lines on this street" });
+    await expect(choice).toBeVisible();
+    expect(await choice.getByRole("button").count()).toBeGreaterThan(1);
+    await choice.getByRole("button", { name: "Highlight SIM33 on the map" }).click();
+    await expect(choice).toHaveCount(0);
+    await expect(host).toHaveAttribute("data-selected-route", "SIM33");
+    await expect(page).toHaveURL(/\/route\/SIM33$/);
 
     // Empty map on a detail view goes home and clears the highlight.
     const openWater = { lat: 40.52, lon: -74.04 };
