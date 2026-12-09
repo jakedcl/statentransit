@@ -26,6 +26,9 @@ export type SheetApi = {
   desktop: boolean;
   /** Settled sheet height in px (0 on desktop). Mirrors the `--sheet-h` CSS var. */
   height: number;
+  /** True while a view asked for its content to scroll at half height (see useSheetScrollAtHalf). */
+  scrollAtHalf: boolean;
+  setScrollAtHalf: (on: boolean) => void;
 };
 
 const SheetContext = createContext<SheetApi | null>(null);
@@ -65,11 +68,12 @@ export function SheetProvider({ children }: { children: ComponentChildren }) {
   const [snap, setSnapState] = useState<SheetSnap>("half");
   const desktop = useDesktop();
   const viewportH = useViewportHeight();
+  const [scrollAtHalf, setScrollAtHalf] = useState(false);
   const setSnap = useCallback((next: SheetSnap) => setSnapState(next), []);
   const height = desktop ? 0 : snapHeights(viewportH)[snap];
   const api = useMemo<SheetApi>(
-    () => ({ snap, setSnap, desktop, height }),
-    [snap, setSnap, desktop, height],
+    () => ({ snap, setSnap, desktop, height, scrollAtHalf, setScrollAtHalf }),
+    [snap, setSnap, desktop, height, scrollAtHalf],
   );
   return <SheetContext.Provider value={api}>{children}</SheetContext.Provider>;
 }
@@ -91,6 +95,18 @@ export function useSheetSnap(snap: SheetSnap | null): void {
   useEffect(() => {
     if (snap) setSnap(snap);
   }, [snap, setSnap]);
+}
+
+/**
+ * For views with a long list (the route timeline): let the content scroll at half height
+ * instead of the default "drag the content up to open the sheet". Cleared on unmount.
+ */
+export function useSheetScrollAtHalf(): void {
+  const { setScrollAtHalf } = useSheet();
+  useEffect(() => {
+    setScrollAtHalf(true);
+    return () => setScrollAtHalf(false);
+  }, [setScrollAtHalf]);
 }
 
 function nearestSnap(
@@ -120,7 +136,7 @@ type DragState = {
 
 /**
  * Bottom sheet (peek / half / full) on phones, static 400px sidebar at >=1024px.
- * Renders `children` in a scrolling content area (scrolls only at full).
+ * Renders `children` in a content area that scrolls at full (and at half when a view opts in).
  */
 export function BottomSheet({
   children,
@@ -130,7 +146,7 @@ export function BottomSheet({
   /** Rendered above the content, below the drag handle (e.g. the back arrow row). */
   header?: ComponentChildren;
 }) {
-  const { snap, setSnap, desktop, height } = useSheet();
+  const { snap, setSnap, desktop, height, scrollAtHalf } = useSheet();
   const sheetRef = useRef<HTMLElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
@@ -141,6 +157,8 @@ export function BottomSheet({
   heightsRef.current = heights;
   const snapRef = useRef(snap);
   snapRef.current = snap;
+  const scrollAtHalfRef = useRef(scrollAtHalf);
+  scrollAtHalfRef.current = scrollAtHalf;
 
   const setShellVar = useCallback((px: number) => {
     const shell = sheetRef.current?.closest<HTMLElement>(".shell");
@@ -200,6 +218,7 @@ export function BottomSheet({
     if (desktop) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (source === "content" && snapRef.current === "full") return;
+    if (source === "content" && snapRef.current === "half" && scrollAtHalfRef.current) return;
     const el = sheetRef.current;
     if (!el) return;
     dragRef.current = {
@@ -261,7 +280,7 @@ export function BottomSheet({
     }
   };
 
-  const scrollable = desktop || snap === "full";
+  const scrollable = desktop || snap === "full" || (snap === "half" && scrollAtHalf);
 
   return (
     <section
@@ -299,5 +318,24 @@ export function BottomSheet({
         {children}
       </main>
     </section>
+  );
+}
+
+
+/**
+ * Phones, sheet at full: the sliver of map still showing above the sheet becomes one big
+ * "Show the map" target that drops the sheet to peek. Transparent; it leaves the right
+ * gutter alone so the layers button and map controls stay tappable. Not rendered on desktop.
+ */
+export function MapStripHit() {
+  const { snap, setSnap, desktop } = useSheet();
+  if (desktop || snap !== "full") return null;
+  return (
+    <button
+      type="button"
+      class="map-strip-hit"
+      aria-label="Show the map"
+      onClick={() => setSnap("peek")}
+    />
   );
 }

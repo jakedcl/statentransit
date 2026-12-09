@@ -139,3 +139,222 @@
   background: var(--c-accent-soft);
   box-shadow: 0 0 0 1px var(--c-accent);
 }
+
+/* --- Route timeline (MTA Bus Time style) ----------------------------------- */
+
+.route-view {
+  --timeline-x: 11px; /* centre of the rail, from the left edge */
+}
+
+/* Direction switch stays put while the stop list scrolls under it. */
+.route-direction {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  margin: 0 calc(-1 * var(--s-1));
+  background: var(--c-surface);
+  border-radius: var(--r-md);
+  box-shadow: 0 6px 6px -6px rgba(11, 31, 61, 0.2);
+}
+
+.route-direction__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  background: var(--c-bg);
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.route-direction__btn--active {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+.route-direction__label {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+}
+
+.route-direction__terminal {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  opacity: 0.8;
+}
+
+.route-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.route-timeline__stop {
+  position: relative;
+  padding-left: calc(var(--timeline-x) * 2 + var(--s-2));
+}
+
+/* The rail: a line through every stop with a dot at the stop's name. */
+.route-timeline__stop::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--timeline-x) - 1px);
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--route-line, var(--c-accent));
+  opacity: 0.35;
+}
+
+.route-timeline__stop--first::before {
+  top: calc(var(--tap) / 2);
+}
+
+.route-timeline__stop--last::before {
+  bottom: auto;
+  height: calc(var(--tap) / 2);
+}
+
+.route-timeline__stop--first.route-timeline__stop--last::before {
+  display: none;
+}
+
+.route-timeline__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: var(--s-1) 0;
+  color: var(--c-text);
+  font-weight: var(--fw-regular);
+  text-decoration: none;
+}
+
+.route-timeline__link::before {
+  content: "";
+  position: absolute;
+  left: calc(-2 * var(--timeline-x) - var(--s-2) + var(--timeline-x) - 5px);
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--c-bg);
+  border: 2px solid var(--route-line, var(--c-accent));
+}
+
+.route-timeline__stop--has-bus > .route-timeline__link {
+  font-weight: var(--fw-strong);
+}
+
+.route-timeline__stop--has-bus > .route-timeline__link::before {
+  background: var(--route-line, var(--c-accent));
+}
+
+.route-timeline__link:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.route-timeline__name {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  overflow-wrap: anywhere;
+}
+
+.route-timeline__buses {
+  list-style: none;
+  display: grid;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  padding: 0;
+}
+
+.route-timeline__buses--loose {
+  margin-bottom: var(--s-4);
+}
+
+.route-bus__btn {
+  display: grid;
+  gap: var(--s-1);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.route-bus--selected .route-bus__btn {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+  box-shadow: 0 0 0 1px var(--c-accent);
+}
+
+.route-bus__main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.route-bus__status {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+}
+
+.route-bus__number {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-shrink: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.route-bus__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.route-bus__meta:empty {
+  display: none;
+}
+
+.route-bus__pax,
+.route-bus__stale {
+  font-weight: var(--fw-strong);
+}
+
+.route-bus__stale {
+  text-transform: capitalize;
+}

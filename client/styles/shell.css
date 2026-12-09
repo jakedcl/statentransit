@@ -337,6 +337,28 @@ body:has(.shell) {
   transform: scale(0.96);
 }
 
+/* --- Map strip hit area ---------------------------------------------------- */
+
+/* Phones, sheet at full: tap the sliver of map above the sheet to bring the map back. Sits
+   under the floating bar (z 10) and leaves a right gutter for the layers button and map controls. */
+.map-strip-hit {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: calc(var(--pad-x-right) + var(--tap) + var(--s-2));
+  bottom: var(--sheet-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.map-strip-hit:focus-visible {
+  outline-offset: -3px;
+}
+
 /* --- Sheet ---------------------------------------------------------------- */
 
 .sheet {

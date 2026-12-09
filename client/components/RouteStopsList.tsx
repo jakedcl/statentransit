@@ -1,31 +1,160 @@
+import { useEffect, useMemo, useRef } from "preact/hooks";
+import { busMinutesLabel, passengerLabel, placeVehicles, vehicleNumber } from "../lib/route-timeline";
+import { vehicleProximityLabel } from "../lib/format";
 import { titleCaseMtaLabel } from "../lib/mta-label";
-import type { RouteLayoutDirection } from "../lib/types";
+import type { RouteLayoutDirection, VehiclePosition } from "../lib/types";
+import { CrowdingBadge } from "./CrowdingBadge";
+import { OccupancyMeter } from "./OccupancyMeter";
+import { stopPageHref } from "./ui/RouteBadge";
 
+/**
+ * One direction of a route as an MTA-Bus-Time-style timeline: stops in order, and each live bus
+ * shown under the stop it is heading to (proximity, minutes, passengers, bus number).
+ */
 export function RouteStopsList({
+  direction,
   directions,
+  vehicles,
+  selectedBusId,
+  onSelectBus,
 }: {
+  direction: RouteLayoutDirection;
+  /** All directions, to place buses that do not carry a direction id. */
   directions: RouteLayoutDirection[];
+  vehicles: VehiclePosition[];
+  selectedBusId?: string | null;
+  onSelectBus?: (vehicleRef: string) => void;
 }) {
-  if (!directions.length) return null;
+  const { byStop, unplaced } = useMemo(
+    () => placeVehicles(direction, directions, vehicles),
+    [direction, directions, vehicles],
+  );
+  const listRef = useRef<HTMLOListElement>(null);
+  const scrolledFor = useRef<string | null>(null);
+
+  // Bring the selected bus into view once per selection (and again after switching direction).
+  const scrollKey = selectedBusId ? `${direction.directionId}:${selectedBusId}` : null;
+  useEffect(() => {
+    if (!scrollKey || !selectedBusId) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (scrolledFor.current === scrollKey) return;
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-bus-id]") ?? [])].find(
+      (el) => el.dataset.busId === selectedBusId,
+    );
+    if (!row) return;
+    scrolledFor.current = scrollKey;
+    row.scrollIntoView({ block: "center", behavior: "auto" });
+  }, [scrollKey, selectedBusId, vehicles]);
+
+  if (!direction.stops.length) return null;
 
   return (
     <div class="route-stops">
-      {directions.map((dir) => (
-        <section key={dir.directionId} class="route-stops__dir">
-          <h2 class="route-stops__heading">{dir.directionLabel}</h2>
-          <ol class="route-stops__list">
-            {dir.stops.map((stop) => (
-              <li key={stop.stopId}>
-                <a class="route-stops__link" href={`/stop/${stop.stopId}`}>
-                  <span class="route-stops__name">
-                    {titleCaseMtaLabel(stop.name)}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
+      {unplaced.length ? (
+        <ul class="route-timeline__buses route-timeline__buses--loose" aria-label="Other buses">
+          {unplaced.map((v) => (
+            <TimelineBus
+              key={v.vehicleRef ?? `${v.lat}:${v.lon}`}
+              vehicle={v}
+              selected={Boolean(selectedBusId) && v.vehicleRef === selectedBusId}
+              onSelect={onSelectBus}
+            />
+          ))}
+        </ul>
+      ) : null}
+      <ol class="route-timeline" ref={listRef}>
+        {direction.stops.map((stop, index) => {
+          const buses = byStop.get(index) ?? [];
+          return (
+            <li
+              key={stop.stopId}
+              class={`route-timeline__stop${buses.length ? " route-timeline__stop--has-bus" : ""}${
+                index === 0 ? " route-timeline__stop--first" : ""
+              }${index === direction.stops.length - 1 ? " route-timeline__stop--last" : ""}`}
+              data-stop-id={stop.stopId}
+            >
+              <a class="route-timeline__link" href={stopPageHref(stop.stopId)}>
+                <span class="route-timeline__name">{titleCaseMtaLabel(stop.name)}</span>
+              </a>
+              {buses.length ? (
+                <ul class="route-timeline__buses">
+                  {buses.map((v) => (
+                    <TimelineBus
+                      key={v.vehicleRef ?? `${v.lat}:${v.lon}`}
+                      vehicle={v}
+                      selected={Boolean(selectedBusId) && v.vehicleRef === selectedBusId}
+                      onSelect={onSelectBus}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
     </div>
+  );
+}
+
+function TimelineBus({
+  vehicle,
+  selected,
+  onSelect,
+}: {
+  vehicle: VehiclePosition;
+  selected: boolean;
+  onSelect?: (vehicleRef: string) => void;
+}) {
+  const proximity = vehicleProximityLabel(vehicle);
+  const minutes = busMinutesLabel(vehicle.minutesAway);
+  const passengers = passengerLabel(vehicle.occupancy);
+  const number = vehicleNumber(vehicle.vehicleRef);
+  const stale = vehicle.trackingState !== "live" ? vehicle.trackingState.replaceAll("_", " ") : null;
+  const status = [minutes, proximity === "—" ? null : proximity].filter(Boolean).join(" · ");
+  return (
+    <li
+      class={`route-bus${selected ? " route-bus--selected" : ""}`}
+      data-bus-id={vehicle.vehicleRef ?? undefined}
+    >
+      <button
+        type="button"
+        class="route-bus__btn"
+        aria-pressed={selected}
+        aria-label={`Bus ${number ?? ""} ${status}`.replace(/\s+/g, " ").trim()}
+        disabled={!vehicle.vehicleRef}
+        onClick={() => {
+          if (vehicle.vehicleRef) onSelect?.(vehicle.vehicleRef);
+        }}
+      >
+        <span class="route-bus__main">
+          <span class="route-bus__status">{status || "On the way"}</span>
+          {number ? (
+            <span class="route-bus__number">
+              <BusGlyph />
+              {number}
+            </span>
+          ) : null}
+        </span>
+        <span class="route-bus__meta">
+          <OccupancyMeter occupancy={vehicle.occupancy} />
+          {passengers ? <span class="route-bus__pax">{passengers}</span> : null}
+          <CrowdingBadge occupancy={vehicle.occupancy} compact />
+          {stale ? <span class="route-bus__stale">{stale}</span> : null}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function BusGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1.5h-7V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 4 16V5a2 2 0 0 1 1-2Zm0 3v5h14V6H5Zm2.5 8a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm9 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z"
+      />
+    </svg>
   );
 }

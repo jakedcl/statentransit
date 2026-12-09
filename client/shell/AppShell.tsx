@@ -8,7 +8,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { LocateButton } from "../components/ui/LocateButton";
 import { saveUserLocation } from "../lib/user-location";
 import { LAYERS_PANEL_ID, LAYERS_TOGGLE_ID, LayersPanel } from "../views/LayersPanel";
-import { BottomSheet, SheetProvider, useSheet } from "./BottomSheet";
+import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconLayers } from "./shell-icons";
 
@@ -207,6 +207,7 @@ function Shell({ children }: { children: ComponentChildren }) {
         </Suspense>
       </ErrorBoundary>
       <FloatingBar />
+      <MapStripHit />
       <LocateDock />
       <LayersPanel />
       <BottomSheet header={path === "/" ? null : <SheetHeader onBack={goBack} />}>
