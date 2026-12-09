@@ -1,4 +1,4 @@
-import { NETWORK_MAP_ROUTE_PREFIX } from "./network-map";
+import { NETWORK_MAP_ROUTE_PREFIX } from "./network-map.ts";
 
 /**
  * Compact map marker text from a GTFS short name or SIRI LineRef

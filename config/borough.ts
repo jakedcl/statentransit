@@ -1,4 +1,4 @@
-import type { CommuteDirection } from "./favorites";
+import type { CommuteDirection } from "./favorites.ts";
 
 /**
  * Staten Island bounding box (excludes Manhattan express pickup corridors).

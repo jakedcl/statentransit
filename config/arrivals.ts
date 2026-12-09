@@ -1,5 +1,5 @@
-import { isOnStatenIsland } from "./borough";
-import type { CommuteDirection } from "./favorites";
+import { isOnStatenIsland } from "./borough.ts";
+import type { CommuteDirection } from "./favorites.ts";
 
 export const ARRIVALS_NEAR_MILES = 0.75;
 export const ARRIVALS_NEAREST_LIMIT = 12;

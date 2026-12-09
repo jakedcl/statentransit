@@ -1,5 +1,5 @@
-import { STATEN_ISLAND_BOUNDS } from "./borough";
-import { NYC_SERVICE_BOUNDS } from "./nyc-area";
+import { STATEN_ISLAND_BOUNDS } from "./borough.ts";
+import { NYC_SERVICE_BOUNDS } from "./nyc-area.ts";
 
 const NETWORK_MAP_SERVICE_PADDING_DEGREES = 0.2;
 

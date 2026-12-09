@@ -1,5 +1,5 @@
-import { isOnStatenIsland } from "./borough";
-import type { CommuteDirection } from "./favorites";
+import { isOnStatenIsland } from "./borough.ts";
+import type { CommuteDirection } from "./favorites.ts";
 
 /** Default commute toggle from a known GPS fix. */
 export function commuteDirectionForLocation(

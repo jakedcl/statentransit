@@ -1,4 +1,4 @@
-import { isOnStatenIsland } from "./borough";
+import { isOnStatenIsland } from "./borough.ts";
 
 /** Rough Manhattan core (for borough fallback). */
 export function isInManhattan(lat: number, lon: number): boolean {

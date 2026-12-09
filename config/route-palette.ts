@@ -1,4 +1,4 @@
-import { sortSimRouteShortNames } from "./scope";
+import { sortSimRouteShortNames } from "./scope.ts";
 
 /** High-contrast family colors on the light map basemap (one per legend corridor). */
 export const ROUTE_FAMILY_COLORS: Record<string, string> = {
