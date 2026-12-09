@@ -45,6 +45,14 @@ describe("routeMapColor", () => {
     const groups = groupRoutesForLegend(SAMPLE_SIM_ROUTES);
     expect(groups.some((g) => g.label === "SIM 3 express")).toBe(true);
     expect(groups.flatMap((g) => g.routes)).toHaveLength(SAMPLE_SIM_ROUTES.length);
-    expect(legendRouteOrder(SAMPLE_SIM_ROUTES)).toHaveLength(SAMPLE_SIM_ROUTES.length);
+    expect(legendRouteOrder(SAMPLE_SIM_ROUTES)).toEqual([
+      "SIM1",
+      "SIM1C",
+      "SIM3",
+      "SIM3C",
+      "SIM31",
+      "SIM22",
+      "SIM30",
+    ]);
   });
 });

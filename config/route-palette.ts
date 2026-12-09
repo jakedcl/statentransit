@@ -1,3 +1,5 @@
+import { sortSimRouteShortNames } from "./scope";
+
 /** High-contrast family colors on the light map basemap (one per legend corridor). */
 export const ROUTE_FAMILY_COLORS: Record<string, string> = {
   "SIM 1": "#B42318",
@@ -40,7 +42,13 @@ export function routeLegendGroup(shortName: string): string {
   if (shortName === "SIM4" || shortName === "SIM4C" || shortName === "SIM4X") {
     return "SIM 4";
   }
-  if (/^SIM[5-9]$/.test(shortName) || shortName === "SIM11") return "SIM 5–11";
+  if (
+    /^SIM[5-9]$/.test(shortName) ||
+    shortName === "SIM8X" ||
+    shortName === "SIM11"
+  ) {
+    return "SIM 5–11";
+  }
   if (shortName === "SIM15") return "SIM 15";
   if (/^SIM2[2-6]$/.test(shortName)) return "SIM 22–26";
   if (shortName === "SIM30" || shortName === "SIM32") return "SIM 30 / 32";
@@ -111,14 +119,14 @@ export function groupRoutesForLegend(routes: string[]): Array<{
   for (const label of order) {
     const list = buckets.get(label);
     if (list?.length) {
-      out.push({ label, routes: list.sort() });
+      out.push({ label, routes: sortSimRouteShortNames(list) });
       buckets.delete(label);
     }
   }
   for (const [label, list] of [...buckets.entries()].sort(([a], [b]) =>
     a.localeCompare(b),
   )) {
-    out.push({ label, routes: list.sort() });
+    out.push({ label, routes: sortSimRouteShortNames(list) });
   }
   return out;
 }

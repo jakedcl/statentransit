@@ -1,5 +1,5 @@
 import { haversineMeters, METERS_PER_MILE } from "./geo";
-import { isInRouteScope, routeListInScope } from "./scope";
+import { isInRouteScope, routeListInScope, sortSimRouteShortNames } from "./scope";
 import { walkMinutesForDistance } from "./walking";
 
 export type GeoStop = { name: string; lat: number; lon: number };
@@ -67,7 +67,7 @@ export function tripPlannerRoutes(bundle: TripPlannerBundle): string[] {
   const fromPatterns = Object.keys(bundle.routeDirectionPatterns ?? {});
   const fromRoutes = Object.keys(bundle.routes ?? {});
   const merged = new Set([...fromPatterns, ...fromRoutes]);
-  return routeListInScope(merged).sort();
+  return sortSimRouteShortNames(routeListInScope(merged));
 }
 
 function bestAlightOnPattern(
@@ -322,7 +322,7 @@ export function findNearestScopedStopToPoint(
         stopName: stop.name,
         distanceMeters,
         walkMinutes: walkMinutesForDistance(distanceMeters),
-        routes: [...routes].sort(),
+        routes: sortSimRouteShortNames([...routes]),
       };
     }
   }

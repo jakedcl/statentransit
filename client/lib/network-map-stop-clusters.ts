@@ -1,4 +1,5 @@
 import { haversineMeters } from "@config/geo";
+import { sortSimRouteShortNames } from "@config/scope";
 import type { NetworkMapData } from "./types";
 
 export type NetworkStopCluster = {
@@ -90,7 +91,7 @@ export function buildNetworkStopClusters(
   }
 
   for (const c of clusters) {
-    c.routes.sort();
+    c.routes = sortSimRouteShortNames(c.routes);
     c.stopIds.sort();
     c.key = c.stopIds.join("+");
     let latSum = 0;
