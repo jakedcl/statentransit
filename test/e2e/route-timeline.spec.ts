@@ -24,12 +24,25 @@ function bus(partial: Record<string, unknown>) {
 }
 
 async function mockRoute(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.removeItem("statentransit.userLocation");
+    localStorage.setItem("statentransit.commuteDirection", "to_city");
+    sessionStorage.removeItem("statentransit.directionManualOverride");
+  });
   await mockNetworkMapApi(page);
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
-  await page.route("**/api/network/vehicles", (route) =>
-    route.fulfill({
-      json: { asOf: NOW(), fetchedAt: NOW(), source: "fixture", routes: [], vehicles: [] },
-    }),
+  const emptyVehicles = {
+    asOf: NOW(),
+    fetchedAt: NOW(),
+    source: "fixture",
+    routes: [],
+    vehicles: [],
+    feedStatus: "ok",
+  };
+  await page.route("**/api/vehicles", (route) => route.fulfill({ json: emptyVehicles }));
+  await page.route("**/api/network/vehicles", (route) => route.fulfill({ json: emptyVehicles }));
+  await page.route("**/api/routes/active*", (route) =>
+    route.fulfill({ json: { routes: [] } }),
   );
   await page.route("**/api/alerts*", (route) => route.fulfill({ json: { alerts: [] } }));
   await page.route("**/api/routes/SIM1/layout", (route) =>

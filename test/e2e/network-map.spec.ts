@@ -101,8 +101,10 @@ test("the map reports bus feed errors after two failures and recovers when focus
   await expect(status).toHaveCount(0);
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(status).toContainText("Couldn’t load buses.");
+  await expect.poll(() => requests).toBe(2);
+  await expect(status).toContainText("Buses aren't on the map yet.");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect.poll(() => requests).toBe(3);
   await expect(status).toHaveCount(0);
 });
 

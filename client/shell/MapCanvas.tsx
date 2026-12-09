@@ -32,7 +32,6 @@ import type {
   NetworkMapLinesPayload,
 } from "../lib/types";
 import { saveUserLocation, readUserLocation } from "../lib/user-location";
-import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
@@ -47,6 +46,10 @@ import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 const ANIM_MS = 1000;
 /** Schedule status changes slowly (and the API caches it): refresh it far less than buses. */
 const ROUTE_STATUS_POLL_MS = 5 * 60_000;
+/** Retry quickly after a transient vehicles miss instead of waiting for the 30s poll. */
+const BUS_FAST_RETRY_MS = 2_500;
+/** Ignore visibility/focus churn right after mount (it stacks with the initial fetch). */
+const BUS_MOUNT_VISIBILITY_GRACE_MS = 1_500;
 /** Room under the floating bar. */
 const TOP_PAD_PX = 64;
 /** Never let the sheet padding swallow more than this share of the map. */
@@ -168,6 +171,7 @@ export default function MapCanvas() {
   const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
   const [busFailures, setBusFailures] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
+  const refreshVehiclesRef = useRef<() => void>(() => undefined);
 
   const clusters = useMemo(
     () => (mapData ? buildNetworkStopClusters(mapData) : []),
@@ -216,32 +220,73 @@ export default function MapCanvas() {
     };
   }, []);
 
-  const { refresh } = useVisiblePolling(() => {
-    if (pendingVehicles.current) return pendingVehicles.current;
-    const request = fetchNetworkVehicles()
-      .then((payload) => {
-        if (payload.error || payload.feedStatus === "operator_failed") {
-          throw new Error("Bus positions unavailable");
-        }
-        setVehicles(payload.vehicles);
-        setVehiclesKnown(true);
-        setBusFailures(0);
-      })
-      .catch((error: unknown) => {
-        setBusFailures((failures) => failures + 1);
-        throw error;
-      })
-      .finally(() => {
-        pendingVehicles.current = null;
-      });
-    pendingVehicles.current = request;
-    return request;
-  }, NETWORK_VEHICLES_POLL_MS);
+  useEffect(() => {
+    let cancelled = false;
+    let intervalId = 0;
+    let fastRetryId = 0;
+    const mountedAt = Date.now();
+
+    const loadVehicles = (): Promise<void> => {
+      if (pendingVehicles.current) return pendingVehicles.current;
+      const request = fetchNetworkVehicles()
+        .then((payload) => {
+          if (payload.error || payload.feedStatus === "operator_failed") {
+            throw new Error("Bus positions unavailable");
+          }
+          if (!cancelled) {
+            setVehicles(payload.vehicles);
+            setVehiclesKnown(true);
+            setBusFailures(0);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) {
+            setBusFailures((failures) => failures + 1);
+            window.clearTimeout(fastRetryId);
+            fastRetryId = window.setTimeout(() => {
+              if (!cancelled) void loadVehicles().catch(() => undefined);
+            }, BUS_FAST_RETRY_MS);
+          }
+          throw error;
+        })
+        .finally(() => {
+          pendingVehicles.current = null;
+        });
+      pendingVehicles.current = request;
+      return request;
+    };
+
+    const refresh = () => {
+      void loadVehicles().catch(() => undefined);
+    };
+    refreshVehiclesRef.current = refresh;
+
+    void loadVehicles().catch(() => undefined);
+
+    intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, NETWORK_VEHICLES_POLL_MS);
+
+    const onVis = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - mountedAt < BUS_MOUNT_VISIBILITY_GRACE_MS) return;
+      refresh();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.clearTimeout(fastRetryId);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
 
   useEffect(() => {
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
+    const onFocus = () => refreshVehiclesRef.current();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   // Scheduled-active routes: once on load, then every few minutes while visible. A failure keeps the
   // last good answer (or none, which falls back to the vehicles feed alone).
@@ -828,7 +873,7 @@ export default function MapCanvas() {
         <p class="state-friendly shell-map__status">Loading map…</p>
       ) : busFailures >= 2 ? (
         <p class="state-friendly shell-map__status" role="status">
-          Couldn’t load buses.
+          Buses aren't on the map yet.
         </p>
       ) : null}
     </div>

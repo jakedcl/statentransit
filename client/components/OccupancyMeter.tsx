@@ -9,7 +9,13 @@ export function OccupancyMeter({
   compact?: boolean;
 }) {
   const { level, label } = occupancyLevel(occupancy);
-  if (level === "unknown" || !label) return null;
+  if (level === "unknown") {
+    return (
+      <div class={`occ occ--unknown ${compact ? "occ--compact" : ""}`}>
+        <span class="occ-label">{label}</span>
+      </div>
+    );
+  }
 
   const filled = level === "lots" ? 1 : level === "some" ? 2 : 3;
 
