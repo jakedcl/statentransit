@@ -9,11 +9,7 @@ import {
   type OverlapSegment,
 } from "@config/line-overlaps";
 import { legendRouteOrder, routeMapColor } from "@config/route-palette";
-import {
-  BUNDLE_STRIPE_SPACING_M,
-  offsetLineStringMeters,
-  refineLineForMap,
-} from "./bundle-line-geometry";
+import { refineLineForMap } from "./bundle-line-geometry";
 
 /** Routes that are not running: neutral grey, on the map and in the legend chips. */
 export const INACTIVE_LINE_COLOR = "#b4bac4";
@@ -176,8 +172,8 @@ export function overlapStripeFeatures(
 }
 
 /**
- * Zoomed-out shared streets: one feature per stripe with a geographic parallel offset
- * (MapLibre `line-offset` gaps at sharp, coarse vertices).
+ * Zoomed-out shared streets: one continuous centerline per stretch, per stripe layer;
+ * side-by-side spacing comes from MapLibre `line-offset` (see bundle layers).
  */
 export function overlapBundleFeatures(
   segments: readonly OverlapSegment[],
@@ -190,7 +186,6 @@ export function overlapBundleFeatures(
     const list = colors.length ? colors : [INACTIVE_LINE_COLOR];
     const n = list.length;
     for (let k = 0; k < n; k++) {
-      const offsetM = (k - (n - 1) / 2) * BUNDLE_STRIPE_SPACING_M;
       const props: Record<string, string | number> = { n, k };
       list.forEach((c, i) => {
         props[`c${i}`] = c;
@@ -199,10 +194,7 @@ export function overlapBundleFeatures(
       features.push({
         type: "Feature",
         properties: props,
-        geometry: {
-          type: "LineString",
-          coordinates: offsetLineStringMeters(center, offsetM),
-        },
+        geometry: { type: "LineString", coordinates: center },
       });
     }
   }

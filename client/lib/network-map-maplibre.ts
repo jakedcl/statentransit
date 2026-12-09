@@ -163,6 +163,12 @@ const BUNDLE_WIDTH_STOPS: ReadonlyArray<readonly [number, number]> = [
 const bundleWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], ...BUNDLE_WIDTH_STOPS.flat(),
 ] as ExpressionSpecification;
+/** Stripe index relative to center: (k - (n-1)/2) * px offset at this zoom. */
+const bundleLineOffset: ExpressionSpecification = [
+  "*",
+  ["-", ["get", "k"], ["/", ["-", ["get", "n"], 1], 2]],
+  ["interpolate", ["linear"], ["zoom"], 8, 2.2, 11, 3.4, 14, 4.8],
+] as ExpressionSpecification;
 
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -365,6 +371,7 @@ function overlapDashLayers(): LayerSpecification[] {
         paint: {
           "line-color": lineColor(false, k),
           "line-width": bundleWidth,
+          "line-offset": bundleLineOffset,
         },
       });
     }
