@@ -34,6 +34,7 @@ import { saveUserLocation, readUserLocation } from "../lib/user-location";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { useScene, vehicleKey } from "./scene";
+import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
 (
   window as unknown as {
@@ -248,6 +249,8 @@ export default function MapCanvas() {
   }, []);
 
   const clearOrHome = useCallback(() => {
+    // Tapping empty map (or a trip dot) must not drop a plan in progress.
+    if (pathRef.current === "/plan") return;
     if (pathRef.current !== "/") {
       navigateRef.current("/");
       return;
@@ -694,6 +697,24 @@ export default function MapCanvas() {
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
   }, [vehicles, scene.selectedRoute, scene.selectedBusId, mapReady]);
+
+  // Planned trip (walk, ride, stops, live bus) from scene.trip; see trip-overlay.ts.
+  const tripRef = useRef<TripOverlay | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!mapReady || !map || !host) return;
+    const trip = attachTripOverlay(map, () => readCameraPadding(host));
+    tripRef.current = trip;
+    trip.setTrip(sceneRef.current.trip);
+    return () => {
+      trip.destroy();
+      tripRef.current = null;
+    };
+  }, [mapReady]);
+  useEffect(() => {
+    tripRef.current?.setTrip(scene.trip);
+  }, [scene.trip, mapReady]);
 
   const overlay = loadError ?? initError;
 
