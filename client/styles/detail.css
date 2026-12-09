@@ -134,7 +134,8 @@
   color: var(--c-text);
 }
 
-.bus-row--selected {
+.bus-row.bus-row--selected {
   border-color: var(--c-accent);
   background: var(--c-accent-soft);
+  box-shadow: 0 0 0 1px var(--c-accent);
 }
