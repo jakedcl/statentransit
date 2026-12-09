@@ -41,16 +41,13 @@ describe("addLineOverlaps", () => {
   it("tags shared stretches on every feature that traverses them", () => {
     const raw = overlapSegments(features, overlapSets);
     expect(raw.map((s) => [s.routes, s.coordinates])).toEqual([
-      [["SIM1", "SIM3"], [B, C]],
-      [["SIM1", "SIM3", "SIM31"], [C, D]],
-      [["SIM1", "SIM3"], [B, C]],
-      [["SIM1", "SIM3", "SIM31"], [C, D]],
+      [["SIM1", "SIM3", "SIM31"], [B, C, D]],
+      [["SIM1", "SIM3", "SIM31"], [B, C, D]],
       [["SIM1", "SIM3", "SIM31"], [C, D]],
     ]);
     const segs = mergeOverlapSegments(raw);
     expect(segs.map((s) => [s.routes, s.coordinates])).toEqual([
-      [["SIM1", "SIM3"], [B, C]],
-      [["SIM1", "SIM3", "SIM31"], [C, D]],
+      [["SIM1", "SIM3", "SIM31"], [B, C, D]],
     ]);
     expect(features[1].properties.ov).toBeDefined();
     expect(features[2].properties.ov).toBeDefined();

@@ -68,19 +68,32 @@ export function addLineOverlaps<F extends OverlapLineFeature>(
           open = -1;
           continue;
         }
-        const setKey = [...routes].sort().join(" ");
+        let setKey = [...routes].sort().join(" ");
+        if (open >= 0 && ov[open + 2] === i) {
+          const prevKey = sets[ov[open + 3]!]!;
+          if (prevKey !== setKey) {
+            setKey = [...new Set([...prevKey.split(" "), ...setKey.split(" ")])]
+              .sort()
+              .join(" ");
+          }
+          let idx = setIndex.get(setKey);
+          if (idx === undefined) {
+            idx = sets.length;
+            sets.push(setKey);
+            setIndex.set(setKey, idx);
+          }
+          ov[open + 3] = idx;
+          ov[open + 2] = i + 1;
+          continue;
+        }
         let idx = setIndex.get(setKey);
         if (idx === undefined) {
           idx = sets.length;
           sets.push(setKey);
           setIndex.set(setKey, idx);
         }
-        if (open >= 0 && ov[open + 3] === idx && ov[open + 2] === i) {
-          ov[open + 2] = i + 1;
-        } else {
-          open = ov.length;
-          ov.push(runIdx, i, i + 1, idx);
-        }
+        open = ov.length;
+        ov.push(runIdx, i, i + 1, idx);
       }
     });
     const properties = { ...f.properties };
