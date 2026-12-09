@@ -118,12 +118,12 @@ export function overlapStripeFeatures(
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   for (const seg of segments) {
-    const colors = stripeColors(seg.routes, isActive, routeMapColor);
+    const colors = stripeColors(seg.routes, isActive, routeMapColor, MAX_STRIPES, INACTIVE_LINE_COLOR);
     const list = colors.length ? colors : [INACTIVE_LINE_COLOR];
     const props: Record<string, string | number> = { n: list.length };
     list.forEach((c, k) => {
       props[`c${k}`] = c;
-      props[`m${k}`] = colors.length ? mutedColor(c) : c;
+      props[`m${k}`] = c === INACTIVE_LINE_COLOR ? c : mutedColor(c);
     });
     features.push({
       type: "Feature",

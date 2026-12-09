@@ -541,9 +541,7 @@ export function createNetworkMaplibre(
       styledLineFeatures(payload.lines, isActive),
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
-      // Shared streets always show every route's color (running or not), so the stripes
-      // tell you which lines share the street without depending on live activity.
-      overlapStripeFeatures(segments, () => true),
+      overlapStripeFeatures(segments, isActive),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };

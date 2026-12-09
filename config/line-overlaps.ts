@@ -132,19 +132,22 @@ export function overlapSegments(
 
 /**
  * The colors to alternate on a shared stretch: one entry per distinct color among the
- * routes that are running (identical colors collapse, so SIM1/SIM3/SIM31 gives
- * red/blue, never red/blue/blue). Routes that are not running contribute nothing.
- * Returns [] when none of the routes are active.
+ * routes on it (identical colors collapse, so SIM1/SIM3/SIM31 gives red/blue, never
+ * red/blue/blue). A route that is not running contributes `inactiveColor` (one grey
+ * stripe however many idle routes share the street). Without `inactiveColor` idle
+ * routes are left out.
  */
 export function stripeColors(
   routes: readonly string[],
   isActive: (route: string) => boolean,
   colorOf: (route: string) => string,
   max: number = MAX_STRIPES,
+  inactiveColor?: string,
 ): string[] {
   const seen = new Set<string>();
   for (const route of routes) {
     if (isActive(route)) seen.add(colorOf(route));
+    else if (inactiveColor !== undefined) seen.add(inactiveColor);
     if (seen.size >= max) break;
   }
   return [...seen];

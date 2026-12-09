@@ -66,13 +66,20 @@ describe("stripeColors", () => {
     expect(colors).toEqual([routeMapColor("SIM1"), routeMapColor("SIM3")]);
   });
 
-  it("leaves routes that are not running out", () => {
+  it("leaves routes that are not running out unless a grey is given", () => {
     const active = (r: string) => r !== "SIM1";
     expect(stripeColors(["SIM1", "SIM3", "SIM4"], active, routeMapColor)).toEqual([
       routeMapColor("SIM3"),
       routeMapColor("SIM4"),
     ]);
     expect(stripeColors(["SIM1", "SIM3"], () => false, routeMapColor)).toEqual([]);
+  });
+
+  it("gives idle routes one grey stripe among the running colors", () => {
+    const active = (r: string) => r === "SIM3" || r === "SIM4";
+    expect(
+      stripeColors(["SIM1", "SIM2", "SIM3", "SIM4"], active, routeMapColor, 4, "#999"),
+    ).toEqual(["#999", routeMapColor("SIM3"), routeMapColor("SIM4")]);
   });
 
   it("caps the number of stripes", () => {
