@@ -92,7 +92,7 @@ export function LayersPanel() {
         <button
           type="button"
           class="icon-btn layers-panel__close"
-          aria-label="Close map layers"
+          aria-label="Close layers"
           onClick={() => {
             setLayersOpen(false);
             document.getElementById(LAYERS_TOGGLE_ID)?.focus();
@@ -119,7 +119,11 @@ export function LayersPanel() {
         <div class="layers-panel__subhead">
           <h3 class="layers-panel__label">SIM lines</h3>
           {selectedRoute ? (
-            <button type="button" class="layers-panel__clear" onClick={() => setScene({ selectedRoute: null, selectedBusId: null })}>
+            <button
+              type="button"
+              class="layers-panel__clear"
+              onClick={() => setScene({ selectedRoute: null, selectedBusId: null })}
+            >
               Show all lines
             </button>
           ) : (

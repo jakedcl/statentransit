@@ -97,7 +97,6 @@ function FloatingBar() {
         title="Map layers"
         aria-expanded={layersOpen}
         aria-controls={LAYERS_PANEL_ID}
-        aria-pressed={layersOpen}
         onClick={toggleLayers}
       >
         <IconLayers />

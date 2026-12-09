@@ -129,7 +129,7 @@ body:has(.shell) {
   box-shadow: var(--shadow-2);
 }
 
-.floating-bar__btn[aria-pressed="true"] {
+.floating-bar__btn[aria-expanded="true"] {
   background: var(--c-accent-soft);
   color: var(--c-accent);
 }
