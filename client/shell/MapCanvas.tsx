@@ -5,6 +5,7 @@ import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { routeMapColor } from "@config/route-palette";
+import { sortSimRouteShortNames } from "@config/scope";
 import { fetchNetworkMapBundle, fetchActiveRoutes, fetchNetworkVehicles } from "../lib/api";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
@@ -208,7 +209,9 @@ export default function MapCanvas() {
         if (cancelled) return;
         setMapData(data);
         setLinesData(lines);
-        sceneRef.current.setScene({ networkRoutes: Object.keys(data.routes).sort() });
+        sceneRef.current.setScene({
+          networkRoutes: sortSimRouteShortNames(Object.keys(data.routes)),
+        });
         (
           window as unknown as { __lastNetworkMapData?: typeof data }
         ).__lastNetworkMapData = data;
