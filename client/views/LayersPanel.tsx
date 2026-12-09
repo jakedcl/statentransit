@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { legendRouteOrder, routeChipTextColor, routeMapColor } from "@config/route-palette";
 import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
 import { INACTIVE_LINE_COLOR } from "../lib/network-line-style";
+import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
 
@@ -91,8 +92,14 @@ export function LayersPanel() {
   const routes = legendRouteOrder(networkRoutes);
   // A legend tap does what tapping the line on the map does: open that route (stops list).
   const onRouteView = path.startsWith("/route/");
-  const clearRoute = () =>
-    onRouteView ? navigate("/") : setScene({ selectedRoute: null, selectedBusId: null });
+  const clearRoute = () => {
+    if (onRouteView) {
+      suppressNextHomeMapFocus();
+      navigate("/");
+      return;
+    }
+    setScene({ selectedRoute: null, selectedBusId: null });
+  };
   const select = (route: string) =>
     selectedRoute === route ? clearRoute() : navigate(`/route/${encodeURIComponent(route)}`);
 

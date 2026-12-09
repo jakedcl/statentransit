@@ -12,6 +12,7 @@ import {
   type RouteDirectionShapes,
 } from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
+import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
 import { readNetworkMapUrlZoom } from "../lib/map-url-zoom";
 import {
   createNetworkMaplibre,
@@ -338,13 +339,22 @@ export default function MapCanvas() {
     // Tapping empty map (or a trip dot) must not drop a plan in progress.
     if (pathRef.current === "/plan") return;
     if (pathRef.current !== "/") {
+      suppressNextHomeMapFocus();
       navigateRef.current("/");
       return;
     }
     const s = sceneRef.current;
-    if (s.selectedRoute || s.selectedBusId) {
-      s.setScene({ selectedRoute: null, selectedBusId: null });
+    const qs = new URLSearchParams(window.location.search);
+    const clearing =
+      Boolean(s.selectedRoute || s.selectedBusId) || qs.has("route") || qs.has("bus");
+    if (!clearing) return;
+    if (qs.has("route") || qs.has("bus")) {
+      qs.delete("route");
+      qs.delete("bus");
+      const tail = qs.toString();
+      navigateRef.current(tail ? `/?${tail}` : "/", { replace: true });
     }
+    s.setScene({ selectedRoute: null, selectedBusId: null, focus: null });
   }, []);
 
   const pickRoutes = useCallback((tapped: string[], point: { x: number; y: number }) => {
@@ -354,6 +364,7 @@ export default function MapCanvas() {
     }
     setLineChoice(null);
     const next = nextRouteForLineTap(sceneRef.current.selectedRoute, tapped);
+    if (!next) suppressNextHomeMapFocus();
     navigateRef.current(next ? `/route/${encodeURIComponent(next)}` : "/");
   }, []);
 

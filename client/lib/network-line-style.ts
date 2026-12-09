@@ -6,6 +6,11 @@ import {
   type OverlapSegment,
 } from "@config/line-overlaps";
 import { legendRouteOrder, routeMapColor } from "@config/route-palette";
+import {
+  BUNDLE_STRIPE_SPACING_M,
+  offsetLineStringMeters,
+  refineLineForMap,
+} from "./bundle-line-geometry";
 
 /** Routes that are not running: neutral grey, on the map and in the legend chips. */
 export const INACTIVE_LINE_COLOR = "#b4bac4";
@@ -84,6 +89,23 @@ export function activityFor(active: ReadonlySet<string> | null): LineActivity {
 
 type LineFeature = GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>;
 
+function refineFeatureGeometry(
+  geometry: GeoJSON.LineString | GeoJSON.MultiLineString,
+): GeoJSON.LineString | GeoJSON.MultiLineString {
+  if (geometry.type === "LineString") {
+    return {
+      type: "LineString",
+      coordinates: refineLineForMap(geometry.coordinates as LonLat[]),
+    };
+  }
+  return {
+    type: "MultiLineString",
+    coordinates: geometry.coordinates.map((run) =>
+      refineLineForMap(run as LonLat[]),
+    ),
+  };
+}
+
 /**
  * Base line source: one feature per route-direction with `lc` (normal color) and `lm`
  * (muted color), grey for routes that are not running. Running routes are listed last
@@ -106,7 +128,11 @@ export function styledLineFeatures(
       lc: active ? color : INACTIVE_LINE_COLOR,
       lm: active ? mutedColor(color) : INACTIVE_LINE_COLOR,
     };
-    (active ? live : idle).push({ type: "Feature", properties: props, geometry: f.geometry });
+    (active ? live : idle).push({
+      type: "Feature",
+      properties: props,
+      geometry: refineFeatureGeometry(f.geometry),
+    });
   }
   return { type: "FeatureCollection", features: [...idle, ...live] };
 }
@@ -125,11 +151,46 @@ export function overlapStripeFeatures(
       props[`c${k}`] = c;
       props[`m${k}`] = c === INACTIVE_LINE_COLOR ? c : mutedColor(c);
     });
+    const coordinates = refineLineForMap(seg.coordinates as LonLat[]);
     features.push({
       type: "Feature",
       properties: props,
-      geometry: { type: "LineString", coordinates: seg.coordinates as LonLat[] },
+      geometry: { type: "LineString", coordinates },
     });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/**
+ * Zoomed-out shared streets: one feature per stripe with a geographic parallel offset
+ * (MapLibre `line-offset` gaps at sharp, coarse vertices).
+ */
+export function overlapBundleFeatures(
+  segments: readonly OverlapSegment[],
+  isActive: LineActivity,
+): GeoJSON.FeatureCollection {
+  const features: GeoJSON.Feature[] = [];
+  for (const seg of segments) {
+    const center = refineLineForMap(seg.coordinates as LonLat[]);
+    const colors = stripeColors(seg.routes, isActive, routeMapColor, MAX_STRIPES, INACTIVE_LINE_COLOR);
+    const list = colors.length ? colors : [INACTIVE_LINE_COLOR];
+    const n = list.length;
+    for (let k = 0; k < n; k++) {
+      const offsetM = (k - (n - 1) / 2) * BUNDLE_STRIPE_SPACING_M;
+      const props: Record<string, string | number> = { n, k };
+      list.forEach((c, i) => {
+        props[`c${i}`] = c;
+        props[`m${i}`] = c === INACTIVE_LINE_COLOR ? c : mutedColor(c);
+      });
+      features.push({
+        type: "Feature",
+        properties: props,
+        geometry: {
+          type: "LineString",
+          coordinates: offsetLineStringMeters(center, offsetM),
+        },
+      });
+    }
   }
   return { type: "FeatureCollection", features };
 }

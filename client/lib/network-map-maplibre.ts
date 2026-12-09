@@ -15,6 +15,7 @@ import { ensureMaplibreCss } from "./maplibre-css";
 import {
   MAX_STRIPES,
   activityFor,
+  overlapBundleFeatures,
   overlapStripeFeatures,
   sharedStreetSegments,
   styledLineFeatures,
@@ -34,6 +35,8 @@ const ESRI_LABELS =
 const LINE_SOURCE = "network-lines";
 /** Stretches shared by several routes, drawn as alternating colored dashes. */
 const OVERLAP_SOURCE = "network-overlaps";
+/** Pre-offset stripe geometries for zoomed-out bundles (no `line-offset`). */
+const OVERLAP_BUNDLE_SOURCE = "network-overlap-bundles";
 const STOP_SOURCE = "network-stops";
 export const NETWORK_LINE_BASE_LAYER = "network-line-base";
 export const NETWORK_LINE_HIGHLIGHT_LAYER = "network-line-highlight";
@@ -149,23 +152,17 @@ const mutedWidth: ExpressionSpecification = [
 const overlapWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 8, 2.4, 10, 3, 13, 3.6, 16, 5.2, 19, 7,
 ];
-/** One line of a bundle on a shared street (n of them sit side by side). */
-const BUNDLE_STOPS: ReadonlyArray<readonly [number, number]> = [
-  [6, 1],
-  [10, 1.5],
-  [12, 2],
-  [14, 2.6],
-  [16, 3],
+/** One stripe of a zoomed-out bundle (geographic offset, not `line-offset`). */
+const BUNDLE_WIDTH_STOPS: ReadonlyArray<readonly [number, number]> = [
+  [6, 1.1],
+  [10, 1.4],
+  [12, 1.9],
+  [14, 2.4],
+  [16, 2.8],
 ];
 const bundleWidth: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], ...BUNDLE_STOPS.flat(),
+  "interpolate", ["linear"], ["zoom"], ...BUNDLE_WIDTH_STOPS.flat(),
 ] as ExpressionSpecification;
-/** Offset of line `k` of `n` from the street's center line, in pixels. */
-const bundleOffset = (n: number, k: number): ExpressionSpecification =>
-  [
-    "interpolate", ["linear"], ["zoom"],
-    ...BUNDLE_STOPS.flatMap(([z, w]) => [z, (k - (n - 1) / 2) * w]),
-  ] as ExpressionSpecification;
 
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -361,14 +358,13 @@ function overlapDashLayers(): LayerSpecification[] {
       layers.push({
         id: overlapBundleLayer(n, k),
         type: "line",
-        source: OVERLAP_SOURCE,
+        source: OVERLAP_BUNDLE_SOURCE,
         maxzoom: OVERLAP_DASH_MIN_ZOOM,
-        filter: ["==", ["get", "n"], n],
-        layout: { "line-join": "round", "line-cap": "butt" },
+        filter: ["all", ["==", ["get", "n"], n], ["==", ["get", "k"], k]],
+        layout: { "line-join": "round", "line-cap": "round" },
         paint: {
           "line-color": lineColor(false, k),
           "line-width": bundleWidth,
-          "line-offset": bundleOffset(n, k),
         },
       });
     }
@@ -384,6 +380,7 @@ function initialStyle(): StyleSpecification {
     sources: {
       [LINE_SOURCE]: { type: "geojson", data: empty },
       [OVERLAP_SOURCE]: { type: "geojson", data: empty },
+      [OVERLAP_BUNDLE_SOURCE]: { type: "geojson", data: empty },
       [STOP_SOURCE]: { type: "geojson", data: empty },
     },
     layers: [
@@ -620,6 +617,9 @@ export function createNetworkMaplibre(
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
       overlapStripeFeatures(segments, isActive),
+    );
+    (map.getSource(OVERLAP_BUNDLE_SOURCE) as GeoJSONSource | undefined)?.setData(
+      overlapBundleFeatures(segments, isActive),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };

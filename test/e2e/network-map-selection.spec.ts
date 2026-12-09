@@ -37,6 +37,14 @@ async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number
   await waitForMapSettled(page);
 }
 
+async function readCamera(page: Page) {
+  return page.evaluate(() => {
+    const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
+    const c = map.getCenter();
+    return { lat: c.lat, lon: c.lng, zoom: map.getZoom() };
+  });
+}
+
 async function tapMapAt(page: Page, at: { lat: number; lon: number }) {
   const pt = await page.evaluate(({ lat, lon }) => {
     const host = document.querySelector(".network-map-host") as MapHost;
@@ -50,6 +58,23 @@ async function tapMapAt(page: Page, at: { lat: number; lon: number }) {
 test.describe("faded network selection", () => {
   test.beforeEach(async ({ page }) => {
     await mockNetworkMapApi(page);
+  });
+
+  test("dismissing a route selection does not pan the map", async ({ page }) => {
+    await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
+    await openMap(page);
+    await jumpTo(page, SIM22_ONLY, 14);
+    await tapMapAt(page, SIM22_ONLY);
+    await expect(page).toHaveURL(/\/route\/SIM22$/);
+    await jumpTo(page, OPEN_WATER, 13);
+    const beforeDismiss = await readCamera(page);
+    await tapMapAt(page, OPEN_WATER);
+    await expect(page).toHaveURL(/\/$/);
+    await waitForMapSettled(page);
+    const afterDismiss = await readCamera(page);
+    expect(Math.abs(afterDismiss.lat - beforeDismiss.lat)).toBeLessThan(0.0005);
+    expect(Math.abs(afterDismiss.lon - beforeDismiss.lon)).toBeLessThan(0.0005);
+    expect(Math.abs(afterDismiss.zoom - beforeDismiss.zoom)).toBeLessThan(0.05);
   });
 
   test("tapping a line opens its route view; tapping it again or empty map goes home", async ({

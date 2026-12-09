@@ -13,6 +13,7 @@ import { formatMinutesWithUnit } from "../lib/format";
 import { stopPageHref } from "../components/ui/RouteBadge";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
+import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { useScene } from "../shell/scene";
 
 const SAVED_COLLAPSED = 2;
@@ -109,6 +110,10 @@ export function HomeView() {
   useEffect(() => {
     if (geoPhase !== "ready" || !coords) return;
     const key = `${coords.lat},${coords.lon}`;
+    if (consumeSuppressHomeMapFocus()) {
+      focusedFor.current = key;
+      return;
+    }
     if (focusedFor.current === key) return;
     focusedFor.current = key;
     setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
