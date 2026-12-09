@@ -120,7 +120,7 @@ const mutedWidth: ExpressionSpecification = [
 ];
 /** Shared streets are a touch wider than single lines so the stripes stay legible. */
 const overlapWidth: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], 10, 1.75, 13, 2.8, 16, 4.6, 19, 6.5,
+  "interpolate", ["linear"], ["zoom"], 8, 2.4, 10, 3, 13, 3.6, 16, 5.2, 19, 7,
 ];
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -541,7 +541,9 @@ export function createNetworkMaplibre(
       styledLineFeatures(payload.lines, isActive),
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
-      overlapStripeFeatures(segments, isActive),
+      // Shared streets always show every route's color (running or not), so the stripes
+      // tell you which lines share the street without depending on live activity.
+      overlapStripeFeatures(segments, () => true),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };
