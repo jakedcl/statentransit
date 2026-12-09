@@ -61,6 +61,19 @@ test("merged stop cluster opens one stop view for all merged ids", async ({
     alerts: [],
   });
 
+  await page.route("**/api/stops/200535", (route) =>
+    route.fulfill({
+      json: {
+        id: "200535",
+        code: "200535",
+        name: "HYLAN BL/RICHMOND AV",
+        lat: 40.612,
+        lon: -74.074,
+        direction: null,
+        routes: [],
+      },
+    }),
+  );
   await page.route("**/api/stops/200535/monitoring", (route) =>
     route.fulfill({
       status: 200,
