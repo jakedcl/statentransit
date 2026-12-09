@@ -17,7 +17,7 @@ await page.context().setGeolocation(geo);
 await page.context().grantPermissions(["geolocation"]);
 await page.goto(`${BASE}/plan`);
 await page.getByLabel("To", { exact: true }).fill("33 Sawyer Ave");
-await page.getByRole("option", { name: /33 sawyer/i }).click({ timeout: 60_000 });
+await page.getByRole("option", { name: /33 sawyer.*staten island/i }).click({ timeout: 60_000 });
 await page.waitForSelector(".network-map-host[data-trip-route]", { timeout: 90_000 });
 await page.waitForTimeout(4000);
 const maxSeg = await page.locator(".network-map-host").getAttribute("data-trip-ride-max-seg-m");
