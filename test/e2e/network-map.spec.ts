@@ -69,10 +69,15 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
     page.getByRole("button", { name: "Center map on your location" }),
   ).toBeVisible();
 
-  // Route highlight comes from the scene (the Layers panel and views set it).
-  await page.evaluate(() => (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute("SIM3C"));
-  await expect(map).toHaveAttribute("data-selected-route", "SIM3C");
-  await page.evaluate(() => (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute(null));
+  await page.getByRole("button", { name: "Map layers" }).click();
+  const chip = page.locator(".layers-line").first();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(map).toHaveAttribute("data-selected-route", /^SIM/);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
   await expect(map).toHaveAttribute("data-selected-route", "");
 });
 

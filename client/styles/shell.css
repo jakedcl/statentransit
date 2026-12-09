@@ -40,6 +40,7 @@ body:has(.shell) {
   pointer-events: none;
 }
 
+/* Map controls. Mobile: zoom top-left under the brand; attribution rides above the sheet. */
 .shell .maplibregl-ctrl-top-left {
   margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
   margin-left: max(var(--s-2), var(--pad-x));
@@ -47,7 +48,29 @@ body:has(.shell) {
 
 .shell .maplibregl-ctrl-top-right {
   margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
-  margin-right: var(--s-4);
+  margin-right: var(--pad-x-right);
+}
+
+.shell .maplibregl-ctrl-bottom-right,
+.shell .maplibregl-ctrl-bottom-left {
+  margin-bottom: var(--sheet-h);
+  transition: margin-bottom 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-right,
+.shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-left,
+.shell:has(.sheet--dragging) .locate-dock {
+  transition: none;
+}
+
+.shell .maplibregl-ctrl-group {
+  border: none;
+  box-shadow: var(--shadow-2);
+}
+
+.shell .maplibregl-ctrl-group button {
+  width: var(--tap);
+  height: var(--tap);
 }
 
 .scene-stop-marker {
@@ -106,27 +129,47 @@ body:has(.shell) {
   box-shadow: var(--shadow-2);
 }
 
-.floating-bar__btn[aria-pressed="true"] {
+.floating-bar__btn[aria-expanded="true"] {
   background: var(--c-accent-soft);
   color: var(--c-accent);
 }
 
-.floating-bar__locate {
-  display: inline-flex;
-  background: none;
-  border: none;
-  width: auto;
-  height: auto;
+/* --- Locate dock ---------------------------------------------------------- */
+
+/* Right edge, just above the sheet (and above the attribution strip). Hidden at full
+   height, where the sheet leaves no map to center. */
+.locate-dock {
+  position: absolute;
+  z-index: 15;
+  right: var(--pad-x-right);
+  bottom: calc(var(--sheet-h) + 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+  max-width: calc(100% - var(--pad-x) - var(--pad-x-right));
+  pointer-events: none;
+  transition: bottom 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.floating-bar__locate .locate-btn {
+.locate-dock > * {
+  pointer-events: auto;
+}
+
+.shell:has(.sheet--full) .locate-dock {
+  visibility: hidden;
+}
+
+.locate-dock__btn {
+  display: inline-flex;
+}
+
+.locate-dock .locate-btn {
   box-shadow: var(--shadow-2);
 }
 
-.floating-bar__status {
-  flex-basis: 100%;
-  width: fit-content;
-  margin: 0 0 0 auto;
+.locate-dock__status {
+  margin: 0;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-pill);
   background: var(--c-bg);
@@ -136,6 +179,183 @@ body:has(.shell) {
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
   color: var(--c-text-muted);
+}
+
+/* --- Layers panel --------------------------------------------------------- */
+
+.layers-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(env(safe-area-inset-top, 0px) + var(--s-2) + var(--tap) + var(--s-2));
+  left: var(--pad-x);
+  right: var(--pad-x-right);
+  max-height: max(14rem, calc(100dvh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 84px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-line);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-2);
+}
+
+.layers-panel:focus {
+  outline: none;
+}
+
+.layers-panel__head,
+.layers-panel__subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.layers-panel__title {
+  margin: 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+}
+
+.layers-panel__label {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.layers-panel__hint {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.layers-panel__clear {
+  min-height: var(--tap);
+  padding: 0 var(--s-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-accent);
+  cursor: pointer;
+}
+
+.layers-panel__lines {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.layers-panel__routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.layers-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.layers-switch__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  background: #b9c4d8;
+  transition: background 0.15s;
+}
+
+.layers-switch__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-1);
+  transition: transform 0.15s;
+}
+
+.layers-switch[aria-checked="true"] .layers-switch__track {
+  background: var(--c-accent);
+}
+
+.layers-switch[aria-checked="true"] .layers-switch__thumb {
+  transform: translateX(18px);
+}
+
+.layers-switch:focus-visible,
+.layers-line:focus-visible,
+.layers-panel__clear:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+}
+
+.layers-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--c-line);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  flex-shrink: 0;
+}
+
+.layers-line__label {
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  pointer-events: none;
+}
+
+.layers-line__label.bus-marker-code--tight {
+  font-size: 0.62rem;
+  letter-spacing: -0.05em;
+}
+
+.layers-line--dimmed {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.layers-line--selected {
+  box-shadow:
+    0 0 0 3px var(--c-bg),
+    0 0 0 5px var(--route-color, var(--c-text)),
+    var(--shadow-2);
+}
+
+.layers-line:active {
+  transform: scale(0.96);
 }
 
 /* --- Sheet ---------------------------------------------------------------- */
@@ -267,6 +487,34 @@ body:has(.shell) {
     margin-left: calc(var(--panel-w) + var(--s-4));
   }
 
+  /* Desktop: right-hand column, bottom up: attribution, locate, zoom. */
+  .shell .maplibregl-ctrl-bottom-right,
+  .shell .maplibregl-ctrl-bottom-left {
+    margin-bottom: 0;
+  }
+
+  .shell .maplibregl-ctrl-bottom-left {
+    margin-left: calc(var(--panel-w) + var(--s-2));
+  }
+
+  .locate-dock {
+    right: var(--s-4);
+    bottom: 44px;
+  }
+
+  .shell .maplibregl-ctrl-top-right {
+    top: auto;
+    bottom: calc(44px + var(--tap) + var(--s-2));
+    margin: 0 var(--s-4) 0 0;
+  }
+
+  .layers-panel {
+    left: auto;
+    right: var(--s-4);
+    width: 340px;
+    max-height: calc(100dvh - 96px);
+  }
+
   /* Old pages laid themselves out as panel + map columns; they are the panel now. */
   .sheet .arrivals-shell,
   .sheet .plan-shell {
@@ -309,7 +557,14 @@ body:has(.shell) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet {
+  .sheet,
+  .locate-dock,
+  .shell .maplibregl-ctrl-bottom-right,
+  .shell .maplibregl-ctrl-bottom-left {
     transition: none;
+  }
+
+  .layers-line:active {
+    transform: none;
   }
 }

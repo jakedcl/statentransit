@@ -43,6 +43,10 @@ export type SceneState = {
   trip: SceneTrip | null;
   focus: SceneFocus | null;
   layersOpen: boolean;
+  /** Draw live buses (Layers panel toggle). Default true. */
+  showBuses: boolean;
+  /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
+  networkRoutes: string[];
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
   userLocation: LatLon | null;
 };
@@ -54,6 +58,8 @@ export const EMPTY_SCENE: SceneState = {
   trip: null,
   focus: null,
   layersOpen: false,
+  showBuses: true,
+  networkRoutes: [],
   userLocation: null,
 };
 
@@ -85,6 +91,7 @@ export type SceneApi = SceneState & {
   setTrip: (trip: SceneTrip | null) => void;
   setFocus: (focus: SceneFocus | null) => void;
   setLayersOpen: (open: boolean) => void;
+  setShowBuses: (show: boolean) => void;
   setUserLocation: (loc: LatLon | null) => void;
 };
 
@@ -106,6 +113,7 @@ export function SceneProvider({ children }: { children: ComponentChildren }) {
       setTrip: (trip) => setScene({ trip }),
       setFocus: (focus) => setScene({ focus }),
       setLayersOpen: (layersOpen) => setScene({ layersOpen }),
+      setShowBuses: (showBuses) => setScene({ showBuses }),
       setUserLocation: (userLocation) => setScene({ userLocation }),
     }),
     [state, setScene],
