@@ -61,6 +61,19 @@ test("merged stop cluster opens one stop view for all merged ids", async ({
     alerts: [],
   });
 
+  await page.route("**/api/stops/200535", (route) =>
+    route.fulfill({
+      json: {
+        id: "200535",
+        code: "200535",
+        name: "HYLAN BL/RICHMOND AV",
+        lat: 40.612,
+        lon: -74.074,
+        direction: null,
+        routes: [],
+      },
+    }),
+  );
   await page.route("**/api/stops/200535/monitoring", (route) =>
     route.fulfill({
       status: 200,
@@ -137,8 +150,16 @@ test("merged stop cluster opens one stop view for all merged ids", async ({
   // A merged cluster opens one stop view that carries every merged id.
   await expect(page).toHaveURL(/\/stop\/200535\?stops=200535,200536$/);
   await expect(page.locator(".scene-stop-marker")).toBeAttached();
-  // TODO(P1 StopView): the view lists arrivals for all ids in ?stops= (the old combined-card
-  // assertions: two routes, SIM3C "3 minutes"/"12 minutes", "Live · Some seats · then 12").
+  // The view lists arrivals for all ids in ?stops= under one card.
+  await expect(page.locator(".stop-card--arrivals")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".stop-route-group")).toHaveCount(2);
+  const route = page.locator(".stop-route-group[aria-label='SIM3C']");
+  await expect(route.locator("a.route-bullet")).toHaveCount(1);
+  // The same bus (v1) reported by both stops shows once.
+  await expect(route.locator(".stop-route-group__row")).toHaveCount(2);
+  await expect(route.getByRole("img", { name: "3 minutes" })).toHaveCount(1);
+  await expect(route.getByRole("img", { name: "12 minutes" })).toHaveCount(1);
+  await expect(page.locator(".stop-card--arrivals")).not.toContainText("To Manhattan");
 
   await page.screenshot({
     path: "/opt/cursor/artifacts/map-stop-sheet-390.png",
