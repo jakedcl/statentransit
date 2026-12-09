@@ -120,13 +120,32 @@ export function validateGtfsRefresh(input) {
     .format(now)
     .replaceAll("-", "");
   const needThrough = addDaysYmd(nyYmd, minDaysAhead);
-  if (maxEnd < needThrough) {
-    issues.push(
-      `calendar ends ${formatYmd(maxEnd)} but need through ${formatYmd(needThrough)} (${minDaysAhead} NY days ahead)`,
-    );
-  }
   if (nyYmd > maxEnd) {
-    issues.push(`calendar already expired (today ${formatYmd(nyYmd)}, end ${formatYmd(maxEnd)})`);
+    issues.push(
+      `calendar already expired (today ${formatYmd(nyYmd)}, end ${formatYmd(maxEnd)}) — merge would leave the app on stale schedules`,
+    );
+  } else if (maxEnd < needThrough) {
+    const daysAhead = Math.max(
+      0,
+      Math.round(
+        (Date.UTC(
+          Number(maxEnd.slice(0, 4)),
+          Number(maxEnd.slice(4, 6)) - 1,
+          Number(maxEnd.slice(6, 8)),
+        ) -
+          Date.UTC(
+            Number(nyYmd.slice(0, 4)),
+            Number(nyYmd.slice(4, 6)) - 1,
+            Number(nyYmd.slice(6, 8)),
+          )) /
+          86400000,
+      ),
+    );
+    warnings.push(
+      `MTA static feed coverage: \`calendar.txt\` ends ${formatYmd(maxEnd)} (${daysAhead} NY days ahead; prefer ${minDaysAhead}). ` +
+        `MTA has not published the next service period in gtfs_si.zip yet — this is expected near a period boundary and is not a broken build. ` +
+        `Merge if this matches the latest zip; the app will show a stale-schedule notice as the end date approaches.`,
+    );
   }
 
   if (baseline?.schedule) {
@@ -298,7 +317,11 @@ export function buildGtfsRefreshSummary({ baseline, current }) {
       ? shapeChanged.map((s) => `- ${s}`).join("\n")
       : "- _(no fitted shape fingerprint changes)_",
     "",
-    "CI must pass before merge. Squash-merge by hand when reviewed.",
+    "Full `verify` (lint, typecheck, unit + e2e) must pass on this PR before merge. Squash-merge by hand when reviewed.",
+    "",
+    "### Automation notes",
+    "- **Repo setting:** GitHub Actions must be allowed to **create pull requests** (Settings → Actions → General → Workflow permissions). Without this, the refresh job cannot open `chores/gtfs-data-refresh`.",
+    "- **CI on this PR:** Pushes made with `GITHUB_TOKEN` do not fire `pull_request` workflows, so this job also dispatches the `CI` workflow on `chores/gtfs-data-refresh` after updating the PR. The resulting `verify` check should appear on the PR head commit.",
     "",
     "_Overpass street-adherence (`npm run gtfs:check-streets`) is intentionally excluded from this workflow; run it locally when changing geometry logic — it is flaky on CI._",
   ];

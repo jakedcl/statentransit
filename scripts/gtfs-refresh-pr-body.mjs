@@ -28,10 +28,26 @@ const validation = validateGtfsRefresh({
 });
 
 let body = buildGtfsRefreshSummary({ baseline, current });
-if (!validation.safe) {
+
+const extraIssues = (process.env.GTFS_REFRESH_EXTRA_ISSUES ?? "")
+  .split("\n")
+  .map((s) => s.trim())
+  .filter(Boolean);
+const allIssues = [...validation.issues, ...extraIssues];
+const unsafe = allIssues.length > 0;
+
+if (validation.warnings.length) {
+  body =
+    `## Coverage / review notes\n\n` +
+    validation.warnings.map((w) => `- ${w}`).join("\n") +
+    `\n\n---\n\n` +
+    body;
+}
+
+if (unsafe) {
   body =
     `## ⚠️ Not safe to merge — validation failed\n\n` +
-    validation.issues.map((i) => `- ${i}`).join("\n") +
+    allIssues.map((i) => `- ${i}`).join("\n") +
     `\n\n---\n\n` +
     body;
 }

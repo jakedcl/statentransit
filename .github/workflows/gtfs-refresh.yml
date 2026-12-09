@@ -10,11 +10,12 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -50,37 +51,71 @@ jobs:
           done
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
+      - name: Lint, typecheck, test, and build (before opening PR)
+        id: prepr
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+        continue-on-error: true
+
       - name: Build PR summary
         if: steps.diff.outputs.changed == 'true'
+        env:
+          GTFS_REFRESH_EXTRA_ISSUES: ${{ steps.prepr.outcome != 'success' && 'lint/typecheck/unit tests/build failed on the refreshed data tree (run locally before merge)' || '' }}
         run: node scripts/gtfs-refresh-pr-body.mjs /tmp/gtfs-pr-body.md
+
+      - name: Decide PR title
+        if: steps.diff.outputs.changed == 'true'
+        id: prmeta
+        run: |
+          safe=true
+          if [ "${{ steps.refresh.outcome }}" != "success" ] || [ "${{ steps.prepr.outcome }}" != "success" ]; then
+            safe=false
+          fi
+          if [ "$safe" = "true" ]; then
+            echo "title=Refresh GTFS schedule, timetable, and map geometry" >> "$GITHUB_OUTPUT"
+          else
+            echo "title=⚠️ GTFS refresh needs review (validation or tests failed)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Open or update refresh PR
         if: steps.diff.outputs.changed == 'true'
+        id: openpr
         uses: peter-evans/create-pull-request@v7
         with:
           commit-message: "chore: refresh GTFS and map data"
           branch: chores/gtfs-data-refresh
           delete-branch: false
-          title: ${{ steps.refresh.outcome == 'success' && 'Refresh GTFS schedule, timetable, and map geometry' || '⚠️ GTFS refresh needs review (validation failed)' }}
+          title: ${{ steps.prmeta.outputs.title }}
           body-path: /tmp/gtfs-pr-body.md
           labels: |
             gtfs-refresh
 
-      - name: Verify refresh succeeded when data changed
-        if: steps.diff.outputs.changed == 'true' && steps.refresh.outcome != 'success'
+      - name: Dispatch full verify (e2e) on refresh PR branch
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Refresh produced diffs but validation failed — PR is marked unsafe; failing job."
+          # GITHUB_TOKEN pushes from create-pull-request do not trigger pull_request CI.
+          gh workflow run ci.yml --ref main -f ref=chores/gtfs-data-refresh
+          echo "Dispatched CI workflow on chores/gtfs-data-refresh (verify attaches to the new head commit)."
+
+      - name: Fail when refresh or pre-PR checks failed
+        if: |
+          steps.refresh.outcome != 'success' ||
+          (steps.diff.outputs.changed == 'true' && steps.prepr.outcome != 'success')
+        run: |
+          echo "Refresh or pre-PR verification failed."
+          if [ "${{ steps.diff.outputs.changed }}" = "true" ]; then
+            echo "A PR may still have been opened/updated for manual review."
+          fi
           exit 1
 
-      - name: Verify refresh succeeded (no silent bad build)
+      - name: Fail when refresh failed with no diff
         if: steps.refresh.outcome != 'success' && steps.diff.outputs.changed != 'true'
         run: |
           echo "GTFS refresh failed and produced no commit-worthy diff."
           exit 1
-
-      - name: Lint, typecheck, and test refreshed data
-        if: steps.diff.outputs.changed == 'true' && steps.refresh.outcome == 'success'
-        run: |
-          npm run lint
-          npm run typecheck
-          npm test

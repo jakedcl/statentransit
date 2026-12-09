@@ -13,14 +13,17 @@ describe("validateGtfsRefresh", () => {
     expect(result.stats.routeCount).toBeGreaterThan(20);
   });
 
-  it("fails when calendar coverage is too short", () => {
+  it("warns (does not block) when MTA feed ends inside the preferred horizon", () => {
     const result = validateGtfsRefresh({
       root: ROOT,
       now: new Date("2026-12-20T17:00:00.000Z"),
       thresholds: { minDaysAhead: 30 },
     });
-    expect(result.safe).toBe(false);
-    expect(result.issues.some((i) => i.includes("calendar ends"))).toBe(true);
+    expect(result.safe).toBe(true);
+    expect(result.warnings.some((w) => w.includes("MTA has not published"))).toBe(
+      true,
+    );
+    expect(result.issues.some((i) => i.includes("calendar ends"))).toBe(false);
   });
 
   it("flags removed routes vs baseline", () => {
