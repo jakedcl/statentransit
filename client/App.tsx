@@ -10,9 +10,7 @@ import { AppShell } from "./shell/AppShell";
 // Heavy pages load on demand so the first screen stays small.
 const StopView = lazy(() => import("./views/StopView").then((m) => ({ default: m.StopView })));
 const RouteView = lazy(() => import("./views/RouteView").then((m) => ({ default: m.RouteView })));
-const TripPlannerPage = lazy(() =>
-  import("./pages/TripPlannerPage").then((m) => ({ default: m.TripPlannerPage })),
-);
+const PlanView = lazy(() => import("./views/PlanView").then((m) => ({ default: m.PlanView })));
 
 function NotFoundPage() {
   useEffect(() => {
@@ -47,8 +45,13 @@ export function App() {
         <E2eThrowProbe />
         <Suspense fallback={<p class="state-friendly">Loading…</p>}>
           <Switch>
+<<<<<<< HEAD
             <Route path="/" component={HomeView} />
-            <Route path="/plan" component={TripPlannerPage} />
+            <Route path="/plan" component={PlanView} />
+=======
+            <Route path="/">{() => <HomePage showMap={false} />}</Route>
+            <Route path="/plan" component={PlanView} />
+>>>>>>> p1-plan
             <Route path="/map" component={MapRedirect} />
             <Route path="/stop/:id" component={StopView} />
             <Route path="/route/:id" component={RouteView} />
