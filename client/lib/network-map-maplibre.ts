@@ -265,6 +265,12 @@ const overlapHitWidth: ExpressionSpecification = [
   17,
   34,
 ];
+const bundleCasingWidth: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  ...BUNDLE_WIDTH_STOPS.flatMap(([z, w]) => [z, ["+", ["*", ["get", "n"], w], 2]]),
+] as ExpressionSpecification;
 
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -465,12 +471,7 @@ function overlapDashLayers(): LayerSpecification[] {
       layout: { "line-join": "round", "line-cap": "round" },
       paint: {
         "line-color": "#ffffff",
-        "line-width": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          ...BUNDLE_WIDTH_STOPS.flatMap(([z, w]) => [z, ["+", ["*", ["get", "n"], w], 2]]),
-        ],
+        "line-width": bundleCasingWidth,
       },
     });
     for (let k = 0; k < n; k++) {
