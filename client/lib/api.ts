@@ -18,8 +18,8 @@ import type {
 } from "./types";
 import { directionShapesFromLines } from "./bus-route-bearing";
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: "application/json" } });
+async function getJson<T>(path: string, cache?: RequestCache): Promise<T> {
+  const response = await fetch(path, { headers: { Accept: "application/json" }, cache });
   if (!response.ok) {
     throw new Error(`API ${response.status}`);
   }
@@ -162,13 +162,13 @@ export async function fetchStopSuggestions(
 }
 
 export async function fetchNetworkMap(): Promise<NetworkMapData> {
-  return getJson("/api/network/map");
+  return getJson("/api/network/map", "no-cache");
 }
 
 let networkLinesPromise: Promise<NetworkMapLinesPayload> | null = null;
 
 export async function fetchNetworkMapLines(): Promise<NetworkMapLinesPayload> {
-  networkLinesPromise ??= getJson<NetworkMapLinesPayload>("/api/network/lines").then(
+  networkLinesPromise ??= getJson<NetworkMapLinesPayload>("/api/network/lines", "no-cache").then(
     (payload) => ({ ...payload, directionShapes: directionShapesFromLines(payload.lines) }),
   );
   return networkLinesPromise.catch((error: unknown) => {
