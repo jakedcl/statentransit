@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "gtfs:build": "node scripts/gtfs-build.mjs",
     "gtfs:refresh": "node scripts/gtfs-refresh.mjs",
+    "gtfs:build:smoke": "node --experimental-strip-types scripts/smoke-gtfs-build-imports.mjs",
     "gtfs:lines": "node --experimental-strip-types scripts/build-network-map-lines.mjs",
     "bench:map": "node --experimental-strip-types scripts/benchmark-map-perf.mjs",
     "gtfs:shapes": "node scripts/mta-route-shapes.mjs",

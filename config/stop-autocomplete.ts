@@ -1,4 +1,4 @@
-import type { GeoStop } from "./trip-planner";
+import type { GeoStop } from "./trip-planner.ts";
 
 export type StopSuggestion = {
   stopId: string;

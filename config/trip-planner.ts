@@ -1,6 +1,6 @@
-import { haversineMeters, METERS_PER_MILE } from "./geo";
-import { isInRouteScope, routeListInScope, sortSimRouteShortNames } from "./scope";
-import { walkMinutesForDistance } from "./walking";
+import { haversineMeters, METERS_PER_MILE } from "./geo.ts";
+import { isInRouteScope, routeListInScope, sortSimRouteShortNames } from "./scope.ts";
+import { walkMinutesForDistance } from "./walking.ts";
 
 export type GeoStop = { name: string; lat: number; lon: number };
 

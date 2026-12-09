@@ -46,6 +46,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: GTFS build scripts (plain Node strip-types)
+        run: npm run gtfs:build:smoke
       - run: npm run build
 
       - name: Get Playwright version

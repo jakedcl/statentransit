@@ -1,15 +1,15 @@
-import { stopEligibleForNearMe } from "./borough";
+import { stopEligibleForNearMe } from "./borough.ts";
 import {
   ARRIVALS_NEAR_MILES,
   ARRIVALS_NEAREST_LIMIT,
   commuteDirectionLabel,
   commuteFromPosition,
-} from "./arrivals";
-import { GTFS_DIRECTION_ID, type CommuteDirection } from "./favorites";
-import { haversineMeters } from "./geo";
-import { isInRouteScope } from "./scope";
-import { walkMinutesForDistance } from "./walking";
-import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data";
+} from "./arrivals.ts";
+import { GTFS_DIRECTION_ID, type CommuteDirection } from "./favorites.ts";
+import { haversineMeters } from "./geo.ts";
+import { isInRouteScope } from "./scope.ts";
+import { walkMinutesForDistance } from "./walking.ts";
+import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data.ts";
 
 const METERS_PER_MILE = 1609.344;
 
