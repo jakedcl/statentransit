@@ -45,13 +45,8 @@ export function App() {
         <E2eThrowProbe />
         <Suspense fallback={<p class="state-friendly">Loading…</p>}>
           <Switch>
-<<<<<<< HEAD
             <Route path="/" component={HomeView} />
             <Route path="/plan" component={PlanView} />
-=======
-            <Route path="/">{() => <HomePage showMap={false} />}</Route>
-            <Route path="/plan" component={PlanView} />
->>>>>>> p1-plan
             <Route path="/map" component={MapRedirect} />
             <Route path="/stop/:id" component={StopView} />
             <Route path="/route/:id" component={RouteView} />
