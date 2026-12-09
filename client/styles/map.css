@@ -128,11 +128,6 @@
   cursor: pointer;
 }
 
-.bus-marker--faded {
-  opacity: 0.4;
-  filter: grayscale(0.7);
-}
-
 .bus-marker-root {
   position: relative;
   width: 32px;
@@ -186,23 +181,26 @@
 .bus-marker-bearing {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 0;
   pointer-events: none;
   transform-origin: 50% 50%;
 }
 
-.bus-marker-bearing::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 0;
-  height: 0;
-  margin-left: -3px;
-  border-left: 3px solid transparent;
-  border-right: 3px solid transparent;
-  border-bottom: 5px solid var(--c-bg);
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+/* Under the disc (z-index 1): its white border overlaps the arrow's base, so the
+   arrowhead reads as attached to the badge and never covers the route label. */
+.bus-marker-arrow {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.bus-marker-arrow path {
+  fill: var(--bus-color, var(--c-accent));
+  stroke: var(--c-bg);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
 }
 
 .arrivals-map-strip__map .bus-marker-root {

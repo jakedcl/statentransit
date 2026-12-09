@@ -5,7 +5,8 @@ import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import { routeMapColor } from "@config/route-palette";
-import { fetchNetworkMapBundle, fetchNetworkVehicles } from "../lib/api";
+import { fetchNetworkMapBundle, fetchNetworkVehicles, fetchRoutesStatus } from "../lib/api";
+import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
   pointerBearingFromRouteShape,
   type RouteDirectionShapes,
@@ -29,6 +30,7 @@ import type {
   CompactNetworkVehicle,
   NetworkMapData,
   NetworkMapLinesPayload,
+  RouteStatusItem,
 } from "../lib/types";
 import { saveUserLocation, readUserLocation } from "../lib/user-location";
 import { useVisiblePolling } from "../hooks/useVisiblePolling";
@@ -44,6 +46,8 @@ import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 ).__buildNetworkStopClusters = buildNetworkStopClusters;
 
 const ANIM_MS = 1000;
+/** Schedule status changes slowly (and the API caches it): refresh it far less than buses. */
+const ROUTE_STATUS_POLL_MS = 5 * 60_000;
 /** Room under the floating bar. */
 const TOP_PAD_PX = 64;
 /** Never let the sheet padding swallow more than this share of the map. */
@@ -83,12 +87,10 @@ function withMargin(p: Required<PaddingOptions>, m: number): Required<PaddingOpt
 function busMarkerEl(
   v: CompactNetworkVehicle,
   selected: boolean,
-  faded: boolean,
   pointerBearing: number | null,
 ): HTMLElement {
   const el = document.createElement("div");
   el.className = "bus-marker bus-marker--clickable";
-  el.classList.toggle("bus-marker--faded", faded);
   el.innerHTML = buildNetworkBusMarkerHtml({
     routeShort: v.route,
     color: routeMapColor(v.route),
@@ -132,7 +134,6 @@ type BusEntry = {
   route: string;
   pointerBearing: number | null;
   selected: boolean;
-  faded: boolean;
   vehicle: CompactNetworkVehicle;
 };
 
@@ -163,6 +164,9 @@ export default function MapCanvas() {
   const [mapReady, setMapReady] = useState(false);
   const [viewReady, setViewReady] = useState(false);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
+  const [vehiclesKnown, setVehiclesKnown] = useState(false);
+  const [routeStatus, setRouteStatus] = useState<RouteStatusItem[] | null>(null);
   const [busFailures, setBusFailures] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
 
@@ -221,6 +225,7 @@ export default function MapCanvas() {
           throw new Error("Bus positions unavailable");
         }
         setVehicles(payload.vehicles);
+        setVehiclesKnown(true);
         setBusFailures(0);
       })
       .catch((error: unknown) => {
@@ -238,6 +243,35 @@ export default function MapCanvas() {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
+
+  // Schedule status: once on load, then every few minutes while visible. A failure keeps the
+  // last good answer (or none, which falls back to the vehicles feed alone).
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void fetchRoutesStatus()
+        .then((payload) => {
+          if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, ROUTE_STATUS_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
+  useEffect(() => {
+    const next = computeActiveRoutes(vehiclesKnown ? vehicles : null, routeStatus);
+    if (!sameRouteSet(next, sceneRef.current.activeRoutes)) {
+      sceneRef.current.setScene({ activeRoutes: next });
+    }
+  }, [vehicles, vehiclesKnown, routeStatus]);
 
   // --- Picks -> navigation ---------------------------------------------------
 
@@ -501,6 +535,11 @@ export default function MapCanvas() {
   }, [scene.selectedRoute, mapReady, mapData]);
 
   useEffect(() => {
+    if (!mapReady) return;
+    handleRef.current?.setActiveRoutes(scene.activeRoutes);
+  }, [scene.activeRoutes, mapReady]);
+
+  useEffect(() => {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!viewReady || !map || !host || !linesData) return;
@@ -624,10 +663,11 @@ export default function MapCanvas() {
     const selectedBusId = scene.selectedBusId;
 
     for (const v of vehicles) {
+      // With a line highlighted, only that line's buses are drawn.
+      if (selectedRoute !== null && v.route !== selectedRoute) continue;
       const id = vehicleKey(v);
       activeIds.add(id);
       const selected = selectedBusId === id;
-      const faded = selectedRoute !== null && v.route !== selectedRoute;
       const pointerBearing = pointerBearingFromRouteShape(
         v.lat,
         v.lon,
@@ -637,7 +677,7 @@ export default function MapCanvas() {
       );
       const entry = markers.get(id);
       if (!entry) {
-        const el = busMarkerEl(v, selected, faded, pointerBearing);
+        const el = busMarkerEl(v, selected, pointerBearing);
         const marker = new maplibregl.Marker({ element: el, anchor: "center" })
           .setLngLat([v.lon, v.lat])
           .addTo(map);
@@ -652,17 +692,12 @@ export default function MapCanvas() {
           route: v.route,
           pointerBearing,
           selected,
-          faded,
           vehicle: v,
         });
         continue;
       }
 
       entry.vehicle = v;
-      if (entry.faded !== faded) {
-        entry.marker.getElement().classList.toggle("bus-marker--faded", faded);
-        entry.faded = faded;
-      }
       if (
         entry.route !== v.route ||
         entry.pointerBearing !== pointerBearing ||
@@ -776,6 +811,7 @@ export default function MapCanvas() {
                 route={route}
                 selected={scene.selectedRoute === route}
                 dimmed={false}
+                inactive={scene.activeRoutes ? !scene.activeRoutes.has(route) : false}
                 onSelect={(r) => {
                   setLineChoice(null);
                   navigateRef.current(`/route/${encodeURIComponent(r)}`);

@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildNetworkLineGeojson } from "./network-map-line-geojson.mjs";
 import { buildNetworkStopGeojson } from "./network-map-stops-geojson.mjs";
+import { addLineOverlaps } from "../config/line-overlaps.ts";
 import { packLinesArtifact } from "../src/gtfs/lines-pack.ts";
 
 const DATA_DIR = join(import.meta.dirname, "../src/data");
@@ -24,12 +25,16 @@ export function buildWorkerNetworkMap(networkMap) {
 }
 
 export function buildNetworkMapLinesArtifact(networkMap) {
-  const { lines } = buildNetworkLineGeojson(networkMap);
+  const { lines: rawLines } = buildNetworkLineGeojson(networkMap);
+  // Shared streets: tag each feature with the vertex ranges it owns where routes overlap.
+  const { features, overlapSets } = addLineOverlaps(rawLines.features);
+  const lines = { ...rawLines, features };
   const stops = buildNetworkStopGeojson(networkMap);
   return {
     builtAt: networkMap.builtAt,
     geometrySource: networkMap.geometry?.source ?? null,
     lines,
+    overlapSets,
     stops,
     stats: {
       lineFeatures: lines.features.length,
@@ -45,7 +50,7 @@ function etagFor(payload) {
 function main() {
   const networkMap = JSON.parse(readFileSync(MAP_PATH, "utf8"));
   const artifact = buildNetworkMapLinesArtifact(networkMap);
-  artifact.etag = etagFor({ lines: artifact.lines, stops: artifact.stops });
+  artifact.etag = etagFor({ lines: artifact.lines, overlapSets: artifact.overlapSets, stops: artifact.stops });
   writeFileSync(OUT_PATH, JSON.stringify(artifact));
   writeFileSync(PACKED_OUT_PATH, JSON.stringify(packLinesArtifact(artifact)));
   writeFileSync(WORKER_MAP_OUT_PATH, JSON.stringify(buildWorkerNetworkMap(networkMap)));
