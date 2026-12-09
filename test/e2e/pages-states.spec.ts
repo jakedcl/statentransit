@@ -170,7 +170,7 @@ test("desktop arrivals uses a 400px sidebar over a full-bleed map", async ({ pag
     );
   });
   await page.goto("/");
-  await expect(page.locator(".arrivals-panel")).toBeVisible();
+  await expect(page.locator(".arrivals-panel-body")).toBeVisible();
   const panel = page.locator(".sheet");
   await expect(panel).toHaveAttribute("data-snap", "sidebar");
   const box = await panel.boundingBox();
