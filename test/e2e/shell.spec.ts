@@ -103,6 +103,42 @@ test.describe("map-first shell", () => {
     await expect(content).toHaveClass(/sheet__content--scroll/);
   });
 
+  test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const strip = page.getByRole("button", { name: "Show the map" });
+    await expect(strip).toHaveCount(0);
+    await page.locator(".sheet__handle").click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect(strip).toBeVisible();
+
+    // The strip covers the map above the sheet and leaves the right gutter (layers button) alone.
+    await expect
+      .poll(async () => {
+        const sheetBox = (await sheet.boundingBox())!;
+        const stripBox = (await strip.boundingBox())!;
+        return Math.abs(stripBox.y + stripBox.height - sheetBox.y);
+      })
+      .toBeLessThanOrEqual(1);
+    const stripBox = (await strip.boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
+    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layers.x);
+    await page.mouse.click(60, 20);
+    await expect(sheet).toHaveAttribute("data-snap", "peek");
+    await expect(strip).toHaveCount(0);
+
+    // The layers button still works at full.
+    await page.locator(".sheet__handle").click();
+    await page.locator(".sheet__handle").click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await page.getByRole("button", { name: "Map layers" }).click();
+    await expect(page.getByRole("button", { name: "Map layers" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(sheet).toHaveAttribute("data-snap", "half");
+  });
+
   test("/map redirects to / and keeps the map", async ({ page }) => {
     await page.goto("/map?zoom=14");
     await expect(page).toHaveURL(/\/\?zoom=14$/);
@@ -138,6 +174,7 @@ test.describe("map-first shell", () => {
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
     const sheet = page.locator(".sheet");
     await expect(sheet).toHaveAttribute("data-snap", "sidebar");
+    await expect(page.getByRole("button", { name: "Show the map" })).toHaveCount(0);
     const box = (await sheet.boundingBox())!;
     expect(Math.round(box.width)).toBe(400);
     expect(Math.round(box.height)).toBe(800);

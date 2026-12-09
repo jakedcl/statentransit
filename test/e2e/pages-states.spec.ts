@@ -57,7 +57,7 @@ test.describe("stop and route views", () => {
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   });
 
-  test("route view shows buses then stops and meets tap size", async ({ page }) => {
+  test("route view shows the bus under its stop and meets tap size", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.route("**/api/routes/SIM33C/vehicles", (route) =>
       route.fulfill({
@@ -74,6 +74,8 @@ test.describe("stop and route views", () => {
               numberOfStopsAway: 2,
               distanceFromStopMeters: 100,
               proximityText: null,
+              nextStopId: "200535",
+              minutesAway: 3,
               occupancy: null,
               trackingState: "live",
               observationAgeSeconds: 10,
@@ -103,9 +105,10 @@ test.describe("stop and route views", () => {
     await page.goto("/route/SIM33C?bus=bus-1");
     await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Route SIM33C");
     await expect(page.getByRole("tab")).toHaveCount(0);
-    const buses = page.getByRole("region", { name: "Buses" });
     const stops = page.getByRole("region", { name: "Stops" });
-    await expect(buses.locator(".bus-row--selected")).toHaveCount(1);
+    await expect(
+      stops.locator(".route-timeline__stop", { hasText: "Hylan" }).locator(".route-bus--selected"),
+    ).toHaveCount(1);
     await expect(stops.getByRole("link", { name: /Hylan Bl/i })).toHaveAttribute(
       "href",
       "/stop/200535",
