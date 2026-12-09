@@ -1,0 +1,147 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
+
+type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
+
+const IDLE_CHIP_BG = "rgb(180, 186, 196)";
+
+function busAt(id: string, route: string) {
+  const poly = routeDirectionShape(route, 0);
+  const [lat, lon] = poly[Math.floor(poly.length / 2)];
+  return { id, route, lat, lon, directionId: 0, bearing: 90 };
+}
+
+async function mockFeeds(
+  page: Page,
+  opts: { vehicles: ReturnType<typeof busAt>[] | "fail"; status: "none-running" | "fail" },
+) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockNetworkMapApi(page);
+  await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
+  await page.route("**/api/vehicles", (r) =>
+    opts.vehicles === "fail"
+      ? r.fulfill({ status: 500, body: "down" })
+      : r.fulfill({
+          json: {
+            asOf: new Date().toISOString(),
+            fetchedAt: new Date().toISOString(),
+            source: "fixture",
+            routes: [],
+            vehicles: opts.vehicles,
+          },
+        }),
+  );
+  await page.route("**/api/routes/status*", (r) =>
+    opts.status === "fail"
+      ? r.fulfill({ status: 500, body: "down" })
+      : r.fulfill({
+          json: {
+            timezone: "America/New_York",
+            asOf: new Date().toISOString(),
+            scheduleBuiltAt: "x",
+            routes: ["SIM1", "SIM8", "SIM22", "SIM25"].map((shortName) => ({
+              shortName,
+              running: false,
+              firstBusLabel: null,
+              todayFirstMinutes: null,
+              todayLastMinutes: null,
+            })),
+          },
+        }),
+  );
+}
+
+async function openLayers(page: Page) {
+  await page.goto("/");
+  const host = page.locator(".network-map-host");
+  await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Map layers" }).click();
+  return { host, panel: page.getByRole("group", { name: "Map layers" }) };
+}
+
+test.describe("line colors by service", () => {
+  test("lines with no live bus and no service are grey in the legend; running ones keep their color", async ({
+    page,
+  }) => {
+    await mockFeeds(page, {
+      vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
+      status: "none-running",
+    });
+    const { host, panel } = await openLayers(page);
+    await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8");
+    const idle = panel.getByRole("button", { name: "Highlight SIM1 on the map" });
+    const live = panel.getByRole("button", { name: "Highlight SIM22 on the map" });
+    await expect(idle).toHaveClass(/layers-line--idle/);
+    await expect(idle).toHaveCSS("background-color", IDLE_CHIP_BG);
+    await expect(live).not.toHaveClass(/layers-line--idle/);
+    await expect(live).not.toHaveCSS("background-color", IDLE_CHIP_BG);
+    // Grey chips stay tappable.
+    await idle.click();
+    await expect(page).toHaveURL(/\/route\/SIM1$/);
+  });
+
+  test("with both feeds unknown, nothing is grey", async ({ page }) => {
+    await mockFeeds(page, { vehicles: "fail", status: "fail" });
+    const { panel } = await openLayers(page);
+    await expect(panel.getByRole("button", { name: "Highlight SIM1 on the map" })).toBeVisible();
+    await expect(panel.locator(".layers-line--idle")).toHaveCount(0);
+  });
+
+  test("the Which line? chooser greys lines that are not running", async ({ page }) => {
+    await mockFeeds(page, {
+      vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
+      status: "none-running",
+    });
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8", { timeout: 20_000 });
+    // W 42nd St near Broadway: SIM8, SIM22, SIM25, SIM26 and SIM30 share the street.
+    const pos = await page.evaluate(() => {
+      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
+      map.jumpTo({
+        center: [-73.99085, 40.75766],
+        zoom: 16,
+        padding: { top: 0, left: 0, right: 0, bottom: 430 },
+      });
+      return new Promise<{ x: number; y: number }>((resolve) =>
+        map.once("idle", () => {
+          const p = map.project([-73.99085, 40.75766]);
+          resolve({ x: p.x, y: p.y });
+        }),
+      );
+    });
+    const box = (await host.boundingBox())!;
+    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    const chooser = page.getByRole("group", { name: "Lines on this street" });
+    await expect(chooser).toBeVisible();
+    const running = chooser.getByRole("button", { name: "Highlight SIM22 on the map" });
+    const idle = chooser.getByRole("button", { name: "Highlight SIM25 on the map" });
+    await expect(running).not.toHaveCSS("background-color", IDLE_CHIP_BG);
+    await expect(idle).toHaveCSS("background-color", IDLE_CHIP_BG);
+    await idle.click();
+    await expect(page).toHaveURL(/\/route\/SIM25$/);
+  });
+
+  test("a highlighted line shows only its own buses", async ({ page }) => {
+    await mockFeeds(page, {
+      vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8"), busAt("b1", "SIM1")],
+      status: "none-running",
+    });
+    await page.goto("/");
+    const markers = page.locator(".bus-marker");
+    await expect(markers).toHaveCount(3, { timeout: 20_000 });
+    await page.evaluate(() =>
+      (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute(
+        "SIM22",
+      ),
+    );
+    await expect(markers).toHaveCount(1);
+    await expect(markers.first().getByRole("img")).toHaveAccessibleName("22");
+    await page.evaluate(() =>
+      (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute(
+        null,
+      ),
+    );
+    await expect(markers).toHaveCount(3);
+  });
+});
