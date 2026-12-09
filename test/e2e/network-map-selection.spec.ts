@@ -28,6 +28,8 @@ async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number
       (document.querySelector(".network-map-host") as MapHost).__maplibreMap?.jumpTo({
         center: [lon, lat],
         zoom,
+        // Same padding the app uses: targets sit above the sheet, clear of the attribution strip.
+        padding: { top: 64, bottom: 400, left: 0, right: 0 },
       });
     },
     { ...at, zoom },
@@ -129,23 +131,29 @@ test.describe("faded network selection", () => {
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
   });
 
-  test("the scene switches the highlighted route and clears it", async ({ page }) => {
+  test("the layers panel switches the highlighted route and clears it", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
-    const select = (route: string | null) =>
-      page.evaluate(
-        (r) =>
-          (window as unknown as { __selectNetworkRoute: (r: string | null) => void }).__selectNetworkRoute(r),
-        route,
-      );
+    await page.getByRole("button", { name: "Map layers" }).click();
+    const sim8 = page.getByRole("button", { name: "Highlight SIM8 on the map" });
+    const sim22 = page.getByRole("button", { name: "Highlight SIM22 on the map" });
 
-    await select("SIM8");
+    await sim8.click();
     await expect(host).toHaveAttribute("data-selected-route", "SIM8");
-    await select("SIM22");
+    await sim22.click();
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
-    await select(null);
+    await expect(sim8).toHaveAttribute("aria-pressed", "false");
+    await expect(sim8).toHaveClass(/layers-line--dimmed/);
+
+    await sim22.click();
     await expect(host).toHaveAttribute("data-selected-route", "");
+
+    await sim8.click();
+    await page.getByRole("button", { name: "Show all lines" }).click();
+    await expect(host).toHaveAttribute("data-selected-route", "");
+    await expect(page).toHaveURL(/\/$/);
   });
+
 
   test("?route= opens with that route highlighted", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));

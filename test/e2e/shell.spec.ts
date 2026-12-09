@@ -130,4 +130,39 @@ test.describe("map-first shell", () => {
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/$/);
   });
+
+  test("desktop: 400px sidebar, map fills the rest, controls on the right", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+    const sheet = page.locator(".sheet");
+    await expect(sheet).toHaveAttribute("data-snap", "sidebar");
+    const box = (await sheet.boundingBox())!;
+    expect(Math.round(box.width)).toBe(400);
+    expect(Math.round(box.height)).toBe(800);
+    await expect(page.locator(".sheet__handle")).toHaveCount(0);
+
+    // Moving the camera (a stop pick) keeps targets clear of the sidebar.
+    await page.locator(".sheet").evaluate(() => {
+      history.pushState({}, "", "/stop/200535");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect
+      .poll(() =>
+        host.evaluate(
+          (el) =>
+            (el as HTMLElement & { __maplibreMap?: { getPadding(): { left: number } } })
+              .__maplibreMap?.getPadding().left,
+        ),
+      )
+      .toBe(400);
+
+    const locate = (await page.getByRole("button", { name: "Center map on your location" }).boundingBox())!;
+    const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
+    for (const b of [locate, zoomIn, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
+    expect(zoomIn.y + zoomIn.height).toBeLessThanOrEqual(locate.y);
+    expect(locate.y).toBeGreaterThan(layers.y + layers.height);
+  });
 });
