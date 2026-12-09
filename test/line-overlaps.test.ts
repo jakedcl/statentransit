@@ -3,10 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   addLineOverlaps,
-  mergeOverlapSegments,
   overlapSegments,
   stripeColors,
-  subtractOverlapRanges,
   type LonLat,
   type OverlapLineFeature,
 } from "../config/line-overlaps";
@@ -38,21 +36,15 @@ describe("addLineOverlaps", () => {
     feature("SIM31", [C, D]),
   ]);
 
-  it("tags shared stretches on every feature that traverses them", () => {
-    const raw = overlapSegments(features, overlapSets);
-    expect(raw.map((s) => [s.routes, s.coordinates])).toEqual([
-      [["SIM1", "SIM3", "SIM31"], [B, C, D]],
-      [["SIM1", "SIM3", "SIM31"], [B, C, D]],
+  it("tags each shared stretch once, on the first feature that has it", () => {
+    const segs = overlapSegments(features, overlapSets);
+    // B-C and C-D differ in route set, so two stretches; nothing is listed twice.
+    expect(segs.map((s) => [s.routes, s.coordinates])).toEqual([
+      [["SIM1", "SIM3"], [B, C]],
       [["SIM1", "SIM3", "SIM31"], [C, D]],
     ]);
-    const segs = mergeOverlapSegments(raw);
-    expect(segs.length).toBeGreaterThanOrEqual(1);
-    for (const seg of segs) {
-      expect(seg.routes).toEqual(["SIM1", "SIM3", "SIM31"]);
-      expect(seg.coordinates.length).toBeGreaterThanOrEqual(2);
-    }
-    expect(features[1].properties.ov).toBeDefined();
-    expect(features[2].properties.ov).toBeDefined();
+    expect(features[1].properties.ov).toBeUndefined();
+    expect(features[2].properties.ov).toBeUndefined();
   });
 
   it("ignores edges used by a single route", () => {
@@ -64,29 +56,6 @@ describe("addLineOverlaps", () => {
   it("does not count two directions of one route as an overlap", () => {
     const same = addLineOverlaps([feature("SIM1", [A, B, C]), feature("SIM1", [C, B, A])]);
     expect(same.overlapSets).toEqual([]);
-  });
-});
-
-describe("mergeOverlapSegments", () => {
-  it("chains collinear slices and drops parallel duplicates", () => {
-    const routes = ["SIM1", "SIM3"];
-    const segs = mergeOverlapSegments([
-      { routes, coordinates: [A, B] },
-      { routes, coordinates: [B, C] },
-      { routes, coordinates: [A, B] },
-      { routes, coordinates: [C, D] },
-    ]);
-    expect(segs.map((s) => s.coordinates)).toEqual([[A, B, C, D]]);
-  });
-});
-
-describe("subtractOverlapRanges", () => {
-  it("removes owned overlap vertices from base geometry", () => {
-    const geom = subtractOverlapRanges(
-      { type: "LineString", coordinates: [A, B, C, D, E] },
-      [0, 1, 2, 0],
-    );
-    expect(geom).toEqual({ type: "LineString", coordinates: [D, E] });
   });
 });
 
