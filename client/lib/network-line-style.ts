@@ -1,8 +1,11 @@
 import {
   MAX_STRIPES,
+  mergeOverlapSegments,
   overlapSegments,
+  subtractOverlapRanges,
   stripeColors,
   type LonLat,
+  type OverlapLineFeature,
   type OverlapSegment,
 } from "@config/line-overlaps";
 import { legendRouteOrder, routeMapColor } from "@config/route-palette";
@@ -128,10 +131,21 @@ export function styledLineFeatures(
       lc: active ? color : INACTIVE_LINE_COLOR,
       lm: active ? mutedColor(color) : INACTIVE_LINE_COLOR,
     };
+    const ov = f.properties?.ov as number[] | undefined;
+    const baseGeom = subtractOverlapRanges(
+      f.geometry as OverlapLineFeature["geometry"],
+      ov,
+    );
+    const refined = refineFeatureGeometry(baseGeom);
+    const empty =
+      refined.type === "LineString"
+        ? refined.coordinates.length < 2
+        : refined.coordinates.every((run) => run.length < 2);
+    if (empty) continue;
     (active ? live : idle).push({
       type: "Feature",
       properties: props,
-      geometry: refineFeatureGeometry(f.geometry),
+      geometry: refined,
     });
   }
   return { type: "FeatureCollection", features: [...idle, ...live] };
@@ -200,7 +214,9 @@ export function sharedStreetSegments(
   lines: GeoJSON.FeatureCollection,
   overlapSets: readonly string[] | undefined,
 ): OverlapSegment[] {
-  return overlapSegments(lines.features as never, overlapSets, legendRouteOrder);
+  return mergeOverlapSegments(
+    overlapSegments(lines.features as never, overlapSets, legendRouteOrder),
+  );
 }
 
 export { MAX_STRIPES };

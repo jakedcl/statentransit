@@ -3,7 +3,7 @@ import type { LonLat } from "@config/line-overlaps";
 const EARTH_R = 6_371_000;
 
 /** Spacing between parallel stripes in geographic offset (meters). Tuned for z≈10–15 bundle view. */
-export const BUNDLE_STRIPE_SPACING_M = 3.6;
+export const BUNDLE_STRIPE_SPACING_M = 2.5;
 
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;

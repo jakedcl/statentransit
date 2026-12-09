@@ -343,7 +343,7 @@ function overlapDashLayers(): LayerSpecification[] {
         source: OVERLAP_SOURCE,
         minzoom: OVERLAP_DASH_MIN_ZOOM,
         filter: ["==", ["get", "n"], n],
-        layout: { "line-join": "round", "line-cap": "butt" },
+        layout: { "line-join": "round", "line-cap": "round" },
         paint: {
           "line-color": lineColor(false, k),
           "line-width": overlapWidth,
@@ -397,7 +397,7 @@ function initialStyle(): StyleSpecification {
         type: "line",
         source: OVERLAP_SOURCE,
         filter: ["==", ["get", "n"], 1],
-        layout: { "line-join": "round", "line-cap": "butt" },
+        layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
       },
       {
@@ -406,7 +406,7 @@ function initialStyle(): StyleSpecification {
         source: OVERLAP_SOURCE,
         minzoom: OVERLAP_DASH_MIN_ZOOM,
         filter: [">=", ["get", "n"], 2],
-        layout: { "line-join": "round", "line-cap": "butt" },
+        layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
       },
       ...overlapDashLayers(),
