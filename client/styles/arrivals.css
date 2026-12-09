@@ -342,6 +342,22 @@
   line-height: var(--lh-1);
 }
 
+/* "Nearby stops" heading over the stop cards (same look as the Saved title). */
+.nearby-stops {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+}
+
 .arrivals-far-note {
   margin: 0;
   font-size: var(--fs-2);

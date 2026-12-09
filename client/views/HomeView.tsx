@@ -17,6 +17,7 @@ import { useScene } from "../shell/scene";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
+const NEARBY_TITLE_ID = "nearby-stops-title";
 
 /** "5 min" for the soonest bus we already have times for, else null. */
 function savedNextLabel(
@@ -116,6 +117,7 @@ export function HomeView() {
   const showingSkeletons =
     geoPhase === "locating" ||
     (geoPhase === "ready" && nearbyLoading && stops.length === 0);
+  const showingStops = geoPhase === "ready" && !showingSkeletons && stops.length > 0;
 
   return (
     <div class="arrivals-page">
@@ -140,7 +142,10 @@ export function HomeView() {
         ) : null}
 
         {showingSkeletons ? (
-          <div aria-busy="true" aria-label="Nearby stops">
+          <section class="nearby-stops" aria-busy="true" aria-labelledby={NEARBY_TITLE_ID}>
+            <h2 id={NEARBY_TITLE_ID} class="section-title">
+              Nearby stops
+            </h2>
             <ul
               class="arrivals-stop-list arrivals-skeleton--cards"
               aria-hidden="true"
@@ -158,7 +163,7 @@ export function HomeView() {
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         ) : null}
 
         {geoPhase === "denied" || geoPhase === "unavailable" ? (
@@ -224,36 +229,37 @@ export function HomeView() {
           />
         ) : null}
 
-        {geoPhase === "ready" &&
-        !showingSkeletons &&
-        beyondRange &&
-        stops.length > 0 ? (
-          <p class="arrivals-far-note">
-            No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}
-            {stops.length === 1 ? "stop" : "stops"}:
-          </p>
-        ) : null}
-
-        {geoPhase === "ready" && !showingSkeletons && stops.length > 0 ? (
-          <ul class="arrivals-stop-list">
-            {stops.map((stop) => (
-              <li key={stop.stopId}>
-                <StopCard
-                  nearby={stop}
-                  direction={commute ?? undefined}
-                  nearbyMonitoring={{
-                    data: monitoring[stop.stopId] ?? null,
-                    loading:
-                      monitoringLoading ||
-                      monitoring[stop.stopId] === undefined,
-                    error: monitoring[stop.stopId] === null,
-                    refresh,
-                    asOf: offline ? lastFetchedAt : null,
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
+        {showingStops ? (
+          <section class="nearby-stops" aria-labelledby={NEARBY_TITLE_ID}>
+            <h2 id={NEARBY_TITLE_ID} class="section-title">
+              Nearby stops
+            </h2>
+            {beyondRange ? (
+              <p class="arrivals-far-note">
+                No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}
+                {stops.length === 1 ? "stop" : "stops"}:
+              </p>
+            ) : null}
+            <ul class="arrivals-stop-list">
+              {stops.map((stop) => (
+                <li key={stop.stopId}>
+                  <StopCard
+                    nearby={stop}
+                    direction={commute ?? undefined}
+                    nearbyMonitoring={{
+                      data: monitoring[stop.stopId] ?? null,
+                      loading:
+                        monitoringLoading ||
+                        monitoring[stop.stopId] === undefined,
+                      error: monitoring[stop.stopId] === null,
+                      refresh,
+                      asOf: offline ? lastFetchedAt : null,
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
       </div>
     </div>

@@ -46,6 +46,16 @@ describe("parseVehicleMonitoringResponse", () => {
     expect(result.vehicles[0]?.observationAgeSeconds).not.toBeNull();
   });
 
+  it("exposes the next stop id (agency prefix removed) and minutes away", () => {
+    const body = loadFixture("vehicle-monitoring-SIM3C.json");
+    const first = parseVehicleMonitoringResponse(body).vehicles[0];
+    expect(first?.nextStopId).toBe("404206");
+    expect(first?.minutesAway).toBe(0);
+    for (const v of parseVehicleMonitoringResponse(body).vehicles) {
+      expect(v.nextStopId === null || /^\d+$/.test(v.nextStopId)).toBe(true);
+    }
+  });
+
   it("aggregates all operator VehicleMonitoringDelivery blocks", () => {
     const body = loadFixture("vehicle-monitoring-operator-MTA.json");
     const result = parseVehicleMonitoringResponse(body);

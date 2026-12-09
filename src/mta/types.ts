@@ -72,6 +72,10 @@ export interface VehiclePosition {
   numberOfStopsAway: number | null;
   distanceFromStopMeters: number | null;
   proximityText: string | null;
+  /** GTFS stop id of the stop the bus is next approaching (MonitoredCall.StopPointRef, agency prefix removed). */
+  nextStopId: string | null;
+  /** Whole minutes until the bus reaches that stop, from ExpectedArrivalTime vs. the response timestamp. */
+  minutesAway: number | null;
   observationAgeSeconds: number | null;
 }
 

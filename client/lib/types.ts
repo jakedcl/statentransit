@@ -77,6 +77,10 @@ export interface VehiclePosition {
   numberOfStopsAway: number | null;
   distanceFromStopMeters: number | null;
   proximityText: string | null;
+  /** Stop the bus is next approaching (matches the stop ids in the route layout). */
+  nextStopId?: string | null;
+  /** Whole minutes until it gets there, when the feed has an expected time. */
+  minutesAway?: number | null;
   occupancy: StopArrival["occupancy"];
   trackingState: TrackingState;
   observationAgeSeconds: number | null;
