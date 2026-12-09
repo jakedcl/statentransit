@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gtfsGeoPayloadForNearbyStops } from "./helpers/mock-network-map-api";
 
 test("Arrivals uses the saved spot and reserves two cards while stops load", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -16,23 +17,20 @@ test("Arrivals uses the saved spot and reserves two cards while stops load", asy
     uploadThroughput: 750_000,
   });
 
-  let releaseNearby!: () => void;
-  const ready = new Promise<void>((resolve) => { releaseNearby = resolve; });
+  let releaseGeo!: () => void;
+  const geoReady = new Promise<void>((resolve) => { releaseGeo = resolve; });
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
-  await page.route("**/api/stops/nearby*", async (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    expect(query.get("lat")).toBe("40.6087");
-    expect(query.get("lon")).toBe("-74.153");
-    await ready;
+  await page.route("**/api/gtfs/geo", async (route) => {
+    await geoReady;
     await route.fulfill({
-      json: {
-        commute: "to_city",
-        stops: [0, 1].map((i) => ({
-          stopId: String(200535 + i), name: "Victory Blvd / Stop " + i,
-          lat: 40.6087, lon: -74.153, walkMinutes: 2, distanceMeters: 50,
-          directionLabel: "To Manhattan",
+      json: gtfsGeoPayloadForNearbyStops(
+        [0, 1].map((i) => ({
+          stopId: String(200535 + i),
+          name: `Victory Blvd / Stop ${i}`,
+          lat: 40.6087,
+          lon: -74.153 + i * 0.0001,
         })),
-      },
+      ),
     });
   });
   await page.route("**/api/stops/*/monitoring", (route) => route.fulfill({
@@ -56,7 +54,7 @@ test("Arrivals uses the saved spot and reserves two cards while stops load", asy
   const bar = page.locator(".where-to-bar");
   const before = (await bar.boundingBox())?.y;
   const listTop = (await loading.first().boundingBox())?.y;
-  releaseNearby();
+  releaseGeo();
 
   await expect(loading).toHaveCount(0);
   const cards = page.locator(".arrivals-stop-list .stop-card");

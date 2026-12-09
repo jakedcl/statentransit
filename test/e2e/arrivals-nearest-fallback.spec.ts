@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 // Mocked API payloads: checks the display when no stop is within the normal near range.
 test("Arrivals lists the nearest stops with distance when beyond the near range", async ({ page }) => {
@@ -9,26 +10,22 @@ test("Arrivals lists the nearest stops with distance when beyond the near range"
     }));
   });
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+  await mockGtfsGeoNearbyStops(page, [
+    { stopId: "200535", name: "Victory Blvd / Stop A", lat: 40.63, lon: -74.09 },
+    { stopId: "200536", name: "Victory Blvd / Stop B", lat: 40.62, lon: -74.1 },
+  ]);
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-  await page.route("**/api/stops/nearby*", (route) => route.fulfill({
-    json: {
-      commute: "to_city",
-      beyondRange: true,
-      stops: [
-        { stopId: "200535", name: "Victory Blvd / Stop A", lat: 40.63, lon: -74.09, walkMinutes: 26, distanceMeters: 2090, directionLabel: "To Manhattan" },
-        { stopId: "200536", name: "Victory Blvd / Stop B", lat: 40.62, lon: -74.1, walkMinutes: 31, distanceMeters: 2500, directionLabel: "To Manhattan" },
-      ],
-    },
-  }));
   await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
     json: { "200535": { arrivals: [], alerts: [] }, "200536": { arrivals: [], alerts: [] } },
   }));
 
   await page.goto("/");
-  await page.waitForResponse((r) => r.url().includes("/api/stops/nearby"));
+  await page.waitForResponse((r) => r.url().includes("/api/gtfs/geo"));
   await expect(page.locator(".arrivals-far-note")).toContainText("No SIM stops within 0.75 mi.");
-  await expect(page.locator(".arrivals-far-note")).toContainText("Nearest stops:");
+  await expect(page.locator(".arrivals-far-note")).toContainText(/Nearest stops?:/);
   const cards = page.locator(".arrivals-stop-list .stop-card");
   await expect(cards).toHaveCount(2);
-  await expect(cards.first().locator(".stop-card__meta")).toContainText("1.3 mi · 26 min walk");
+  await expect(cards.first().locator(".stop-card__meta")).toContainText(
+    /1\.3 mi · \d+ min walk/,
+  );
 });

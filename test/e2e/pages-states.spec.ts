@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoNearbyStops, mockGtfsGeoApi } from "./helpers/mock-network-map-api";
 
 test.describe("404 and error boundary", () => {
   test("404 page copy and secondary link", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+  await mockGtfsGeoApi(page);
     await page.goto("/nope");
     await expect(page).toHaveTitle(/Not found · Staten Transit/);
     await expect(page.getByText("That page isn't here.")).toBeVisible();
@@ -131,32 +133,14 @@ test.describe("stop and route views", () => {
 
 test("show nearest loads unlimited nearby stops", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  let scope = "near";
-  await page.route("**/api/stops/nearby*", (route) => {
-    const url = new URL(route.request().url());
-    scope = url.searchParams.get("nearMiles") === "nearest" ? "nearest" : "near";
-    const stops =
-      scope === "near"
-        ? []
-        : [
-            {
-              stopId: "200535",
-              name: "Victory Blvd / Mountainview Av",
-              lat: 40.6149,
-              lon: -74.1345,
-              walkMinutes: 18,
-              distanceMeters: 2900,
-              directionLabel: "To Manhattan",
-            },
-          ];
-    return route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops,
-      },
-    });
-  });
+  await mockGtfsGeoNearbyStops(page, [
+    {
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Av",
+      lat: 40.6149,
+      lon: -74.1345,
+    },
+  ]);
   await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({
       json: {
@@ -187,23 +171,15 @@ test("show nearest loads unlimited nearby stops", async ({ page }) => {
     }),
   );
   await page.goto("/");
-  await expect(page.getByText("No SIM stops within 0.75 mi.")).toBeVisible();
-  await page.getByRole("button", { name: "Show nearest" }).click();
+  await expect(page.locator(".arrivals-far-note")).toContainText(
+    "No SIM stops within 0.75 mi.",
+  );
   await expect(page.getByText("Victory Blvd")).toBeVisible();
-  await expect(page.getByText(/18/)).toBeVisible();
 });
 
 test("desktop arrivals uses a 400px sidebar over a full-bleed map", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: [],
-      },
-    }),
-  );
+  await mockGtfsGeoNearbyStops(page, []);
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),
   );

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 test("saved stops render under Where to? and open the stop", async ({ page }) => {
   await page.addInitScript(() => {
@@ -14,11 +15,7 @@ test("saved stops render under Where to? and open the stop", async ({ page }) =>
       ]),
     );
   });
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      json: { asOf: new Date().toISOString(), commute: "to_city", stops: [] },
-    }),
-  );
+  await mockGtfsGeoNearbyStops(page, []);
   await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({ json: {} }));
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),

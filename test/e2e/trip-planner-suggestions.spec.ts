@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 
 test("where-to from arrivals opens planner and plans on first suggestion", async ({
   page,
@@ -91,18 +92,8 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
     );
   });
 
-  await page.route("**/api/stops/nearby**", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: [],
-      }),
-    });
-  });
-
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockGtfsGeoNearbyStops(page, []);
   await page.goto("/");
   await page.locator("#where-to").click();
   await expect(page).toHaveURL(/\/plan\?to=1/);

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 import {
   MOCK_NETWORK_MAP,
   MOCK_NETWORK_VEHICLES_EMPTY,
@@ -23,27 +24,14 @@ async function mockArrivalsApis(page: import("@playwright/test").Page) {
       }),
     );
   });
-  await page.route("**/api/stops/nearby*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        commute: "to_city",
-        stops: [
-          {
-            stopId: "200535",
-            name: "Victory Blvd / Mountainview Ave",
-            lat: 40.615,
-            lon: -74.135,
-            walkMinutes: 3,
-            distanceMeters: 80,
-            directionLabel: "To Manhattan",
-          },
-        ],
-      }),
-    }),
-  );
+  await mockGtfsGeoNearbyStops(page, [
+    {
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Ave",
+      lat: 40.615,
+      lon: -74.135,
+    },
+  ]);
   await page.route("**/api/stops/*/monitoring", (route) =>
     route.fulfill({
       status: 200,

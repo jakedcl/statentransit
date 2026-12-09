@@ -5,8 +5,16 @@ import {
   commuteDirectionLabel,
   commuteFromPosition,
 } from "./arrivals.ts";
-import { GTFS_DIRECTION_ID, type CommuteDirection } from "./favorites.ts";
+import {
+  commuteDirectionForTravelFilter,
+  type TravelDirectionFilter,
+} from "./travel-direction-filter.ts";
+import type { CommuteDirection } from "./favorites.ts";
 import { haversineMeters } from "./geo.ts";
+import {
+  nearbyStopDirectionLabel,
+  semanticDirectionForRouteGtfs,
+} from "./route-travel-semantic.ts";
 import { isInRouteScope } from "./scope.ts";
 import { walkMinutesForDistance } from "./walking.ts";
 import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data.ts";
@@ -28,17 +36,27 @@ export type NearbySimStopRow = {
  * commute's GTFS direction (a stop used only by buses heading the other way
  * is excluded, so "To Manhattan" never lists a stop for Staten Island-bound buses).
  */
+type NearbyStopsBundle = Pick<
+  GtfsScheduleBundle,
+  "stops" | "routeDirectionStops" | "routeDirectionPatterns"
+>;
+
 export function scopedSimStopIds(
-  bundle: GtfsScheduleBundle,
+  bundle: NearbyStopsBundle,
   commute?: CommuteDirection,
 ): Set<string> {
   const ids = new Set<string>();
   const byRoute = bundle.routeDirectionStops ?? {};
-  const wanted = commute ? String(GTFS_DIRECTION_ID[commute]) : null;
+  const wantedSemantic =
+    commute === undefined ? null : commute === "to_city" ? (0 as const) : (1 as const);
   for (const route of Object.keys(byRoute)) {
     if (!isInRouteScope(route)) continue;
     for (const [directionId, list] of Object.entries(byRoute[route] ?? {})) {
-      if (wanted !== null && directionId !== wanted) continue;
+      const gtfsDir = directionId === "1" ? 1 : (0 as const);
+      if (wantedSemantic !== null) {
+        const semantic = semanticDirectionForRouteGtfs(bundle, route, gtfsDir);
+        if (semantic !== wantedSemantic) continue;
+      }
       for (const stopId of list ?? []) ids.add(stopId);
     }
   }
@@ -83,14 +101,152 @@ export function findNearbyOrNearestSimStops(
   return { commute: near.commute, stops, beyondRange: stops.length > 0 };
 }
 
+/** Nearby rows for the map travel-direction filter (All shows both GTFS directions). */
+export function findNearbyForTravelFilter(
+  bundle: NearbyStopsBundle,
+  lat: number,
+  lon: number,
+  filter: TravelDirectionFilter,
+  nearMiles: number | null = ARRIVALS_NEAR_MILES,
+  nearestFallback: number = ARRIVALS_FALLBACK_STOP_COUNT,
+): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
+  const commute = commuteFromPosition(lat, lon);
+  const leg = commuteDirectionForTravelFilter(filter);
+  if (leg) {
+    const maxMeters =
+      nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+    let stops = collectSimStops(bundle, lat, lon, leg, maxMeters, filter);
+    if (nearMiles === null) {
+      stops = stops.slice(0, nearestFallback);
+      const within = collectSimStops(
+        bundle,
+        lat,
+        lon,
+        leg,
+        ARRIVALS_NEAR_MILES * METERS_PER_MILE,
+        filter,
+      );
+      return {
+        commute: leg,
+        stops,
+        beyondRange: within.length === 0 && stops.length > 0,
+      };
+    }
+    if (stops.length) {
+      return { commute: leg, stops, beyondRange: false };
+    }
+    const fallback = collectSimStops(
+      bundle,
+      lat,
+      lon,
+      leg,
+      Infinity,
+      filter,
+    ).slice(
+      0,
+      nearestFallback,
+    );
+    return { commute: leg, stops: fallback, beyondRange: fallback.length > 0 };
+  }
+
+  const maxMeters =
+    nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+  const eligible = scopedSimStopIds(bundle);
+  const fallbackLabel = commuteDirectionLabel(commute);
+  const catalog = bundle.stops ?? {};
+  const results: NearbySimStopRow[] = [];
+  for (const stopId of eligible) {
+    const stop = catalog[stopId];
+    if (!stop) continue;
+    if (
+      !stopEligibleForNearMe("to_city", stop.lat, stop.lon) &&
+      !stopEligibleForNearMe("from_city", stop.lat, stop.lon)
+    ) {
+      continue;
+    }
+    const distanceMeters = haversineMeters(lat, lon, stop.lat, stop.lon);
+    if (distanceMeters > maxMeters) continue;
+    results.push({
+      stopId,
+      name: stop.name,
+      lat: stop.lat,
+      lon: stop.lon,
+      walkMinutes: walkMinutesForDistance(distanceMeters),
+      distanceMeters,
+      directionLabel: nearbyStopDirectionLabel(
+        stopId,
+        filter,
+        bundle,
+        isInRouteScope,
+        fallbackLabel,
+      ),
+    });
+  }
+  results.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  if (nearMiles === null) {
+    const nearCap = ARRIVALS_NEAR_MILES * METERS_PER_MILE;
+    const within = results.filter((r) => r.distanceMeters <= nearCap);
+    const stops = results.slice(0, nearestFallback);
+    return {
+      commute,
+      stops,
+      beyondRange: within.length === 0 && stops.length > 0,
+    };
+  }
+  if (results.length) return { commute, stops: results, beyondRange: false };
+  const fallback = [...eligible]
+    .map((stopId) => {
+      const stop = catalog[stopId];
+      if (!stop) return null;
+      if (
+        !stopEligibleForNearMe("to_city", stop.lat, stop.lon) &&
+        !stopEligibleForNearMe("from_city", stop.lat, stop.lon)
+      ) {
+        return null;
+      }
+      const distanceMeters = haversineMeters(lat, lon, stop.lat, stop.lon);
+      return {
+        stopId,
+        name: stop.name,
+        lat: stop.lat,
+        lon: stop.lon,
+        walkMinutes: walkMinutesForDistance(distanceMeters),
+        distanceMeters,
+        directionLabel: nearbyStopDirectionLabel(
+          stopId,
+          filter,
+          bundle,
+          isInRouteScope,
+          fallbackLabel,
+        ),
+      };
+    })
+    .filter((row): row is NearbySimStopRow => row != null)
+    .sort((a, b) => a.distanceMeters - b.distanceMeters)
+    .slice(0, nearestFallback);
+  return { commute, stops: fallback, beyondRange: fallback.length > 0 };
+}
+
+/** Wider nearby list after “Show nearest” (still capped). */
+export function findNearestStopsForTravelFilter(
+  bundle: NearbyStopsBundle,
+  lat: number,
+  lon: number,
+  filter: TravelDirectionFilter,
+  limit: number = ARRIVALS_NEAREST_LIMIT,
+): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
+  return findNearbyForTravelFilter(bundle, lat, lon, filter, null, limit);
+}
+
 function collectSimStops(
-  bundle: GtfsScheduleBundle,
+  bundle: NearbyStopsBundle,
   lat: number,
   lon: number,
   commute: CommuteDirection,
   maxMeters: number,
+  filter: TravelDirectionFilter = "all",
 ): NearbySimStopRow[] {
-  const directionLabel = commuteDirectionLabel(commute);
+  const fallbackLabel = commuteDirectionLabel(commute);
   const eligibleIds = scopedSimStopIds(bundle, commute);
   const catalog = bundle.stops ?? {};
   const results: NearbySimStopRow[] = [];
@@ -108,7 +264,13 @@ function collectSimStops(
       lon: stop.lon,
       walkMinutes: walkMinutesForDistance(distanceMeters),
       distanceMeters,
-      directionLabel,
+      directionLabel: nearbyStopDirectionLabel(
+        stopId,
+        filter,
+        bundle,
+        isInRouteScope,
+        fallbackLabel,
+      ),
     });
   }
 
