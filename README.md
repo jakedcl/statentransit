@@ -55,13 +55,15 @@ git add src/data/gtfs-schedule.json
 
 The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/api/routes/status` is useful for tests.
 
-## Pages
+## Screens
 
-- `/` — home (default stops + route shortcuts, direction toggle, Near me)
-- `/plan` — trip planner (SIM express, origin/destination search)
-- `/map` — network map (route lines, stops, live vehicles)
-- `/stop/:id` — any stop, e.g. `/stop/200535`
-- `/route/:id` — live vehicles and stop list, e.g. `/route/SIM3C`
+One full-screen map (MapLibre, OpenFreeMap) with a card on top: a bottom sheet on phones (peek / half / full, opens at half), a 400px left sidebar on desktop. Tapping a stop, bus or line on the map changes the card and URL; the map never reloads.
+
+- `/` — Where to?, saved stops, arrivals near you (direction from your location)
+- `/plan` — trip planner (SIM express, origin/destination search); the trip is drawn on the map
+- `/stop/:id` — any stop, e.g. `/stop/200535` (`?stops=a,b` for merged stops)
+- `/route/:id` — live buses and stop list, e.g. `/route/SIM3C` (`?bus=<id>` highlights one bus)
+- `/map` — redirects to `/`; the layers button on the map toggles line highlight and buses
 
 Defaults live in `config/favorites.ts`, not in server logic. Routes in scope are set by `config/scope.ts` (currently the `SIM` prefix).
 

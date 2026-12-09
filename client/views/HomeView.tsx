@@ -12,12 +12,11 @@ import { stopNextServiceIso } from "../lib/nearby-stop-service";
 import { formatMinutesWithUnit } from "../lib/format";
 import { stopPageHref } from "../components/ui/RouteBadge";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
-import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import { useScene } from "../shell/scene";
 import { useSheet } from "../shell/BottomSheet";
 
 const SAVED_COLLAPSED = 2;
-const MAP_ZOOM = 15;
+const MAP_ZOOM = 14;
 
 /** "5 min" for the soonest bus we already have times for, else null. */
 function savedNextLabel(
@@ -79,12 +78,6 @@ function SavedStops({
   );
 }
 
-function nearestStop(stops: NearbySimStop[]): NearbySimStop {
-  return stops.reduce((best, s) =>
-    s.distanceMeters < best.distanceMeters ? s : best,
-  );
-}
-
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
   const { setFocus } = useScene();
@@ -111,21 +104,15 @@ export function HomeView() {
     geoMessage,
   } = useArrivalsFeed();
 
-  // Point the map at the nearest stop (else at you) once per location, not on every poll.
+  // Point the map at you once per location (not on every poll); nearby stops are drawn around you.
   const focusedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (geoPhase !== "ready" || !coords || nearbyLoading) return;
+    if (geoPhase !== "ready" || !coords) return;
     const key = `${coords.lat},${coords.lon}`;
     if (focusedFor.current === key) return;
-    if (stops.length > 0) {
-      const target = nearestStop(stops);
-      setFocus({ lat: target.lat, lon: target.lon, zoom: MAP_ZOOM });
-      focusedFor.current = key;
-    } else {
-      setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
-      focusedFor.current = key;
-    }
-  }, [geoPhase, coords, stops, nearbyLoading, setFocus]);
+    focusedFor.current = key;
+    setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
+  }, [geoPhase, coords, setFocus]);
 
   const showingSkeletons =
     geoPhase === "locating" ||

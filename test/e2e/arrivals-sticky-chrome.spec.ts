@@ -114,11 +114,15 @@ async function assertChromeFlushUnderHeader(page: import("@playwright/test").Pag
   const chrome = page.locator(".arrivals-panel-chrome");
   await expect(content).toBeVisible();
   await expect(chrome).toBeVisible();
-  const contentBox = await content.boundingBox();
-  const chromeBox = await chrome.boundingBox();
-  expect(contentBox).not.toBeNull();
-  expect(chromeBox).not.toBeNull();
-  expect(Math.abs(chromeBox!.y - contentBox!.y)).toBeLessThan(2);
+  // The sheet animates between snaps; wait for it to settle before measuring.
+  await expect
+    .poll(async () => {
+      const contentBox = await content.boundingBox();
+      const chromeBox = await chrome.boundingBox();
+      if (!contentBox || !chromeBox) return Infinity;
+      return Math.abs(chromeBox.y - contentBox.y);
+    })
+    .toBeLessThan(2);
 }
 
 async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page) {

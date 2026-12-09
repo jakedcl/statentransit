@@ -107,7 +107,7 @@ test("the map reports bus feed errors after two failures and recovers when focus
 });
 
 
-test("network map opens at zoom 13 on an in-area saved location", async ({ page }) => {
+test("network map opens at zoom 14 on an in-area saved location", async ({ page }) => {
   const saved = { lat: 40.6087, lon: -74.153, at: "2026-12-02T22:00:00Z" };
   await page.addInitScript((location) => {
     localStorage.setItem("statentransit.userLocation", JSON.stringify(location));
@@ -117,7 +117,7 @@ test("network map opens at zoom 13 on an in-area saved location", async ({ page 
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.goto("/map");
   const map = page.locator(".network-map-host");
-  await expect(map).toHaveAttribute("data-map-zoom", "13", { timeout: 25_000 });
+  await expect(map).toHaveAttribute("data-map-zoom", "14", { timeout: 25_000 });
   await expect(map.locator(".network-user-location")).toBeVisible();
   expect(Number(await map.getAttribute("data-map-lat"))).toBeCloseTo(saved.lat, 3);
   expect(Number(await map.getAttribute("data-map-lon"))).toBeCloseTo(saved.lon, 3);
