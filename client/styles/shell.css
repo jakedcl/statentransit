@@ -710,25 +710,95 @@ body:has(.shell) {
 /* --- Overlapping lines chooser ------------------------------------------- */
 
 .line-choice {
-  position: absolute;
-  z-index: 20;
-  transform: translate(-50%, 12px);
-  max-width: min(260px, calc(100% - 16px));
+  z-index: 25;
   padding: var(--s-3);
   border-radius: var(--r-md);
   background: var(--c-bg);
   box-shadow: var(--shadow-2);
+  border: 1px solid var(--c-line);
+}
+
+.line-choice--anchored {
+  position: absolute;
+  transform: translate(-50%, 12px);
+  max-width: min(280px, calc(100% - 16px));
+  max-height: min(
+    16rem,
+    calc(100dvh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 72px)
+  );
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.line-choice--dock {
+  position: fixed;
+  left: var(--pad-x);
+  right: var(--pad-x-right);
+  bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
+  transform: none;
+  max-width: none;
+  max-height: min(
+    42vh,
+    calc(100dvh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 80px)
+  );
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.line-choice__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  flex-shrink: 0;
+  margin-bottom: var(--s-2);
 }
 
 .line-choice__title {
-  margin: 0 0 var(--s-2);
+  margin: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-strong);
   color: var(--c-text-muted);
+}
+
+.line-choice__close {
+  flex-shrink: 0;
+  width: var(--tap-sm, 36px);
+  height: var(--tap-sm, 36px);
 }
 
 .line-choice__routes {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+}
+
+.line-choice--dock .layers-line {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.line-choice--dock .layers-line__label {
+  font-size: 0.58rem;
+}
+
+.line-choice--dock .layers-line__label.bus-marker-code--tight {
+  font-size: 0.5rem;
+}
+
+@media (min-width: 641px) {
+  .line-choice__close {
+    display: none;
+  }
+
+  .line-choice__head {
+    margin-bottom: var(--s-2);
+  }
 }

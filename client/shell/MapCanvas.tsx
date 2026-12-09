@@ -46,7 +46,12 @@ import type {
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "../lib/types";
+import {
+  anchoredLineChoicePosition,
+  prefersDockedLineChoice,
+} from "../lib/line-choice-layout";
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
+import { IconClose } from "./shell-icons";
 import {
   readUserLocation,
   saveGpsUserLocation,
@@ -482,6 +487,17 @@ export default function MapCanvas() {
   const [lineChoice, setLineChoice] = useState<
     { routes: string[]; x: number; y: number } | null
   >(null);
+  const [dockedLineChoice, setDockedLineChoice] = useState(() =>
+    prefersDockedLineChoice(),
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${640}px)`);
+    const sync = () => setDockedLineChoice(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const clearOrHome = useCallback(() => {
     setLineChoice(null);
@@ -1099,6 +1115,28 @@ export default function MapCanvas() {
 
   const overlay = loadError ?? initError;
 
+  const lineChoiceAnchorStyle = useMemo(() => {
+    if (!lineChoice || dockedLineChoice) return undefined;
+    const host = hostRef.current;
+    if (!host) {
+      return { left: lineChoice.x, top: lineChoice.y };
+    }
+    const sheetH =
+      parseFloat(
+        getComputedStyle(host.closest(".shell") ?? document.documentElement).getPropertyValue(
+          "--sheet-h",
+        ),
+      ) || 0;
+    const pos = anchoredLineChoicePosition(
+      lineChoice.x,
+      lineChoice.y,
+      host.clientWidth,
+      host.clientHeight,
+      sheetH,
+    );
+    return { left: pos.left, top: pos.top };
+  }, [lineChoice, dockedLineChoice, sheet.snap, sheet.height]);
+
   return (
     <div class="shell-map">
       <div
@@ -1110,18 +1148,29 @@ export default function MapCanvas() {
       {lineChoice ? (
         <div
           ref={lineChoiceRef}
-          class="line-choice"
+          class={`line-choice${dockedLineChoice ? " line-choice--dock" : " line-choice--anchored"}`}
           role="group"
           aria-label="Lines on this street"
-          style={{
-            left: `${Math.min(
-              Math.max(lineChoice.x, 120),
-              Math.max(120, (hostRef.current?.clientWidth ?? 400) - 120),
-            )}px`,
-            top: `${lineChoice.y}px`,
-          }}
+          style={
+            lineChoiceAnchorStyle
+              ? {
+                  left: `${lineChoiceAnchorStyle.left}px`,
+                  top: `${lineChoiceAnchorStyle.top}px`,
+                }
+              : undefined
+          }
         >
-          <p class="line-choice__title">Which line?</p>
+          <div class="line-choice__head">
+            <p class="line-choice__title">Which line?</p>
+            <button
+              type="button"
+              class="icon-btn line-choice__close"
+              aria-label="Close line picker"
+              onClick={() => setLineChoice(null)}
+            >
+              <IconClose />
+            </button>
+          </div>
           <div class="line-choice__routes">
             {lineChoice.routes.map((route) => (
               <LineChip
