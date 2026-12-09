@@ -20,6 +20,7 @@ import { loadFixture, usingFixtureMode } from "../mta/load-fixture";
 import { parseStopMonitoringResponse } from "../mta/parse-siri";
 import { findNextTripService, runningTripDirections } from "../gtfs/trip-plan-service";
 import { gtfsSchedule } from "../gtfs/schedule-data";
+import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
 import { nextWaitMinutesForRoute } from "../gtfs/trip-plan-wait";
 import { nextScheduledDepartures } from "../gtfs/timetable";
 import { gtfsTimetable } from "../gtfs/timetable-data";
@@ -119,7 +120,10 @@ trip.get("/plan", async (c) => {
     return c.json({ error: "invalid_at", message: atParsed.message }, 400);
   }
   const now = atParsed.date;
-  const runningByDirection = runningTripDirections(gtfsSchedule, now);
+  const scheduleReliable = isScheduleReliableForDate(gtfsSchedule, now);
+  const runningByDirection = scheduleReliable
+    ? runningTripDirections(gtfsSchedule, now)
+    : new Map();
 
   const rawCandidates = relaxDestWalkIfNeeded(
     gtfsSchedule,
@@ -127,7 +131,7 @@ trip.get("/plan", async (c) => {
     startLon,
     endLat,
     endLon,
-    { runningByDirection },
+    scheduleReliable ? { runningByDirection } : {},
   );
   const candidates = dropDominatedCandidates(rawCandidates);
 
@@ -140,15 +144,18 @@ trip.get("/plan", async (c) => {
       endLon,
     );
     const reason = allDayCandidates.length ? "not_running" : "no_stops_nearby";
-    const nextServiceAt = allDayCandidates.length
-      ? findNextTripService(gtfsSchedule, allDayCandidates, now)?.toISOString() ?? null
-      : null;
+    const nextServiceAt =
+      scheduleReliable && allDayCandidates.length
+        ? findNextTripService(gtfsSchedule, allDayCandidates, now)?.toISOString() ?? null
+        : null;
     const nearest = findNearestScopedStopToPoint(gtfsSchedule, endLat, endLon);
     return c.json({
       asOf: now.toISOString(),
+      scheduleBuiltAt: gtfsSchedule.builtAt,
+      scheduleReliable,
       options: [],
       noGoodRoute: true,
-      reason,
+      reason: scheduleReliable ? reason : "schedule_unavailable",
       nextServiceAt,
       message: NO_GOOD_ROUTE_MESSAGE,
       nearestDestinationStop: nearest,
@@ -253,6 +260,7 @@ trip.get("/plan", async (c) => {
   return c.json({
     asOf: now.toISOString(),
     scheduleBuiltAt: gtfsSchedule.builtAt,
+    scheduleReliable,
     options,
     limits: {
       originWalkMaxMiles: TRIP_ORIGIN_WALK_MAX_MILES,
