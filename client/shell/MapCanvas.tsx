@@ -46,6 +46,7 @@ import type {
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "../lib/types";
+import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
 import {
   readUserLocation,
   saveGpsUserLocation,
@@ -192,6 +193,7 @@ export default function MapCanvas() {
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const lineChoiceRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<number | null>(null);
   const initialViewAppliedRef = useRef(false);
   const lastFitRouteRef = useRef<string | null>(null);
@@ -1062,6 +1064,39 @@ export default function MapCanvas() {
     return () => document.removeEventListener("keydown", onKey);
   }, [lineChoice]);
 
+  useEffect(() => {
+    if (!lineChoice) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const popup = lineChoiceRef.current;
+      if (!popup) return;
+      const target = e.target;
+      if (target instanceof Node && popup.contains(target)) return;
+      setLineChoice(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [lineChoice]);
+
+  useEffect(() => {
+    if (!lineChoice || !mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const dismissOnUserGesture = (event: { originalEvent?: Event | null }) => {
+      if (!isUserInitiatedMapEvent(event)) return;
+      setLineChoice(null);
+    };
+    map.on("movestart", dismissOnUserGesture);
+    map.on("dragstart", dismissOnUserGesture);
+    map.on("zoomstart", dismissOnUserGesture);
+    map.on("rotatestart", dismissOnUserGesture);
+    return () => {
+      map.off("movestart", dismissOnUserGesture);
+      map.off("dragstart", dismissOnUserGesture);
+      map.off("zoomstart", dismissOnUserGesture);
+      map.off("rotatestart", dismissOnUserGesture);
+    };
+  }, [lineChoice, mapReady]);
+
   const overlay = loadError ?? initError;
 
   return (
@@ -1074,6 +1109,7 @@ export default function MapCanvas() {
       />
       {lineChoice ? (
         <div
+          ref={lineChoiceRef}
           class="line-choice"
           role="group"
           aria-label="Lines on this street"

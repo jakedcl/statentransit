@@ -109,6 +109,57 @@ test.describe("line colors by service", () => {
     await expect(page).toHaveURL(/\/route\/SIM25$/);
   });
 
+  test("the Which line? chooser closes on outside taps and user map gestures", async ({ page }) => {
+    await mockFeeds(page, {
+      vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
+      status: "none-running",
+    });
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+    const pos = await page.evaluate(() => {
+      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
+      map.jumpTo({
+        center: [-73.99085, 40.75766],
+        zoom: 16,
+        padding: { top: 0, left: 0, right: 0, bottom: 430 },
+      });
+      return new Promise<{ x: number; y: number }>((resolve) =>
+        map.once("idle", () => {
+          const p = map.project([-73.99085, 40.75766]);
+          resolve({ x: p.x, y: p.y });
+        }),
+      );
+    });
+    const box = (await host.boundingBox())!;
+    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    const chooser = page.getByRole("group", { name: "Lines on this street" });
+    await expect(chooser).toBeVisible();
+
+    await page.evaluate(() => {
+      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
+      map.panBy([80, 40], { animate: false });
+    });
+    await expect(chooser).toBeVisible();
+
+    const canvas = page.locator(".maplibregl-canvas").first();
+    const canvasBox = (await canvas.boundingBox())!;
+    const startX = canvasBox.x + canvasBox.width * 0.25;
+    const startY = canvasBox.y + canvasBox.height * 0.22;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 110, startY + 70, { steps: 12 });
+    await page.mouse.up();
+    await expect(chooser).toHaveCount(0);
+
+    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    await expect(chooser).toBeVisible();
+
+    await page.getByRole("link", { name: "Plan a trip, choose destination" }).click();
+    await expect(chooser).toHaveCount(0);
+    await expect(page).toHaveURL(/\/plan/);
+  });
+
   test("a highlighted line shows only its own buses", async ({ page }) => {
     await mockFeeds(page, {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8"), busAt("b1", "SIM1")],
