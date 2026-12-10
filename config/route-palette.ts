@@ -1,17 +1,97 @@
 import { sortSimRouteShortNames } from "./scope.ts";
 
-/** High-contrast family colors on the light map basemap (one per legend corridor). */
-export const ROUTE_FAMILY_COLORS: Record<string, string> = {
-  "SIM 1": "#B42318",
-  "SIM 2": "#C4320A",
-  "SIM 3 express": "#1E3A8A",
-  "SIM 4": "#15803D",
-  "SIM 5–11": "#6D28D9",
-  "SIM 15": "#0F766E",
-  "SIM 22–26": "#9D174D",
-  "SIM 30 / 32": "#92400E",
-  Other: "#374151",
+/**
+ * Staten Island Express Bus colors and legend groups from the MTA map (Sept 2025).
+ * https://mta.info/map/5381 — sole source for route color and group membership.
+ */
+export type MtaRouteGroup = {
+  id: string;
+  /** Legend section label (distinct within the map). */
+  label: string;
+  manhattanSection: "Downtown" | "Midtown";
+  /** Optional qualifier on the MTA map (e.g. Greenwich Village, Madison/59). */
+  manhattanQualifier?: string;
+  color: string;
+  routes: readonly string[];
 };
+
+export const MTA_ROUTE_GROUPS: readonly MtaRouteGroup[] = [
+  {
+    id: "downtown-blue",
+    label: "Downtown – Blue",
+    manhattanSection: "Downtown",
+    color: "#1575C5",
+    routes: ["SIM1", "SIM1C", "SIM2", "SIM4", "SIM4C", "SIM4X", "SIM32", "SIM34"],
+  },
+  {
+    id: "downtown-light-blue",
+    label: "Downtown – Light blue",
+    manhattanSection: "Downtown",
+    color: "#4DC6F4",
+    routes: ["SIM5", "SIM15", "SIM35"],
+  },
+  {
+    id: "downtown-greenwich-lime",
+    label: "Downtown (Greenwich Village) – Lime",
+    manhattanSection: "Downtown",
+    manhattanQualifier: "Greenwich Village",
+    color: "#99D420",
+    routes: ["SIM7", "SIM9", "SIM33", "SIM33C"],
+  },
+  {
+    id: "midtown-orange",
+    label: "Midtown – Orange",
+    manhattanSection: "Midtown",
+    color: "#F9A70D",
+    routes: ["SIM8", "SIM8X", "SIM22", "SIM25", "SIM26", "SIM30"],
+  },
+  {
+    id: "midtown-madison-pink",
+    label: "Midtown (Madison/59) – Pink",
+    manhattanSection: "Midtown",
+    manhattanQualifier: "Madison/59",
+    color: "#EA72C0",
+    routes: ["SIM23", "SIM24"],
+  },
+  {
+    id: "midtown-red",
+    label: "Midtown – Red",
+    manhattanSection: "Midtown",
+    color: "#ED1C24",
+    routes: ["SIM6", "SIM11", "SIM31"],
+  },
+  {
+    id: "midtown-purple",
+    label: "Midtown – Purple",
+    manhattanSection: "Midtown",
+    color: "#8C2B99",
+    routes: ["SIM3", "SIM3C", "SIM10"],
+  },
+] as const;
+
+const UNKNOWN_GROUP_LABEL = "Other";
+const FALLBACK_ROUTE_COLOR = "#374151";
+
+const ROUTE_TO_GROUP = new Map<string, MtaRouteGroup>();
+const ROUTE_TO_COLOR = new Map<string, string>();
+
+for (const group of MTA_ROUTE_GROUPS) {
+  for (const route of group.routes) {
+    if (ROUTE_TO_GROUP.has(route)) {
+      throw new Error(`Route ${route} appears in more than one MTA group`);
+    }
+    ROUTE_TO_GROUP.set(route, group);
+    ROUTE_TO_COLOR.set(route, group.color);
+  }
+}
+
+/** Group colors keyed by legend label (for contrast checks and tooling). */
+export const ROUTE_GROUP_COLORS: Record<string, string> = Object.fromEntries(
+  MTA_ROUTE_GROUPS.map((g) => [g.label, g.color]),
+);
+
+/** @deprecated Use ROUTE_GROUP_COLORS or routeMapColor; kept for older imports in tests during migration. */
+export const ROUTE_FAMILY_COLORS = ROUTE_GROUP_COLORS;
 
 const FALLBACK_SATURATION = 76;
 const FALLBACK_LIGHTNESS = 36;
@@ -24,50 +104,35 @@ function hashRoute(shortName: string): number {
   return h;
 }
 
-/** Corridor labels for grouping (legend sort order and color families). */
-export function routeLegendGroup(shortName: string): string {
-  if (shortName === "SIM1" || shortName === "SIM1C") return "SIM 1";
-  if (shortName === "SIM2") return "SIM 2";
-  if (
-    shortName === "SIM3" ||
-    shortName === "SIM3C" ||
-    shortName === "SIM31" ||
-    shortName === "SIM33" ||
-    shortName === "SIM33C" ||
-    shortName === "SIM34" ||
-    shortName === "SIM35"
-  ) {
-    return "SIM 3 express";
-  }
-  if (shortName === "SIM4" || shortName === "SIM4C" || shortName === "SIM4X") {
-    return "SIM 4";
-  }
-  if (
-    /^SIM[5-9]$/.test(shortName) ||
-    shortName === "SIM8X" ||
-    shortName === "SIM11"
-  ) {
-    return "SIM 5–11";
-  }
-  if (shortName === "SIM15") return "SIM 15";
-  if (/^SIM2[2-6]$/.test(shortName)) return "SIM 22–26";
-  if (shortName === "SIM30" || shortName === "SIM32") return "SIM 30 / 32";
-  const m = shortName.match(/^SIM(\d+)/);
-  if (m) return `SIM ${m[1]}`;
-  return "Other";
-}
-
-export function routeFamilyColor(shortName: string): string {
-  const family = routeLegendGroup(shortName);
-  const known = ROUTE_FAMILY_COLORS[family];
-  if (known) return known;
+function fallbackColor(shortName: string): string {
   const hue = (hashRoute(shortName) * 137.508) % 360;
   return `hsl(${hue.toFixed(0)} ${FALLBACK_SATURATION}% ${FALLBACK_LIGHTNESS}%)`;
 }
 
-/** Map lines, markers, chips, and bullets share the route family color. */
+export function routeGroupForRoute(shortName: string): MtaRouteGroup | null {
+  return ROUTE_TO_GROUP.get(shortName) ?? null;
+}
+
+/** Legend group label for a route (MTA corridor). */
+export function routeLegendGroup(shortName: string): string {
+  return ROUTE_TO_GROUP.get(shortName)?.label ?? UNKNOWN_GROUP_LABEL;
+}
+
+export function routeUsesPaletteFallback(shortName: string): boolean {
+  return !ROUTE_TO_GROUP.has(shortName);
+}
+
+export function routeFamilyColor(shortName: string): string {
+  return routeMapColor(shortName);
+}
+
+/** Map lines, markers, chips, and bullets share the MTA route color. */
 export function routeMapColor(shortName: string): string {
-  return routeFamilyColor(shortName);
+  const known = ROUTE_TO_COLOR.get(shortName);
+  if (known) return known;
+  const m = shortName.match(/^SIM(\d+)/);
+  if (m) return FALLBACK_ROUTE_COLOR;
+  return fallbackColor(shortName);
 }
 
 export function relativeLuminance(r: number, g: number, b: number): number {
@@ -111,6 +176,7 @@ function parseRouteColorRgb(routeColor: string): [number, number, number] | null
 const PILL_TEXT = [
   { hex: "#ffffff", rgb: [255, 255, 255] as const },
   { hex: "#111827", rgb: [17, 24, 39] as const },
+  { hex: "#000000", rgb: [0, 0, 0] as const },
 ];
 
 /** WCAG contrast ratio between two sRGB colors (1–21). */
@@ -145,40 +211,27 @@ export function groupRoutesForLegend(routes: string[]): Array<{
   label: string;
   routes: string[];
 }> {
-  const order = [
-    "SIM 1",
-    "SIM 2",
-    "SIM 3 express",
-    "SIM 4",
-    "SIM 5–11",
-    "SIM 15",
-    "SIM 22–26",
-    "SIM 30 / 32",
-  ];
-  const buckets = new Map<string, string[]>();
-  for (const route of routes) {
-    const label = routeLegendGroup(route);
-    const list = buckets.get(label) ?? [];
-    list.push(route);
-    buckets.set(label, list);
-  }
+  const present = new Set(routes);
   const out: Array<{ label: string; routes: string[] }> = [];
-  for (const label of order) {
-    const list = buckets.get(label);
-    if (list?.length) {
-      out.push({ label, routes: sortSimRouteShortNames(list) });
-      buckets.delete(label);
+  for (const group of MTA_ROUTE_GROUPS) {
+    const inGroup = group.routes.filter((r) => present.has(r));
+    if (inGroup.length) {
+      out.push({ label: group.label, routes: sortSimRouteShortNames(inGroup) });
     }
   }
-  for (const [label, list] of [...buckets.entries()].sort(([a], [b]) =>
-    a.localeCompare(b),
-  )) {
-    out.push({ label, routes: sortSimRouteShortNames(list) });
+  const other = routes.filter((r) => routeLegendGroup(r) === UNKNOWN_GROUP_LABEL);
+  if (other.length) {
+    out.push({ label: UNKNOWN_GROUP_LABEL, routes: sortSimRouteShortNames(other) });
   }
   return out;
 }
 
-/** Legend chip order (corridor order, no section headers in UI). */
+/** Legend chip order (MTA group order, routes sorted within each group). */
 export function legendRouteOrder(routes: string[]): string[] {
   return groupRoutesForLegend(routes).flatMap((g) => g.routes);
+}
+
+/** Every SIM route listed in GTFS timetable data. */
+export function allMtaPaletteRoutes(): string[] {
+  return [...ROUTE_TO_COLOR.keys()].sort();
 }
