@@ -81,16 +81,29 @@ async function openPlan(page: Page) {
  * below the floating bar, left of the sidebar (desktop) or above the sheet (mobile).
  */
 async function routeIsClearOfCard(page: Page) {
-  const sheet = (await page.locator(".sheet").boundingBox())!;
+  const sheet = await page.locator(".sheet").boundingBox();
   return page.evaluate((card) => {
-    const host = document.querySelector<HTMLElement>(".network-map-host");
+    type Host = HTMLElement & {
+      __readMapPadding?: () => { top: number; right: number; bottom: number; left: number };
+    };
+    const host = document.querySelector<Host>(".network-map-host");
     const box = host?.dataset.tripBox?.split(",").map(Number);
     if (!host || !box || box.length !== 4) return false;
     const [x0, y0, x1, y1] = box;
-    const desktop = card.width < window.innerWidth;
-    const left = desktop ? card.width : 0;
-    const bottom = desktop ? host.clientHeight : card.y;
-    return x0 >= left && y0 >= 0 && x1 <= host.clientWidth && y1 <= bottom && y1 > y0;
+    const pad = host.__readMapPadding?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const hostRect = host.getBoundingClientRect();
+    let bottom = host.clientHeight - pad.bottom;
+    // Phone sheet top can lag measured bottom padding by a frame during snap changes.
+    if (card && card.width >= window.innerWidth - 2) {
+      bottom = Math.min(bottom, card.y - hostRect.top);
+    }
+    return (
+      x0 >= pad.left &&
+      y0 >= pad.top &&
+      x1 <= host.clientWidth - pad.right &&
+      y1 <= bottom &&
+      y1 > y0
+    );
   }, sheet);
 }
 
