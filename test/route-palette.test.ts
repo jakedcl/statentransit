@@ -1,72 +1,100 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sortSimRouteShortNames } from "../config/scope";
 import {
   contrastRatio,
   routeChipTextColor,
-  routeFamilyColor,
   routeMapColor,
   groupRoutesForLegend,
   routeLegendGroup,
   legendRouteOrder,
-  ROUTE_FAMILY_COLORS,
+  ROUTE_GROUP_COLORS,
+  MTA_ROUTE_GROUPS,
+  routeUsesPaletteFallback,
 } from "../config/route-palette";
+import { INACTIVE_LINE_COLOR } from "../client/lib/network-line-style";
 
-const SAMPLE_SIM_ROUTES = [
-  "SIM1",
-  "SIM1C",
-  "SIM3",
-  "SIM3C",
-  "SIM31",
-  "SIM22",
-  "SIM30",
-];
+const timetableRoutes = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../src/data/gtfs-timetable.json"), "utf8"),
+).r as string[];
 
-describe("routeMapColor", () => {
-  it("uses one color per SIM family", () => {
-    expect(routeMapColor("SIM3")).toBe(routeMapColor("SIM3C"));
-    expect(routeMapColor("SIM3")).toBe(routeMapColor("SIM35"));
-    expect(routeMapColor("SIM1")).not.toBe(routeMapColor("SIM3"));
-  });
+const parseHex = (hex: string): [number, number, number] => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
 
-  it("assigns distinct colors across families", () => {
-    const families = [...new Set(SAMPLE_SIM_ROUTES.map(routeLegendGroup))];
-    const colors = families.map((f) =>
-      routeFamilyColor(SAMPLE_SIM_ROUTES.find((r) => routeLegendGroup(r) === f)!),
-    );
-    expect(new Set(colors).size).toBe(families.length);
-  });
-
-  it("picks readable chip text on route colors", () => {
-    for (const route of SAMPLE_SIM_ROUTES) {
-      const bg = routeMapColor(route);
-      const fg = routeChipTextColor(bg);
-      expect(fg === "#ffffff" || fg === "#111827").toBe(true);
+describe("MTA route palette", () => {
+  it("assigns every GTFS SIM route to a group with an explicit color (no fallback)", () => {
+    for (const route of timetableRoutes) {
+      expect(routeUsesPaletteFallback(route)).toBe(false);
+      expect(routeMapColor(route)).toMatch(/^#[0-9A-Fa-f]{6}$/);
     }
   });
 
-  it("meets WCAG AA contrast (4.5:1) for pill text on family colors", () => {
-    const parseHex = (hex: string): [number, number, number] => {
-      const n = parseInt(hex.slice(1), 16);
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-    };
-    for (const bgHex of Object.values(ROUTE_FAMILY_COLORS)) {
+  it("lists each route in exactly one group", () => {
+    const seen = new Set<string>();
+    for (const group of MTA_ROUTE_GROUPS) {
+      for (const route of group.routes) {
+        expect(seen.has(route)).toBe(false);
+        seen.add(route);
+      }
+    }
+    expect(sortSimRouteShortNames([...seen])).toEqual(
+      sortSimRouteShortNames(timetableRoutes),
+    );
+  });
+
+  it("C variants share their partner route color", () => {
+    expect(routeMapColor("SIM1C")).toBe(routeMapColor("SIM1"));
+    expect(routeMapColor("SIM3C")).toBe(routeMapColor("SIM3"));
+    expect(routeMapColor("SIM4C")).toBe(routeMapColor("SIM4"));
+    expect(routeMapColor("SIM33C")).toBe(routeMapColor("SIM33"));
+  });
+
+  it("SIM10 uses the Midtown purple group", () => {
+    expect(routeLegendGroup("SIM10")).toBe("Midtown – Purple");
+    expect(routeMapColor("SIM10")).toBe("#8C2B99");
+  });
+
+  it("meets WCAG AA contrast (4.5:1) for pill text on every group color", () => {
+    for (const bgHex of Object.values(ROUTE_GROUP_COLORS)) {
       const bg = parseHex(bgHex);
       const fg = parseHex(routeChipTextColor(bgHex));
       expect(contrastRatio(bg, fg)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("groups and orders legend routes", () => {
-    const groups = groupRoutesForLegend(SAMPLE_SIM_ROUTES);
-    expect(groups.some((g) => g.label === "SIM 3 express")).toBe(true);
-    expect(groups.flatMap((g) => g.routes)).toHaveLength(SAMPLE_SIM_ROUTES.length);
-    expect(legendRouteOrder(SAMPLE_SIM_ROUTES)).toEqual([
-      "SIM1",
-      "SIM1C",
-      "SIM3",
-      "SIM3C",
-      "SIM31",
-      "SIM22",
-      "SIM30",
-    ]);
+  it("keeps inactive line grey distinct from every group color", () => {
+    for (const bgHex of Object.values(ROUTE_GROUP_COLORS)) {
+      expect(bgHex.toLowerCase()).not.toBe(INACTIVE_LINE_COLOR.toLowerCase());
+    }
+    expect(routeMapColor("SIM1")).not.toBe(INACTIVE_LINE_COLOR);
+    expect(new Set(Object.values(ROUTE_GROUP_COLORS)).has(INACTIVE_LINE_COLOR)).toBe(false);
+  });
+
+  it("orders legend routes by MTA group then route id", () => {
+    const ordered = legendRouteOrder(timetableRoutes);
+    expect(ordered).toHaveLength(timetableRoutes.length);
+    expect(new Set(ordered).size).toBe(timetableRoutes.length);
+    expect(ordered).toEqual(
+      groupRoutesForLegend(timetableRoutes).flatMap((g) => g.routes),
+    );
+    const firstDowntownBlue = ordered.indexOf("SIM1");
+    const firstMidtownPurple = ordered.indexOf("SIM3");
+    expect(firstDowntownBlue).toBeLessThan(firstMidtownPurple);
+  });
+});
+
+describe("routeMapColor samples", () => {
+  const SAMPLE = ["SIM1", "SIM5", "SIM7", "SIM8", "SIM23", "SIM6", "SIM3"];
+
+  it("picks readable chip text on route colors", () => {
+    for (const route of SAMPLE) {
+      const bg = routeMapColor(route);
+      const fg = routeChipTextColor(bg);
+      expect(["#ffffff", "#111827", "#000000"].includes(fg)).toBe(true);
+      expect(contrastRatio(parseHex(bg), parseHex(fg))).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

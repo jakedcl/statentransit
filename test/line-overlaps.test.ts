@@ -71,9 +71,13 @@ describe("addLineOverlaps", () => {
 
 describe("stripeColors", () => {
   const all = () => true;
-  it("collapses identical colors: SIM1/SIM3/SIM31 alternate red/blue, not red/blue/blue", () => {
+  it("collapses identical colors when routes share a palette color", () => {
     const colors = stripeColors(["SIM1", "SIM3", "SIM31"], all, routeMapColor);
-    expect(colors).toEqual([routeMapColor("SIM1"), routeMapColor("SIM3")]);
+    expect(colors).toEqual([
+      routeMapColor("SIM1"),
+      routeMapColor("SIM3"),
+      routeMapColor("SIM31"),
+    ]);
   });
 
   it("leaves routes that are not running out unless a grey is given", () => {
@@ -94,7 +98,11 @@ describe("stripeColors", () => {
 
   it("caps the number of stripes", () => {
     const routes = ["SIM1", "SIM2", "SIM3", "SIM4", "SIM5", "SIM15"];
-    expect(stripeColors(routes, all, routeMapColor)).toHaveLength(4);
+    expect(stripeColors(routes, all, routeMapColor)).toEqual([
+      routeMapColor("SIM1"),
+      routeMapColor("SIM3"),
+      routeMapColor("SIM5"),
+    ]);
   });
 
   it("collapses many inactive routes to one grey", () => {
@@ -135,7 +143,6 @@ describe("overlapDisplayColors", () => {
     expect(list).toEqual([
       inactiveRouteColor(routeMapColor("SIM1")),
       inactiveRouteColor(routeMapColor("SIM3")),
-      inactiveRouteColor(routeMapColor("SIM4")),
     ]);
   });
 
@@ -191,7 +198,7 @@ describe("committed lines artifact", () => {
 
 describe("mutedColor", () => {
   it("keeps the hue but is lighter and less saturated than the route color", () => {
-    const muted = mutedColor("#B42318");
+    const muted = mutedColor(routeMapColor("SIM6"));
     expect(muted).toMatch(/^#[0-9a-f]{6}$/);
     expect(muted).not.toBe("#b42318");
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(muted.slice(i, i + 2), 16));
