@@ -60,8 +60,8 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
   await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBeGreaterThan(8);
   const centerLat = Number(await map.getAttribute("data-map-lat"));
   const centerLon = Number(await map.getAttribute("data-map-lon"));
-  expect(Math.abs(centerLat - 40.575)).toBeLessThan(0.15);
-  expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.15);
+  expect(Math.abs(centerLat - 40.51)).toBeLessThan(0.08);
+  expect(Math.abs(centerLon - -74.155)).toBeLessThan(0.05);
   await expect(map).toHaveAttribute("data-map-lines", "maplibre");
   await expect(map.locator(".maplibregl-canvas")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);

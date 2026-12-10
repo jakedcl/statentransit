@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
+import { readE2eMapPadding } from "./helpers/map-viewport-padding";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
@@ -43,7 +44,7 @@ test("PR proof: MTA overlap dedupe with Inactive lines pill on", async ({ page }
   await expect(pill).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Close layers" }).click();
 
-  const padding = { top: 48, bottom: 48, left: 400, right: 48 };
+  const padding = await readE2eMapPadding(page);
 
   for (const corridor of CORRIDORS) {
     for (const [zoom, tag] of [
@@ -51,11 +52,14 @@ test("PR proof: MTA overlap dedupe with Inactive lines pill on", async ({ page }
       [19, "19"],
     ] as const) {
       await page.evaluate(
-        ({ lon, lat, zoom: z, padding }) => {
+        ({ lon, lat, zoom: z, padding: p }) => {
           const host = document.querySelector(".network-map-host") as HTMLElement & {
             __maplibreMap?: import("maplibre-gl").Map;
           };
-          host?.__maplibreMap?.jumpTo({ center: [lon, lat], zoom: z, duration: 0, padding });
+          const map = host?.__maplibreMap;
+          if (!map) return;
+          map.setPadding(p);
+          map.jumpTo({ center: [lon, lat], zoom: z, duration: 0 });
         },
         { lon: corridor.lon, lat: corridor.lat, zoom, padding },
       );

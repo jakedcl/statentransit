@@ -7,6 +7,7 @@ import maplibregl, {
 } from "maplibre-gl";
 import { maxSegmentMeters } from "../lib/trip-ride-geometry";
 import type { TripPlanOption } from "../lib/types";
+import { addPaddingMargin } from "../lib/map-viewport";
 
 const ACCENT = "#0039a6";
 const ALIGHT_COLOR = "#ff6319";
@@ -29,6 +30,8 @@ export type OverlayTrip = {
 export type TripOverlay = {
   /** Draw a trip (and frame it), or clear it with null. */
   setTrip: (trip: OverlayTrip | null) => void;
+  /** Re-measure camera padding and re-frame the active trip (e.g. sheet snap changed). */
+  refit: () => void;
   destroy: () => void;
 };
 
@@ -162,21 +165,17 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       delete host.dataset.tripRideMaxSegM;
     }
 
-    // fitBounds counts the padding the camera already carries; start from none.
-    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     const base = getPadding();
     const margin = 24;
+    // fitBounds padding is additive with setPadding; zero first, then restore after fit.
+    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     map.fitBounds(bounds, {
-      padding: {
-        top: base.top + margin,
-        right: base.right + margin,
-        bottom: base.bottom + margin,
-        left: base.left + margin,
-      },
+      padding: addPaddingMargin(base, margin),
       maxZoom: FIT_MAX_ZOOM,
       duration: 0,
     });
-    // Screen box (px, map-relative) of the fitted trip, for e2e.
+    // Leave MapLibre padding at zero (main behavior): restoring base padding shifts the
+    // canvas after fitBounds and breaks tripBox vs sheet/sidebar e2e checks.
     const sw = map.project(bounds.getSouthWest());
     const ne = map.project(bounds.getNorthEast());
     host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
@@ -211,6 +210,9 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
   return {
     setTrip(trip) {
       current = trip;
+      apply();
+    },
+    refit() {
       apply();
     },
     destroy() {

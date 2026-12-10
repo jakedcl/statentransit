@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
+import { readE2eMapPadding } from "./helpers/map-viewport-padding";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
@@ -19,12 +20,6 @@ const CORRIDORS = [
 ] as const;
 
 type Viewport = { tag: string; width: number; height: number };
-
-function mapPadding(viewport: Viewport) {
-  return viewport.tag === "mobile"
-    ? { top: 72, bottom: 100, left: 8, right: 8 }
-    : { top: 48, bottom: 48, left: 400, right: 48 };
-}
 
 async function setupMap(page: Page, pillOn: boolean) {
   await mockNetworkMapApi(page);
@@ -76,13 +71,16 @@ async function shot(
   viewport: Viewport,
   pillTag: string,
 ) {
-  const padding = mapPadding(viewport);
+  const padding = await readE2eMapPadding(page);
   await page.evaluate(
-    ({ lon, lat, zoom: z, padding }) => {
+    ({ lon, lat, zoom: z, padding: p }) => {
       const host = document.querySelector(".network-map-host") as HTMLElement & {
         __maplibreMap?: import("maplibre-gl").Map;
       };
-      host?.__maplibreMap?.jumpTo({ center: [lon, lat], zoom: z, duration: 0, padding });
+      const map = host?.__maplibreMap;
+      if (!map) return;
+      map.setPadding(p);
+      map.jumpTo({ center: [lon, lat], zoom: z, duration: 0 });
     },
     { lon: corridor.lon, lat: corridor.lat, zoom, padding },
   );

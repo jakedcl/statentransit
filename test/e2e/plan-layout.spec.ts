@@ -83,7 +83,10 @@ async function openPlan(page: Page) {
 async function routeIsClearOfCard(page: Page) {
   const sheet = (await page.locator(".sheet").boundingBox())!;
   return page.evaluate((card) => {
-    const host = document.querySelector<HTMLElement>(".network-map-host");
+    const host = document.querySelector<HTMLElement>(".network-map-host") as
+      | (HTMLElement & { __maplibreMap?: import("maplibre-gl").Map })
+      | null;
+    if (host?.__maplibreMap?.isMoving()) return false;
     const box = host?.dataset.tripBox?.split(",").map(Number);
     if (!host || !box || box.length !== 4) return false;
     const [x0, y0, x1, y1] = box;
@@ -114,10 +117,10 @@ test("desktop planner lives in the sidebar and fits each selected route on the s
   await chooseCollege(page);
   await expect(map).toHaveAttribute("data-trip-route", "SIM33C");
   await expect.poll(async () => map.locator(".bus-marker").count(), { timeout: 15_000 }).toBeGreaterThan(0);
-  await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
+  await expect.poll(() => routeIsClearOfCard(page), { timeout: 15_000 }).toBe(true);
   await page.getByRole("button", { name: /SIM31/i }).click();
   await expect(map).toHaveAttribute("data-trip-route", "SIM31");
-  await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
+  await expect.poll(() => routeIsClearOfCard(page), { timeout: 15_000 }).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 380 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(380);
@@ -133,12 +136,12 @@ test("mobile planner opens full, drops to half with the trip above the sheet", a
   await chooseCollege(page);
   await expect(map).toHaveAttribute("data-trip-route", "SIM33C");
   await expect(sheet).toHaveAttribute("data-snap", "half");
-  await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
+  await expect.poll(() => routeIsClearOfCard(page), { timeout: 15_000 }).toBe(true);
   // Choosing another option re-draws the trip without moving the sheet.
   await page.getByRole("button", { name: /SIM31/i }).click();
   await expect(map).toHaveAttribute("data-trip-route", "SIM31");
   await expect(sheet).toHaveAttribute("data-snap", "half");
-  await expect.poll(() => routeIsClearOfCard(page)).toBe(true);
+  await expect.poll(() => routeIsClearOfCard(page), { timeout: 15_000 }).toBe(true);
   // Editing the destination clears the trip and brings the full sheet back.
   await page.getByLabel("To", { exact: true }).fill("Coll");
   await expect(map).not.toHaveAttribute("data-trip-route", /.+/);

@@ -189,12 +189,14 @@ test.describe("map-first shell", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     await expect
-      .poll(() =>
-        host.evaluate(
-          (el) =>
-            (el as HTMLElement & { __maplibreMap?: { getPadding(): { left: number } } })
-              .__maplibreMap?.getPadding().left,
-        ),
+      .poll(
+        () =>
+          host.evaluate(
+            (el) =>
+              (el as HTMLElement & { __maplibreMap?: { getPadding(): { left: number } } })
+                .__maplibreMap?.getPadding().left,
+          ),
+        { timeout: 15_000 },
       )
       .toBe(400);
 

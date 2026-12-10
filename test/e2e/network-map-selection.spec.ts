@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
-import {
-  waitForMapSettled,
-  waitForNetworkMapLines,
-} from "./helpers/network-map-ready";
+import { waitForNetworkMapLines } from "./helpers/network-map-ready";
+import { jumpToWithMapPadding } from "./helpers/map-viewport-padding";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -23,18 +21,8 @@ async function openMap(page: Page) {
 }
 
 async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number) {
-  await page.evaluate(
-    ({ lat, lon, zoom }) => {
-      (document.querySelector(".network-map-host") as MapHost).__maplibreMap?.jumpTo({
-        center: [lon, lat],
-        zoom,
-        // Same padding the app uses: targets sit above the sheet, clear of the attribution strip.
-        padding: { top: 64, bottom: 400, left: 0, right: 0 },
-      });
-    },
-    { ...at, zoom },
-  );
-  await waitForMapSettled(page);
+  await jumpToWithMapPadding(page, at, zoom);
+  await page.waitForTimeout(500);
 }
 
 async function readCamera(page: Page) {
@@ -70,7 +58,7 @@ test.describe("faded network selection", () => {
     const beforeDismiss = await readCamera(page);
     await tapMapAt(page, OPEN_WATER);
     await expect(page).toHaveURL(/\/$/);
-    await waitForMapSettled(page);
+    await page.waitForTimeout(800);
     const afterDismiss = await readCamera(page);
     expect(Math.abs(afterDismiss.lat - beforeDismiss.lat)).toBeLessThan(0.0005);
     expect(Math.abs(afterDismiss.lon - beforeDismiss.lon)).toBeLessThan(0.0005);

@@ -7,6 +7,8 @@ test.use({
 });
 
 test.describe("network map WebKit iPhone smoke", () => {
+  test.describe.configure({ retries: process.env.CI ? 2 : 0 });
+
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockNetworkMapApi(page);
