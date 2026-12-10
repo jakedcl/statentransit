@@ -62,8 +62,6 @@ async function main() {
     fullPage: false,
   });
 
-  await page.locator("#layers-toggle").click();
-  await page.locator("#layers-panel").waitFor({ state: "visible" });
   await ensureFavoritesFilterOn(page);
   await waitForMap(page);
   await page.screenshot({
