@@ -14,6 +14,21 @@ export async function readE2eMapPadding(page: Page) {
   });
 }
 
+/** Wait until mobile sheet + attribution insets are reflected in map padding. */
+export async function waitE2eMapPaddingReady(page: Page) {
+  await page.waitForFunction(
+    () => {
+      const host = document.querySelector(".network-map-host") as MapHost | null;
+      const pad = host?.__readMapPadding?.();
+      if (!pad) return false;
+      if (window.innerWidth >= 1024) return pad.left >= 300;
+      return pad.bottom >= 350;
+    },
+    undefined,
+    { timeout: 60_000 },
+  );
+}
+
 export async function jumpToWithMapPadding(
   page: Page,
   at: { lat: number; lon: number },
