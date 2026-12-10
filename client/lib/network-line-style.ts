@@ -52,17 +52,14 @@ export function styledLineFeatures(
   return { type: "FeatureCollection", features: [...idle, ...live] };
 }
 
-export { distinctOverlapDisplayColors as overlapDisplayColors } from "./route-line-display";
-
 /** Every `c{k}` / `m{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
 export function overlapStripeFeatures(
   segments: readonly OverlapSegment[],
-  isActive: LineActivity,
   display: RouteLineDisplayContext = routeDisplayContext(null, false),
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   for (const seg of segments) {
-    const list = distinctOverlapDisplayColors(seg.routes, isActive, display, MAX_STRIPES);
+    const list = distinctOverlapDisplayColors(seg.routes, display, MAX_STRIPES);
     if (!list.length) continue;
     const props: Record<string, string | number> = { n: list.length };
     list.forEach((c, k) => {

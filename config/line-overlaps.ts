@@ -130,27 +130,14 @@ export function overlapSegments(
   return out;
 }
 
-/**
- * Low-level overlap color list for tests and build tooling. Map UI uses
- * `distinctOverlapDisplayColors` in `client/lib/route-line-display.ts`.
- * Resolves per route, then keeps first-seen distinct colors in route order.
- */
-export function stripeColors(
-  routes: readonly string[],
-  isActive: (route: string) => boolean,
-  colorOf: (route: string) => string,
+/** First-seen distinct colors in order; shared by overlap stripes/bundles and build tooling. */
+export function dedupeDistinctColorsInOrder(
+  colors: readonly string[],
   max: number = MAX_STRIPES,
-  idle?: { grey?: string; colorOf?: (route: string) => string },
 ): string[] {
-  const resolved: string[] = [];
-  for (const route of routes) {
-    if (isActive(route)) resolved.push(colorOf(route));
-    else if (idle?.colorOf) resolved.push(idle.colorOf(route));
-    else if (idle?.grey !== undefined) resolved.push(idle.grey);
-  }
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const color of resolved) {
+  for (const color of colors) {
     if (seen.has(color)) continue;
     seen.add(color);
     out.push(color);

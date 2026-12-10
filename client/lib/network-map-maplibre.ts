@@ -647,7 +647,7 @@ export function createNetworkMaplibre(
       styledLineFeatures(payload.lines, isActive, display),
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
-      overlapStripeFeatures(segments, isActive, display),
+      overlapStripeFeatures(segments, display),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };
