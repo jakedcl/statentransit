@@ -106,7 +106,7 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
   ).toBeVisible();
   await page.getByRole("option", { name: /33 Sawyer Avenue/i }).click();
   await expect(
-    page.locator(`[role='listitem']:has(.route-badge:text-is("SIM3"))`),
+    page.locator(`[role='listitem']:has([data-route="SIM3"])`),
   ).toBeVisible({
     timeout: 5000,
   });

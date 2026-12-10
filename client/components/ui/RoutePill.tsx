@@ -54,6 +54,17 @@ function pillClasses(
   return parts.filter(Boolean).join(" ");
 }
 
+function labelTypographyClasses(text: string, size: RoutePillSize): string {
+  const tight = routeMarkerLabelSizeClass(text);
+  return [
+    "route-pill__label",
+    size === "chip" ? "layers-line__label" : "",
+    tight,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function pillStyle(
   route: string,
   tone: RoutePillTone,
@@ -67,23 +78,27 @@ function pillStyle(
   };
 }
 
-function PillLabel({
+function inlinePillClass(
+  size: RoutePillSize,
+  tone: RoutePillTone,
+  text: string,
+  extra?: string,
+): string {
+  return pillClasses(
+    size,
+    tone,
+    `${labelTypographyClasses(text, size)}${extra ? ` ${extra}` : ""}`,
+  );
+}
+
+function ChipLabel({
   text,
-  size,
   hideFromA11yTree,
 }: {
   text: string;
-  size: RoutePillSize;
   hideFromA11yTree?: boolean;
 }) {
-  const tight = routeMarkerLabelSizeClass(text);
-  const labelClass = [
-    "route-pill__label",
-    size === "chip" ? "layers-line__label" : "",
-    tight,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const labelClass = labelTypographyClasses(text, "chip");
   return (
     <span class={labelClass} aria-hidden={hideFromA11yTree ? true : undefined}>
       {text}
@@ -102,8 +117,12 @@ export function RoutePill({
 }: RoutePillBaseProps) {
   const text = pillLabel(route, markerLabel, children);
   return (
-    <span class={pillClasses(size, tone, className)} style={pillStyle(route, tone)}>
-      <PillLabel text={text} size={size} />
+    <span
+      class={inlinePillClass(size, tone, text, className)}
+      style={pillStyle(route, tone)}
+      data-route={route}
+    >
+      {text}
     </span>
   );
 }
@@ -127,9 +146,13 @@ export function RoutePillLink({
   const text = pillLabel(route, markerLabel);
   const bulletLarge = size === "bullet" ? " route-bullet--lg" : "";
   const resolvedTone: RoutePillTone = running ? tone : "muted";
-  const classes = pillClasses(size, resolvedTone, `${className ?? ""}${bulletLarge}`);
+  const classes = inlinePillClass(
+    size,
+    resolvedTone,
+    text,
+    `${className ?? ""}${bulletLarge}`,
+  );
   const style = pillStyle(route, resolvedTone);
-  const label = <PillLabel text={text} size={size} />;
   const pageHref = href ?? routePageHref(route);
   const a11y =
     ariaLabel ??
@@ -143,16 +166,23 @@ export function RoutePillLink({
         class={`route-badge-link${className ? ` ${className}` : ""}`}
         aria-label={a11y}
       >
-        <span class={classes} style={style}>
-          {label}
+        <span class={classes} style={style} data-route={route}>
+          {text}
         </span>
       </a>
     );
   }
 
   return (
-    <a id={id} href={pageHref} class={classes} style={style} aria-label={a11y}>
-      {label}
+    <a
+      id={id}
+      href={pageHref}
+      class={classes}
+      style={style}
+      aria-label={a11y}
+      data-route={route}
+    >
+      {text}
     </a>
   );
 }
@@ -194,7 +224,7 @@ export function RoutePillButton({
       title={title}
       onClick={onClick}
     >
-      <PillLabel text={text} size={size} hideFromA11yTree />
+      <ChipLabel text={text} hideFromA11yTree />
     </button>
   );
 }

@@ -21,7 +21,7 @@ const trip = {
 
 function planResult(page: Page, routeShort: string) {
   return page.locator(
-    `[role='listitem']:has(.route-badge:text-is("${routeShort}")) button.plan-result`,
+    `[role='listitem']:has([data-route="${routeShort}"]) button.plan-result`,
   );
 }
 
