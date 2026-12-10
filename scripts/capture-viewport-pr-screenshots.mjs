@@ -59,7 +59,18 @@ async function waitRoute(page) {
   await page.waitForFunction(() =>
     Boolean(document.querySelector(".network-map-host")?.dataset.selectedRoute),
   );
+  if (page.viewportSize()?.width === 375) {
+    const sheet = page.locator(".sheet");
+    const handle = page.locator(".sheet__handle");
+    for (let i = 0; i < 4; i++) {
+      const snap = await sheet.getAttribute("data-snap");
+      if (snap === "half") break;
+      await handle.click({ force: true });
+      await page.waitForTimeout(250);
+    }
+  }
   await waitMapSettled(page);
+  await page.waitForTimeout(800);
 }
 
 async function shot(page, name) {
