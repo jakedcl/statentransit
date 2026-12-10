@@ -11,39 +11,49 @@
 }
 
 .plan-fields-bar {
-  margin: 0 calc(-1 * var(--pad-x)) var(--s-2) calc(-1 * var(--pad-x-right));
-  padding: var(--s-3) var(--pad-x-right) var(--s-3) var(--pad-x);
-  background: var(--c-bg);
-  border-bottom: 1px solid var(--c-line);
+  margin: 0 calc(-1 * var(--pad-x)) var(--s-3) calc(-1 * var(--pad-x-right));
+  padding: 0 var(--pad-x) var(--s-2) var(--pad-x);
+  padding-right: var(--pad-x-right);
+  background: transparent;
   min-width: 0;
 }
 
 .plan-fields-card {
+  --plan-inset-pad: var(--s-1);
   position: relative;
   min-width: 0;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-1);
-  background: var(--c-bg);
+  padding: var(--plan-inset-pad);
+  border: none;
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-0);
+  background: var(--c-surface-muted);
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-areas:
     "from locate"
     "to to";
   align-items: center;
+  gap: var(--s-1);
 }
 
 .plan-fields-card .search-field {
   border: none;
-  border-radius: 0;
-  box-shadow: none;
-  min-height: 52px;
+  border-radius: var(--r-sm);
+  box-shadow: var(--elev-0);
+  background: var(--c-surface-base);
+  min-height: var(--field-h);
   padding-right: calc(var(--tap) * 0.55 + var(--s-2));
+}
+
+.plan-fields-card .search-field:focus-within,
+.plan-fields-card .search-field--focused {
+  border: none;
+  padding-right: calc(var(--tap) * 0.55 + var(--s-2));
+  box-shadow: 0 0 0 2px var(--c-accent);
 }
 
 .plan-field-from {
   grid-area: from;
-  border-bottom: 1px solid var(--c-line);
   min-width: 0;
 }
 
@@ -65,16 +75,17 @@
 
 .plan-swap-btn {
   position: absolute;
-  right: var(--s-2);
-  /* Centre of the second row (52px field + 1px divider + half a field), so it never overlaps Locate. */
-  top: 79px;
+  right: calc(var(--plan-inset-pad) + var(--s-2));
+  top: calc(
+    var(--plan-inset-pad) + var(--field-h) + var(--s-1) + var(--field-h) / 2
+  );
   transform: translateY(-50%);
   z-index: 2;
   border-radius: 50%;
-  border-color: var(--c-line);
+  border: 1px solid var(--c-line);
   color: var(--c-accent);
-  background: var(--c-bg);
-  box-shadow: var(--shadow-1);
+  background: var(--c-surface-base);
+  box-shadow: var(--elev-0);
 }
 
 .plan-swap-btn:active:not(:disabled) {
