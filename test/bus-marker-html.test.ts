@@ -36,7 +36,21 @@ describe("buildNetworkBusMarkerHtml", () => {
       selected: true,
     });
     expect(html).toContain("bus-marker--selected");
-    expect(html).toContain(">3C<");
+    expect(html).toContain("bus-marker-code__main");
+    expect(html).toContain(">3<");
+    expect(html).toContain("bus-marker-code__suffix");
+    expect(html).toContain(">C<");
     expect(html).not.toContain(">SIM<");
+  });
+
+  it("splits 33C into main and suffix", () => {
+    const html = buildNetworkBusMarkerHtml({
+      routeShort: "SIM33C",
+      color: "#00A160",
+      bearing: null,
+    });
+    expect(html).toContain(">33<");
+    expect(html).toContain("bus-marker-code--double");
+    expect(html).toContain("bus-marker-code__suffix");
   });
 });
