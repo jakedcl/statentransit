@@ -88,7 +88,7 @@ export async function fetchRoutesStatus(
   return getJson(`/api/routes/status${q}`);
 }
 
-/** Routes with a scheduled departure in the next 30 minutes (every SIM route). */
+/** Routes with a scheduled departure in the service window (every SIM route). */
 export async function fetchActiveRoutes(
   travelDirection: import("@config/travel-direction-filter").TravelDirectionFilter = "all",
 ): Promise<{ routes: string[] }> {

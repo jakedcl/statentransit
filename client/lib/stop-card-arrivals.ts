@@ -5,8 +5,9 @@ import {
 } from "@config/stop-route-service";
 import type { StopArrival, StopMonitoringPayload } from "./types";
 
-/** Max upcoming buses shown per route at a stop (not a per-stop total). */
-export const MAX_ARRIVALS_PER_ROUTE = 3;
+import { MAX_ARRIVALS_PER_ROUTE } from "@config/arrivals";
+
+export { MAX_ARRIVALS_PER_ROUTE };
 
 /** Keep the first N visits per `routeShortName`, preserving input order. */
 export function capArrivalsPerRoute(arrivals: StopArrival[]): StopArrival[] {

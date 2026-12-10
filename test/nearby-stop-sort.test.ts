@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  NEARBY_SERVICE_SOON_MINUTES,
+  SERVICE_WINDOW_MINUTES,
   sortNearbyStopsByService,
   stopHasServiceWithinMinutes,
 } from "../client/lib/nearby-stop-service";
@@ -63,7 +63,7 @@ describe("sortNearbyStopsByService", () => {
     const mon: Record<string, StopMonitoringPayload | null> = {
       "far-soon": monitoring(20),
       "near-soon": monitoring(45),
-      "near-later": monitoring(NEARBY_SERVICE_SOON_MINUTES + 30),
+      "near-later": monitoring(SERVICE_WINDOW_MINUTES + 30),
     };
     expect(
       sortNearbyStopsByService(stops, mon, { monitoringLoading: false, now }).map(

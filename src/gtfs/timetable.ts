@@ -1,3 +1,4 @@
+import { SERVICE_WINDOW_MINUTES } from "../../config/service-window.ts";
 import { dateAddDaysYmd, nyParts } from "./route-status-core";
 
 /**
@@ -117,7 +118,7 @@ export function nextScheduledDepartures(
 export function activeRoutesSoon(
   timetable: Timetable,
   now: Date,
-  windowMin = 30,
+  windowMin = SERVICE_WINDOW_MINUTES,
   graceMin = 5,
   acceptTrip?: (
     routeShortName: string,

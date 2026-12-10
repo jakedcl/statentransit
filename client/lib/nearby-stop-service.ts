@@ -1,7 +1,11 @@
 import { isInRouteScope } from "@config/scope";
+import {
+  NEXT_BUS_FALLBACK_MINUTES,
+  SERVICE_WINDOW_MINUTES,
+} from "@config/service-window";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "./types";
 
-export const NEARBY_SERVICE_SOON_MINUTES = 60;
+export { SERVICE_WINDOW_MINUTES };
 
 export function minutesUntilArrival(
   arrival: StopArrival,
@@ -29,7 +33,7 @@ function scopedArrivals(
 /** Soon = live or scheduled SIM arrival within `windowMinutes`. */
 export function stopHasServiceWithinMinutes(
   payload: StopMonitoringPayload,
-  windowMinutes: number,
+  windowMinutes: number = SERVICE_WINDOW_MINUTES,
   now: Date = new Date(),
   highlightRoute?: string,
 ): boolean {
@@ -47,22 +51,30 @@ export function stopHasServiceWithinMinutes(
   return false;
 }
 
-/** Earliest future expected or aimed time for scoped arrivals. */
+/** Earliest future expected or aimed time for scoped arrivals within `withinMinutes`. */
 export function stopNextServiceIso(
   payload: StopMonitoringPayload | null | undefined,
   highlightRoute?: string,
   now: Date = new Date(),
+  withinMinutes: number = NEXT_BUS_FALLBACK_MINUTES,
 ): string | null {
   if (!payload) return null;
   const nowMs = now.getTime();
+  const horizonMs = withinMinutes * 60_000;
   let best: string | null = null;
   let bestMs = Infinity;
   for (const a of scopedArrivals(payload.arrivals, highlightRoute)) {
-    if (a.trackingState === "cancelled") continue;
+    if (
+      a.trackingState === "cancelled" ||
+      a.trackingState === "no_scheduled_service"
+    ) {
+      continue;
+    }
     const iso = a.expectedArrivalTime ?? a.aimedArrivalTime;
     if (!iso) continue;
     const ms = Date.parse(iso);
     if (!Number.isFinite(ms) || ms < nowMs - 60_000) continue;
+    if (ms - nowMs > horizonMs) continue;
     if (ms < bestMs) {
       bestMs = ms;
       best = iso;
@@ -87,7 +99,7 @@ export function sortNearbyStopsByService(
   if (options.monitoringLoading) return byDistance;
 
   const now = options.now ?? new Date();
-  const windowMinutes = options.windowMinutes ?? NEARBY_SERVICE_SOON_MINUTES;
+  const windowMinutes = options.windowMinutes ?? SERVICE_WINDOW_MINUTES;
   const soon: NearbySimStop[] = [];
   const later: NearbySimStop[] = [];
 

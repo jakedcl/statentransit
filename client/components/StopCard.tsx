@@ -4,7 +4,7 @@ import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
 import { formatNextBusAt, formatNyTime } from "../lib/format";
 import {
-  NEARBY_SERVICE_SOON_MINUTES,
+  SERVICE_WINDOW_MINUTES,
   stopHasServiceWithinMinutes,
   stopNextServiceIso,
 } from "../lib/nearby-stop-service";
@@ -148,7 +148,7 @@ function NearbyStopCard({
   const walkMinutes = stop.walkMinutes ?? walkMinutesForStop(stop.stopId);
   const hasSoonService =
     data != null &&
-    stopHasServiceWithinMinutes(data, NEARBY_SERVICE_SOON_MINUTES, undefined, highlightRoute);
+    stopHasServiceWithinMinutes(data, SERVICE_WINDOW_MINUTES, undefined, highlightRoute);
   const deferred = Boolean(data && !loading && !hasSoonService);
   const nextBusIso = deferred
     ? stopNextServiceIso(data, highlightRoute)
@@ -216,7 +216,7 @@ function NearbyStopCard({
         nextBusLine ? (
           <p class="stop-card__next-bus">{nextBusLine}</p>
         ) : (
-          <p class="state-block__msg">No SIM buses right now.</p>
+          <p class="state-block__msg">No SIM service in the next day.</p>
         )
       ) : null}
 

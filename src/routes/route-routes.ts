@@ -14,6 +14,7 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
+import { SERVICE_WINDOW_MINUTES } from "../../config/service-window.ts";
 import { activeRoutesSoonForTravelFilter } from "../gtfs/timetable-active-travel.ts";
 import { gtfsTimetable } from "../gtfs/timetable-data";
 import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
@@ -56,7 +57,7 @@ export function routesStatusHandler(c: RouteCtx) {
   });
 }
 
-/** Routes with a scheduled departure in the next 30 minutes (any SIM route, not just favorites). */
+/** Routes with a scheduled departure in the service window (any SIM route, not just favorites). */
 export function routesActiveHandler(c: RouteCtx) {
   const atParsed = parseOptionalAtParam(c.req.query("at"));
   if (!atParsed.ok) {
@@ -73,14 +74,14 @@ export function routesActiveHandler(c: RouteCtx) {
   };
   return c.json({
     asOf: now.toISOString(),
-    windowMinutes: 30,
+    windowMinutes: SERVICE_WINDOW_MINUTES,
     travelDirection,
     routes: activeRoutesSoonForTravelFilter(
       gtfsTimetable,
       scheduleSource,
       travelDirection,
       now,
-      30,
+      SERVICE_WINDOW_MINUTES,
     ),
   });
 }

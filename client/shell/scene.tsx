@@ -57,7 +57,7 @@ export type SceneState = {
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
   networkRoutes: string[];
   /**
-   * Routes that are running (live vehicle, or scheduled to be within 30 minutes), set by
+   * Routes that are running (live vehicle, or scheduled within the service window), set by
    * MapCanvas. `null` while unknown: lines are drawn normally, never grey.
    */
   activeRoutes: Set<string> | null;

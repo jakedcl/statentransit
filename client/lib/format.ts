@@ -118,5 +118,5 @@ export function formatNextService(iso: string, now: Date = new Date()): string {
 /** Arrivals list line: reuses {@link formatNextService} phrasing for the time portion. */
 export function formatNextBusAt(iso: string, now: Date = new Date()): string {
   const detail = formatNextService(iso, now).replace(/^Next service\s+/, "");
-  return detail ? `Next bus at ${detail}` : "";
+  return detail ? `Next bus ${detail}` : "";
 }

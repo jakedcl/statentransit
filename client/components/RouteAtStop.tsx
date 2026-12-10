@@ -31,6 +31,8 @@ export function RouteAtStop({
 
   if (!next) return null;
 
+  const nextScheduled = next.trackingState === "scheduled";
+
   const leaveIn =
     walkMinutes != null ? leaveInMinutes(next.minutesAway, walkMinutes) : null;
   const missed =
@@ -39,7 +41,7 @@ export function RouteAtStop({
   const showLeave = leaveLabel != null;
 
   return (
-    <article class="route-at-stop">
+    <article class={`route-at-stop${nextScheduled ? " route-at-stop--scheduled" : ""}`}>
       <button
         type="button"
         class="route-at-stop-main"
@@ -51,6 +53,10 @@ export function RouteAtStop({
           {showLeave ? (
             <p class="hero-leave" aria-live="polite">
               {leaveLabel}
+            </p>
+          ) : nextScheduled ? (
+            <p class="hero-scheduled" aria-live="polite">
+              Scheduled {formatNyTime(next.aimedArrivalTime)}
             </p>
           ) : (
             <div class="hero-minutes" aria-live="polite">
@@ -79,7 +85,12 @@ export function RouteAtStop({
           <ul class="route-at-stop-upcoming" aria-label="More buses on this line">
             {more.map((arrival, index) => (
               <li class="then-line" key={arrivalKey(arrival, index)}>
-                then <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
+                then{" "}
+                {arrival.trackingState === "scheduled" ? (
+                  <strong>Scheduled {formatNyTime(arrival.aimedArrivalTime)}</strong>
+                ) : (
+                  <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
+                )}
                 <span class="route-at-stop-upcoming__dest">
                   {" "}
                   · {shortHeadsign(arrival.destinationName)}
