@@ -25,9 +25,11 @@ async function waitMapSettled(page) {
       const host = document.querySelector(".network-map-host");
       const m = host?.__maplibreMap;
       if (!host || !m?.loaded()) return false;
-      const pad = host.__readMapPadding?.();
-      if (viewportWidth === 375 && (!pad || pad.bottom < 120)) return false;
-      if (viewportWidth === 1280 && (!pad || pad.left < 300)) return false;
+      if (typeof host.__readMapPadding === "function") {
+        const pad = host.__readMapPadding();
+        if (viewportWidth === 375 && pad.bottom < 120) return false;
+        if (viewportWidth === 1280 && pad.left < 300) return false;
+      }
       return !m.isMoving();
     },
     vw,
