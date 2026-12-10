@@ -22,6 +22,8 @@ import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import { scopedStopArrivals } from "../lib/stop-card-arrivals";
 import { stopPageHref } from "./ui/RouteBadge";
 import type { RouteStatusItem } from "../lib/types";
+import type { TravelDirectionFilter } from "@config/travel-direction-filter";
+import { StopAlsoRoutes } from "./StopAlsoRoutes";
 
 /** Beyond the 0.5 mi Arrivals range, show the distance as well as the walk time. */
 const FAR_STOP_METERS = 0.5 * 1609.344;
@@ -44,6 +46,7 @@ export function StopCard({
   embedded,
   detail,
   service,
+  travelDirectionFilter = "all",
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
@@ -54,6 +57,7 @@ export function StopCard({
   /** Stop view: the view header already names the stop, so the card drops its own title row and link. */
   detail?: boolean;
   service?: StopRouteServiceSource;
+  travelDirectionFilter?: TravelDirectionFilter;
 }) {
   if (nearby) {
     return nearbyMonitoring ? (
@@ -62,6 +66,7 @@ export function StopCard({
         highlightRoute={highlightRoute}
         detail={detail}
         service={service}
+        travelDirectionFilter={travelDirectionFilter}
         {...nearbyMonitoring}
       />
     ) : (
@@ -69,6 +74,7 @@ export function StopCard({
         stop={nearby}
         highlightRoute={highlightRoute}
         service={service}
+        travelDirectionFilter={travelDirectionFilter}
       />
     );
   }
@@ -87,10 +93,12 @@ function PollingNearbyStopCard({
   stop,
   highlightRoute,
   service,
+  travelDirectionFilter,
 }: {
   stop: NearbySimStop;
   highlightRoute?: string;
   service?: StopRouteServiceSource;
+  travelDirectionFilter?: TravelDirectionFilter;
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const { loading, error, refresh } = usePolling(async () => {
@@ -101,6 +109,7 @@ function PollingNearbyStopCard({
       stop={stop}
       highlightRoute={highlightRoute}
       service={service}
+      travelDirectionFilter={travelDirectionFilter}
       data={data}
       loading={loading}
       error={Boolean(error)}
@@ -113,6 +122,7 @@ function NearbyStopCard({
   stop,
   highlightRoute,
   service,
+  travelDirectionFilter = "all",
   data,
   loading,
   error,
@@ -124,6 +134,7 @@ function NearbyStopCard({
   highlightRoute?: string;
   detail?: boolean;
   service?: StopRouteServiceSource;
+  travelDirectionFilter?: TravelDirectionFilter;
 } & NearbyMonitoring) {
   const arrivals = useMemo(
     () =>
@@ -137,6 +148,11 @@ function NearbyStopCard({
   const byRoute = useMemo(
     () => groupByRoute(arrivals, highlightRoute),
     [arrivals, highlightRoute],
+  );
+
+  const presentRoutes = useMemo(
+    () => new Set(arrivals.map((a) => a.routeShortName)),
+    [arrivals],
   );
 
   const lineRefs = useMemo(() => {
@@ -236,6 +252,15 @@ function NearbyStopCard({
             />
           ))}
         </div>
+      ) : null}
+
+      {detail && service && (data || !loading) ? (
+        <StopAlsoRoutes
+          stopId={stop.stopId}
+          filter={travelDirectionFilter}
+          source={service}
+          presentRoutes={presentRoutes}
+        />
       ) : null}
 
       {data ? (

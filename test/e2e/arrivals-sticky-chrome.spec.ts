@@ -129,23 +129,34 @@ async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page)
   const target = page.locator(".stop-card--arrivals").nth(1);
   await expect(chrome).toBeVisible();
   await expect(target).toBeVisible();
-  const chromeBox = await chrome.boundingBox();
-  const cardBox = await target.boundingBox();
-  expect(chromeBox).not.toBeNull();
-  expect(cardBox).not.toBeNull();
-  const chromeBottom = chromeBox!.y + chromeBox!.height;
-  expect(cardBox!.y).toBeGreaterThanOrEqual(chromeBottom - 1);
+  await expect
+    .poll(async () => {
+      const chromeBox = await chrome.boundingBox();
+      const cardBox = await target.boundingBox();
+      if (!chromeBox || !cardBox) return -1;
+      const chromeBottom = chromeBox.y + chromeBox.height;
+      return cardBox.y - (chromeBottom - 1);
+    })
+    .toBeGreaterThanOrEqual(0);
 }
 
 async function scrollArrivalsList(page: import("@playwright/test").Page, width: number) {
+  const content = page.locator(".sheet__content");
   if (width < 1024) {
     // Phones: the sheet content only scrolls at full height.
     await page.locator(".sheet__handle").click();
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+    await expect
+      .poll(() => content.evaluate((el) => el.scrollHeight > el.clientHeight + 40))
+      .toBe(true);
   }
-  await page.locator(".sheet__content").evaluate((el) => {
-    el.scrollTop = 260;
+  await content.evaluate((el) => {
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    el.scrollTop = Math.min(260, max);
   });
+  if (width < 1024) {
+    await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(100);
+  }
 }
 
 for (const { width, height, name } of [

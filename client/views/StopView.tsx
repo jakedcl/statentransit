@@ -15,7 +15,7 @@ import type {
   StopMonitoringPayload,
 } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
-import { useSceneFields } from "../shell/scene";
+import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
 
 const STOP_FOCUS_ZOOM = 16;
@@ -42,6 +42,7 @@ function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPaylo
 }
 
 export function StopView() {
+  const { travelDirectionFilter } = useScene();
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
   const search = useSearch();
@@ -163,6 +164,7 @@ export function StopView() {
         nearbyMonitoring={{ data, loading, error: Boolean(error), refresh }}
         highlightRoute={highlightRoute}
         service={geo ?? undefined}
+        travelDirectionFilter={travelDirectionFilter}
         detail
       />
     </section>

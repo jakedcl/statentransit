@@ -8,6 +8,7 @@ import { LAYERS_PANEL_ID, LAYERS_TOGGLE_ID, LayersPanel } from "../views/LayersP
 import { LocateDock } from "./LocateDock";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
+import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconLayers } from "./shell-icons";
 
@@ -76,8 +77,10 @@ function SheetOpenOnNavigate() {
 
 /** Brand + layers button, pinned to the top of the map. */
 function FloatingBar() {
+  const [path, navigate] = useLocation();
   const { layersOpen, setLayersOpen } = useScene();
   const { snap, setSnap } = useSheet();
+  const goHome = useCallback(() => navigate("/", { replace: true }), [navigate]);
 
   const toggleLayers = () => {
     // The popover hangs under the bar: a full-height sheet would cover the map it edits.
@@ -87,6 +90,18 @@ function FloatingBar() {
 
   return (
     <header class="floating-bar">
+      {path === "/" ? (
+        <span class="floating-bar__brand">Staten Transit</span>
+      ) : (
+        <button
+          type="button"
+          class="floating-bar__home"
+          onClick={goHome}
+          aria-label="Staten Transit home"
+        >
+          Staten Transit
+        </button>
+      )}
       <span class="floating-bar__spacer" />
       <button
         type="button"
@@ -104,11 +119,23 @@ function FloatingBar() {
   );
 }
 
-function SheetHeader({ onBack }: { onBack: () => void }) {
+function SheetNavHeader({
+  onBack,
+  onHome,
+}: {
+  onBack: () => void;
+  onHome: () => void;
+}) {
   return (
-    <IconButton label="Back" class="sheet__back" onClick={onBack}>
-      <IconArrowLeft />
-    </IconButton>
+    <>
+      <IconButton label="Back" class="sheet__back" onClick={onBack}>
+        <IconArrowLeft />
+      </IconButton>
+      <button type="button" class="sheet-home-btn" onClick={onHome} aria-label="Go home">
+        Home
+      </button>
+      <SheetHeaderToolsSlot />
+    </>
   );
 }
 
@@ -129,6 +156,8 @@ function Shell({ children }: { children: ComponentChildren }) {
     if (navigations.current > 0) window.history.back();
     else navigate("/", { replace: true });
   }, [navigate]);
+
+  const goHome = useCallback(() => navigate("/", { replace: true }), [navigate]);
 
   const onClick = useCallback(
     (e: MouseEvent) => {
@@ -157,7 +186,11 @@ function Shell({ children }: { children: ComponentChildren }) {
       <MapStripHit />
       <LocateDock />
       <LayersPanel />
-      <BottomSheet header={path === "/" ? null : <SheetHeader onBack={goBack} />}>
+      <BottomSheet
+        header={
+          path === "/" ? null : <SheetNavHeader onBack={goBack} onHome={goHome} />
+        }
+      >
         <div class="sheet__inner">{children}</div>
       </BottomSheet>
       <SceneUrlSync />
@@ -177,7 +210,9 @@ export function AppShell({ children }: { children: ComponentChildren }) {
     <SceneProvider>
       <DeviceGpsSync />
       <SheetProvider>
-        <Shell>{children}</Shell>
+        <SheetHeaderToolsProvider>
+          <Shell>{children}</Shell>
+        </SheetHeaderToolsProvider>
       </SheetProvider>
     </SceneProvider>
   );

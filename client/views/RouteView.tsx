@@ -19,6 +19,10 @@ import type {
   ServiceAlert,
   VehicleMonitoringPayload,
 } from "../lib/types";
+import { fetchGtfsGeoBundle } from "../lib/api";
+import { readUserLocation } from "../lib/user-location";
+import { useSheetHeaderTools } from "../shell/SheetHeaderTools";
+import { useScene } from "../shell/scene";
 import { useSheetScrollAtHalf, useSheetSnap } from "../shell/BottomSheet";
 
 /**
@@ -36,6 +40,19 @@ export function RouteView() {
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
+  const [geo, setGeo] = useState<Awaited<ReturnType<typeof fetchGtfsGeoBundle>> | null>(null);
+  const { userLocation: sceneUserLocation } = useScene();
+  const userLocation = useMemo(() => {
+    if (sceneUserLocation) return sceneUserLocation;
+    const stored = readUserLocation();
+    return stored ? { lat: stored.lat, lon: stored.lon } : null;
+  }, [sceneUserLocation]);
+
+  useEffect(() => {
+    void fetchGtfsGeoBundle()
+      .then(setGeo)
+      .catch(() => undefined);
+  }, []);
 
   useSheetSnap("half");
   useSheetScrollAtHalf();
@@ -89,6 +106,31 @@ export function RouteView() {
   }, [routeId]);
 
   const liveCount = data?.vehicles.length ?? 0;
+
+  const headerTools = useMemo(
+    () => (
+      <div class="sheet-route-tools">
+        {liveCount > 0 ? (
+          <p class="detail-meta detail-meta--live" aria-live="polite">
+            <span class="detail-live-dot" aria-hidden="true" />
+            <span>{liveCount} live</span>
+          </p>
+        ) : null}
+        <button
+          type="button"
+          class="icon-btn"
+          onClick={refresh}
+          disabled={loading}
+          aria-label="Refresh"
+          title="Refresh"
+        >
+          {loading ? "…" : "↻"}
+        </button>
+      </div>
+    ),
+    [liveCount, loading, refresh],
+  );
+  useSheetHeaderTools(headerTools);
   const empty = !loading && !error && data && liveCount === 0;
   const directions = layout?.directions ?? [];
   const autoDirection = useMemo(
@@ -124,28 +166,10 @@ export function RouteView() {
       aria-busy={loading}
       style={{ "--route-line": routeMapColor(routeId) }}
     >
-      <header class="detail-header">
-        <div class="detail-header__main">
-          <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
-            <RouteBadge route={routeId} />
-          </h1>
-          {liveCount > 0 ? (
-            <p class="detail-meta detail-meta--live" aria-live="polite">
-              <span class="detail-live-dot" aria-hidden="true" />
-              <span>{liveCount} live</span>
-            </p>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          class="icon-btn"
-          onClick={refresh}
-          disabled={loading}
-          aria-label="Refresh"
-          title="Refresh"
-        >
-          {loading ? "…" : "↻"}
-        </button>
+      <header class="detail-header detail-header--route">
+        <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
+          <RouteBadge route={routeId} class="route-badge--route-header" />
+        </h1>
       </header>
 
       {mergedAlerts.length ? <AlertChip alerts={mergedAlerts} lineFilter={[routeId]} /> : null}
@@ -179,6 +203,9 @@ export function RouteView() {
             vehicles={data?.vehicles ?? []}
             selectedBusId={selectedBusId}
             onSelectBus={selectBus}
+            routeId={routeId}
+            service={geo ?? undefined}
+            userLocation={userLocation}
           />
         </section>
       ) : !layoutSettled ? (

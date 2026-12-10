@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 import { busMinutesLabel, passengerLabel, placeVehicles, vehicleNumber } from "../lib/route-timeline";
 import { vehicleProximityLabel } from "../lib/format";
 import { titleCaseMtaLabel } from "../lib/mta-label";
+import type { StopRouteServiceSource } from "@config/stop-route-service";
+import { closestBoardableStopIndex } from "../lib/timeline-you-are-here";
 import type { RouteLayoutDirection, VehiclePosition } from "../lib/types";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
@@ -17,6 +19,9 @@ export function RouteStopsList({
   vehicles,
   selectedBusId,
   onSelectBus,
+  routeId,
+  service,
+  userLocation,
 }: {
   direction: RouteLayoutDirection;
   /** All directions, to place buses that do not carry a direction id. */
@@ -24,6 +29,9 @@ export function RouteStopsList({
   vehicles: VehiclePosition[];
   selectedBusId?: string | null;
   onSelectBus?: (vehicleRef: string) => void;
+  routeId?: string;
+  service?: StopRouteServiceSource;
+  userLocation?: { lat: number; lon: number } | null;
 }) {
   const { byStop, unplaced } = useMemo(
     () => placeVehicles(direction, directions, vehicles),
@@ -47,6 +55,14 @@ export function RouteStopsList({
     scrolledFor.current = scrollKey;
     row.scrollIntoView({ block: "center", behavior: "auto" });
   }, [scrollKey, selectedBusId, vehicles]);
+
+  const youAreHereIndex = useMemo(
+    () =>
+      routeId
+        ? closestBoardableStopIndex(direction, routeId, service, userLocation)
+        : null,
+    [direction, routeId, service, userLocation],
+  );
 
   if (!direction.stops.length) return null;
 
@@ -77,6 +93,12 @@ export function RouteStopsList({
             >
               <a class="route-timeline__link" href={stopPageHref(stop.stopId)}>
                 <span class="route-timeline__name">{titleCaseMtaLabel(stop.name)}</span>
+                {youAreHereIndex === index ? (
+                  <span class="route-timeline__you" aria-label="You are here">
+                    <span class="route-timeline__you-dot" aria-hidden="true" />
+                    You are here
+                  </span>
+                ) : null}
               </a>
               {buses.length ? (
                 <ul class="route-timeline__buses">

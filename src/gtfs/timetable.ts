@@ -163,3 +163,42 @@ export function activeRoutesSoon(
   }
   return [...active].map((i) => timetable.r[i]).sort();
 }
+
+/** Routes with a scheduled pickup (boardable) at `stopId` per compact timetable. */
+export function boardableRoutesAtStop(
+  timetable: Timetable,
+  stopId: string,
+): string[] {
+  const entries = timetable.t[stopId];
+  if (!entries?.length) return [];
+  const routes = new Set<string>();
+  for (const entry of entries) {
+    const routeIdx = entry[0] >> 1;
+    const route = timetable.r[routeIdx];
+    if (route) routes.add(route);
+  }
+  return [...routes].sort((a, b) => a.localeCompare(b));
+}
+
+/** Route + GTFS direction_id pairs where passengers can board at `stopId`. */
+export function boardableRouteDirectionsAtStop(
+  timetable: Timetable,
+  stopId: string,
+): Array<{ routeShortName: string; directionId: 0 | 1 }> {
+  const entries = timetable.t[stopId];
+  if (!entries?.length) return [];
+  const seen = new Set<string>();
+  const out: Array<{ routeShortName: string; directionId: 0 | 1 }> = [];
+  for (const entry of entries) {
+    const rd = entry[0];
+    const routeIdx = rd >> 1;
+    const directionId = (rd & 1) as 0 | 1;
+    const routeShortName = timetable.r[routeIdx];
+    if (!routeShortName) continue;
+    const key = `${routeShortName}:${directionId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ routeShortName, directionId });
+  }
+  return out;
+}
