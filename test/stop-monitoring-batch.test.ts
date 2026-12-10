@@ -69,6 +69,9 @@ describe("batched stop monitoring", () => {
 
     const [key] = [...buckets.keys()];
     buckets.set(key, { count: 89 });
+    for (const url of [...stored.keys()]) {
+      if (url.includes("/mta/stop-monitoring/")) stored.delete(url);
+    }
     const limited = await app.request(
       origin + "/api/stops/monitoring?ids=200535,203614",
       undefined,
