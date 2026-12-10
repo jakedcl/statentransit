@@ -15,6 +15,21 @@ export interface NormalizedOccupancy {
   loadFactor?: string;
 }
 
+export type ArrivalSources = {
+  schedule?: {
+    tripId: string;
+    headsign: string;
+    aimedArrivalTime: string;
+  };
+  live?: {
+    tripId: string | null;
+    vehicleRef: string | null;
+    destinationName: string;
+    expectedArrivalTime: string | null;
+    aimedArrivalTime: string | null;
+  };
+};
+
 export interface StopArrival {
   lineRef: string;
   routeShortName: string;
@@ -31,6 +46,7 @@ export interface StopArrival {
   vehicleRecordedAtTime: string | null;
   vehicleRef: string | null;
   tripId?: string | null;
+  sources?: ArrivalSources;
   monitored: boolean;
   progressStatus: string[];
   schedulePunctuality: SchedulePunctuality;

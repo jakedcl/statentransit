@@ -8,6 +8,21 @@ export type TrackingState =
 
 export type SchedulePunctuality = "early" | "on_time" | "late" | null;
 
+export type ArrivalSources = {
+  schedule?: {
+    tripId: string;
+    headsign: string;
+    aimedArrivalTime: string;
+  };
+  live?: {
+    tripId: string | null;
+    vehicleRef: string | null;
+    destinationName: string;
+    expectedArrivalTime: string | null;
+    aimedArrivalTime: string | null;
+  };
+};
+
 export interface StopArrival {
   lineRef: string;
   routeShortName: string;
@@ -29,6 +44,7 @@ export interface StopArrival {
   vehicleRecordedAtTime: string | null;
   vehicleRef: string | null;
   tripId?: string | null;
+  sources?: ArrivalSources;
   schedulePunctuality: SchedulePunctuality;
   scheduleDeltaMinutes: number | null;
   observationAgeSeconds: number | null;

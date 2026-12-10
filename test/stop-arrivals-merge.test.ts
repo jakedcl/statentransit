@@ -46,6 +46,11 @@ describe("mergeStopArrivalsWithSchedule", () => {
     const scheduled = merged.filter((a) => a.trackingState === "scheduled");
     expect(scheduled.length).toBeGreaterThan(0);
     expect(scheduled.every((a) => a.tripId?.trim())).toBe(true);
+    expect(
+      scheduled.every(
+        (a) => !/WOODROW RD\/BOULDER ST/i.test(a.destinationName) || a.sources?.schedule,
+      ),
+    ).toBe(true);
   });
 
   it("adds scheduled trips when SIRI has no live visit", () => {
@@ -72,12 +77,14 @@ describe("mergeStopArrivalsWithSchedule", () => {
       directionId: sample!.directionId ?? 0,
     });
     expect(
-      matchesScheduledPair(
-        live,
-        sample!.routeShortName,
-        (sample!.directionId ?? 0) as 0 | 1,
-        sample!.aimedArrivalTime!,
-      ),
+      matchesScheduledPair(live, {
+        routeShortName: sample!.routeShortName,
+        directionId: (sample!.directionId ?? 0) as 0 | 1,
+        lineRef: `MTA NYCT_${sample!.routeShortName}`,
+        tripId: sample!.tripId ?? "trip",
+        headsign: sample!.destinationName,
+        aimedArrivalTime: sample!.aimedArrivalTime!,
+      }),
     ).toBe(true);
     const merged = mergeStopArrivalsWithSchedule([live], stopId, at, new Date(at));
     const aimed = sample!.aimedArrivalTime;

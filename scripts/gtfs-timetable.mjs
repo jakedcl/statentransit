@@ -14,6 +14,7 @@
  *        added   calendar_dates exception_type 1 (service runs even if days/range say no)
  *        removed calendar_dates exception_type 2 (service does not run that date)
  *   i  trip_id strings (GTFS); each departure references an index into this table
+ *   h  trip_headsign strings (same indices as `i`)
  *   t  { stopId: entry[] } where stopId is the digits-only stop code used elsewhere.
  *      entry = [rd, groupIndex, m0, i0, d1, i1, d2, i2, ...]
  *        rd  routeIndex * 2 + directionId
@@ -109,11 +110,14 @@ export function buildTimetable({
 
   const tripIdIndex = new Map();
   const tripIds = [];
+  const tripHeadsigns = [];
   const tripIndex = (tripId) => {
     let idx = tripIdIndex.get(tripId);
     if (idx === undefined) {
       idx = tripIds.length;
       tripIds.push(tripId);
+      const meta = tripMeta.get(tripId);
+      tripHeadsigns.push(meta?.tripHeadsign || "");
       tripIdIndex.set(tripId, idx);
     }
     return idx;
@@ -158,5 +162,5 @@ export function buildTimetable({
     t[stop] = entries;
   }
 
-  return { v: 1, b: builtAt, r: routeShorts, g: groups, i: tripIds, t };
+  return { v: 1, b: builtAt, r: routeShorts, g: groups, i: tripIds, h: tripHeadsigns, t };
 }

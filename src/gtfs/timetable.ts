@@ -26,6 +26,8 @@ export type Timetable = {
   g: TimetableGroup[];
   /** GTFS trip_id values; departure rows reference indices into this array when present. */
   i?: string[];
+  /** GTFS trip_headsign strings aligned with `i` (same index). */
+  h?: string[];
   /** stopId -> packed departure rows (see scripts/gtfs-timetable.mjs) */
   t: Record<string, number[][]>;
 };
@@ -33,6 +35,7 @@ export type Timetable = {
 export type ScheduledDeparture = {
   at: string;
   tripId: string | null;
+  headsign: string | null;
 };
 
 function entryHasTripIndices(timetable: Timetable, entry: number[]): boolean {
@@ -47,16 +50,15 @@ function entryHasTripIndices(timetable: Timetable, entry: number[]): boolean {
 export function forEachEntryDeparture(
   timetable: Timetable,
   entry: number[],
-  visit: (minuteDelta: number, tripId: string | null) => void,
+  visit: (minuteDelta: number, tripId: string | null, tripIndex: number | null) => void,
 ): void {
   const paired = entryHasTripIndices(timetable, entry);
   const step = paired ? 2 : 1;
   for (let i = 2; i < entry.length; i += step) {
+    const tripIdx = paired ? (entry[i + 1] ?? null) : null;
     const tripId =
-      paired && timetable.i
-        ? (timetable.i[entry[i + 1]!] ?? null)
-        : null;
-    visit(entry[i]!, tripId);
+      paired && timetable.i && tripIdx != null ? (timetable.i[tripIdx] ?? null) : null;
+    visit(entry[i]!, tripId, tripIdx);
   }
 }
 
@@ -121,7 +123,7 @@ export function nextScheduledDeparturesDetailed(
 
   const nowMs = now.getTime();
   const today = nyParts(now).ymd;
-  const found = new Map<number, string | null>();
+  const found = new Map<number, { tripId: string | null; headsign: string | null }>();
   for (let offset = FIRST_DAY_OFFSET; offset <= LAST_DAY_OFFSET; offset++) {
     const ymd = dateAddDaysYmd(today, offset);
     let origin: number | null = null;
@@ -130,19 +132,24 @@ export function nextScheduledDeparturesDetailed(
       if (!group || !groupRunsOn(group, ymd)) continue;
       origin ??= serviceDayOriginMs(ymd);
       let minute = 0;
-      forEachEntryDeparture(timetable, entry, (delta, tripId) => {
+      forEachEntryDeparture(timetable, entry, (delta, tripId, tripIdx) => {
         minute += delta;
         const at = origin! + minute * MINUTE_MS;
-        if (at >= nowMs && !found.has(at)) found.set(at, tripId);
+        if (at >= nowMs && !found.has(at)) {
+          const headsign =
+            tripIdx != null && timetable.h ? (timetable.h[tripIdx] ?? null) : null;
+          found.set(at, { tripId, headsign });
+        }
       });
     }
   }
   return [...found.entries()]
     .sort((a, b) => a[0] - b[0])
     .slice(0, count)
-    .map(([at, tripId]) => ({
+    .map(([at, meta]) => ({
       at: new Date(at).toISOString(),
-      tripId,
+      tripId: meta.tripId,
+      headsign: meta.headsign,
     }));
 }
 
@@ -204,7 +211,7 @@ export function activeRoutesSoon(
         if (!ok) continue;
         let minute = 0;
         let matched = false;
-        forEachEntryDeparture(timetable, entry, (delta) => {
+        forEachEntryDeparture(timetable, entry, (delta, _tripId, _tripIdx) => {
           if (matched) return;
           minute += delta;
           const at = origin + minute * MINUTE_MS;
