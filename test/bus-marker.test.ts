@@ -32,13 +32,13 @@ describe("layoutBusOverlaps", () => {
     occupancy: null,
   });
 
-  it("offsets stacked buses and lowers idle z-index", () => {
+  it("fans stacked buses so each disc stays partly visible", () => {
     const a = v("a", 40.6, -74.1);
     const b = v("b", 40.60001, -74.10001);
     const layouts = layoutBusOverlaps([a, b], () => false, null);
     const la = layouts.get("a")!;
     const lb = layouts.get("b")!;
-    expect(la.offsetX === 0 && la.offsetY === 0).toBe(true);
+    expect(la.offsetX !== 0 || la.offsetY !== 0).toBe(true);
     expect(lb.offsetX !== 0 || lb.offsetY !== 0).toBe(true);
     expect(lb.zIndex).toBeGreaterThanOrEqual(la.zIndex);
   });
