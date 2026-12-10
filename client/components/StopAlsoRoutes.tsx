@@ -1,9 +1,7 @@
-import { routeMapColor } from "@config/route-palette";
 import { alsoRoutesAtStop } from "@config/stop-also-routes";
-import { mutedColor } from "../lib/network-line-style";
 import type { StopRouteServiceSource } from "@config/stop-route-service";
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
-import { routePageHref } from "./ui/RouteBadge";
+import { RoutePillLink } from "./ui/RoutePill";
 
 export function StopAlsoRoutes({
   stopId,
@@ -24,21 +22,11 @@ export function StopAlsoRoutes({
     <div class="stop-also-routes" aria-label="Also stops here">
       <p class="stop-also-routes__label">Also stops here</p>
       <ul class="stop-also-routes__list">
-        {routes.map((route) => {
-          const color = mutedColor(routeMapColor(route));
-          return (
-            <li key={route}>
-              <a
-                class="stop-also-routes__pill"
-                href={routePageHref(route)}
-                style={{ "--pill-color": color }}
-                aria-label={`Route ${route}`}
-              >
-                {route}
-              </a>
-            </li>
-          );
-        })}
+        {routes.map((route) => (
+          <li key={route}>
+            <RoutePillLink route={route} size="also" tone="muted" />
+          </li>
+        ))}
       </ul>
     </div>
   );

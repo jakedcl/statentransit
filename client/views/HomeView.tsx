@@ -10,7 +10,7 @@ import { IconStar } from "../components/ui/Icons";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 import { stopNextServiceIso } from "../lib/nearby-stop-service";
 import { formatMinutesWithUnit } from "../lib/format";
-import { stopPageHref } from "../components/ui/RouteBadge";
+import { stopPageHref } from "../lib/route-hrefs";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";

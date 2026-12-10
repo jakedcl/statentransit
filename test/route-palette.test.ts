@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  contrastRatio,
   routeChipTextColor,
   routeFamilyColor,
   routeMapColor,
   groupRoutesForLegend,
   routeLegendGroup,
   legendRouteOrder,
+  ROUTE_FAMILY_COLORS,
 } from "../config/route-palette";
 
 const SAMPLE_SIM_ROUTES = [
@@ -38,6 +40,18 @@ describe("routeMapColor", () => {
       const bg = routeMapColor(route);
       const fg = routeChipTextColor(bg);
       expect(fg === "#ffffff" || fg === "#111827").toBe(true);
+    }
+  });
+
+  it("meets WCAG AA contrast (4.5:1) for pill text on family colors", () => {
+    const parseHex = (hex: string): [number, number, number] => {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    for (const bgHex of Object.values(ROUTE_FAMILY_COLORS)) {
+      const bg = parseHex(bgHex);
+      const fg = parseHex(routeChipTextColor(bgHex));
+      expect(contrastRatio(bg, fg)).toBeGreaterThanOrEqual(4.5);
     }
   });
 

@@ -11,7 +11,7 @@ import { shortHeadsign } from "../lib/mta-label";
 import { leaveInMinutes, leaveNowLabel, tooFarToCatch } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
-import { RouteBullet } from "./RouteBullet";
+import { RoutePillLink } from "./ui/RoutePill";
 import { MAX_ARRIVALS_PER_ROUTE } from "../lib/stop-card-arrivals";
 import { ArrivalTime } from "./ui/ArrivalTime";
 
@@ -49,7 +49,7 @@ export function RouteAtStop({
         aria-expanded={detailsOpen}
       >
         <div class="route-at-stop-head">
-          <RouteBullet route={route} large />
+          <RoutePillLink route={route} size="bullet" />
           {showLeave ? (
             <p class="hero-leave" aria-live="polite">
               {leaveLabel}

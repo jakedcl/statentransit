@@ -7,7 +7,7 @@ import { closestBoardableStopIndex } from "../lib/timeline-you-are-here";
 import type { RouteLayoutDirection, VehiclePosition } from "../lib/types";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
-import { stopPageHref } from "./ui/RouteBadge";
+import { stopPageHref } from "../lib/route-hrefs";
 
 /**
  * One direction of a route as an MTA-Bus-Time-style timeline: stops in order, and each live bus
