@@ -1,5 +1,6 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useMemo } from "preact/hooks";
 import { Link } from "wouter";
+import { dedupeAlertsBySummary } from "../lib/alert-display";
 import type { ServiceAlert } from "../lib/types";
 
 export function AlertSheet({
@@ -18,6 +19,8 @@ export function AlertSheet({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const shown = useMemo(() => dedupeAlertsBySummary(alerts), [alerts]);
 
   return (
     <div
@@ -44,10 +47,10 @@ export function AlertSheet({
           </button>
         </header>
         <div class="alert-sheet-body">
-          {alerts.map((a) => (
-            <p key={a.situationId} class="alert-sheet-line">
-              {a.summary}
-            </p>
+          {shown.map((a) => (
+            <article key={a.situationId} class="alert-sheet-item">
+              <p class="alert-sheet-item__text">{a.summary}</p>
+            </article>
           ))}
         </div>
         {route ? (

@@ -27,9 +27,9 @@
 
 .detail-title {
   margin: 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-strong);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: var(--fw-num);
   color: var(--c-text);
   white-space: nowrap;
   overflow: hidden;
@@ -85,8 +85,12 @@
 
 .route-stops__heading {
   margin: 0 0 var(--s-2);
-  font-size: var(--fs-1);
+  font-size: var(--fs-section);
+  line-height: var(--lh-section);
   font-weight: var(--fw-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
 }
 
 .route-stops__list {
