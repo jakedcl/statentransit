@@ -21,8 +21,10 @@ const BEARING_ARROW_SVG = `<svg class="bus-marker-arrow" viewBox="0 0 32 32" ari
 export function buildNetworkBusMarkerHtml(options: {
   routeShort: string;
   color: string;
+  labelColor?: string;
   bearing: number | null;
   selected?: boolean;
+  idle?: boolean;
 }): string {
   const label = routeMarkerLabel(options.routeShort);
   const sizeClass = routeMarkerLabelSizeClass(label);
@@ -31,9 +33,11 @@ export function buildNetworkBusMarkerHtml(options: {
       ? options.bearing
       : null;
   const selectedClass = options.selected ? " bus-marker--selected" : "";
+  const idleClass = options.idle ? " bus-marker--idle" : "";
+  const labelColor = options.labelColor ?? "var(--c-on-accent)";
   const ariaLabel = label || options.routeShort;
 
-  return `<div class="bus-marker-root${selectedClass}" style="--bus-color:${escapeHtml(options.color)}">
+  return `<div class="bus-marker-root${selectedClass}${idleClass}" style="--bus-color:${escapeHtml(options.color)};--bus-label-color:${escapeHtml(labelColor)}">
   ${
     bearing != null
       ? `<span class="bus-marker-bearing" style="transform:rotate(${bearing}deg)" aria-hidden="true">${BEARING_ARROW_SVG}</span>`
