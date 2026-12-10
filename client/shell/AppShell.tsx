@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef } from "preact/hooks";
 import { useLocation, useSearch } from "wouter";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { IconButton } from "../components/ui/IconButton";
-import { LAYERS_PANEL_ID, LAYERS_TOGGLE_ID, LayersPanel } from "../views/LayersPanel";
-import { LocateDock } from "./LocateDock";
+import { LayersPanel } from "../views/LayersPanel";
+import { MapControls } from "./MapControls";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
 import { SceneProvider, useScene } from "./scene";
-import { IconArrowLeft, IconLayers } from "./shell-icons";
+import { IconArrowLeft } from "./shell-icons";
 
 // MapLibre is big: the sheet paints first, the map streams in behind it.
 const MapCanvas = lazy(() => import("./MapCanvas"));
@@ -75,18 +75,10 @@ function SheetOpenOnNavigate() {
   return null;
 }
 
-/** Brand + layers button, pinned to the top of the map. */
+/** Brand bar pinned to the top of the map (map controls live in MapControls). */
 function FloatingBar() {
   const [path, navigate] = useLocation();
-  const { layersOpen, setLayersOpen } = useScene();
-  const { snap, setSnap } = useSheet();
   const goHome = useCallback(() => navigate("/", { replace: true }), [navigate]);
-
-  const toggleLayers = () => {
-    // The popover hangs under the bar: a full-height sheet would cover the map it edits.
-    if (!layersOpen && snap === "full") setSnap("half");
-    setLayersOpen(!layersOpen);
-  };
 
   return (
     <header class="floating-bar">
@@ -102,19 +94,6 @@ function FloatingBar() {
           Staten Transit
         </button>
       )}
-      <span class="floating-bar__spacer" />
-      <button
-        type="button"
-        id={LAYERS_TOGGLE_ID}
-        class="icon-btn floating-bar__btn"
-        aria-label="Map layers"
-        title="Map layers"
-        aria-expanded={layersOpen}
-        aria-controls={LAYERS_PANEL_ID}
-        onClick={toggleLayers}
-      >
-        <IconLayers />
-      </button>
     </header>
   );
 }
@@ -184,7 +163,7 @@ function Shell({ children }: { children: ComponentChildren }) {
       </ErrorBoundary>
       <FloatingBar />
       <MapStripHit />
-      <LocateDock />
+      <MapControls />
       <LayersPanel />
       <BottomSheet
         header={

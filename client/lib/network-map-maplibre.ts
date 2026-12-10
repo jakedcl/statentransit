@@ -208,7 +208,6 @@ export type NetworkMaplibreHandle = {
 export type CreateNetworkMaplibreOptions = {
   interactive?: boolean;
   attributionControl?: boolean;
-  navigationControl?: boolean;
   /** Return true when the stop was handled (opens card, etc.). */
   onStopKeyPick?: (key: string) => boolean;
   /** Routes under a tapped line (legend order); never called with an empty list. */
@@ -537,11 +536,6 @@ export function createNetworkMaplibre(
       container.dataset.basemap = style ? "openfreemap" : "esri";
     });
   });
-
-  if (options?.navigationControl !== false && options?.interactive !== false) {
-    // Zoom + compass share one control group in the top-right column.
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-right");
-  }
 
   const queryAround = (point: maplibregl.Point, layers: string[], pad: number) => {
     const present = layers.filter((id) => map.getLayer(id));

@@ -40,13 +40,6 @@ body:has(.shell) {
   pointer-events: none;
 }
 
-/* Map controls: one column down the top-right (layers button, zoom + compass, locate);
-   attribution rides above the sheet. */
-.shell .maplibregl-ctrl-top-right {
-  margin-top: calc(env(safe-area-inset-top, 0px) + 64px);
-  margin-right: var(--pad-x-right);
-}
-
 .shell .maplibregl-ctrl-bottom-right,
 .shell .maplibregl-ctrl-bottom-left {
   margin-bottom: var(--sheet-h);
@@ -55,18 +48,8 @@ body:has(.shell) {
 
 .shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-right,
 .shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-left,
-.shell:has(.sheet--dragging) .locate-dock {
+.shell:has(.sheet--dragging) .map-controls {
   transition: none;
-}
-
-.shell .maplibregl-ctrl-group {
-  border: none;
-  box-shadow: var(--shadow-2);
-}
-
-.shell .maplibregl-ctrl-group button {
-  width: var(--tap);
-  height: var(--tap);
 }
 
 .scene-stop-marker {
@@ -131,31 +114,15 @@ body:has(.shell) {
   outline-offset: 2px;
 }
 
-.floating-bar__spacer {
-  flex: 1;
-  pointer-events: none;
-}
+/* --- Map controls (layers, zoom, compass, locate) ------------------------- */
 
-.floating-bar__btn {
-  border-radius: 50%;
-  background: var(--c-bg);
-  box-shadow: var(--shadow-2);
-}
-
-.floating-bar__btn[aria-expanded="true"] {
-  background: var(--c-accent-soft);
-  color: var(--c-accent);
-}
-
-/* --- Locate dock ---------------------------------------------------------- */
-
-/* Right edge, just above the sheet (and above the attribution strip). Hidden at full
-   height, where the sheet leaves no map to center. */
-.locate-dock {
+/* Single column for overlay measurement (`data-map-controls`). Hidden when the sheet
+   is full — no map left to interact with. */
+.map-controls {
   position: absolute;
-  z-index: 15;
+  z-index: 25;
   right: var(--pad-x-right);
-  top: calc(env(safe-area-inset-top, 0px) + 64px + 3 * var(--tap) + var(--s-3));
+  top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -164,20 +131,87 @@ body:has(.shell) {
   pointer-events: none;
 }
 
-.locate-dock > * {
+.map-controls > * {
   pointer-events: auto;
 }
 
-.shell:has(.sheet--full) .locate-dock {
+.shell:has(.sheet--full) .map-controls__zoom,
+.shell:has(.sheet--full) .locate-dock,
+.shell:has(.sheet--full) .map-controls__compass {
   visibility: hidden;
+  pointer-events: none;
+}
+
+.map-controls__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--c-bg);
+  color: var(--c-text);
+  box-shadow: var(--shadow-2);
+  cursor: pointer;
+}
+
+.map-controls__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.map-controls__btn--active {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+
+.map-controls__btn--in-pill {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.map-controls__btn--in-pill + .map-controls__btn--in-pill {
+  border-top: 1px solid var(--c-line);
+}
+
+.map-controls__btn--locate {
+  color: var(--c-accent);
+}
+
+.map-controls__zoom {
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-2);
+}
+
+@media (min-width: 1024px) {
+  .map-controls__zoom {
+    display: flex;
+  }
+}
+
+.map-controls__compass-needle {
+  display: inline-flex;
+  transform: rotate(calc(-1 * var(--map-bearing, 0deg)));
+  transition: transform 0.15s ease-out;
+}
+
+/* --- Locate dock ---------------------------------------------------------- */
+
+.locate-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+  max-width: 100%;
 }
 
 .locate-dock__btn {
   display: inline-flex;
-}
-
-.locate-dock .locate-btn {
-  box-shadow: var(--shadow-2);
 }
 
 .locate-dock__status {
@@ -733,12 +767,8 @@ body:has(.shell) {
     margin-left: calc(var(--panel-w) + var(--s-2));
   }
 
-  .locate-dock {
+  .map-controls {
     right: var(--s-4);
-  }
-
-  .shell .maplibregl-ctrl-top-right {
-    margin-right: var(--s-4);
   }
 
   .layers-panel {
@@ -792,7 +822,8 @@ body:has(.shell) {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
-  .locate-dock,
+  .map-controls,
+  .map-controls__compass-needle,
   .shell .maplibregl-ctrl-bottom-right,
   .shell .maplibregl-ctrl-bottom-left {
     transition: none;
