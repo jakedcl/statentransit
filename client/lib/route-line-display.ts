@@ -1,3 +1,4 @@
+import { dedupeDistinctColorsInOrder, MAX_STRIPES } from "@config/line-overlaps";
 import { routeMapColor } from "@config/route-palette";
 import {
   INACTIVE_LINE_COLOR,
@@ -10,7 +11,7 @@ export type LineActivity = (route: string) => boolean;
 /** How inactive (not running) routes are drawn on the map and in the legend. */
 export type RouteLineDisplayContext = {
   activeRoutes: ReadonlySet<string> | null;
-  /** Layers “Route colors” pill: idle lines use faded route hues instead of grey. */
+  /** Layers “Inactive lines” pill: idle lines use faded route hues instead of grey. */
   showInactiveRouteColors: boolean;
 };
 
@@ -67,25 +68,15 @@ export function routeLineDisplayFromActivity(
   return routeDisplayContext(activeRoutes, showInactiveRouteColors);
 }
 
-/** For overlap segments: same list powers stripe count and bundle offsets. */
-export function overlapDisplayColors(
+/**
+ * Distinct display colors for one overlap segment — stripe count (`n`) and bundle bands.
+ * Dedupes by resolved color after idle-grey / idle-colored / running resolution.
+ */
+export function distinctOverlapDisplayColors(
   routes: readonly string[],
-  isActive: LineActivity,
   ctx: RouteLineDisplayContext,
-  stripeColors: (
-    routes: readonly string[],
-    isActive: (route: string) => boolean,
-    colorOf: (route: string) => string,
-    max?: number,
-    idle?: { grey?: string; colorOf?: (route: string) => string },
-  ) => string[],
-  maxStripes: number,
+  maxStripes: number = MAX_STRIPES,
 ): string[] {
-  if (ctx.showInactiveRouteColors) {
-    const base = (r: string) => routeLineBaseColor(r, ctx);
-    return stripeColors(routes, isActive, base, maxStripes, { colorOf: base });
-  }
-  return stripeColors(routes, isActive, routeMapColor, maxStripes, {
-    grey: INACTIVE_LINE_COLOR,
-  });
+  const resolved = routes.map((route) => routeLineBaseColor(route, ctx));
+  return dedupeDistinctColorsInOrder(resolved, maxStripes);
 }

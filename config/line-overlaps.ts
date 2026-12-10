@@ -130,25 +130,18 @@ export function overlapSegments(
   return out;
 }
 
-/**
- * The colors to alternate on a shared stretch: one entry per distinct color among the
- * routes on it (identical colors collapse, so SIM1/SIM3/SIM31 gives red/blue, never
- * red/blue/blue). Idle routes contribute `idle.grey` once (shared neutral stripe) or
- * per-route `idle.colorOf` hues. With neither, idle routes are omitted.
- */
-export function stripeColors(
-  routes: readonly string[],
-  isActive: (route: string) => boolean,
-  colorOf: (route: string) => string,
+/** First-seen distinct colors in order; shared by overlap stripes/bundles and build tooling. */
+export function dedupeDistinctColorsInOrder(
+  colors: readonly string[],
   max: number = MAX_STRIPES,
-  idle?: { grey?: string; colorOf?: (route: string) => string },
 ): string[] {
   const seen = new Set<string>();
-  for (const route of routes) {
-    if (isActive(route)) seen.add(colorOf(route));
-    else if (idle?.colorOf) seen.add(idle.colorOf(route));
-    else if (idle?.grey !== undefined) seen.add(idle.grey);
-    if (seen.size >= max) break;
+  const out: string[] = [];
+  for (const color of colors) {
+    if (seen.has(color)) continue;
+    seen.add(color);
+    out.push(color);
+    if (out.length >= max) break;
   }
-  return [...seen];
+  return out;
 }
