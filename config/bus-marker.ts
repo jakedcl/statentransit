@@ -7,29 +7,116 @@ export const BUS_MARKER_VISUAL_PX = 22;
 /** Map zoom at which {@link BUS_MARKER_VISUAL_PX} applies before zoom scaling. */
 export const BUS_MARKER_REF_ZOOM = 12;
 
-const ZOOM_SCALE_MIN = 0.88;
-const ZOOM_SCALE_MAX = 1.12;
-const ZOOM_SCALE_AT = { low: 9, high: 16 } as const;
+const FINE_ZOOM_SCALE_MIN = 0.88;
+const FINE_ZOOM_SCALE_MAX = 1.12;
+const FINE_ZOOM_SCALE_AT = { low: 9, high: 16 } as const;
 
-/** Multiplier for visual size: slightly smaller zoomed out, slightly larger zoomed in. */
-export function busMarkerZoomScale(zoom: number): number {
+/** Island-wide: shrink disc + pointer below this zoom (~75–80% at z11). */
+export const BUS_MARKER_LOW_ZOOM_MIN_SCALE = 0.77;
+export const BUS_MARKER_LOW_ZOOM_RAMP_START = 11;
+export const BUS_MARKER_LOW_ZOOM_FULL_AT = 15;
+
+export type BusMarkerLabelTier = "single" | "double" | "tight" | "mini";
+
+/** Font size as a fraction of the scaled disc diameter (unitless). */
+export const BUS_MARKER_LABEL_RATIO: Record<BusMarkerLabelTier, number> = {
+  single: 0.4,
+  double: 0.36,
+  tight: 0.29,
+  mini: 0.24,
+};
+
+/** Trailing express letter (C/X) size relative to the main label em box. */
+export const BUS_MARKER_SUFFIX_EM = 0.62;
+
+const BOLD_DIGIT_WIDTH_EM = 0.56;
+const DISC_BORDER_PX = 4;
+const DISC_INNER_PADDING_RATIO = 0.1;
+
+/** Fine zoom tweak: slightly smaller zoomed out, slightly larger zoomed in. */
+export function busMarkerFineZoomScale(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;
   const t = Math.min(
     1,
-    Math.max(0, (zoom - ZOOM_SCALE_AT.low) / (ZOOM_SCALE_AT.high - ZOOM_SCALE_AT.low)),
+    Math.max(0, (zoom - FINE_ZOOM_SCALE_AT.low) / (FINE_ZOOM_SCALE_AT.high - FINE_ZOOM_SCALE_AT.low)),
   );
-  return ZOOM_SCALE_MIN + t * (ZOOM_SCALE_MAX - ZOOM_SCALE_MIN);
+  return FINE_ZOOM_SCALE_MIN + t * (FINE_ZOOM_SCALE_MAX - FINE_ZOOM_SCALE_MIN);
+}
+
+export function busMarkerLowZoomScale(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  if (zoom >= BUS_MARKER_LOW_ZOOM_FULL_AT) return 1;
+  if (zoom <= BUS_MARKER_LOW_ZOOM_RAMP_START) return BUS_MARKER_LOW_ZOOM_MIN_SCALE;
+  const t =
+    (zoom - BUS_MARKER_LOW_ZOOM_RAMP_START) /
+    (BUS_MARKER_LOW_ZOOM_FULL_AT - BUS_MARKER_LOW_ZOOM_RAMP_START);
+  return BUS_MARKER_LOW_ZOOM_MIN_SCALE + t * (1 - BUS_MARKER_LOW_ZOOM_MIN_SCALE);
+}
+
+/** Multiplier for visual size (disc, arrow, label). */
+export function busMarkerZoomScale(zoom: number): number {
+  return busMarkerFineZoomScale(zoom) * busMarkerLowZoomScale(zoom);
 }
 
 export function busMarkerVisualPx(zoom: number): number {
   return BUS_MARKER_VISUAL_PX * busMarkerZoomScale(zoom);
 }
 
+export function busMarkerLabelFontPx(
+  zoom: number,
+  tier: BusMarkerLabelTier,
+): number {
+  return busMarkerVisualPx(zoom) * BUS_MARKER_LABEL_RATIO[tier];
+}
+
+export function busMarkerLabelTierForBody(body: string): BusMarkerLabelTier {
+  if (body.length <= 1) return "single";
+  if (body.length === 2) return "double";
+  if (body.length === 3) return "tight";
+  return "mini";
+}
+
+export function busMarkerLabelTierForText(label: string): BusMarkerLabelTier {
+  return busMarkerLabelTierForBody(label);
+}
+
+export function busMarkerLabelCssClass(tier: BusMarkerLabelTier): string {
+  if (tier === "single") return "";
+  return `bus-marker-code--${tier}`;
+}
+
+/** Conservative width check: bold figures inside the disc with padding. */
+export function busMarkerLabelFitsDisc(
+  zoom: number,
+  body: string,
+  suffix: string | null,
+  tier: BusMarkerLabelTier,
+): boolean {
+  const inner = busMarkerVisualPx(zoom) - DISC_BORDER_PX;
+  if (inner <= 0) return false;
+  const pad = inner * DISC_INNER_PADDING_RATIO;
+  const maxWidth = inner - 2 * pad;
+  const mainPx = busMarkerLabelFontPx(zoom, tier);
+  let widthEm = body.length * BOLD_DIGIT_WIDTH_EM;
+  if (suffix) {
+    widthEm =
+      body.length * BOLD_DIGIT_WIDTH_EM +
+      BUS_MARKER_SUFFIX_EM * BOLD_DIGIT_WIDTH_EM;
+  }
+  return mainPx * widthEm <= maxWidth;
+}
+
 /** CSS custom properties for the map host (single source for marker sizing). */
 export function busMarkerCssVars(zoom: number): Record<string, string> {
+  const zoomScale = busMarkerZoomScale(zoom);
   return {
     "--bus-marker-hit": `${BUS_MARKER_HIT_PX}px`,
     "--bus-marker-visual": `${BUS_MARKER_VISUAL_PX}px`,
-    "--bus-marker-zoom-scale": String(busMarkerZoomScale(zoom)),
+    "--bus-marker-zoom-scale": String(zoomScale),
+    "--bus-marker-label-ratio-single": String(BUS_MARKER_LABEL_RATIO.single),
+    "--bus-marker-label-ratio-double": String(BUS_MARKER_LABEL_RATIO.double),
+    "--bus-marker-label-ratio-tight": String(BUS_MARKER_LABEL_RATIO.tight),
+    "--bus-marker-label-ratio-mini": String(BUS_MARKER_LABEL_RATIO.mini),
+    "--bus-marker-suffix-em": String(BUS_MARKER_SUFFIX_EM),
   };
 }

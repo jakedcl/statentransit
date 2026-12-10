@@ -1,3 +1,8 @@
+import {
+  busMarkerLabelCssClass,
+  busMarkerLabelTierForBody,
+  busMarkerLabelTierForText,
+} from "./bus-marker.ts";
 import { NETWORK_MAP_ROUTE_PREFIX } from "./network-map.ts";
 
 /**
@@ -25,8 +30,23 @@ export function routeMarkerLabel(routeIdOrShort: string): string {
   return short;
 }
 
+export type RouteMarkerLabelParts = { body: string; suffix: string | null };
+
+/** Trailing express C/X (1C, 33C, 4X) for suffix typography; same disc as plain routes. */
+export function routeMarkerLabelParts(label: string): RouteMarkerLabelParts {
+  if (label.length < 2) return { body: label, suffix: null };
+  const last = label.at(-1)!;
+  if (last !== "C" && last !== "X") return { body: label, suffix: null };
+  const body = label.slice(0, -1);
+  if (!/^[0-9]{1,2}$/.test(body)) return { body: label, suffix: null };
+  return { body, suffix: last };
+}
+
+/** Typography class for map markers and route pills (tiers from config/bus-marker.ts). */
 export function routeMarkerLabelSizeClass(label: string): string {
-  if (label.length >= 4) return "bus-marker-code--mini";
-  if (label.length >= 3) return "bus-marker-code--tight";
-  return "";
+  const parts = routeMarkerLabelParts(label);
+  const tier = parts.suffix
+    ? busMarkerLabelTierForBody(parts.body)
+    : busMarkerLabelTierForText(label);
+  return busMarkerLabelCssClass(tier);
 }

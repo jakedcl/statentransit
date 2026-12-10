@@ -1,6 +1,11 @@
 import {
+  busMarkerLabelCssClass,
+  busMarkerLabelTierForBody,
+  busMarkerLabelTierForText,
+} from "../../config/bus-marker";
+import {
   routeMarkerLabel,
-  routeMarkerLabelSizeClass,
+  routeMarkerLabelParts,
 } from "../../config/route-marker-label";
 
 function escapeHtml(text: string): string {
@@ -11,12 +16,20 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/**
- * Heading arrow: a bold arrowhead in the route color with a white outline, drawn under
- * the disc so its base tucks into the badge. Points up before rotation; it extends
- * 12px past the 32px disc, in the root's own coordinate space (overflow visible).
- */
 const BEARING_ARROW_SVG = `<svg class="bus-marker-arrow" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 -12 L30.5 8 L16 3.5 L1.5 8 Z"/></svg>`;
+
+function busMarkerLabelInnerHtml(label: string): string {
+  const parts = routeMarkerLabelParts(label);
+  const tier = parts.suffix
+    ? busMarkerLabelTierForBody(parts.body)
+    : busMarkerLabelTierForText(label);
+  const sizeClass = busMarkerLabelCssClass(tier).trim();
+
+  if (parts.suffix) {
+    return `<span class="bus-marker-code bus-marker-code--suffix${sizeClass ? ` ${sizeClass}` : ""}"><span class="bus-marker-code__main">${escapeHtml(parts.body)}</span><span class="bus-marker-code__suffix" aria-hidden="true">${escapeHtml(parts.suffix)}</span></span>`;
+  }
+  return `<span class="bus-marker-code${sizeClass ? ` ${sizeClass}` : ""}">${escapeHtml(label)}</span>`;
+}
 
 export function buildNetworkBusMarkerHtml(options: {
   routeShort: string;
@@ -27,7 +40,6 @@ export function buildNetworkBusMarkerHtml(options: {
   idle?: boolean;
 }): string {
   const label = routeMarkerLabel(options.routeShort);
-  const sizeClass = routeMarkerLabelSizeClass(label);
   const bearing =
     options.bearing != null && Number.isFinite(options.bearing)
       ? options.bearing
@@ -44,7 +56,7 @@ export function buildNetworkBusMarkerHtml(options: {
       : ""
   }
   <span class="bus-marker-disc" title="${escapeHtml(options.routeShort)}" role="img" aria-label="${escapeHtml(ariaLabel)}">
-    <span class="bus-marker-code ${sizeClass}">${escapeHtml(label)}</span>
+    ${busMarkerLabelInnerHtml(label)}
   </span>
 </div>`;
 }

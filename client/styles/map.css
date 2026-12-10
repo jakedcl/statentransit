@@ -208,6 +208,11 @@
   --bus-marker-hit: 32px;
   --bus-marker-visual: 22px;
   --bus-marker-zoom-scale: 1;
+  --bus-marker-label-ratio-single: 0.4;
+  --bus-marker-label-ratio-double: 0.36;
+  --bus-marker-label-ratio-tight: 0.29;
+  --bus-marker-label-ratio-mini: 0.24;
+  --bus-marker-suffix-em: 0.62;
 }
 
 .bus-marker {
@@ -259,24 +264,59 @@
 
 .bus-marker-code {
   color: var(--bus-label-color, var(--c-on-accent));
-  font-size: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) * 0.41px);
+  font-size: calc(
+    var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) *
+      var(--bus-marker-label-ratio-single)
+  );
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   pointer-events: none;
-  max-width: 92%;
+  max-width: 84%;
   text-align: center;
+  white-space: nowrap;
+}
+
+.bus-marker-code--double {
+  font-size: calc(
+    var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) *
+      var(--bus-marker-label-ratio-double)
+  );
+  letter-spacing: -0.05em;
 }
 
 .bus-marker-code--tight {
-  font-size: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) * 0.355px);
+  font-size: calc(
+    var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) *
+      var(--bus-marker-label-ratio-tight)
+  );
   letter-spacing: -0.06em;
 }
 
 .bus-marker-code--mini {
-  font-size: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) * 0.31px);
+  font-size: calc(
+    var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) *
+      var(--bus-marker-label-ratio-mini)
+  );
   letter-spacing: -0.07em;
+}
+
+.bus-marker-code--suffix {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  max-width: 88%;
+}
+
+.bus-marker-code__main {
+  letter-spacing: inherit;
+}
+
+.bus-marker-code__suffix {
+  font-size: calc(1em * var(--bus-marker-suffix-em));
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .bus-marker-bearing {
