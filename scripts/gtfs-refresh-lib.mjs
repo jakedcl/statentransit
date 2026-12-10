@@ -416,11 +416,11 @@ export function buildGtfsRefreshSummary({ baseline, current }) {
       ? shapeChanged.map((s) => `- ${s}`).join("\n")
       : "- _(no fitted shape fingerprint changes)_",
     "",
-    "Full `verify` (lint, typecheck, unit + e2e) must pass on this PR before merge. Squash-merge by hand when reviewed.",
+    "When upstream refresh and in-workflow `verify` (lint, typecheck, unit tests, GTFS smoke, build) pass, this job squash-merges the PR to `main` (Workers Builds deploy). Failures leave the PR open for manual review.",
     "",
     "### Automation notes",
     "- **Repo setting:** GitHub Actions must be allowed to **create pull requests** (Settings → Actions → General → Workflow permissions). Without this, the refresh job cannot open `chores/gtfs-data-refresh`.",
-    "- **CI on this PR:** Pushes made with `GITHUB_TOKEN` do not fire `pull_request` workflows, so this job dispatches `ci.yml` with `--ref chores/gtfs-data-refresh` after updating the PR. The `verify` check attaches to that branch head commit.",
+    "- **Verification:** The refresh workflow runs the same core checks as `ci.yml` (no e2e) on `chores/gtfs-data-refresh` before merging; nothing lands on `main` unless those pass.",
     "",
     "_Overpass street-adherence (`npm run gtfs:check-streets`) is intentionally excluded from this workflow; run it locally when changing geometry logic — it is flaky on CI._",
   ];

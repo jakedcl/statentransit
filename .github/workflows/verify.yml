@@ -1,0 +1,79 @@
+name: Verify (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to checkout (default = triggering commit)
+        type: string
+        required: false
+        default: ""
+      run_e2e:
+        description: Run Playwright e2e tests when code paths changed
+        type: boolean
+        required: false
+        default: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # Docs-only PRs skip the (slow) browser steps but the job still runs and
+      # reports success, so required-status checks keep working.
+      - name: Detect docs-only change
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = "pull_request" ]; then
+            if ! git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qvE '\.md$|^docs/'; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: GTFS build scripts (plain Node strip-types)
+        run: npm run gtfs:build:smoke
+      - run: npm run build
+
+      - name: Get Playwright version
+        if: inputs.run_e2e && steps.scope.outputs.code == 'true'
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        if: inputs.run_e2e && steps.scope.outputs.code == 'true'
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright browsers (cache miss)
+        if: inputs.run_e2e && steps.scope.outputs.code == 'true' && steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium webkit --with-deps
+        timeout-minutes: 8
+      - name: Install Playwright system deps (cache hit)
+        if: inputs.run_e2e && steps.scope.outputs.code == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium webkit
+        timeout-minutes: 5
+      - name: E2E tests
+        if: inputs.run_e2e && steps.scope.outputs.code == 'true'
+        run: npm run test:e2e
+        timeout-minutes: 8
