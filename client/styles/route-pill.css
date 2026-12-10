@@ -31,23 +31,23 @@
 }
 
 .route-pill--badge.route-pill__label {
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   font-weight: 900;
 }
 
 .route-pill--header.route-pill__label {
-  font-size: 1rem;
+  font-size: 1.12rem;
   font-weight: 900;
   letter-spacing: -0.03em;
 }
 
 .route-pill--bullet.route-pill__label {
-  font-size: clamp(0.85rem, 3.2vw, 1rem);
+  font-size: clamp(0.98rem, 3.6vw, 1.12rem);
   font-weight: 900;
 }
 
 .route-pill--also.route-pill__label {
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 900;
   text-shadow: none;
 }
@@ -58,7 +58,7 @@
 
 .route-pill--chip .route-pill__label.layers-line__label {
   display: block;
-  font-size: 0.84rem;
+  font-size: 0.98rem;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -69,13 +69,22 @@
 }
 
 .route-pill--chip .route-pill__label.bus-marker-code--tight {
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   letter-spacing: -0.06em;
 }
 
 .route-pill--chip .route-pill__label.bus-marker-code--mini {
-  font-size: 0.62rem;
+  font-size: 0.74rem;
   letter-spacing: -0.07em;
+}
+
+/* Smaller line-choice chips (36px) — typography lives here, not in shell.css */
+.line-choice--dock .route-pill--chip .route-pill__label.layers-line__label {
+  font-size: 0.7rem;
+}
+
+.line-choice--dock .route-pill--chip .route-pill__label.bus-marker-code--tight {
+  font-size: 0.62rem;
 }
 
 .route-pill--muted.route-pill__label,
