@@ -4,6 +4,7 @@ import {
   waitForMapSettled,
   waitForNetworkMapLines,
 } from "./helpers/network-map-ready";
+import { jumpToWithMapPadding } from "./helpers/map-viewport-padding";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -21,16 +22,8 @@ async function openMapDesktop(page: Page) {
 }
 
 async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number) {
-  await page.evaluate(
-    ({ lat, lon, zoom }) => {
-      (document.querySelector(".network-map-host") as MapHost).__maplibreMap?.jumpTo({
-        center: [lon, lat],
-        zoom,
-      });
-    },
-    { ...at, zoom },
-  );
-  await waitForMapSettled(page);
+  await jumpToWithMapPadding(page, at, zoom);
+  await page.waitForTimeout(500);
 }
 
 async function tapMapAt(page: Page, at: { lat: number; lon: number }) {

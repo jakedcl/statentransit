@@ -1,12 +1,31 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
+import { readE2eMapPadding } from "./helpers/map-viewport-padding";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
 type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
 const IDLE_CHIP_BG = "rgb(180, 186, 196)";
+
+async function lineTapPoint(page: Page, lon: number, lat: number, zoom = 16) {
+  const padding = await readE2eMapPadding(page);
+  return page.evaluate(
+    ({ lon, lat, zoom: z, padding: p }) => {
+      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
+      map.setPadding(p);
+      map.jumpTo({ center: [lon, lat], zoom: z, duration: 0 });
+      return new Promise<{ x: number; y: number }>((resolve) =>
+        map.once("idle", () => {
+          const pt = map.project([lon, lat]);
+          resolve({ x: pt.x, y: pt.y });
+        }),
+      );
+    },
+    { lon, lat, zoom, padding },
+  );
+}
 
 function busAt(id: string, route: string) {
   const poly = routeDirectionShape(route, 0);
@@ -89,20 +108,7 @@ test.describe("line colors by service", () => {
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8", { timeout: 20_000 });
     // W 42nd St near Broadway: SIM8, SIM22, SIM25, SIM26 and SIM30 share the street.
-    const pos = await page.evaluate(() => {
-      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
-      map.jumpTo({
-        center: [-73.99085, 40.75766],
-        zoom: 16,
-        padding: { top: 0, left: 0, right: 0, bottom: 430 },
-      });
-      return new Promise<{ x: number; y: number }>((resolve) =>
-        map.once("idle", () => {
-          const p = map.project([-73.99085, 40.75766]);
-          resolve({ x: p.x, y: p.y });
-        }),
-      );
-    });
+    const pos = await lineTapPoint(page, -73.99085, 40.75766);
     const box = (await host.boundingBox())!;
     await page.mouse.click(box.x + pos.x, box.y + pos.y);
     const chooser = page.getByRole("group", { name: "Lines on this street" });
@@ -129,20 +135,7 @@ test.describe("line colors by service", () => {
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    const pos = await page.evaluate(() => {
-      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
-      map.jumpTo({
-        center: [-73.99085, 40.75766],
-        zoom: 16,
-        padding: { top: 0, left: 0, right: 0, bottom: 430 },
-      });
-      return new Promise<{ x: number; y: number }>((resolve) =>
-        map.once("idle", () => {
-          const p = map.project([-73.99085, 40.75766]);
-          resolve({ x: p.x, y: p.y });
-        }),
-      );
-    });
+    const pos = await lineTapPoint(page, -73.99085, 40.75766);
     const box = (await host.boundingBox())!;
     await page.mouse.click(box.x + pos.x, box.y + pos.y);
     const chooser = page.locator(".line-choice--dock");
@@ -173,20 +166,7 @@ test.describe("line colors by service", () => {
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    const pos = await page.evaluate(() => {
-      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
-      map.jumpTo({
-        center: [-73.99085, 40.75766],
-        zoom: 16,
-        padding: { top: 0, left: 0, right: 0, bottom: 430 },
-      });
-      return new Promise<{ x: number; y: number }>((resolve) =>
-        map.once("idle", () => {
-          const p = map.project([-73.99085, 40.75766]);
-          resolve({ x: p.x, y: p.y });
-        }),
-      );
-    });
+    const pos = await lineTapPoint(page, -73.99085, 40.75766);
     const box = (await host.boundingBox())!;
     await page.mouse.click(box.x + pos.x, box.y + pos.y);
     const chooser = page.getByRole("group", { name: "Lines on this street" });

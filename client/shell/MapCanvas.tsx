@@ -641,8 +641,10 @@ export default function MapCanvas() {
     const hostWithHooks = host as HTMLDivElement & {
       __maplibreMap?: MlMap;
       __tapStopAt?: (lat: number, lon: number) => boolean;
+      __readMapPadding?: () => ReturnType<typeof readMapPadding>;
     };
     hostWithHooks.__maplibreMap = map;
+    hostWithHooks.__readMapPadding = () => readMapPadding(host);
     hostWithHooks.__tapStopAt = (lat, lon) => {
       let best: NetworkStopCluster | null = null;
       let bestD = (40 / 111_000) ** 2;
@@ -688,23 +690,18 @@ export default function MapCanvas() {
   useEffect(() => {
     const host = hostRef.current;
     if (!mapReady || !host || !cameraRef.current) return;
-    return observeMapViewport(host, () => {
-      const camera = cameraRef.current;
-      if (!camera) return;
-      if (!viewReadyRef.current) {
-        camera.syncPadding();
-        return;
-      }
-      camera.easeTo({
-        paddingOnly: true,
-        duration: reduceMotionPreferred() ? 0 : 250,
-      });
-    });
+    const sync = () => cameraRef.current?.syncPadding();
+    sync();
+    return observeMapViewport(host, sync);
   }, [mapReady]);
 
   useEffect(() => {
     viewReadyRef.current = viewReady;
   }, [viewReady]);
+
+  useEffect(() => {
+    cameraRef.current?.syncPadding();
+  }, [scene.layersOpen, viewReady]);
 
   useEffect(() => {
     if (!mapReady || !linesForMap) return;

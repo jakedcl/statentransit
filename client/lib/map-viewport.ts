@@ -217,17 +217,23 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
 const VIEWPORT_OBSERVE_SELECTORS = [
   ".shell .sheet",
   ".shell .floating-bar",
-  ".shell #layers-panel",
   ".shell .locate-dock",
 ].join(",");
 
-/** ResizeObserver + optional callback when padding changes. Returns disconnect. */
+function paddingEqual(
+  a: Required<PaddingOptions>,
+  b: Required<PaddingOptions>,
+): boolean {
+  return a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
+}
+
+/** ResizeObserver + callback when measured padding changes. Returns disconnect. */
 export function observeMapViewport(
   mapHost: HTMLElement,
   onChange: (padding: Required<PaddingOptions>) => void,
 ): () => void {
   const shell = mapHost.closest<HTMLElement>(".shell");
-  const targets = new Set<Element>([mapHost]);
+  const targets = new Set<Element>();
   if (shell) {
     for (const el of shell.querySelectorAll(VIEWPORT_OBSERVE_SELECTORS)) {
       targets.add(el);
@@ -235,40 +241,24 @@ export function observeMapViewport(
   }
 
   let frame = 0;
+  let last = readMapPadding(mapHost);
   const emit = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      onChange(readMapPadding(mapHost));
+      const next = readMapPadding(mapHost);
+      if (paddingEqual(last, next)) return;
+      last = next;
+      onChange(next);
     });
   };
 
   const ro = new ResizeObserver(emit);
   for (const el of targets) ro.observe(el);
 
-  const mo =
-    shell &&
-    new MutationObserver((records) => {
-      for (const rec of records) {
-        if (rec.type === "childList" || rec.type === "attributes") {
-          emit();
-          break;
-        }
-      }
-    });
-  if (shell && mo) {
-    mo.observe(shell, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class", "style", "hidden", "aria-hidden"],
-    });
-  }
-
   emit();
 
   return () => {
     cancelAnimationFrame(frame);
     ro.disconnect();
-    mo?.disconnect();
   };
 }
