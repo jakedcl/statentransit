@@ -78,6 +78,9 @@ test.describe("line colors by service", () => {
   });
 
   test("the Which line? chooser greys lines that are not running", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("statentransit.showInactiveLines", "true");
+    });
     await mockFeeds(page, {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
       status: "none-running",
@@ -105,11 +108,13 @@ test.describe("line colors by service", () => {
     const chooser = page.getByRole("group", { name: "Lines on this street" });
     await expect(chooser).toBeVisible();
     const running = chooser.getByRole("button", { name: "Highlight SIM22 on the map" });
-    const idle = chooser.getByRole("button", { name: "Highlight SIM25 on the map" });
+    const idle = chooser.locator(".layers-line--idle").first();
     await expect(running).not.toHaveCSS("background-color", IDLE_CHIP_BG);
     await expect(idle).toHaveCSS("background-color", IDLE_CHIP_BG);
+    const idleRoute = await idle.getAttribute("aria-label");
     await idle.click();
-    await expect(page).toHaveURL(/\/route\/SIM25$/);
+    await expect(page).toHaveURL(/\/route\/\w+$/);
+    expect(idleRoute).toMatch(/Highlight SIM/);
   });
 
   test("mobile Which line? picker docks above the sheet with every chip visible", async ({

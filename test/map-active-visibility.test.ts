@@ -16,6 +16,10 @@ describe("routeVisibilityOnMap", () => {
     expect(routeVisibilityOnMap(active, true, null)).toBeNull();
   });
 
+  it("returns null when no routes are active so the map stays usable", () => {
+    expect(routeVisibilityOnMap(new Set(), false, null)).toBeNull();
+  });
+
   it("hides inactive routes except the selected one", () => {
     const visible = routeVisibilityOnMap(active, false, "SIM1")!;
     expect(visible("SIM22")).toBe(true);

@@ -10,7 +10,7 @@ export function routeVisibilityOnMap(
   showInactiveLines: boolean,
   selectedRoute: string | null,
 ): ((route: string) => boolean) | null {
-  if (!activeRoutes || showInactiveLines) return null;
+  if (!activeRoutes || activeRoutes.size === 0 || showInactiveLines) return null;
   return (route) => activeRoutes.has(route) || route === selectedRoute;
 }
 
