@@ -12,7 +12,6 @@ import maplibregl, {
 import {
   NETWORK_MAP_INITIAL_BOUNDS,
   NETWORK_MAP_MAX_BOUNDS,
-  NETWORK_MAP_MIN_ZOOM,
 } from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
 import { ensureMaplibreCss } from "./maplibre-css";
@@ -518,7 +517,7 @@ export function createNetworkMaplibre(
     style: initialStyle(),
     center,
     zoom: 11,
-    minZoom: NETWORK_MAP_MIN_ZOOM,
+    minZoom: 9,
     maxZoom: MAX_ZOOM,
     maxBounds: networkMapMaxBoundsLngLat(),
     interactive: options?.interactive !== false,

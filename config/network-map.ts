@@ -1,44 +1,23 @@
-/**
- * Full SIM express network (Staten Island + Manhattan corridors), from committed line geometry.
- * Update via `npm run gtfs:lines` if shapes change materially.
- */
-export const NETWORK_MAP_LINE_BOUNDS = {
-  latMin: 40.503,
-  latMax: 40.781,
-  lonMin: -74.253,
-  lonMax: -73.969,
-} as const;
+import { STATEN_ISLAND_BOUNDS } from "./borough.ts";
+import { NYC_SERVICE_BOUNDS } from "./nyc-area.ts";
 
-/** Fit margin for the default all-lines camera (degrees). */
-const NETWORK_MAP_INITIAL_MARGIN_DEGREES = 0.02;
-
-/** Extra pan room beyond the network so padded fits still show the edges. */
-const NETWORK_MAP_MAX_BOUNDS_MARGIN_DEGREES = 0.12;
+const NETWORK_MAP_SERVICE_PADDING_DEGREES = 0.2;
 
 export const NETWORK_MAP_INITIAL_BOUNDS: [[number, number], [number, number]] = [
-  [
-    NETWORK_MAP_LINE_BOUNDS.latMin - NETWORK_MAP_INITIAL_MARGIN_DEGREES,
-    NETWORK_MAP_LINE_BOUNDS.lonMin - NETWORK_MAP_INITIAL_MARGIN_DEGREES,
-  ],
-  [
-    NETWORK_MAP_LINE_BOUNDS.latMax + NETWORK_MAP_INITIAL_MARGIN_DEGREES,
-    NETWORK_MAP_LINE_BOUNDS.lonMax + NETWORK_MAP_INITIAL_MARGIN_DEGREES,
-  ],
+  [STATEN_ISLAND_BOUNDS.latMin, STATEN_ISLAND_BOUNDS.lonMin],
+  [STATEN_ISLAND_BOUNDS.latMax, STATEN_ISLAND_BOUNDS.lonMax],
 ];
 
 export const NETWORK_MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
   [
-    NETWORK_MAP_LINE_BOUNDS.latMin - NETWORK_MAP_MAX_BOUNDS_MARGIN_DEGREES,
-    NETWORK_MAP_LINE_BOUNDS.lonMin - NETWORK_MAP_MAX_BOUNDS_MARGIN_DEGREES,
+    NYC_SERVICE_BOUNDS.latMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
+    NYC_SERVICE_BOUNDS.lonMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
   ],
   [
-    NETWORK_MAP_LINE_BOUNDS.latMax + NETWORK_MAP_MAX_BOUNDS_MARGIN_DEGREES,
-    NETWORK_MAP_LINE_BOUNDS.lonMax + NETWORK_MAP_MAX_BOUNDS_MARGIN_DEGREES,
+    NYC_SERVICE_BOUNDS.latMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
+    NYC_SERVICE_BOUNDS.lonMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
   ],
 ];
-
-/** MapLibre minZoom: keep the corridor readable without zooming into New Jersey. */
-export const NETWORK_MAP_MIN_ZOOM = 9;
 
 /** GTFS `route_short_name` prefix for routes on the network map (Staten Island SIM today). */
 export const NETWORK_MAP_ROUTE_PREFIX = "SIM";

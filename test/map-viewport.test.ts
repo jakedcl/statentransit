@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { STATEN_ISLAND_BOUNDS } from "../config/borough.ts";
+import { NYC_SERVICE_BOUNDS } from "../config/nyc-area.ts";
 import {
   NETWORK_MAP_INITIAL_BOUNDS,
-  NETWORK_MAP_LINE_BOUNDS,
   NETWORK_MAP_MAX_BOUNDS,
 } from "../config/network-map.ts";
 import {
@@ -63,21 +64,19 @@ describe("addPaddingMargin", () => {
 });
 
 describe("network map bounds", () => {
-  it("initial bounds cover the full SIM line extent", () => {
-    const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
-    expect(latMin).toBeLessThan(NETWORK_MAP_LINE_BOUNDS.latMin);
-    expect(latMax).toBeGreaterThan(NETWORK_MAP_LINE_BOUNDS.latMax);
-    expect(lonMin).toBeLessThan(NETWORK_MAP_LINE_BOUNDS.lonMin);
-    expect(lonMax).toBeGreaterThan(NETWORK_MAP_LINE_BOUNDS.lonMax);
+  it("initial bounds match the Staten Island service box", () => {
+    expect(NETWORK_MAP_INITIAL_BOUNDS).toEqual([
+      [STATEN_ISLAND_BOUNDS.latMin, STATEN_ISLAND_BOUNDS.lonMin],
+      [STATEN_ISLAND_BOUNDS.latMax, STATEN_ISLAND_BOUNDS.lonMax],
+    ]);
   });
 
-  it("max bounds extend beyond initial for pan room", () => {
-    const [[iLatMin, iLonMin], [iLatMax, iLonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
-    const [[mLatMin, mLonMin], [mLatMax, mLonMax]] = NETWORK_MAP_MAX_BOUNDS;
-    expect(mLatMin).toBeLessThan(iLatMin);
-    expect(mLonMin).toBeLessThan(iLonMin);
-    expect(mLatMax).toBeGreaterThan(iLatMax);
-    expect(mLonMax).toBeGreaterThan(iLonMax);
+  it("max bounds wrap the NYC service area with pan margin", () => {
+    const pad = 0.2;
+    expect(NETWORK_MAP_MAX_BOUNDS).toEqual([
+      [NYC_SERVICE_BOUNDS.latMin - pad, NYC_SERVICE_BOUNDS.lonMin - pad],
+      [NYC_SERVICE_BOUNDS.latMax + pad, NYC_SERVICE_BOUNDS.lonMax + pad],
+    ]);
   });
 
   it("exports MapLibre lon/lat max bounds", () => {
