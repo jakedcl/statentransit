@@ -89,7 +89,6 @@ export function paddingFromObstacles(
 
 const SHELL_OBSTACLE_SELECTORS = [
   ".floating-bar",
-  ".sheet",
   "#layers-panel",
   "[data-map-controls]",
 ].join(",");
@@ -115,10 +114,11 @@ export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
 }
 
 const LEGACY_TOP_PAD_PX = 64;
+const MAX_BOTTOM_PAD_SHARE = 0.6;
 
 export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   const map = mapHost.getBoundingClientRect();
-  const padding = paddingFromObstacles(
+  const measured = paddingFromObstacles(
     {
       top: map.top,
       left: map.left,
@@ -129,17 +129,22 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   );
   const shell = mapHost.closest<HTMLElement>(".shell");
   const layersOpen = Boolean(shell?.querySelector("#layers-panel"));
-  if (!layersOpen && padding.top > LEGACY_TOP_PAD_PX) {
-    padding.top = LEGACY_TOP_PAD_PX;
-  }
-  if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) {
-    const sheet = mapHost.closest(".shell")?.querySelector(".sheet");
+  const desktop =
+    typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
+  const sheetH = shell
+    ? parseFloat(getComputedStyle(shell).getPropertyValue("--sheet-h")) || 0
+    : 0;
+  const mapH = mapHost.clientHeight || map.height;
+  const padding: Required<PaddingOptions> = {
+    top: layersOpen ? measured.top : Math.min(measured.top, LEGACY_TOP_PAD_PX),
+    right: measured.right,
+    bottom: desktop ? 0 : Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE)),
+    left: measured.left,
+  };
+  if (desktop) {
+    const sheet = shell?.querySelector(".sheet");
     if (sheet?.getAttribute("data-snap") === "sidebar") {
-      return {
-        ...padding,
-        left: Math.max(padding.left, DESKTOP_PANEL_PX),
-        bottom: 0,
-      };
+      padding.left = Math.max(padding.left, DESKTOP_PANEL_PX);
     }
   }
   return padding;
