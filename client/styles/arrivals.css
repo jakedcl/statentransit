@@ -12,7 +12,7 @@
   min-width: 0;
 }
 
-/* Pinned search row: opaque band so stop cards never show through while scrolling. */
+/* Pinned search row: same surface as the sheet; list scrolls underneath. */
 .arrivals-panel-chrome {
   position: sticky;
   top: 0;
@@ -22,9 +22,22 @@
   margin-right: calc(-1 * var(--pad-x-right));
   padding: var(--s-2) var(--pad-x) var(--s-3);
   padding-right: var(--pad-x-right);
-  background: var(--c-surface);
-  border-bottom: 1px solid var(--c-line);
-  box-shadow: 0 6px 16px rgba(11, 31, 61, 0.08);
+  background: var(--c-surface-raised);
+  box-shadow: var(--elev-0);
+}
+
+.arrivals-panel-chrome .search-field {
+  background: var(--c-surface-muted);
+  border: none;
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-0);
+}
+
+.arrivals-panel-chrome .search-field:focus-within,
+.arrivals-panel-chrome .search-field--focused {
+  border: none;
+  padding: 0 var(--s-3);
+  box-shadow: 0 0 0 2px var(--c-accent);
 }
 
 .where-to-row {

@@ -168,10 +168,10 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--s-1);
   padding: var(--s-1);
-  margin: 0 calc(-1 * var(--s-1));
-  background: var(--c-surface);
-  border-radius: var(--r-md);
-  box-shadow: 0 6px 6px -6px rgba(11, 31, 61, 0.2);
+  margin: 0 0 var(--s-2);
+  background: var(--c-surface-muted);
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-0);
 }
 
 .route-direction__btn {
@@ -182,18 +182,18 @@
   min-width: 0;
   min-height: var(--tap);
   padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--c-line);
+  border: none;
   border-radius: var(--r-sm);
-  background: var(--c-bg);
-  color: var(--c-text);
+  background: transparent;
+  color: var(--c-text-muted);
   text-align: left;
   cursor: pointer;
 }
 
 .route-direction__btn--active {
-  border-color: var(--c-accent);
-  background: var(--c-accent);
-  color: var(--c-on-accent);
+  background: var(--c-surface-base);
+  box-shadow: var(--elev-1);
+  color: var(--c-text);
 }
 
 .route-direction__label {
@@ -209,7 +209,11 @@
   white-space: nowrap;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
-  opacity: 0.8;
+  color: var(--c-text-muted);
+}
+
+.route-direction__btn--active .route-direction__terminal {
+  color: var(--c-text-muted);
 }
 
 .route-timeline {
