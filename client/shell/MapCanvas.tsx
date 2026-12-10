@@ -80,6 +80,9 @@ import {
 } from "../lib/map-travel-direction";
 import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
+/** After a route view (or one home network fit), do not re-fit the network when returning home. */
+let suppressHomeNetworkRefit = false;
+
 (
   window as unknown as {
     __buildNetworkStopClusters?: typeof buildNetworkStopClusters;
@@ -700,15 +703,8 @@ export default function MapCanvas() {
         if (!camera || !shapes) return;
         const s = sceneRef.current;
         if (s.trip) return;
-        if (s.selectedRoute) {
+        if (s.selectedRoute && path.startsWith("/route")) {
           camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
-        } else if (
-          !s.focus &&
-          !s.selectedStopKey &&
-          !s.selectedBusId &&
-          host.dataset.mapInit === "fit"
-        ) {
-          camera.fitNetwork({ margin: 12 });
         }
       });
     };
@@ -728,7 +724,8 @@ export default function MapCanvas() {
     viewReadyRef.current = viewReady;
   }, [viewReady]);
 
-  /** First paint often mis-measures sheet/sidebar padding; refit once layout is stable. */
+  const postLayoutRouteFitRef = useRef<string | null>(null);
+  /** First paint often mis-measures sheet/sidebar padding; refit once when needed, not on route dismiss. */
   useEffect(() => {
     if (!viewReady || !mapReady) return;
     const camera = cameraRef.current;
@@ -739,12 +736,30 @@ export default function MapCanvas() {
       if (cancelled) return;
       const s = sceneRef.current;
       if (s.trip) return;
+      if (path.startsWith("/route")) suppressHomeNetworkRefit = true;
       camera.syncPadding();
       if (s.selectedRoute) {
+        suppressHomeNetworkRefit = true;
+        if (!path.startsWith("/route")) return;
+        const routeKey = `${path}:${s.selectedRoute}`;
+        if (postLayoutRouteFitRef.current === routeKey) return;
         camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
-      } else if (!s.focus && !s.selectedStopKey && !s.selectedBusId) {
-        camera.fitNetwork({ margin: 12 });
+        postLayoutRouteFitRef.current = routeKey;
+        return;
       }
+      const homeMap = path === "/" || path === "/map";
+      if (
+        suppressHomeNetworkRefit ||
+        !homeMap ||
+        readNetworkMapUrlZoom() !== null ||
+        s.focus ||
+        s.selectedStopKey ||
+        s.selectedBusId
+      ) {
+        return;
+      }
+      camera.fitNetwork({ margin: 12 });
+      suppressHomeNetworkRefit = true;
     };
     refit();
     const t1 = window.setTimeout(refit, 50);
@@ -754,7 +769,7 @@ export default function MapCanvas() {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [viewReady, mapReady, scene.selectedRoute]);
+  }, [viewReady, mapReady, path, scene.selectedRoute]);
 
   useEffect(() => {
     cameraRef.current?.syncPadding();
@@ -817,6 +832,7 @@ export default function MapCanvas() {
         s.selectedRoute &&
         camera.fitRoute(s.selectedRoute, linesData.directionShapes, { margin: 28 })
       ) {
+        suppressHomeNetworkRefit = true;
         lastFitRouteRef.current = s.selectedRoute;
         mode = "route";
       } else if (stopCluster) {
@@ -925,6 +941,7 @@ export default function MapCanvas() {
     }
     if (lastFitRouteRef.current === route) return;
     lastFitRouteRef.current = route;
+    suppressHomeNetworkRefit = true;
     if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
     camera.fitRoute(route, linesData.directionShapes, {
       margin: 28,
