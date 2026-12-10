@@ -447,7 +447,7 @@ body:has(.shell) {
 
 .layers-direction__pill {
   flex: 1 1 auto;
-  min-height: 36px;
+  min-height: var(--tap);
   padding: 0 var(--s-3);
   border-radius: var(--r-pill);
   border: 1px solid var(--c-line);
@@ -568,10 +568,6 @@ body:has(.shell) {
     var(--shadow-2);
 }
 
-.layers-line:active {
-  transform: scale(0.96);
-}
-
 /* --- Map strip hit area ---------------------------------------------------- */
 
 /* Phones, sheet at full: tap the sliver of map above the sheet to bring the map back. Sits
@@ -624,7 +620,7 @@ body:has(.shell) {
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 36px;
+  min-height: var(--tap);
   padding: 0;
   border: 0;
   background: transparent;
@@ -828,10 +824,6 @@ body:has(.shell) {
   .shell .maplibregl-ctrl-bottom-left {
     transition: none;
   }
-
-  .layers-line:active {
-    transform: none;
-  }
 }
 
 /* --- Overlapping lines chooser ------------------------------------------- */
@@ -892,8 +884,8 @@ body:has(.shell) {
 
 .line-choice__close {
   flex-shrink: 0;
-  width: var(--tap-sm, 36px);
-  height: var(--tap-sm, 36px);
+  width: var(--tap);
+  height: var(--tap);
 }
 
 .line-choice__routes {
@@ -906,10 +898,10 @@ body:has(.shell) {
 }
 
 .line-choice--dock .layers-line {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 @media (min-width: 641px) {

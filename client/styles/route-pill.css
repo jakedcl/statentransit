@@ -87,7 +87,7 @@
   letter-spacing: -0.07em;
 }
 
-/* Smaller line-choice chips (36px) — typography lives here, not in shell.css */
+/* Line-choice chip typography (44px target from shell.css) */
 .line-choice--dock .route-pill--chip .route-pill__label.layers-line__label {
   font-size: 0.7rem;
 }
