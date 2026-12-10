@@ -229,7 +229,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
           [lonMin, latMin],
           [lonMax, latMax],
         ],
-        { margin: options.margin ?? 12, maxZoom: options.maxZoom ?? 11 },
+        { margin: options.margin ?? 12, maxZoom: options.maxZoom ?? 13 },
       );
     },
     fitRoute(routeId, shapes, options = {}) {

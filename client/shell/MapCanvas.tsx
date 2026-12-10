@@ -722,7 +722,7 @@ export default function MapCanvas() {
           if (!mapPaddingReady(pad)) return;
           const prevBottom = lastHomeFitBottomRef.current;
           if (prevBottom !== null && Math.abs(pad.bottom - prevBottom) < 32) return;
-          camera.fitNetwork({ margin: 12 });
+          camera.fitNetwork({ margin: 12, maxZoom: 13 });
           lastHomeFitBottomRef.current = pad.bottom;
           return;
         }
@@ -792,7 +792,7 @@ export default function MapCanvas() {
       const pad = readMapPadding(hostEl);
       const prevBottom = lastHomeFitBottomRef.current;
       if (prevBottom !== null && Math.abs(pad.bottom - prevBottom) < 32) return;
-      camera.fitNetwork({ margin: 12 });
+      camera.fitNetwork({ margin: 12, maxZoom: 13 });
       lastHomeFitBottomRef.current = pad.bottom;
     };
     refit();
@@ -882,7 +882,11 @@ export default function MapCanvas() {
         });
         mode = "saved";
       } else {
-        camera.fitNetwork({ margin: 12 });
+        const pad = readMapPadding(host);
+        if (mapPaddingReady(pad)) {
+          camera.fitNetwork({ margin: 12, maxZoom: 13 });
+          lastHomeFitBottomRef.current = pad.bottom;
+        }
         if (urlZoom !== null) map.setZoom(urlZoom);
         mode = urlZoom !== null ? "url" : "fit";
       }
