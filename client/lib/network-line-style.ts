@@ -111,15 +111,29 @@ export function styledLineFeatures(
   return { type: "FeatureCollection", features: [...idle, ...live] };
 }
 
+/**
+ * Distinct colors for overlap stripes and bundle lines: same list drives `n` and each `c{k}`.
+ * Inactive routes share one grey entry; with the Inactive pill off they contribute nothing.
+ */
+export function overlapDisplayColors(
+  routes: readonly string[],
+  isActive: LineActivity,
+  showInactiveLines: boolean,
+): string[] {
+  const inactive = showInactiveLines ? INACTIVE_LINE_COLOR : undefined;
+  return stripeColors(routes, isActive, routeMapColor, MAX_STRIPES, inactive);
+}
+
 /** Every `c{k}` / `m{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
 export function overlapStripeFeatures(
   segments: readonly OverlapSegment[],
   isActive: LineActivity,
+  showInactiveLines = false,
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   for (const seg of segments) {
-    const colors = stripeColors(seg.routes, isActive, routeMapColor, MAX_STRIPES, INACTIVE_LINE_COLOR);
-    const list = colors.length ? colors : [INACTIVE_LINE_COLOR];
+    const list = overlapDisplayColors(seg.routes, isActive, showInactiveLines);
+    if (!list.length) continue;
     const props: Record<string, string | number> = { n: list.length };
     list.forEach((c, k) => {
       props[`c${k}`] = c;

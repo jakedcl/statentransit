@@ -794,8 +794,10 @@ export default function MapCanvas() {
 
   useEffect(() => {
     if (!mapReady) return;
-    handleRef.current?.setActiveRoutes(scene.activeRoutes);
-  }, [scene.activeRoutes, mapReady]);
+    handleRef.current?.setActiveRoutes(scene.activeRoutes, {
+      showInactiveLines: scene.showInactiveLines,
+    });
+  }, [scene.activeRoutes, scene.showInactiveLines, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
