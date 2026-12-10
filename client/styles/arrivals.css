@@ -17,6 +17,7 @@
   position: sticky;
   top: 0;
   z-index: 30;
+  isolation: isolate;
   flex-shrink: 0;
   margin-left: calc(-1 * var(--pad-x));
   margin-right: calc(-1 * var(--pad-x-right));
@@ -24,6 +25,32 @@
   padding-right: var(--pad-x-right);
   background: var(--c-surface-raised);
   box-shadow: var(--elev-0);
+}
+
+.arrivals-panel-chrome::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--s-4);
+  pointer-events: none;
+  transform: translateY(100%);
+  background: linear-gradient(
+    to bottom,
+    var(--c-surface-raised) 0%,
+    color-mix(in srgb, var(--c-surface-raised) 0%, transparent) 100%
+  );
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.arrivals-panel-chrome--scrolled {
+  border-bottom: 1px solid var(--c-line);
+}
+
+.arrivals-panel-chrome--scrolled::after {
+  opacity: 1;
 }
 
 .arrivals-panel-chrome .search-field {
@@ -142,8 +169,8 @@
 
 .stop-card__title {
   margin: 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
   font-weight: var(--fw-strong);
 }
 

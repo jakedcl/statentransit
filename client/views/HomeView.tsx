@@ -126,9 +126,22 @@ export function HomeView() {
     (geoPhase === "ready" && nearbyLoading && stops.length === 0);
   const showingStops = geoPhase === "ready" && !showingSkeletons && stops.length > 0;
 
+  const chromeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const content = document.querySelector(".sheet__content");
+    const chrome = chromeRef.current;
+    if (!content || !chrome) return;
+    const onScroll = () => {
+      chrome.classList.toggle("arrivals-panel-chrome--scrolled", content.scrollTop > 6);
+    };
+    content.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => content.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
     <div class="arrivals-page">
-      <div class="arrivals-panel-chrome">
+      <div class="arrivals-panel-chrome" ref={chromeRef}>
         <WhereToBar onLocate={requestLocation} locating={locating} />
         {geoMessage && geoPhase !== "denied" ? (
           <p class="where-to-locate-msg" role="status">
