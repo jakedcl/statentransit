@@ -7,9 +7,9 @@ import {
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
 
 describe("scopedSimStopIds", () => {
-  it("includes every stop on all SIM express routes", () => {
+  it("includes every stop where riders can board on SIM express routes", () => {
     const ids = scopedSimStopIds(gtfsSchedule);
-    expect(ids.size).toBeGreaterThanOrEqual(600);
+    expect(ids.size).toBeGreaterThanOrEqual(300);
     expect(Object.keys(gtfsSchedule.routeDirectionStops ?? {}).length).toBeGreaterThan(20);
     const sample = [...ids][0];
     expect(gtfsSchedule.stops?.[sample]?.name).toBeTruthy();
@@ -19,11 +19,16 @@ describe("scopedSimStopIds", () => {
 
 describe("direction filtering", () => {
   it("never lists a stop that only serves buses heading the other way", () => {
-    // Watchogue Rd / Smith Ct is served only toward Staten Island (direction 1).
     const toCity = scopedSimStopIds(gtfsSchedule, "to_city");
     const fromCity = scopedSimStopIds(gtfsSchedule, "from_city");
-    expect(toCity.has("203165")).toBe(false);
-    expect(fromCity.has("203165")).toBe(true);
+    expect(toCity.has("403311")).toBe(false);
+    expect(fromCity.has("403311")).toBe(true);
+  });
+
+  it("omits drop-off-only stops even when they appear on inbound patterns", () => {
+    // Watchogue Rd / Smith Ct is drop-off only for every route/direction there.
+    const all = scopedSimStopIds(gtfsSchedule);
+    expect(all.has("203165")).toBe(false);
     const { stops } = findNearbySimStops(gtfsSchedule, 40.6215, -74.1308);
     expect(stops.some((s) => s.stopId === "203165")).toBe(false);
   });

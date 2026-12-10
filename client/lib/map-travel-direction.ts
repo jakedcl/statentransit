@@ -7,6 +7,8 @@ import {
   semanticDirectionForRouteGtfs,
   type RouteTravelSemanticSource,
 } from "@config/route-travel-semantic";
+import { stopHasBoardableServiceForFilter } from "@config/stop-route-service";
+import { isInRouteScope } from "@config/scope";
 import type {
   CompactNetworkVehicle,
   NetworkMapData,
@@ -87,19 +89,40 @@ export function filterNetworkStopFeatures(
       if (typeof key !== "string" || !Array.isArray(routes)) return true;
       const stopIds = key.split("+");
       if (geo?.routeDirectionPatterns) {
-        return clusterServesSemanticDirection(
+        const visible = stopIds.some((id) =>
+          stopHasBoardableServiceForFilter(
+            id,
+            filter,
+            geo,
+            isInRouteScope,
+          ),
+        );
+        return (
+          visible &&
+          clusterServesSemanticDirection(
+            map,
+            geo,
+            stopIds,
+            routes.map(String),
+            wanted,
+          )
+        );
+      }
+      return (
+        stopIds.some((id) =>
+          stopHasBoardableServiceForFilter(
+            id,
+            filter,
+            geo ?? {},
+            isInRouteScope,
+          ),
+        ) &&
+        stopClusterServesGtfsDirection(
           map,
-          geo,
           stopIds,
           routes.map(String),
           wanted,
-        );
-      }
-      return stopClusterServesGtfsDirection(
-        map,
-        stopIds,
-        routes.map(String),
-        wanted,
+        )
       );
     }),
   };

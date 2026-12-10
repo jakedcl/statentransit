@@ -277,8 +277,14 @@ export default function MapCanvas() {
   );
 
   const clusters = useMemo(
-    () => (mapData ? buildNetworkStopClusters(mapData) : []),
-    [mapData],
+    () =>
+      mapData
+        ? buildNetworkStopClusters(
+            mapData,
+            travelGeo?.routeDirectionBoardStops ?? null,
+          )
+        : [],
+    [mapData, travelGeo],
   );
   const clustersRef = useRef<NetworkStopCluster[]>([]);
   clustersRef.current = clusters;

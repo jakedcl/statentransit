@@ -4,7 +4,8 @@ import { DEFAULT_STOP_FAVORITES, buildFromCityStopFavorites } from "@config/favo
 import { SaveStopButton } from "../components/SaveStopButton";
 import { StopCard } from "../components/StopCard";
 import { StateBlock } from "../components/ui/StateBlock";
-import { fetchStopInfo, fetchStopMonitoring } from "../lib/api";
+import { fetchGtfsGeoBundle, fetchStopInfo, fetchStopMonitoring } from "../lib/api";
+import type { GtfsGeoBundle } from "../lib/types";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   NearbySimStop,
@@ -57,6 +58,13 @@ export function StopView() {
   const [info, setInfo] = useState<StopInfoPayload | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
+  const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
+
+  useEffect(() => {
+    void fetchGtfsGeoBundle()
+      .then(setGeo)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     setInfo(null);
@@ -154,6 +162,7 @@ export function StopView() {
         nearby={nearby}
         nearbyMonitoring={{ data, loading, error: Boolean(error), refresh }}
         highlightRoute={highlightRoute}
+        service={geo ?? undefined}
         detail
       />
     </section>

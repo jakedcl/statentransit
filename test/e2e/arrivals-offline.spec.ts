@@ -5,20 +5,26 @@ import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 test("offline Arrivals shows the last successful load time and refreshes on reconnect", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
+    localStorage.setItem("statentransit.resetGeoCache", "1");
     localStorage.setItem("statentransit.userLocation", JSON.stringify({
       lat: 40.6087, lon: -74.153, at: new Date().toISOString(),
     }));
   });
   let batchCalls = 0;
   await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
-  await mockGtfsGeoNearbyStops(page, [
-    {
-      stopId: "200535",
-      name: "Victory Blvd / Stop",
-      lat: 40.6087,
-      lon: -74.153,
-    },
-  ]);
+  await mockGtfsGeoNearbyStops(
+    page,
+    [
+      {
+        stopId: "200535",
+        name: "Victory Blvd / Stop",
+        lat: 40.6087,
+        lon: -74.153,
+      },
+    ],
+    "to_city",
+    { "200535": "SIM3C" },
+  );
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
   await page.route("**/api/stops/monitoring?*", (route) => {
     batchCalls += 1;
@@ -27,9 +33,14 @@ test("offline Arrivals shows the last successful load time and refreshes on reco
         "200535": {
           stopCode: "200535",
           arrivals: [{
-            routeShortName: "SIM1C", destinationName: "Manhattan", minutesAway: 6,
+            routeShortName: "SIM3C",
+            directionId: 0,
+            destinationName: "Manhattan",
+            minutesAway: 6,
             aimedArrivalTime: new Date(Date.now() + 6 * 60_000).toISOString(),
-            expectedArrivalTime: null, trackingState: "live", vehicleRef: "v1",
+            expectedArrivalTime: null,
+            trackingState: "live",
+            vehicleRef: "v1",
           }],
           alerts: [],
         },

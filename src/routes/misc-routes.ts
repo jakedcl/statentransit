@@ -25,6 +25,8 @@ export function gtfsGeoHandler(c: MiscCtx) {
   return c.json({
     stops: gtfsSchedule.stops ?? {},
     routeDirectionStops: gtfsSchedule.routeDirectionStops ?? {},
+    routeDirectionBoardStops: gtfsSchedule.routeDirectionBoardStops ?? {},
+    routeDirectionAlightStops: gtfsSchedule.routeDirectionAlightStops ?? {},
     routeDirectionPatterns: gtfsSchedule.routeDirectionPatterns ?? {},
   });
 }

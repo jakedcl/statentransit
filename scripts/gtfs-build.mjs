@@ -15,6 +15,13 @@ import {
 } from "./gtfs-network-shapes.mjs";
 import { finalizeShapeCoords } from "./shape-geometry.mjs";
 import { buildTimetable } from "./gtfs-timetable.mjs";
+import {
+  buildComboServiceFlags,
+  comboAllowsDropoff,
+  comboAllowsPickup,
+  filterStopsForDropoff,
+  filterStopsForPickup,
+} from "./gtfs-stop-service.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 /** Commute-anchor stops for first/last departure windows in stopDepartures. */
@@ -80,13 +87,13 @@ function trimShapeToService(
   shape,
   orderedStopIds,
   stopIndex,
-  stopAllowsPickup,
-  stopAllowsDropoff,
+  allowsPickupAtStop,
+  allowsDropoffAtStop,
 ) {
   if (!shape.length || !orderedStopIds.length) return shape;
   let firstStopId = null;
   for (const id of orderedStopIds) {
-    if (stopAllowsPickup.get(id) !== false) {
+    if (allowsPickupAtStop(id)) {
       firstStopId = id;
       break;
     }
@@ -94,7 +101,7 @@ function trimShapeToService(
   let lastStopId = null;
   for (let i = orderedStopIds.length - 1; i >= 0; i--) {
     const id = orderedStopIds[i];
-    if (stopAllowsDropoff.get(id) !== false) {
+    if (allowsDropoffAtStop(id)) {
       lastStopId = id;
       break;
     }
@@ -242,6 +249,13 @@ async function main() {
   for (const [, list] of stopsByTrip) {
     list.sort((a, b) => a.seq - b.seq);
   }
+
+  const { pickupByCombo, dropoffByCombo } = buildComboServiceFlags(
+    stopTimes,
+    tripIds,
+    tripMeta,
+    normStopCode,
+  );
 
   const tripBounds = new Map();
   const stopBounds = new Map();
@@ -391,6 +405,27 @@ async function main() {
     }
   }
 
+  const routeDirectionBoardStops = {};
+  const routeDirectionAlightStops = {};
+  for (const short of scheduleRouteShorts) {
+    routeDirectionBoardStops[short] = { 0: [], 1: [] };
+    routeDirectionAlightStops[short] = { 0: [], 1: [] };
+    for (const d of [0, 1]) {
+      routeDirectionBoardStops[short][d] = filterStopsForPickup(
+        pickupByCombo,
+        routeDirectionStops[short][d],
+        short,
+        d,
+      );
+      routeDirectionAlightStops[short][d] = filterStopsForDropoff(
+        dropoffByCombo,
+        routeDirectionStops[short][d],
+        short,
+        d,
+      );
+    }
+  }
+
   const calendars = {};
   for (const c of calendar) {
     calendars[c.service_id] = {
@@ -420,6 +455,8 @@ async function main() {
     stopDepartures: stopFirstByStop,
     stops: stopIndex,
     routeDirectionStops,
+    routeDirectionBoardStops,
+    routeDirectionAlightStops,
     routeDirectionPatterns: patternsOut,
   };
 
@@ -463,21 +500,6 @@ async function main() {
   }
   for (const [, list] of networkStopsByTrip) {
     list.sort((a, b) => a.seq - b.seq);
-  }
-
-  const stopAllowsPickup = new Map();
-  const stopAllowsDropoff = new Map();
-  for (const row of stopTimes) {
-    if (!networkTripIds.has(row.trip_id)) continue;
-    const code = normStopCode(row.stop_id);
-    const pickupOk = row.pickup_type !== "1";
-    const dropoffOk = row.drop_off_type !== "1";
-    if (stopAllowsPickup.get(code) !== true) {
-      stopAllowsPickup.set(code, pickupOk);
-    }
-    if (stopAllowsDropoff.get(code) !== true) {
-      stopAllowsDropoff.set(code, dropoffOk);
-    }
   }
 
   const networkRouteDirectionPatterns = {};
@@ -595,12 +617,16 @@ async function main() {
         minStep: 0.00028,
         maxPoints: 200,
       });
+      const allowsPickupAt = (id) =>
+        comboAllowsPickup(pickupByCombo, id, short, directionId);
+      const allowsDropoffAt = (id) =>
+        comboAllowsDropoff(dropoffByCombo, id, short, directionId);
       const trimmed = trimShapeToService(
         servicePoints,
         stopIds,
         stopIndex,
-        stopAllowsPickup,
-        stopAllowsDropoff,
+        allowsPickupAt,
+        allowsDropoffAt,
       ).map((c) => [roundCoord(c[0]), roundCoord(c[1])]);
       const simplified = simplifyPolyline(trimmed, {
         minStep: 0.0002,
@@ -619,7 +645,7 @@ async function main() {
         if (stopCatalog[id]) continue;
         const meta = stopIndex[id];
         if (meta) {
-          const dropOffOnly = stopAllowsPickup.get(id) === false;
+          const dropOffOnly = !allowsPickupAt(id);
           stopCatalog[id] = dropOffOnly
             ? [meta.name, roundCoord(meta.lat), roundCoord(meta.lon), 1]
             : [meta.name, roundCoord(meta.lat), roundCoord(meta.lon)];

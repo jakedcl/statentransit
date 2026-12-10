@@ -209,7 +209,17 @@ export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
 
 let gtfsGeoPromise: Promise<GtfsGeoBundle> | null = null;
 
+const RESET_GEO_CACHE_KEY = "statentransit.resetGeoCache";
+
 export async function fetchGtfsGeoBundle(): Promise<GtfsGeoBundle> {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(RESET_GEO_CACHE_KEY) === "1") {
+      gtfsGeoPromise = null;
+      localStorage.removeItem(RESET_GEO_CACHE_KEY);
+    }
+  } catch {
+    /* ignore */
+  }
   gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo").catch((error: unknown) => {
     gtfsGeoPromise = null;
     throw error;

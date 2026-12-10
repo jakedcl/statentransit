@@ -1,6 +1,11 @@
 import { haversineMeters, METERS_PER_MILE } from "./geo.ts";
 import { isInRouteScope, routeListInScope, sortSimRouteShortNames } from "./scope.ts";
 import { walkMinutesForDistance } from "./walking.ts";
+import {
+  stopAllowsDropoff,
+  stopAllowsPickup,
+  type StopRouteServiceSource,
+} from "./stop-route-service.ts";
 
 export type GeoStop = { name: string; lat: number; lon: number };
 
@@ -9,7 +14,7 @@ export type RoutePattern = {
   stopIds: string[];
 };
 
-export type TripPlannerBundle = {
+export type TripPlannerBundle = StopRouteServiceSource & {
   stops?: Record<string, GeoStop>;
   routeDirectionPatterns?: Record<
     string,
@@ -78,6 +83,9 @@ function bestAlightOnPattern(
   endLat: number,
   endLon: number,
   stops: Record<string, GeoStop>,
+  bundle: TripPlannerBundle,
+  routeShortName: string,
+  directionId: 0 | 1,
 ): { stopId: string; index: number; walkFromMeters: number } | null {
   let best: { stopId: string; index: number; walkFromMeters: number } | null =
     null;
@@ -85,6 +93,7 @@ function bestAlightOnPattern(
     const stopId = pattern.stopIds[i];
     const stop = stops[stopId];
     if (!stop) continue;
+    if (!stopAllowsDropoff(bundle, stopId, routeShortName, directionId)) continue;
     const crow = haversineMeters(endLat, endLon, stop.lat, stop.lon);
     const walkFromMeters = streetWalkMeters(crow);
     if (!best || walkFromMeters < best.walkFromMeters) {
@@ -134,6 +143,9 @@ export function findTripPlanCandidates(
           const boardStopId = pattern.stopIds[boardIndex];
           const bStop = stops[boardStopId];
           if (!bStop) continue;
+          if (!stopAllowsPickup(bundle, boardStopId, routeShortName, directionId)) {
+            continue;
+          }
           const walkToMeters = streetWalkMeters(
             haversineMeters(startLat, startLon, bStop.lat, bStop.lon),
           );
@@ -147,6 +159,9 @@ export function findTripPlanCandidates(
             endLat,
             endLon,
             stops,
+            bundle,
+            routeShortName,
+            directionId,
           );
           if (!alight) continue;
           if (alight.walkFromMeters > maxDestWalk) continue;

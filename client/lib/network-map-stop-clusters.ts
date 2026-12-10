@@ -1,5 +1,6 @@
 import { haversineMeters } from "@config/geo";
 import { sortSimRouteShortNames } from "@config/scope";
+import type { RouteDirectionStops } from "@config/travel-direction-filter";
 import type { NetworkMapData } from "./types";
 
 export type NetworkStopCluster = {
@@ -27,8 +28,22 @@ function usesParkAbbreviation(name: string): boolean {
   return /\bPK(?=\s*(?:\/|$))/i.test(name.trim());
 }
 
+function stopBoardableAt(
+  boardStops: RouteDirectionStops | null,
+  routeShort: string,
+  directionId: number,
+  stopId: string,
+): boolean {
+  if (!boardStops) return true;
+  const list =
+    boardStops[routeShort]?.[String(directionId)] ??
+    boardStops[routeShort]?.[directionId as unknown as string];
+  return list?.includes(stopId) ?? false;
+}
+
 export function buildNetworkStopClusters(
   data: NetworkMapData,
+  boardStops: RouteDirectionStops | null = null,
 ): NetworkStopCluster[] {
   const points: {
     id: string;
@@ -45,6 +60,9 @@ export function buildNetworkStopClusters(
       for (const stopId of dir.stopIds) {
         if (seenOnRoute.has(stopId)) continue;
         seenOnRoute.add(stopId);
+        if (!stopBoardableAt(boardStops, routeShort, dir.directionId, stopId)) {
+          continue;
+        }
         const row = data.stops[stopId];
         if (!row) continue;
         const [name, lat, lon] = row;

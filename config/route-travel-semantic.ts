@@ -4,6 +4,7 @@ import {
   routesAtStopForDirection,
   type RouteDirectionStops,
 } from "./travel-direction-filter.ts";
+import { boardStopsSource } from "./stop-route-service.ts";
 
 export type RouteDirectionPatterns = Record<
   string,
@@ -14,6 +15,8 @@ export type RouteDirectionPatterns = Record<
 export type RouteTravelSemanticSource = {
   stops?: Record<string, GeoStop>;
   routeDirectionStops?: RouteDirectionStops;
+  routeDirectionBoardStops?: RouteDirectionStops;
+  routeDirectionAlightStops?: RouteDirectionStops;
   routeDirectionPatterns?: RouteDirectionPatterns;
 };
 
@@ -80,7 +83,7 @@ export function semanticDirectionsAtStop(
   inScope: (route: string) => boolean,
 ): Set<SemanticTravelDirectionId> {
   const out = new Set<SemanticTravelDirectionId>();
-  const byRoute = source.routeDirectionStops ?? {};
+  const byRoute = boardStopsSource(source);
   for (const route of Object.keys(byRoute)) {
     if (!inScope(route)) continue;
     for (const gtfsDir of gtfsDirectionsForRouteAtStop(
@@ -125,7 +128,7 @@ export function primaryGtfsDirectionForStopDedupe(
   inScope: (route: string) => boolean,
 ): 0 | 1 {
   const wanted = filter === "to_manhattan" ? 0 : filter === "to_staten_island" ? 1 : null;
-  const byRoute = source.routeDirectionStops ?? {};
+  const byRoute = boardStopsSource(source);
   const gtfsDirs = new Set<0 | 1>();
   for (const route of Object.keys(byRoute)) {
     if (!inScope(route)) continue;

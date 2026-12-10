@@ -44,6 +44,10 @@ export type GtfsScheduleBundle = {
   >;
   stops?: Record<string, GeoStop>;
   routeDirectionStops?: Record<string, Record<string, string[]>>;
+  /** Stop IDs where pickup is allowed for each route and GTFS direction. */
+  routeDirectionBoardStops?: Record<string, Record<string, string[]>>;
+  /** Stop IDs where drop-off is allowed for each route and GTFS direction. */
+  routeDirectionAlightStops?: Record<string, Record<string, string[]>>;
   routeDirectionPatterns?: Record<
     string,
     Record<string, Array<{ patternId: string; stopIds: string[] }>>

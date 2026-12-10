@@ -254,5 +254,6 @@ export function useArrivalsFeed() {
     locating: geoPhase === "locating",
     nearestMode,
     showNearest: () => setNearestMode(true),
+    geo,
   };
 }

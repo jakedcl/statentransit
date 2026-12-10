@@ -15,7 +15,15 @@ function usesParkAbbreviation(name) {
   return /\bPK(?=\s*(?:\/|$))/i.test(name.trim());
 }
 
-function buildClusters(data) {
+function stopBoardableAt(boardStops, routeShort, directionId, stopId) {
+  if (!boardStops) return true;
+  const list =
+    boardStops[routeShort]?.[String(directionId)] ??
+    boardStops[routeShort]?.[directionId];
+  return list?.includes(stopId) ?? false;
+}
+
+function buildClusters(data, boardStops = null) {
   const points = [];
   for (const [routeShort, route] of Object.entries(data.routes)) {
     const seenOnRoute = new Set();
@@ -23,6 +31,9 @@ function buildClusters(data) {
       for (const stopId of dir.stopIds) {
         if (seenOnRoute.has(stopId)) continue;
         seenOnRoute.add(stopId);
+        if (!stopBoardableAt(boardStops, routeShort, dir.directionId, stopId)) {
+          continue;
+        }
         const row = data.stops[stopId];
         if (!row) continue;
         const [name, lat, lon] = row;
@@ -83,9 +94,11 @@ function buildClusters(data) {
   return clusters;
 }
 
-export function buildNetworkStopGeojson(data) {
-  const clusters = buildClusters(data);
-  const features = clusters.map((c) => ({
+export function buildNetworkStopGeojson(data, boardStops = null) {
+  const clusters = buildClusters(data, boardStops);
+  const features = clusters
+    .filter((c) => c.routes.length > 0)
+    .map((c) => ({
     type: "Feature",
     properties: {
       key: c.key,
