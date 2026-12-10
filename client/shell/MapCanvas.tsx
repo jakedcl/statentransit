@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
-import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
+import type { Map as MlMap } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import {
@@ -37,11 +37,15 @@ import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
 import { readNetworkMapUrlZoom } from "../lib/map-url-zoom";
 import {
   createNetworkMaplibre,
-  fitMapToRouteShapes,
-  networkMapFitBounds,
   pickNetworkStopAt,
   recordMapView,
 } from "../lib/network-map-maplibre";
+import {
+  createMapCamera,
+  observeMapViewport,
+  readMapPadding,
+  type MapCamera,
+} from "../lib/map-viewport";
 import { nextRouteForLineTap } from "../lib/network-map-selection";
 import {
   buildNetworkStopClusters,
@@ -63,7 +67,7 @@ import { IconClose } from "./shell-icons";
 import { readUserLocation } from "../lib/user-location";
 import type { DeviceGps } from "./scene";
 import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
-import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
+import { useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
@@ -89,40 +93,11 @@ const ROUTE_STATUS_POLL_MS = 5 * 60_000;
 const BUS_FAST_RETRY_MS = 2_500;
 /** Ignore visibility/focus churn right after mount (it stacks with the initial fetch). */
 const BUS_MOUNT_VISIBILITY_GRACE_MS = 1_500;
-/** Room under the floating bar. */
-const TOP_PAD_PX = 64;
-/** Never let the sheet padding swallow more than this share of the map. */
-const MAX_BOTTOM_PAD_SHARE = 0.6;
 const STOP_FOCUS_ZOOM = 15;
 const TARGET_MIN_ZOOM = 14;
 
 function reduceMotionPreferred(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Camera padding that keeps targets clear of the sheet (bottom) or sidebar (left). */
-export function readCameraPadding(host: HTMLElement): Required<PaddingOptions> {
-  const desktop = window.matchMedia(DESKTOP_QUERY).matches;
-  const shell = host.closest<HTMLElement>(".shell");
-  const sheetH = shell
-    ? parseFloat(getComputedStyle(shell).getPropertyValue("--sheet-h")) || 0
-    : 0;
-  const mapH = host.clientHeight || window.innerHeight;
-  return {
-    top: TOP_PAD_PX,
-    right: 0,
-    left: desktop ? DESKTOP_PANEL_PX : 0,
-    bottom: desktop ? 0 : Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE)),
-  };
-}
-
-function withMargin(p: Required<PaddingOptions>, m: number): Required<PaddingOptions> {
-  return {
-    top: p.top + m,
-    right: p.right + m,
-    bottom: p.bottom + m,
-    left: p.left + m,
-  };
 }
 
 function renderBusMarkerOnElement(
@@ -257,6 +232,8 @@ export default function MapCanvas() {
 
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
+  const cameraRef = useRef<MapCamera | null>(null);
+  const viewReadyRef = useRef(false);
   const handleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(null);
   const busMarkersRef = useRef<Map<string, BusEntry>>(new Map());
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -659,6 +636,7 @@ export default function MapCanvas() {
     });
     handleRef.current = handle;
     mapRef.current = map;
+    cameraRef.current = createMapCamera(map, host);
 
     const hostWithHooks = host as HTMLDivElement & {
       __maplibreMap?: MlMap;
@@ -708,6 +686,27 @@ export default function MapCanvas() {
   }, [mapData, linesData, linesForMap]);
 
   useEffect(() => {
+    const host = hostRef.current;
+    if (!mapReady || !host || !cameraRef.current) return;
+    return observeMapViewport(host, () => {
+      const camera = cameraRef.current;
+      if (!camera) return;
+      if (!viewReadyRef.current) {
+        camera.syncPadding();
+        return;
+      }
+      camera.easeTo({
+        paddingOnly: true,
+        duration: reduceMotionPreferred() ? 0 : 250,
+      });
+    });
+  }, [mapReady]);
+
+  useEffect(() => {
+    viewReadyRef.current = viewReady;
+  }, [viewReady]);
+
+  useEffect(() => {
     if (!mapReady || !linesForMap) return;
     handleRef.current?.setGeometry(linesForMap);
     directionShapesRef.current = linesForMap.directionShapes;
@@ -718,6 +717,7 @@ export default function MapCanvas() {
       handleRef.current?.destroy();
       handleRef.current = null;
       mapRef.current = null;
+      cameraRef.current = null;
       busMarkersRef.current.clear();
       userMarkerRef.current = null;
       customMarkerRef.current = null;
@@ -739,9 +739,9 @@ export default function MapCanvas() {
 
     const run = () => {
       if (cancelled || initialViewAppliedRef.current) return;
+      const camera = cameraRef.current;
+      if (!camera) return;
       const s = sceneRef.current;
-      const padding = readCameraPadding(host);
-      const margin = withMargin(padding, 24);
       const stored = readUserLocation();
       const saved =
         stored && isInNycServiceArea(stored.lat, stored.lon) ? stored : null;
@@ -752,31 +752,31 @@ export default function MapCanvas() {
         : undefined;
       let mode: string;
       if (s.focus) {
-        map.jumpTo({
+        camera.jumpTo({
           center: [s.focus.lon, s.focus.lat],
           zoom: s.focus.zoom ?? urlZoom ?? 13,
-          padding,
         });
         mode = "focus";
-      } else if (s.selectedRoute && fitMapToRouteShapes(map, s.selectedRoute, linesData.directionShapes, margin)) {
+      } else if (
+        s.selectedRoute &&
+        camera.fitRoute(s.selectedRoute, linesData.directionShapes, { margin: 24 })
+      ) {
         lastFitRouteRef.current = s.selectedRoute;
         mode = "route";
       } else if (stopCluster) {
-        map.jumpTo({
+        camera.jumpTo({
           center: [stopCluster.lon, stopCluster.lat],
           zoom: urlZoom ?? STOP_FOCUS_ZOOM,
-          padding,
         });
         mode = "stop";
       } else if (saved) {
-        map.jumpTo({
+        camera.jumpTo({
           center: [saved.lon, saved.lat],
           zoom: urlZoom ?? 13,
-          padding,
         });
         mode = "saved";
       } else {
-        networkMapFitBounds(map, withMargin(padding, 12));
+        camera.fitNetwork({ margin: 12 });
         if (urlZoom !== null) map.setZoom(urlZoom);
         mode = urlZoom !== null ? "url" : "fit";
       }
@@ -815,20 +815,16 @@ export default function MapCanvas() {
 
   // --- Scene -> map ----------------------------------------------------------
 
-  const easeTarget = useCallback(
-    (center: [number, number], zoom?: number) => {
-      const map = mapRef.current;
-      const host = hostRef.current;
-      if (!map || !host) return;
-      map.easeTo({
-        center,
-        zoom: zoom ?? Math.max(map.getZoom(), TARGET_MIN_ZOOM),
-        padding: readCameraPadding(host),
-        duration: reduceMotionPreferred() ? 0 : 400,
-      });
-    },
-    [],
-  );
+  const easeTarget = useCallback((center: [number, number], zoom?: number) => {
+    const map = mapRef.current;
+    const camera = cameraRef.current;
+    if (!map || !camera) return;
+    camera.easeTo({
+      center,
+      zoom: zoom ?? Math.max(map.getZoom(), TARGET_MIN_ZOOM),
+      duration: reduceMotionPreferred() ? 0 : 400,
+    });
+  }, []);
 
   // Selected route: draw it and frame it once per route.
   useEffect(() => {
@@ -864,9 +860,8 @@ export default function MapCanvas() {
   }, [scene.showFavoritesOnly, favoriteSet]);
 
   useEffect(() => {
-    const map = mapRef.current;
-    const host = hostRef.current;
-    if (!viewReady || !map || !host || !linesData) return;
+    const camera = cameraRef.current;
+    if (!viewReady || !camera || !linesData) return;
     const route = scene.selectedRoute;
     if (!route) {
       lastFitRouteRef.current = null;
@@ -875,14 +870,10 @@ export default function MapCanvas() {
     if (lastFitRouteRef.current === route) return;
     lastFitRouteRef.current = route;
     if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
-    fitMapToRouteShapes(
-      map,
-      route,
-      linesData.directionShapes,
-      withMargin(readCameraPadding(host), 24),
-      15,
-      reduceMotionPreferred() ? 0 : 500,
-    );
+    camera.fitRoute(route, linesData.directionShapes, {
+      margin: 24,
+      duration: reduceMotionPreferred() ? 0 : 500,
+    });
   }, [scene.selectedRoute, viewReady, linesData]);
 
   // Selected stop: ring marker + camera.
@@ -941,22 +932,6 @@ export default function MapCanvas() {
     easeTarget([v.lon, v.lat]);
   }, [scene.selectedBusId, mapVehicles, viewReady, easeTarget]);
 
-  // Sheet moved (snap change, resize, desktop <-> mobile): keep the target in view.
-  const firstSheetRef = useRef(true);
-  useEffect(() => {
-    const map = mapRef.current;
-    const host = hostRef.current;
-    if (!viewReady || !map || !host) return;
-    if (firstSheetRef.current) {
-      firstSheetRef.current = false;
-      return;
-    }
-    map.easeTo({
-      padding: readCameraPadding(host),
-      duration: reduceMotionPreferred() ? 0 : 250,
-    });
-  }, [sheet.snap, sheet.desktop, sheet.height, viewReady]);
-
   // Custom location pick pin (draggable).
   useEffect(() => {
     const map = mapRef.current;
@@ -987,16 +962,13 @@ export default function MapCanvas() {
   useEffect(() => {
     const map = mapRef.current;
     const host = hostRef.current;
-    if (!viewReady || !map || !host || !centerOnNextGpsRef.current) return;
+    const camera = cameraRef.current;
+    if (!viewReady || !map || !host || !camera || !centerOnNextGpsRef.current) return;
     const fix = scene.deviceGps;
     if (!fix || scene.userLocationIsCustom) return;
     if (scene.selectedRoute || scene.selectedStopKey) return;
     centerOnNextGpsRef.current = false;
-    map.jumpTo({
-      center: [fix.lon, fix.lat],
-      zoom: 13,
-      padding: readCameraPadding(host),
-    });
+    camera.jumpTo({ center: [fix.lon, fix.lat], zoom: 13 });
     recordMapView(host, map);
   }, [scene.deviceGps, scene.userLocationIsCustom, scene.selectedRoute, scene.selectedStopKey, viewReady]);
 
@@ -1208,7 +1180,10 @@ export default function MapCanvas() {
     if (!mapReady || !map || !host) return;
     const gpsOverlay = attachDeviceGpsOverlay(map);
     deviceGpsOverlayRef.current = gpsOverlay;
-    const trip = attachTripOverlay(map, () => readCameraPadding(host));
+    const trip = attachTripOverlay(map, () => {
+      const camera = cameraRef.current;
+      return camera ? camera.syncPadding() : readMapPadding(host);
+    });
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
     trip.setTrip(

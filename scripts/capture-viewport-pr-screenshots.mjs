@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+/**
+ * Before/after map viewport screenshots for a PR.
+ * Usage: node scripts/capture-viewport-pr-screenshots.mjs <baseUrl> <outPrefix>
+ * Example: node scripts/capture-viewport-pr-screenshots.mjs https://statentransit.dcldev.com prod-before
+ */
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+const baseUrl = process.argv[2]?.replace(/\/$/, "");
+const outPrefix = process.argv[3] ?? "screenshot";
+if (!baseUrl) {
+  console.error("Usage: node scripts/capture-viewport-pr-screenshots.mjs <baseUrl> <outPrefix>");
+  process.exit(1);
+}
+
+const OUT = "/opt/cursor/artifacts/viewport-pr";
+mkdirSync(OUT, { recursive: true });
+
+async function waitMap(page) {
+  await page.goto(`${baseUrl}/`);
+  await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
+  await page.waitForFunction(() => {
+    const m = document.querySelector(".network-map-host")?.__maplibreMap;
+    return Boolean(m?.loaded?.());
+  });
+  await page.waitForTimeout(800);
+}
+
+async function shot(page, name) {
+  const path = join(OUT, `${outPrefix}-${name}.png`);
+  await page.screenshot({ path, fullPage: false });
+  console.log(path);
+}
+
+const browser = await chromium.launch();
+try {
+  {
+    const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    await waitMap(page);
+    await shot(page, "mobile-home");
+    await page.goto(`${baseUrl}/route/SIM1C`);
+    await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
+    await page.waitForTimeout(1200);
+    await shot(page, "mobile-route-sim1c");
+  }
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await waitMap(page);
+    await shot(page, "desktop-home");
+    await page.goto(`${baseUrl}/route/SIM1C`);
+    await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
+    await page.waitForTimeout(1200);
+    await shot(page, "desktop-route-sim1c");
+  }
+} finally {
+  await browser.close();
+}

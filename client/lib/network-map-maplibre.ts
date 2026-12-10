@@ -9,7 +9,11 @@ import maplibregl, {
   type SourceSpecification,
   type StyleSpecification,
 } from "maplibre-gl";
-import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MAX_BOUNDS } from "@config/network-map";
+import {
+  NETWORK_MAP_INITIAL_BOUNDS,
+  NETWORK_MAP_MAX_BOUNDS,
+  NETWORK_MAP_MIN_ZOOM,
+} from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
 import { ensureMaplibreCss } from "./maplibre-css";
 import {
@@ -216,7 +220,7 @@ export type CreateNetworkMaplibreOptions = {
   onMoveEnd?: () => void;
 };
 
-function maxBounds(): [[number, number], [number, number]] {
+export function networkMapMaxBoundsLngLat(): [[number, number], [number, number]] {
   const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_MAX_BOUNDS;
   return [
     [lonMin, latMin],
@@ -507,9 +511,9 @@ export function createNetworkMaplibre(
     style: initialStyle(),
     center,
     zoom: 11,
-    minZoom: 9,
+    minZoom: NETWORK_MAP_MIN_ZOOM,
     maxZoom: MAX_ZOOM,
-    maxBounds: maxBounds(),
+    maxBounds: networkMapMaxBoundsLngLat(),
     interactive: options?.interactive !== false,
     attributionControl: options?.attributionControl === false ? false : { compact: true },
     fadeDuration: 0,

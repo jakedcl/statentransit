@@ -162,17 +162,10 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       delete host.dataset.tripRideMaxSegM;
     }
 
-    // fitBounds counts the padding the camera already carries; start from none.
-    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
     const base = getPadding();
-    const margin = 24;
+    map.setPadding(base);
     map.fitBounds(bounds, {
-      padding: {
-        top: base.top + margin,
-        right: base.right + margin,
-        bottom: base.bottom + margin,
-        left: base.left + margin,
-      },
+      padding: 24,
       maxZoom: FIT_MAX_ZOOM,
       duration: 0,
     });

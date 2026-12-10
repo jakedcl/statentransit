@@ -1,0 +1,274 @@
+import type { PaddingOptions } from "maplibre-gl";
+import type { RouteDirectionShapes } from "./bus-route-bearing";
+import { fitMapToRouteShapes, networkMapFitBounds } from "./network-map-maplibre";
+import type { Map as MlMap } from "maplibre-gl";
+
+/** Screen-space rectangle (CSS pixels, viewport coords). */
+export type ScreenRect = {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+};
+
+const EDGE_EPS_PX = 2;
+
+export function addPaddingMargin(
+  padding: Required<PaddingOptions>,
+  margin: number,
+): Required<PaddingOptions> {
+  return {
+    top: padding.top + margin,
+    right: padding.right + margin,
+    bottom: padding.bottom + margin,
+    left: padding.left + margin,
+  };
+}
+
+/**
+ * How much of the map container each overlay occludes from each edge.
+ * Any obstacle that overlaps the map rect contributes on edges it covers.
+ */
+export function paddingFromObstacles(
+  map: ScreenRect,
+  obstacles: readonly ScreenRect[],
+): Required<PaddingOptions> {
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let left = 0;
+
+  for (const o of obstacles) {
+    if (o.right <= map.left || o.left >= map.right || o.bottom <= map.top || o.top >= map.bottom) {
+      continue;
+    }
+
+    const anchoredTop =
+      o.top <= map.top + EDGE_EPS_PX && o.bottom < map.bottom - EDGE_EPS_PX;
+    const anchoredBottom =
+      o.bottom >= map.bottom - EDGE_EPS_PX && o.top > map.top + EDGE_EPS_PX;
+    const anchoredLeft =
+      o.left <= map.left + EDGE_EPS_PX && o.right < map.right - EDGE_EPS_PX;
+    const anchoredRight =
+      o.right >= map.right - EDGE_EPS_PX && o.left > map.left + EDGE_EPS_PX;
+
+    if (anchoredTop) {
+      top = Math.max(top, Math.min(o.bottom, map.bottom) - map.top);
+    }
+    if (anchoredBottom) {
+      bottom = Math.max(bottom, map.bottom - Math.max(o.top, map.top));
+    }
+    if (anchoredLeft) {
+      left = Math.max(left, Math.min(o.right, map.right) - map.left);
+    }
+    if (anchoredRight) {
+      right = Math.max(right, map.right - Math.max(o.left, map.left));
+    }
+
+    // Layers popover: below the bar, not edge-to-edge on the bottom.
+    if (
+      o.top > map.top + EDGE_EPS_PX &&
+      o.bottom < map.bottom - EDGE_EPS_PX
+    ) {
+      const overlapX = Math.min(o.right, map.right) - Math.max(o.left, map.left);
+      if (overlapX > 24) {
+        top = Math.max(top, Math.min(o.bottom, map.bottom) - map.top);
+      }
+    }
+  }
+
+  return {
+    top: Math.max(0, Math.round(top)),
+    right: Math.max(0, Math.round(right)),
+    bottom: Math.max(0, Math.round(bottom)),
+    left: Math.max(0, Math.round(left)),
+  };
+}
+
+const SHELL_OBSTACLE_SELECTORS = [
+  ".floating-bar",
+  ".sheet",
+  "#layers-panel",
+  ".locate-dock",
+].join(",");
+
+function rectOf(el: Element): ScreenRect | null {
+  if (!(el instanceof HTMLElement)) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return null;
+  return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
+}
+
+/** Measure live overlays that sit above the map in the shell layout. */
+export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
+  const shell = mapHost.closest<HTMLElement>(".shell");
+  if (!shell) return [];
+
+  const obstacles: ScreenRect[] = [];
+  for (const el of shell.querySelectorAll(SHELL_OBSTACLE_SELECTORS)) {
+    const r = rectOf(el);
+    if (r) obstacles.push(r);
+  }
+  const topRight = mapHost.querySelector(".maplibregl-ctrl-top-right");
+  if (topRight) {
+    const r = rectOf(topRight);
+    if (r) obstacles.push(r);
+  }
+  return obstacles;
+}
+
+export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
+  const map = mapHost.getBoundingClientRect();
+  return paddingFromObstacles(
+    {
+      top: map.top,
+      left: map.left,
+      right: map.right,
+      bottom: map.bottom,
+    },
+    measureMapObstacles(mapHost),
+  );
+}
+
+export type MapCamera = {
+  getPadding: () => Required<PaddingOptions>;
+  syncPadding: () => Required<PaddingOptions>;
+  jumpTo: (options: { center: [number, number]; zoom?: number }) => void;
+  easeTo: (options: {
+    center?: [number, number];
+    zoom?: number;
+    duration?: number;
+    /** Animate to newly measured padding without changing center/zoom. */
+    paddingOnly?: boolean;
+  }) => void;
+  fitBounds: (
+    bounds: [[number, number], [number, number]],
+    options?: { maxZoom?: number; duration?: number; margin?: number },
+  ) => void;
+  fitNetwork: (options?: { maxZoom?: number; margin?: number }) => void;
+  fitRoute: (
+    routeId: string,
+    shapes: RouteDirectionShapes | undefined,
+    options?: { maxZoom?: number; duration?: number; margin?: number },
+  ) => boolean;
+};
+
+export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
+  let padding = readMapPadding(mapHost);
+
+  const applyPadding = (next: Required<PaddingOptions>) => {
+    padding = next;
+    map.setPadding(next);
+  };
+
+  const refresh = (): Required<PaddingOptions> => {
+    const next = readMapPadding(mapHost);
+    applyPadding(next);
+    return next;
+  };
+
+  return {
+    getPadding: () => padding,
+    syncPadding: refresh,
+    jumpTo({ center, zoom }) {
+      refresh();
+      map.jumpTo({ center, zoom });
+    },
+    easeTo({ center, zoom, duration, paddingOnly }) {
+      if (paddingOnly) {
+        const next = readMapPadding(mapHost);
+        padding = next;
+        map.easeTo({ padding: next, duration: duration ?? 0 });
+        return;
+      }
+      refresh();
+      map.easeTo({
+        ...(center ? { center } : {}),
+        ...(zoom !== undefined ? { zoom } : {}),
+        duration: duration ?? 0,
+      });
+    },
+    fitBounds(bounds, options = {}) {
+      refresh();
+      map.fitBounds(bounds, {
+        padding: options.margin ?? 0,
+        maxZoom: options.maxZoom,
+        duration: options.duration ?? 0,
+      });
+    },
+    fitNetwork(options = {}) {
+      refresh();
+      networkMapFitBounds(map, options.margin ?? 12, options.maxZoom ?? 13);
+    },
+    fitRoute(routeId, shapes, options = {}) {
+      refresh();
+      return fitMapToRouteShapes(
+        map,
+        routeId,
+        shapes,
+        options.margin ?? 24,
+        options.maxZoom ?? 15,
+        options.duration ?? 0,
+      );
+    },
+  };
+}
+
+const VIEWPORT_OBSERVE_SELECTORS = [
+  ".shell .sheet",
+  ".shell .floating-bar",
+  ".shell #layers-panel",
+  ".shell .locate-dock",
+].join(",");
+
+/** ResizeObserver + optional callback when padding changes. Returns disconnect. */
+export function observeMapViewport(
+  mapHost: HTMLElement,
+  onChange: (padding: Required<PaddingOptions>) => void,
+): () => void {
+  const shell = mapHost.closest<HTMLElement>(".shell");
+  const targets = new Set<Element>([mapHost]);
+  if (shell) {
+    for (const el of shell.querySelectorAll(VIEWPORT_OBSERVE_SELECTORS)) {
+      targets.add(el);
+    }
+  }
+
+  let frame = 0;
+  const emit = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      onChange(readMapPadding(mapHost));
+    });
+  };
+
+  const ro = new ResizeObserver(emit);
+  for (const el of targets) ro.observe(el);
+
+  const mo =
+    shell &&
+    new MutationObserver((records) => {
+      for (const rec of records) {
+        if (rec.type === "childList" || rec.type === "attributes") {
+          emit();
+          break;
+        }
+      }
+    });
+  if (shell && mo) {
+    mo.observe(shell, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style", "hidden", "aria-hidden"],
+    });
+  }
+
+  emit();
+
+  return () => {
+    cancelAnimationFrame(frame);
+    ro.disconnect();
+    mo?.disconnect();
+  };
+}
