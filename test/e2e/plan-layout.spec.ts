@@ -83,7 +83,10 @@ async function openPlan(page: Page) {
 async function routeIsClearOfCard(page: Page) {
   const sheet = (await page.locator(".sheet").boundingBox())!;
   return page.evaluate((card) => {
-    const host = document.querySelector<HTMLElement>(".network-map-host");
+    const host = document.querySelector<HTMLElement>(".network-map-host") as
+      | (HTMLElement & { __maplibreMap?: import("maplibre-gl").Map })
+      | null;
+    if (host?.__maplibreMap?.isMoving()) return false;
     const box = host?.dataset.tripBox?.split(",").map(Number);
     if (!host || !box || box.length !== 4) return false;
     const [x0, y0, x1, y1] = box;
