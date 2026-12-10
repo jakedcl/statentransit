@@ -16,23 +16,29 @@ test("where-to bar opens planner with destination focused", async ({ page }) => 
 for (const width of [360, 390]) {
   test(`arrivals use a single time unit and retain the destination at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await contextHelper(page, [{
-      stopId: "200535",
-      name: "Victory Blvd / Mountainview Av",
-      lat: 40.6149,
-      lon: -74.1345,
-      walkMinutes: 2,
-      distanceMeters: 55,
-      directionLabel: "To Manhattan",
-    }]);
+    await contextHelper(
+      page,
+      [{
+        stopId: "200535",
+        name: "Victory Blvd / Mountainview Av",
+        lat: 40.6149,
+        lon: -74.1345,
+        walkMinutes: 2,
+        distanceMeters: 55,
+        directionLabel: "To Manhattan",
+      }],
+      { "200535": ["SIM3C", "SIM3", "SIM34"] },
+    );
     await page.route("**/api/stops/monitoring?*", (route) =>
       route.fulfill({
         json: { "200535": {
           arrivals: [27, 0, null].map((minutesAway, index) => ({
-            routeShortName: ["SIM3C", "SIM33", "SIM34"][index],
-            destinationName: "MARINERS HARBOR VIA N GANNON AV",
+            routeShortName: ["SIM3C", "SIM3", "SIM34"][index],
+            directionId: 0,
+            destinationName: "MIDTOWN VIA N GANNON AV",
             minutesAway,
             vehicleRef: `test-${index}`,
+            trackingState: minutesAway === null ? "untracked" : "live",
           })),
           alerts: [],
         } },
@@ -48,28 +54,33 @@ for (const width of [360, 390]) {
     await expect(page.locator(".arrival-time__unit")).toHaveCount(1);
     await expect(rows.first()).not.toContainText(/min\s*min/i);
     const destination = rows.first().locator(".arrival-row__dest");
-    await expect(destination).toHaveAttribute("title", /Mariners Harbor.*Gannon/i);
+    await expect(destination).toHaveAttribute("title", /Midtown.*Gannon/i);
     expect((await destination.boundingBox())?.width ?? 0).toBeGreaterThan(100);
   });
 }
 
 test("shows three upcoming buses per route on a 390px nearby card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await contextHelper(page, [{
-    stopId: "200535",
-    name: "Victory Blvd / Mountainview Av",
-    lat: 40.6149,
-    lon: -74.1345,
-    walkMinutes: 2,
-    distanceMeters: 55,
-    directionLabel: "To Manhattan",
-  }]);
+  await contextHelper(
+    page,
+    [{
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Av",
+      lat: 40.6149,
+      lon: -74.1345,
+      walkMinutes: 2,
+      distanceMeters: 55,
+      directionLabel: "To Manhattan",
+    }],
+    { "200535": "SIM3C" },
+  );
   await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({
       json: {
         "200535": {
           arrivals: [4, 9, 14, 19, 24].map((minutesAway, index) => ({
             routeShortName: "SIM3C",
+            directionId: 0,
             destinationName: "MIDTOWN VIA N GANNON AV",
             minutesAway,
             vehicleRef: `sim3c-${index}`,
@@ -92,32 +103,50 @@ test("shows three upcoming buses per route on a 390px nearby card", async ({ pag
 
 test("shows three upcoming buses per route when two lines serve one stop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await contextHelper(page, [{
-    stopId: "200535",
-    name: "Victory Blvd / Mountainview Av",
-    lat: 40.6149,
-    lon: -74.1345,
-    walkMinutes: 2,
-    distanceMeters: 55,
-    directionLabel: "To Manhattan",
-  }]);
+  await mockGtfsGeoNearbyStops(
+    page,
+    [{
+      stopId: "200535",
+      name: "Victory Blvd / Mountainview Av",
+      lat: 40.6149,
+      lon: -74.1345,
+    }],
+    "to_city",
+    { "200535": ["SIM3C", "SIM34"] },
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem("statentransit.resetGeoCache", "1");
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({
+        lat: 40.6149,
+        lon: -74.1345,
+        at: new Date().toISOString(),
+      }),
+    );
+  });
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({ json: { vehicles: [] } }),
+  );
   await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({
       json: {
         "200535": {
           arrivals: [
             ...[4, 9, 14, 19, 24].map((minutesAway, index) => ({
-              routeShortName: "SIM1C",
+              routeShortName: "SIM3C",
+              directionId: 0,
               destinationName: "MIDTOWN",
               minutesAway,
-              vehicleRef: `sim1c-${index}`,
+              vehicleRef: `sim3c-a-${index}`,
               trackingState: "live",
             })),
             ...[5, 10, 15, 20, 25].map((minutesAway, index) => ({
-              routeShortName: "SIM33C",
+              routeShortName: "SIM34",
+              directionId: 0,
               destinationName: "MIDTOWN",
               minutesAway,
-              vehicleRef: `sim33c-${index}`,
+              vehicleRef: `sim34-${index}`,
               trackingState: "live",
             })),
           ],
@@ -136,6 +165,7 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
   await page.setViewportSize({ width: 390, height: 844 });
   let failMonitoring = true;
   await page.addInitScript(() => {
+    localStorage.setItem("statentransit.resetGeoCache", "1");
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({
@@ -187,7 +217,12 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
 async function contextHelper(
   page: import("@playwright/test").Page,
   stops: import("../../client/lib/types").NearbySimStop[] = [],
+  routeForStopId?: Record<string, string | string[]>,
 ) {
+  await page.addInitScript(() => {
+    localStorage.setItem("statentransit.resetGeoCache", "1");
+    localStorage.setItem("statentransit.travelDirectionFilter", "all");
+  });
   await mockGtfsGeoNearbyStops(
     page,
     stops.map((stop) => ({
@@ -196,8 +231,11 @@ async function contextHelper(
       lat: stop.lat,
       lon: stop.lon,
     })),
+    "to_city",
+    routeForStopId,
   );
   await page.addInitScript(() => {
+    localStorage.setItem("statentransit.resetGeoCache", "1");
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({

@@ -14,7 +14,7 @@ import {
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
-import { activeRoutesSoon } from "../gtfs/timetable";
+import { activeRoutesSoonForTravelFilter } from "../gtfs/timetable-active-travel.ts";
 import { gtfsTimetable } from "../gtfs/timetable-data";
 import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
 import type { AgencyRoute, VehicleMonitoringPayload } from "../mta/types";
@@ -24,7 +24,11 @@ import {
 } from "../mta/api-cache-keys";
 import { gateMtaLiveTraffic } from "../security/upstream-gate";
 import { parseOptionalAtParam } from "../security/query-params";
-import { jsonResponse, parseCommuteDirection } from "./route-helpers";
+import {
+  jsonResponse,
+  parseCommuteDirection,
+  parseTravelDirectionFilter,
+} from "./route-helpers.ts";
 import type { AppEnv } from "./api";
 
 type RouteCtx = Context<AppEnv>;
@@ -59,10 +63,25 @@ export function routesActiveHandler(c: RouteCtx) {
     return c.json({ error: "invalid_at", message: atParsed.message }, 400);
   }
   const now = atParsed.date;
+  const travelDirection = parseTravelDirectionFilter(
+    c.req.query("travelDirection"),
+  );
+  const scheduleSource = {
+    stops: gtfsSchedule.stops,
+    routeDirectionStops: gtfsSchedule.routeDirectionStops,
+    routeDirectionPatterns: gtfsSchedule.routeDirectionPatterns,
+  };
   return c.json({
     asOf: now.toISOString(),
     windowMinutes: 30,
-    routes: activeRoutesSoon(gtfsTimetable, now, 30),
+    travelDirection,
+    routes: activeRoutesSoonForTravelFilter(
+      gtfsTimetable,
+      scheduleSource,
+      travelDirection,
+      now,
+      30,
+    ),
   });
 }
 

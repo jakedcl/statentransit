@@ -24,12 +24,12 @@ export function buildWorkerNetworkMap(networkMap) {
   return slim;
 }
 
-export function buildNetworkMapLinesArtifact(networkMap) {
+export function buildNetworkMapLinesArtifact(networkMap, boardStops = null) {
   const { lines: rawLines } = buildNetworkLineGeojson(networkMap);
   // Shared streets: tag each feature with the vertex ranges it owns where routes overlap.
   const { features, overlapSets } = addLineOverlaps(rawLines.features);
   const lines = { ...rawLines, features };
-  const stops = buildNetworkStopGeojson(networkMap);
+  const stops = buildNetworkStopGeojson(networkMap, boardStops);
   return {
     builtAt: networkMap.builtAt,
     geometrySource: networkMap.geometry?.source ?? null,
@@ -49,7 +49,16 @@ function etagFor(payload) {
 
 function main() {
   const networkMap = JSON.parse(readFileSync(MAP_PATH, "utf8"));
-  const artifact = buildNetworkMapLinesArtifact(networkMap);
+  let boardStops = null;
+  try {
+    const schedule = JSON.parse(
+      readFileSync(join(DATA_DIR, "gtfs-schedule.json"), "utf8"),
+    );
+    boardStops = schedule.routeDirectionBoardStops ?? null;
+  } catch {
+    /* schedule not built yet */
+  }
+  const artifact = buildNetworkMapLinesArtifact(networkMap, boardStops);
   artifact.etag = etagFor({ lines: artifact.lines, overlapSets: artifact.overlapSets, stops: artifact.stops });
   writeFileSync(OUT_PATH, JSON.stringify(artifact));
   writeFileSync(PACKED_OUT_PATH, JSON.stringify(packLinesArtifact(artifact)));

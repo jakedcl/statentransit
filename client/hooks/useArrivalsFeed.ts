@@ -13,9 +13,10 @@ import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import { useScene } from "../shell/scene";
 import {
+  isCustomUserLocation,
   readUserLocation,
+  saveGpsUserLocation,
   saveNearMeWalkContext,
-  saveUserLocation,
 } from "../lib/user-location";
 import { useOnlineStatus } from "./useOnlineStatus";
 import { useVisiblePolling } from "./useVisiblePolling";
@@ -30,11 +31,14 @@ export type ArrivalsGeoPhase =
   | "unavailable";
 
 export function useArrivalsFeed() {
-  const { travelDirectionFilter } = useScene();
+  const { travelDirectionFilter, userLocation, setScene } = useScene();
   const [fixtureMode, setFixtureMode] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
-  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(readUserLocation);
+  const initial = readUserLocation();
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(
+    initial ? { lat: initial.lat, lon: initial.lon } : null,
+  );
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
   const [commute, setCommute] = useState<CommuteDirection | null>(null);
@@ -60,6 +64,13 @@ export function useArrivalsFeed() {
   }, []);
 
   useEffect(() => {
+    if (!userLocation) return;
+    setCoords({ lat: userLocation.lat, lon: userLocation.lon });
+    setGeoPhase("ready");
+    setGeoMessage(null);
+  }, [userLocation?.lat, userLocation?.lon]);
+
+  useEffect(() => {
     if (coords) return;
     if (!navigator.geolocation) {
       setGeoPhase("unavailable");
@@ -68,7 +79,7 @@ export function useArrivalsFeed() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        saveUserLocation(pos.coords.latitude, pos.coords.longitude);
+        saveGpsUserLocation(pos.coords.latitude, pos.coords.longitude);
         setCoords({
           lat: pos.coords.latitude,
           lon: pos.coords.longitude,
@@ -171,11 +182,15 @@ export function useArrivalsFeed() {
     setGeoMessage(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        saveUserLocation(pos.coords.latitude, pos.coords.longitude);
-        setCoords({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        saveGpsUserLocation(lat, lon);
+        setScene({
+          userLocation: { lat, lon },
+          userLocationIsCustom: false,
+          locationPick: null,
         });
+        setCoords({ lat, lon });
         setGeoPhase("ready");
         setGeoMessage(null);
         refresh();
@@ -190,7 +205,7 @@ export function useArrivalsFeed() {
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
-  }, [refresh]);
+  }, [refresh, setScene]);
 
   const display = useMemo(() => {
     if (!geo) {
@@ -209,7 +224,7 @@ export function useArrivalsFeed() {
     const onVisibility = () => {
       if (document.visibilityState !== "visible") return;
       const stored = readUserLocation();
-      if (!stored?.at) return;
+      if (!stored?.at || isCustomUserLocation(stored)) return;
       const age = Date.now() - new Date(stored.at).getTime();
       if (age >= LOCATION_STALE_MS) requestLocation();
     };
@@ -239,5 +254,6 @@ export function useArrivalsFeed() {
     locating: geoPhase === "locating",
     nearestMode,
     showNearest: () => setNearestMode(true),
+    geo,
   };
 }

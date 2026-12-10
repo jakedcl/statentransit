@@ -18,6 +18,7 @@ import {
 import { isInRouteScope } from "./scope.ts";
 import { walkMinutesForDistance } from "./walking.ts";
 import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data.ts";
+import { boardStopsSource } from "./stop-route-service.ts";
 
 const METERS_PER_MILE = 1609.344;
 
@@ -46,7 +47,7 @@ export function scopedSimStopIds(
   commute?: CommuteDirection,
 ): Set<string> {
   const ids = new Set<string>();
-  const byRoute = bundle.routeDirectionStops ?? {};
+  const byRoute = boardStopsSource(bundle);
   const wantedSemantic =
     commute === undefined ? null : commute === "to_city" ? (0 as const) : (1 as const);
   for (const route of Object.keys(byRoute)) {

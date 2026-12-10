@@ -7,6 +7,7 @@ import {
   arrivalMatchesTravelFilter,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
+import { arrivalBoardableAtStop } from "@config/stop-route-service";
 import { sortNearbyStopsByService } from "./nearby-stop-service";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "./types";
 
@@ -36,8 +37,10 @@ function filterMonitoringByTravelDirection(
     if (!row) continue;
     out[stopId] = {
       ...row,
-      arrivals: row.arrivals.filter((a) =>
-        arrivalMatchesTravelFilter(a, stopId, filter, geo, isInRouteScope),
+      arrivals: row.arrivals.filter(
+        (a) =>
+          arrivalBoardableAtStop(a, stopId, geo) &&
+          arrivalMatchesTravelFilter(a, stopId, filter, geo, isInRouteScope),
       ),
     };
   }
@@ -74,7 +77,7 @@ export function prepareNearbyArrivalsDisplay(
       group,
       mergedMonitoring,
       dir,
-      geo.routeDirectionStops,
+      geo,
     );
     mergedStops = [...mergedStops, ...deduped.stops];
     mergedMonitoring = { ...mergedMonitoring, ...deduped.monitoring };

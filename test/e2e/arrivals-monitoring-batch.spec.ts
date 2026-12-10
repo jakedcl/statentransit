@@ -4,11 +4,24 @@ import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
 test("Arrivals fetches one monitoring batch and preserves cards after a partial failure", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
+    localStorage.setItem("statentransit.resetGeoCache", "1");
     localStorage.setItem("statentransit.userLocation", JSON.stringify({
       lat: 40.6087, lon: -74.153, at: new Date().toISOString(),
     }));
   });
   const stopIds = Array.from({ length: 10 }, (_, i) => String(200535 + i));
+  const mockRoutes = [
+    "SIM3C",
+    "SIM1",
+    "SIM33",
+    "SIM34",
+    "SIM3",
+    "SIM3X",
+    "SIM4",
+    "SIM4X",
+    "SIM4C",
+    "SIM22",
+  ] as const;
   await mockGtfsGeoNearbyStops(
     page,
     stopIds.map((stopId, i) => ({
@@ -17,6 +30,10 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
       lat: 40.6087,
       lon: -74.153 + i * 0.0001,
     })),
+    "to_city",
+    Object.fromEntries(
+      stopIds.map((id, i) => [id, mockRoutes[i] ?? "SIM3C"]),
+    ),
   );
 
   let batches = 0;
@@ -34,8 +51,12 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
         id,
         i === 1 && batches === 1 ? null : {
           arrivals: [{
-            routeShortName: "SIM3C", destinationName: "MIDTOWN",
-            vehicleRef: "test-" + i, minutesAway: 6,
+            routeShortName: mockRoutes[i] ?? "SIM3C",
+            directionId: 0,
+            destinationName: "MIDTOWN",
+            vehicleRef: "test-" + i,
+            minutesAway: 6,
+            trackingState: "live",
           }],
           alerts: [],
         },

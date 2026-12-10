@@ -46,11 +46,26 @@ import type {
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "../lib/types";
-import { saveUserLocation, readUserLocation } from "../lib/user-location";
+import {
+  anchoredLineChoicePosition,
+  prefersDockedLineChoice,
+} from "../lib/line-choice-layout";
+import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
+import { IconClose } from "./shell-icons";
+import {
+  readUserLocation,
+  saveGpsUserLocation,
+  isCustomUserLocation,
+} from "../lib/user-location";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
+import {
+  filterLineFeaturesByRouteVisibility,
+  filterStopFeaturesByRouteVisibility,
+  routeVisibilityOnMap,
+} from "../lib/map-active-visibility";
 import {
   filterNetworkLineFeatures,
   filterNetworkStopFeatures,
@@ -123,6 +138,13 @@ function busMarkerEl(
   return el;
 }
 
+function pickPinEl(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "network-location-pick";
+  el.setAttribute("aria-hidden", "true");
+  return el;
+}
+
 function userDotEl(): HTMLElement {
   const el = document.createElement("div");
   el.className = "network-user-location";
@@ -174,7 +196,9 @@ export default function MapCanvas() {
   const handleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(null);
   const busMarkersRef = useRef<Map<string, BusEntry>>(new Map());
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const lineChoiceRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<number | null>(null);
   const initialViewAppliedRef = useRef(false);
   const lastFitRouteRef = useRef<string | null>(null);
@@ -206,23 +230,41 @@ export default function MapCanvas() {
 
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
-    const lines = filterNetworkLineFeatures(
+    let lines = filterNetworkLineFeatures(
       linesData.lines,
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
+    let stops = filterNetworkStopFeatures(
+      linesData,
+      mapData,
+      scene.travelDirectionFilter,
+      travelGeo ?? undefined,
+    );
+    const routeVisible = routeVisibilityOnMap(
+      scene.activeRoutes,
+      scene.showInactiveLines,
+      scene.selectedRoute,
+    );
+    if (routeVisible) {
+      lines = filterLineFeaturesByRouteVisibility(lines, routeVisible);
+      stops = filterStopFeaturesByRouteVisibility(stops, routeVisible);
+    }
     return {
       ...linesData,
       lines,
-      stops: filterNetworkStopFeatures(
-        linesData,
-        mapData,
-        scene.travelDirectionFilter,
-        travelGeo ?? undefined,
-      ),
+      stops,
       directionShapes: directionShapesFromLines(lines),
     };
-  }, [linesData, mapData, scene.travelDirectionFilter, travelGeo]);
+  }, [
+    linesData,
+    mapData,
+    scene.travelDirectionFilter,
+    scene.activeRoutes,
+    scene.showInactiveLines,
+    scene.selectedRoute,
+    travelGeo,
+  ]);
 
   const mapVehicles = useMemo(
     () =>
@@ -235,8 +277,14 @@ export default function MapCanvas() {
   );
 
   const clusters = useMemo(
-    () => (mapData ? buildNetworkStopClusters(mapData) : []),
-    [mapData],
+    () =>
+      mapData
+        ? buildNetworkStopClusters(
+            mapData,
+            travelGeo?.routeDirectionBoardStops ?? null,
+          )
+        : [],
+    [mapData, travelGeo],
   );
   const clustersRef = useRef<NetworkStopCluster[]>([]);
   clustersRef.current = clusters;
@@ -395,7 +443,7 @@ export default function MapCanvas() {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      void fetchActiveRoutes()
+      void fetchActiveRoutes(scene.travelDirectionFilter)
         .then((payload) => {
           if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
         })
@@ -409,15 +457,26 @@ export default function MapCanvas() {
       cancelled = true;
       clearInterval(id);
     };
-  }, []);
+  }, [scene.travelDirectionFilter]);
 
   // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
   useEffect(() => {
-    const next = computeActiveRoutes(vehiclesKnown ? vehicles : null, routeStatus);
+    const next = computeActiveRoutes(
+      vehiclesKnown ? vehicles : null,
+      routeStatus,
+      scene.travelDirectionFilter,
+      travelGeo ?? undefined,
+    );
     if (!sameRouteSet(next, sceneRef.current.activeRoutes)) {
       sceneRef.current.setScene({ activeRoutes: next });
     }
-  }, [vehicles, vehiclesKnown, routeStatus]);
+  }, [
+    vehicles,
+    vehiclesKnown,
+    routeStatus,
+    scene.travelDirectionFilter,
+    travelGeo,
+  ]);
 
   // --- Picks -> navigation ---------------------------------------------------
 
@@ -434,6 +493,17 @@ export default function MapCanvas() {
   const [lineChoice, setLineChoice] = useState<
     { routes: string[]; x: number; y: number } | null
   >(null);
+  const [dockedLineChoice, setDockedLineChoice] = useState(() =>
+    prefersDockedLineChoice(),
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${640}px)`);
+    const sync = () => setDockedLineChoice(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const clearOrHome = useCallback(() => {
     setLineChoice(null);
@@ -577,6 +647,7 @@ export default function MapCanvas() {
       mapRef.current = null;
       busMarkersRef.current.clear();
       userMarkerRef.current = null;
+      pickMarkerRef.current = null;
       stopMarkerRef.current = null;
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
@@ -648,8 +719,13 @@ export default function MapCanvas() {
               ({ coords }) => {
                 const { latitude, longitude } = coords;
                 if (mapRef.current !== map || !isInNycServiceArea(latitude, longitude)) return;
-                saveUserLocation(latitude, longitude);
-                sceneRef.current.setUserLocation({ lat: latitude, lon: longitude });
+                const stored = readUserLocation();
+                if (stored && isCustomUserLocation(stored)) return;
+                saveGpsUserLocation(latitude, longitude);
+                sceneRef.current.setScene({
+                  userLocation: { lat: latitude, lon: longitude },
+                  userLocationIsCustom: false,
+                });
                 if (sceneRef.current.selectedRoute || sceneRef.current.selectedStopKey) return;
                 map.jumpTo({
                   center: [longitude, latitude],
@@ -797,10 +873,37 @@ export default function MapCanvas() {
     });
   }, [sheet.snap, sheet.desktop, sheet.height, viewReady]);
 
-  // User location dot.
+  // Custom location pick pin (draggable).
   useEffect(() => {
     const map = mapRef.current;
+    const { setScene } = sceneRef.current;
     if (!mapReady || !map) return;
+    pickMarkerRef.current?.remove();
+    pickMarkerRef.current = null;
+    const pick = scene.locationPick;
+    if (!pick) return;
+    const marker = new maplibregl.Marker({
+      element: pickPinEl(),
+      anchor: "center",
+      draggable: true,
+    })
+      .setLngLat([pick.lon, pick.lat])
+      .addTo(map);
+    marker.on("dragend", () => {
+      const ll = marker.getLngLat();
+      setScene({ locationPick: { lat: ll.lat, lon: ll.lng } });
+    });
+    pickMarkerRef.current = marker;
+    return () => {
+      marker.remove();
+      if (pickMarkerRef.current === marker) pickMarkerRef.current = null;
+    };
+  }, [scene.locationPick, mapReady]);
+
+  // User location dot (hidden while picking a custom spot).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || scene.locationPick) return;
     userMarkerRef.current?.remove();
     userMarkerRef.current = null;
     const loc = scene.userLocation;
@@ -808,7 +911,7 @@ export default function MapCanvas() {
     userMarkerRef.current = new maplibregl.Marker({ element: userDotEl(), anchor: "center" })
       .setLngLat([loc.lon, loc.lat])
       .addTo(map);
-  }, [scene.userLocation, mapReady]);
+  }, [scene.userLocation, scene.locationPick, mapReady]);
 
   // Buses.
   useEffect(() => {
@@ -983,7 +1086,62 @@ export default function MapCanvas() {
     return () => document.removeEventListener("keydown", onKey);
   }, [lineChoice]);
 
+  useEffect(() => {
+    if (!lineChoice) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const popup = lineChoiceRef.current;
+      if (!popup) return;
+      const target = e.target;
+      if (target instanceof Node && popup.contains(target)) return;
+      setLineChoice(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [lineChoice]);
+
+  useEffect(() => {
+    if (!lineChoice || !mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const dismissOnUserGesture = (event: { originalEvent?: Event | null }) => {
+      if (!isUserInitiatedMapEvent(event)) return;
+      setLineChoice(null);
+    };
+    map.on("movestart", dismissOnUserGesture);
+    map.on("dragstart", dismissOnUserGesture);
+    map.on("zoomstart", dismissOnUserGesture);
+    map.on("rotatestart", dismissOnUserGesture);
+    return () => {
+      map.off("movestart", dismissOnUserGesture);
+      map.off("dragstart", dismissOnUserGesture);
+      map.off("zoomstart", dismissOnUserGesture);
+      map.off("rotatestart", dismissOnUserGesture);
+    };
+  }, [lineChoice, mapReady]);
+
   const overlay = loadError ?? initError;
+
+  const lineChoiceAnchorStyle = useMemo(() => {
+    if (!lineChoice || dockedLineChoice) return undefined;
+    const host = hostRef.current;
+    if (!host) {
+      return { left: lineChoice.x, top: lineChoice.y };
+    }
+    const sheetH =
+      parseFloat(
+        getComputedStyle(host.closest(".shell") ?? document.documentElement).getPropertyValue(
+          "--sheet-h",
+        ),
+      ) || 0;
+    const pos = anchoredLineChoicePosition(
+      lineChoice.x,
+      lineChoice.y,
+      host.clientWidth,
+      host.clientHeight,
+      sheetH,
+    );
+    return { left: pos.left, top: pos.top };
+  }, [lineChoice, dockedLineChoice, sheet.snap, sheet.height]);
 
   return (
     <div class="shell-map">
@@ -995,18 +1153,30 @@ export default function MapCanvas() {
       />
       {lineChoice ? (
         <div
-          class="line-choice"
+          ref={lineChoiceRef}
+          class={`line-choice${dockedLineChoice ? " line-choice--dock" : " line-choice--anchored"}`}
           role="group"
           aria-label="Lines on this street"
-          style={{
-            left: `${Math.min(
-              Math.max(lineChoice.x, 120),
-              Math.max(120, (hostRef.current?.clientWidth ?? 400) - 120),
-            )}px`,
-            top: `${lineChoice.y}px`,
-          }}
+          style={
+            lineChoiceAnchorStyle
+              ? {
+                  left: `${lineChoiceAnchorStyle.left}px`,
+                  top: `${lineChoiceAnchorStyle.top}px`,
+                }
+              : undefined
+          }
         >
-          <p class="line-choice__title">Which line?</p>
+          <div class="line-choice__head">
+            <p class="line-choice__title">Which line?</p>
+            <button
+              type="button"
+              class="icon-btn line-choice__close"
+              aria-label="Close line picker"
+              onClick={() => setLineChoice(null)}
+            >
+              <IconClose />
+            </button>
+          </div>
           <div class="line-choice__routes">
             {lineChoice.routes.map((route) => (
               <LineChip

@@ -26,8 +26,9 @@ import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location"
 import { dedupeTripPlanOptions } from "@config/trip-plan-display-dedupe";
 import type { TripPlanOption } from "../lib/types";
 import {
+  isCustomUserLocation,
   readUserLocation,
-  saveUserLocation,
+  saveGpsUserLocation,
   type StoredUserLocation,
 } from "../lib/user-location";
 
@@ -96,8 +97,14 @@ export function PlanView() {
     setLocating(false);
 
     if (position && place?.ok) {
-      saveUserLocation(position.lat, position.lon);
-      const label = locatedStartLabel(place.label);
+      if (source === "button") {
+        saveGpsUserLocation(position.lat, position.lon);
+      }
+      const customLabel =
+        source !== "button" && stored && isCustomUserLocation(stored) && stored.label
+          ? stored.label
+          : null;
+      const label = customLabel ?? locatedStartLabel(place.label);
       setStart({ label, lat: position.lat, lon: position.lon });
       setStartQuery(label);
     }
@@ -118,8 +125,19 @@ export function PlanView() {
   useEffect(() => {
     const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
     if (fromDestinationLink) document.getElementById("trip-end")?.focus();
-    void locateStart(readUserLocation(), fromDestinationLink ? "destination-link" : "initial");
-    return () => { locationRequest.current += 1; };
+    const stored = readUserLocation();
+    if (stored && isCustomUserLocation(stored)) {
+      const label = stored.label?.trim() || "Custom location";
+      setStart({ label, lat: stored.lat, lon: stored.lon });
+      setStartQuery(label);
+      return () => {
+        locationRequest.current += 1;
+      };
+    }
+    void locateStart(stored, fromDestinationLink ? "destination-link" : "initial");
+    return () => {
+      locationRequest.current += 1;
+    };
   }, [locateStart]);
 
   useEffect(() => {

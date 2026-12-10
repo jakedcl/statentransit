@@ -3,6 +3,7 @@ import {
   routesAtStopForDirection,
   type RouteDirectionStops,
 } from "./travel-direction-filter.ts";
+import { boardStopsSource, type StopRouteServiceSource } from "./stop-route-service.ts";
 
 export type NearbyStopLike = {
   stopId: string;
@@ -16,10 +17,19 @@ export function routeSetKey(routes: readonly string[]): string {
 export function routeSetAtStop(
   stopId: string,
   directionId: 0 | 1,
-  routeDirectionStops: RouteDirectionStops,
+  routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
 ): string[] {
+  const lists: RouteDirectionStops =
+    typeof routeDirectionStops === "object" &&
+    routeDirectionStops !== null &&
+    ("routeDirectionBoardStops" in routeDirectionStops ||
+      "routeDirectionAlightStops" in routeDirectionStops ||
+      "routeDirectionPatterns" in routeDirectionStops ||
+      "stops" in routeDirectionStops)
+      ? boardStopsSource(routeDirectionStops)
+      : (routeDirectionStops as RouteDirectionStops);
   return sortSimRouteShortNames(
-    routesAtStopForDirection(stopId, directionId, routeDirectionStops, isInRouteScope),
+    routesAtStopForDirection(stopId, directionId, lists, isInRouteScope),
   );
 }
 
@@ -30,7 +40,7 @@ export function routeSetAtStop(
 export function dedupeNearbyStopsByRouteSet<T extends NearbyStopLike>(
   stops: T[],
   directionId: 0 | 1,
-  routeDirectionStops: RouteDirectionStops,
+  routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
 ): T[] {
   const byDistance = [...stops].sort(
     (a, b) => a.distanceMeters - b.distanceMeters,
@@ -96,7 +106,7 @@ export function filterMonitoringForDisplay<
   stops: T[],
   monitoring: Partial<Record<string, M | null>>,
   directionId: 0 | 1,
-  routeDirectionStops: RouteDirectionStops,
+  routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
 ): { stops: T[]; monitoring: Partial<Record<string, M | null>> } {
   const dedupedStops = dedupeNearbyStopsByRouteSet(
     stops,

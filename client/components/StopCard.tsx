@@ -10,6 +10,7 @@ import {
 } from "../lib/nearby-stop-service";
 import { commuteDirectionLabel } from "@config/arrivals";
 import { titleCaseMtaLabel } from "../lib/mta-label";
+import type { StopRouteServiceSource } from "@config/stop-route-service";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
 import { walkMinutesForStop } from "../lib/user-location";
@@ -42,6 +43,7 @@ export function StopCard({
   highlightRoute,
   embedded,
   detail,
+  service,
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
@@ -51,6 +53,7 @@ export function StopCard({
   embedded?: boolean;
   /** Stop view: the view header already names the stop, so the card drops its own title row and link. */
   detail?: boolean;
+  service?: StopRouteServiceSource;
 }) {
   if (nearby) {
     return nearbyMonitoring ? (
@@ -58,10 +61,15 @@ export function StopCard({
         stop={nearby}
         highlightRoute={highlightRoute}
         detail={detail}
+        service={service}
         {...nearbyMonitoring}
       />
     ) : (
-      <PollingNearbyStopCard stop={nearby} highlightRoute={highlightRoute} />
+      <PollingNearbyStopCard
+        stop={nearby}
+        highlightRoute={highlightRoute}
+        service={service}
+      />
     );
   }
   if (!favorite) return null;
@@ -78,33 +86,52 @@ export function StopCard({
 function PollingNearbyStopCard({
   stop,
   highlightRoute,
+  service,
 }: {
   stop: NearbySimStop;
   highlightRoute?: string;
+  service?: StopRouteServiceSource;
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const { loading, error, refresh } = usePolling(async () => {
     setData(await fetchStopMonitoring(stop.stopId));
   }, [stop.stopId]);
   return (
-    <NearbyStopCard stop={stop} highlightRoute={highlightRoute} data={data}
-      loading={loading} error={Boolean(error)} refresh={refresh} />
+    <NearbyStopCard
+      stop={stop}
+      highlightRoute={highlightRoute}
+      service={service}
+      data={data}
+      loading={loading}
+      error={Boolean(error)}
+      refresh={refresh}
+    />
   );
 }
 
 function NearbyStopCard({
   stop,
   highlightRoute,
+  service,
   data,
   loading,
   error,
   refresh,
   asOf,
   detail,
-}: { stop: NearbySimStop; highlightRoute?: string; detail?: boolean } & NearbyMonitoring) {
+}: {
+  stop: NearbySimStop;
+  highlightRoute?: string;
+  detail?: boolean;
+  service?: StopRouteServiceSource;
+} & NearbyMonitoring) {
   const arrivals = useMemo(
-    () => scopedStopArrivals(data, highlightRoute),
-    [data, highlightRoute],
+    () =>
+      scopedStopArrivals(data, highlightRoute, {
+        stopId: stop.stopId,
+        ...service,
+      }),
+    [data, highlightRoute, stop.stopId, service],
   );
 
   const byRoute = useMemo(
@@ -255,8 +282,8 @@ function FavoriteStopCard({
   }, [data]);
 
   const arrivals = useMemo(
-    () => scopedStopArrivals(data, highlightRoute),
-    [data, highlightRoute],
+    () => scopedStopArrivals(data, highlightRoute, { stopId: favorite.stopId }),
+    [data, highlightRoute, favorite.stopId],
   );
 
   const byRoute = useMemo(

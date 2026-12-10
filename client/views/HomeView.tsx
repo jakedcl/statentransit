@@ -104,6 +104,7 @@ export function HomeView() {
     requestLocation,
     locating,
     geoMessage,
+    geo,
   } = useArrivalsFeed();
 
   // Point the map at you once per location (not on every poll); nearby stops are drawn around you.
@@ -257,6 +258,7 @@ export function HomeView() {
                   <StopCard
                     nearby={stop}
                     direction={commute ?? undefined}
+                    service={geo ?? undefined}
                     nearbyMonitoring={{
                       data: monitoring[stop.stopId] ?? null,
                       loading:

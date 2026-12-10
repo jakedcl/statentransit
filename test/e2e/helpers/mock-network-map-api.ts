@@ -44,7 +44,7 @@ const MOCK_NEARBY_ROUTE_POOL = [
 export function gtfsGeoPayloadForNearbyStops(
   rows: MockNearbyStopRow[],
   commute: CommuteDirection = "to_city",
-  routeForStopId?: Record<string, string>,
+  routeForStopId?: Record<string, string | string[]>,
 ) {
   const stops: Record<string, { name: string; lat: number; lon: number }> = {};
   for (const row of rows) {
@@ -53,15 +53,20 @@ export function gtfsGeoPayloadForNearbyStops(
   const dir = String(GTFS_DIRECTION_ID[commute]);
   const routeDirectionStops: Record<string, Record<string, string[]>> = {};
   rows.forEach((row, index) => {
-    const route =
+    const routesRaw =
       routeForStopId?.[row.stopId] ??
       MOCK_NEARBY_ROUTE_POOL[index % MOCK_NEARBY_ROUTE_POOL.length];
-    routeDirectionStops[route] ??= { [dir]: [] };
-    routeDirectionStops[route][dir].push(row.stopId);
+    const routes = Array.isArray(routesRaw) ? routesRaw : [routesRaw];
+    for (const route of routes) {
+      routeDirectionStops[route] ??= { [dir]: [] };
+      routeDirectionStops[route][dir].push(row.stopId);
+    }
   });
   return {
     stops,
     routeDirectionStops,
+    routeDirectionBoardStops: routeDirectionStops,
+    routeDirectionAlightStops: routeDirectionStops,
     routeDirectionPatterns: {},
   };
 }
@@ -70,8 +75,9 @@ export async function mockGtfsGeoNearbyStops(
   page: Page,
   rows: MockNearbyStopRow[],
   commute: CommuteDirection = "to_city",
+  routeForStopId?: Record<string, string | string[]>,
 ) {
-  const json = gtfsGeoPayloadForNearbyStops(rows, commute);
+  const json = gtfsGeoPayloadForNearbyStops(rows, commute, routeForStopId);
   await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json }));
 }
 
@@ -82,6 +88,8 @@ export async function mockGtfsGeoApi(page: Page) {
       json: {
         stops: schedule.stops ?? {},
         routeDirectionStops: schedule.routeDirectionStops ?? {},
+        routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
+        routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
         routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
       },
     }),

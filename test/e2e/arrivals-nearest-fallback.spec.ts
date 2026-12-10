@@ -19,8 +19,10 @@ test("Arrivals lists the nearest stops with distance when beyond the near range"
     json: { "200535": { arrivals: [], alerts: [] }, "200536": { arrivals: [], alerts: [] } },
   }));
 
-  await page.goto("/");
-  await page.waitForResponse((r) => r.url().includes("/api/gtfs/geo"));
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/gtfs/geo")),
+    page.goto("/"),
+  ]);
   await expect(page.locator(".arrivals-far-note")).toContainText("No SIM stops within 0.75 mi.");
   await expect(page.locator(".arrivals-far-note")).toContainText(/Nearest stops?:/);
   const cards = page.locator(".arrivals-stop-list .stop-card");

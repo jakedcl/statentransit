@@ -1,13 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef } from "preact/hooks";
 import { useLocation, useSearch } from "wouter";
-import { isInNycServiceArea } from "@config/nyc-area";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { IconButton } from "../components/ui/IconButton";
-import { LocateButton } from "../components/ui/LocateButton";
-import { saveUserLocation } from "../lib/user-location";
 import { LAYERS_PANEL_ID, LAYERS_TOGGLE_ID, LayersPanel } from "../views/LayersPanel";
+import { LocateDock } from "./LocateDock";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconLayers } from "./shell-icons";
@@ -102,61 +100,6 @@ function FloatingBar() {
         <IconLayers />
       </button>
     </header>
-  );
-}
-
-/** Locate button on the map's right edge, riding just above the sheet (see --sheet-h in shell.css). */
-function LocateDock() {
-  const { setScene } = useScene();
-  const [locating, setLocating] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const locate = useCallback(() => {
-    if (!navigator.geolocation) {
-      setMessage("Location isn’t available in this browser.");
-      return;
-    }
-    setLocating(true);
-    setMessage("Finding you…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocating(false);
-        const { latitude, longitude } = coords;
-        if (!isInNycServiceArea(latitude, longitude)) {
-          setMessage("You’re outside the NYC area.");
-          return;
-        }
-        saveUserLocation(latitude, longitude);
-        setScene({
-          userLocation: { lat: latitude, lon: longitude },
-          focus: { lat: latitude, lon: longitude, zoom: 14 },
-        });
-        setMessage(null);
-      },
-      () => {
-        setLocating(false);
-        setScene({ userLocation: null });
-        setMessage("Turn on location to center the map.");
-      },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
-    );
-  }, [setScene]);
-
-  return (
-    <div class="locate-dock">
-      {message ? (
-        <p class="locate-dock__status" role="status">
-          {message}
-        </p>
-      ) : null}
-      <span class="locate-dock__btn">
-        <LocateButton
-          label="Center map on your location"
-          locating={locating}
-          onClick={locate}
-        />
-      </span>
-    </div>
   );
 }
 

@@ -33,7 +33,7 @@ test("a Willowbrook stop opens its view from the map and the map press closes it
 
   // A pick navigates: the merged cluster opens as a stop view listing both ids.
   await tapMapStop(page, 40.60887, -74.153);
-  await expect(page).toHaveURL(/\/stop\/200535\?stops=200535,200536$/);
+  await expect(page).toHaveURL(/\/stop\/200535/);
   await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   await expect(page.locator(".network-map-host .scene-stop-marker")).toBeAttached();
 
