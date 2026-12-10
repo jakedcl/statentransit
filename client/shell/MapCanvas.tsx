@@ -718,7 +718,7 @@ export default function MapCanvas() {
           !s.selectedBusId &&
           readNetworkMapUrlZoom() === null
         ) {
-          const pad = camera.syncPadding();
+          const pad = readMapPadding(host);
           if (mapPaddingReady(pad)) {
             camera.fitNetwork({ margin: 12 });
             suppressHomeNetworkRefit = true;
@@ -726,8 +726,8 @@ export default function MapCanvas() {
           }
         }
         if (s.selectedRoute && path.startsWith("/route")) {
-          const pad = camera.getPadding();
-          if (!mapPaddingReady(pad)) return;
+          const host = hostRef.current;
+          if (!host || !mapPaddingReady(readMapPadding(host))) return;
           camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
         }
       });
@@ -737,7 +737,6 @@ export default function MapCanvas() {
         tripRef.current?.refit();
         return;
       }
-      cameraRef.current?.syncPadding();
       refitFramedCamera();
     };
     sync();
@@ -764,13 +763,13 @@ export default function MapCanvas() {
       const s = sceneRef.current;
       if (s.trip) return;
       if (path.startsWith("/route")) suppressHomeNetworkRefit = true;
-      camera.syncPadding();
       if (s.selectedRoute) {
         suppressHomeNetworkRefit = true;
         if (!path.startsWith("/route")) return;
         const routeKey = `${path}:${s.selectedRoute}`;
         if (postLayoutRouteFitRef.current === routeKey) return;
-        if (!mapPaddingReady(camera.getPadding())) return;
+        const host = hostRef.current;
+        if (!host || !mapPaddingReady(readMapPadding(host))) return;
         camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
         postLayoutRouteFitRef.current = routeKey;
         return;
@@ -786,7 +785,8 @@ export default function MapCanvas() {
       ) {
         return;
       }
-      if (!mapPaddingReady(camera.getPadding())) return;
+      const hostEl = hostRef.current;
+      if (!hostEl || !mapPaddingReady(readMapPadding(hostEl))) return;
       camera.fitNetwork({ margin: 12 });
       suppressHomeNetworkRefit = true;
     };
@@ -803,8 +803,7 @@ export default function MapCanvas() {
   }, [viewReady, mapReady, path, scene.selectedRoute]);
 
   useEffect(() => {
-    cameraRef.current?.syncPadding();
-    tripRef.current?.refit();
+    if (sceneRef.current.trip) tripRef.current?.refit();
   }, [scene.layersOpen, viewReady]);
 
   useEffect(() => {
@@ -842,7 +841,6 @@ export default function MapCanvas() {
       if (cancelled || initialViewAppliedRef.current) return;
       const camera = cameraRef.current;
       if (!camera) return;
-      camera.syncPadding();
       const s = sceneRef.current;
       const stored = readUserLocation();
       const saved =
@@ -1284,10 +1282,7 @@ export default function MapCanvas() {
     if (!mapReady || !map || !host) return;
     const gpsOverlay = attachDeviceGpsOverlay(map);
     deviceGpsOverlayRef.current = gpsOverlay;
-    const trip = attachTripOverlay(map, () => {
-      const camera = cameraRef.current;
-      return camera ? camera.syncPadding() : readMapPadding(host);
-    });
+    const trip = attachTripOverlay(map, () => readMapPadding(host));
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
     trip.setTrip(

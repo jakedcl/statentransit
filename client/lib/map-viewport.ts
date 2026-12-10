@@ -205,7 +205,8 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       });
     },
     fitBounds(bounds, options = {}) {
-      const base = refresh();
+      const base = readMapPadding(mapHost);
+      padding = base;
       const margin = options.margin ?? 0;
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(bounds, {
@@ -213,7 +214,6 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         maxZoom: options.maxZoom,
         duration: options.duration ?? 0,
       });
-      applyPadding(base);
     },
     fitNetwork(options = {}) {
       const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
