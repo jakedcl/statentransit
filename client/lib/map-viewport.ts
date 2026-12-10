@@ -163,6 +163,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
 
   const refresh = (): Required<PaddingOptions> => {
     const next = readMapPadding(mapHost);
+    if (paddingEqual(padding, next)) return next;
     applyPadding(next);
     return next;
   };

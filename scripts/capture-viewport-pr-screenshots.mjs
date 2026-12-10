@@ -19,12 +19,22 @@ const OUT = "/opt/cursor/artifacts/viewport-pr";
 mkdirSync(OUT, { recursive: true });
 
 async function waitMap(page) {
-  await page.goto(`${baseUrl}/`);
+  await page.goto(`${baseUrl}/map`);
   await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
   await page.waitForFunction(() => {
     const m = document.querySelector(".network-map-host")?.__maplibreMap;
     return Boolean(m?.loaded?.());
   });
+  if (page.viewportSize()?.width === 375) {
+    const sheet = page.locator(".sheet");
+    const handle = page.locator(".sheet__handle");
+    for (let i = 0; i < 4; i++) {
+      const snap = await sheet.getAttribute("data-snap");
+      if (snap === "half") break;
+      await handle.click({ force: true });
+      await page.waitForTimeout(200);
+    }
+  }
   await page.waitForTimeout(800);
 }
 

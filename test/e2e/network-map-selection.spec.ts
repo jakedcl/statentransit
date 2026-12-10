@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
-import {
-  waitForMapSettled,
-  waitForNetworkMapLines,
-} from "./helpers/network-map-ready";
+import { waitForNetworkMapLines } from "./helpers/network-map-ready";
 import { jumpToWithMapPadding } from "./helpers/map-viewport-padding";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };

@@ -690,7 +690,10 @@ export default function MapCanvas() {
   useEffect(() => {
     const host = hostRef.current;
     if (!mapReady || !host || !cameraRef.current) return;
-    const sync = () => cameraRef.current?.syncPadding();
+    const sync = () => {
+      cameraRef.current?.syncPadding();
+      tripRef.current?.refit();
+    };
     sync();
     return observeMapViewport(host, sync);
   }, [mapReady]);
@@ -701,6 +704,7 @@ export default function MapCanvas() {
 
   useEffect(() => {
     cameraRef.current?.syncPadding();
+    tripRef.current?.refit();
   }, [scene.layersOpen, viewReady]);
 
   useEffect(() => {
