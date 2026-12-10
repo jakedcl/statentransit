@@ -9,8 +9,12 @@ import {
   busMarkerLowZoomScale,
   busMarkerZoomScale,
 } from "../config/bus-marker";
+import {
+  BUS_MARKER_POSITION_OFFSET_PX,
+  busMarkerScreenCenterMatchesProject,
+} from "../client/lib/bus-marker-anchor";
+import { busMarkerZIndex, sortBusesByMarkerZIndex } from "../client/lib/bus-marker-z-order";
 import { routeMarkerLabelParts } from "../config/route-marker-label";
-import { layoutBusOverlaps } from "../client/lib/bus-marker-overlap";
 import type { CompactNetworkVehicle } from "../client/lib/types";
 
 describe("bus-marker sizing", () => {
@@ -34,6 +38,15 @@ describe("bus-marker sizing", () => {
     expect(BUS_MARKER_LABEL_RATIO.double / BUS_MARKER_LABEL_RATIO.single).toBeGreaterThan(
       0.85,
     );
+  });
+});
+
+describe("bus-marker anchor", () => {
+  it("uses zero pixel offset from projected coordinates", () => {
+    expect(BUS_MARKER_POSITION_OFFSET_PX).toEqual({ x: 0, y: 0 });
+    const project = { x: 120.5, y: 88.25 };
+    expect(busMarkerScreenCenterMatchesProject(project, { x: 120.5, y: 88.25 })).toBe(true);
+    expect(busMarkerScreenCenterMatchesProject(project, { x: 130, y: 88.25 })).toBe(false);
   });
 });
 
@@ -72,25 +85,32 @@ describe("bus-marker label fit", () => {
   });
 });
 
-describe("layoutBusOverlaps", () => {
-  const v = (id: string, lat: number, lon: number): CompactNetworkVehicle => ({
+describe("bus-marker z-order", () => {
+  const v = (id: string, route: string): CompactNetworkVehicle => ({
     id,
-    route: "SIM1",
-    lat,
-    lon,
+    route,
+    lineRef: route,
+    lat: 40.6,
+    lon: -74.1,
     directionId: 0,
     direction: "Midtown",
+    bearing: null,
     occupancy: null,
+    nextStopId: null,
   });
 
-  it("fans stacked buses so each disc stays partly visible", () => {
-    const a = v("a", 40.6, -74.1);
-    const b = v("b", 40.60001, -74.10001);
-    const layouts = layoutBusOverlaps([a, b], () => false, null);
-    const la = layouts.get("a")!;
-    const lb = layouts.get("b")!;
-    expect(la.offsetX !== 0 || la.offsetY !== 0).toBe(true);
-    expect(lb.offsetX !== 0 || lb.offsetY !== 0).toBe(true);
-    expect(lb.zIndex).toBeGreaterThanOrEqual(la.zIndex);
+  it("stacks running and favorite buses above idle without moving position", () => {
+    const idle = v("idle", "SIM26");
+    const run = v("run", "SIM1");
+    const fav = v("fav", "SIM3C");
+    const input = {
+      selectedBusId: null,
+      isIdle: (route: string) => route === "SIM26",
+      isFavoriteRoute: (route: string) => route === "SIM3C",
+    };
+    expect(busMarkerZIndex(idle, input, 0)).toBeLessThan(busMarkerZIndex(run, input, 1));
+    expect(busMarkerZIndex(run, input, 1)).toBeLessThan(busMarkerZIndex(fav, input, 2));
+    const order = sortBusesByMarkerZIndex([fav, idle, run], input);
+    expect(order.map((b) => b.id)).toEqual(["idle", "run", "fav"]);
   });
 });
