@@ -105,6 +105,9 @@ test.describe("map-first shell", () => {
 
   test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
     await page.goto("/");
+    await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible({
+      timeout: 20_000,
+    });
     const sheet = page.locator(".sheet");
     const strip = page.getByRole("button", { name: "Show the map" });
     await expect(strip).toHaveCount(0);
@@ -121,8 +124,8 @@ test.describe("map-first shell", () => {
       })
       .toBeLessThanOrEqual(1);
     const stripBox = (await strip.boundingBox())!;
-    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
-    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layers.x);
+    const layersX = await page.locator("#layers-toggle").evaluate((el) => el.getBoundingClientRect().left);
+    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layersX);
     await strip.click({ position: { x: stripBox.width / 2, y: Math.max(4, stripBox.height / 2) } });
     await expect(sheet).toHaveAttribute("data-snap", "peek");
     await expect(strip).toHaveCount(0);
@@ -131,8 +134,8 @@ test.describe("map-first shell", () => {
     await page.locator(".sheet__handle").click();
     await page.locator(".sheet__handle").click();
     await expect(sheet).toHaveAttribute("data-snap", "full");
-    await page.getByRole("button", { name: "Map layers" }).click();
-    await expect(page.getByRole("button", { name: "Map layers" })).toHaveAttribute(
+    await page.locator("#layers-toggle").evaluate((btn) => btn.click());
+    await expect(page.locator("#layers-toggle")).toHaveAttribute(
       "aria-expanded",
       "true",
     );

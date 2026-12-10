@@ -120,9 +120,9 @@ body:has(.shell) {
    is full — no map left to interact with. */
 .map-controls {
   position: absolute;
-  z-index: 15;
+  z-index: 25;
   right: var(--pad-x-right);
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -135,8 +135,11 @@ body:has(.shell) {
   pointer-events: auto;
 }
 
-.shell:has(.sheet--full) .map-controls {
+.shell:has(.sheet--full) .map-controls__zoom,
+.shell:has(.sheet--full) .locate-dock,
+.shell:has(.sheet--full) .map-controls__compass {
   visibility: hidden;
+  pointer-events: none;
 }
 
 .map-controls__btn {
@@ -340,7 +343,7 @@ body:has(.shell) {
 .layers-panel {
   position: absolute;
   z-index: 30;
-  top: calc(env(safe-area-inset-top, 0px) + 64px + var(--tap) + var(--s-2));
+  top: calc(env(safe-area-inset-top, 0px) + var(--s-2) + var(--tap) + var(--s-2));
   left: var(--pad-x);
   right: var(--pad-x-right);
   max-height: max(14rem, calc(100dvh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 84px));
