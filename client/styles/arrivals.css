@@ -429,9 +429,11 @@
 
 .section-title {
   margin: 0;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
+  font-size: var(--fs-section);
+  line-height: var(--lh-section);
   font-weight: var(--fw-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--c-text-muted);
 }
 
@@ -461,9 +463,11 @@
 
 .saved-stops__title {
   margin: 0;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
+  font-size: var(--fs-section);
+  line-height: var(--lh-section);
   font-weight: var(--fw-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--c-text-muted);
 }
 
