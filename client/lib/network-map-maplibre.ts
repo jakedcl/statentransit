@@ -119,8 +119,8 @@ const STRIPE_DASH_BY_ZOOM: ReadonlyArray<readonly [minZoom: number, dash: number
   [0, 18],
   [9, 14],
   [11, 10],
-  [13, 7],
-  [15, 6],
+  [13, 9],
+  [15, 7],
 ];
 
 /**

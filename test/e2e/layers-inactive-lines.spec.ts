@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Route colors pill persists and keeps idle chips tappable", async ({ page }) => {
+test("Inactive lines pill persists and keeps idle chips tappable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockNetworkMapApi(page);
   await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
@@ -31,7 +31,7 @@ test("Route colors pill persists and keeps idle chips tappable", async ({ page }
   });
   await page.getByRole("button", { name: "Map layers" }).click();
   const panel = page.getByRole("group", { name: "Map layers" });
-  const inactivePill = panel.getByRole("button", { name: "Route colors", exact: true });
+  const inactivePill = panel.getByRole("button", { name: "Inactive lines", exact: true });
   await expect(inactivePill).toHaveAttribute("aria-pressed", "false");
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
