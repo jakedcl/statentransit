@@ -816,6 +816,16 @@ export default function MapCanvas() {
   ]);
 
   useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    if (scene.showFavoritesOnly && favoriteSet.size > 0) {
+      host.dataset.favoritesFilter = [...favoriteSet].sort().join(",");
+    } else {
+      delete host.dataset.favoritesFilter;
+    }
+  }, [scene.showFavoritesOnly, favoriteSet]);
+
+  useEffect(() => {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!viewReady || !map || !host || !linesData) return;

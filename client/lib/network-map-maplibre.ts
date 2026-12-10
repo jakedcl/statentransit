@@ -702,7 +702,7 @@ export function createNetworkMaplibre(
       if (typeof options.showFavoritesOnly === "boolean") {
         showFavoritesOnly = options.showFavoritesOnly;
       }
-      if (options.favoriteRoutes) {
+      if (options.favoriteRoutes !== undefined) {
         favoriteRoutes = options.favoriteRoutes;
       }
     }

@@ -54,7 +54,7 @@ export function routeLineDisplayKind(
   route: string,
   ctx: RouteLineDisplayContext,
 ): RouteLineDisplayKind {
-  if (filteredByFavorites(route, ctx)) return idleKind(ctx);
+  if (filteredByFavorites(route, ctx)) return "idle-grey";
   if (!ctx.activeRoutes) return "unknown";
   if (ctx.activeRoutes.has(route)) return "running";
   return idleKind(ctx);

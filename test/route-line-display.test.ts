@@ -16,9 +16,9 @@ describe("routeLineDisplayKind with favorites filter", () => {
     expect(routeLineDisplayKind("SIM8", ctx)).toBe("running");
   });
 
-  it("uses idle-colored for filtered routes when inactive colors are on", () => {
+  it("always greys filtered routes even when inactive route colors are on", () => {
     const ctx = routeDisplayContext(active, true, true, new Set(["SIM8"]));
-    expect(routeLineDisplayKind("SIM34", ctx)).toBe("idle-colored");
+    expect(routeLineDisplayKind("SIM34", ctx)).toBe("idle-grey");
   });
 
   it("still greys a favorite that is not running", () => {
