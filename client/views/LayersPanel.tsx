@@ -2,6 +2,12 @@ import { useEffect, useRef } from "preact/hooks";
 import { useLocation } from "wouter";
 import { legendRouteOrder } from "@config/route-palette";
 import { RoutePillButton } from "../components/ui/RoutePill";
+import {
+  routeDisplayContext,
+  routeLineDisplayKind,
+  type RouteLineDisplayContext,
+} from "../lib/route-line-display";
+import type { RoutePillTone } from "../lib/route-pill-style";
 import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
 import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import {
@@ -21,28 +27,45 @@ const TRAVEL_DIRECTION_FILTERS: TravelDirectionFilter[] = [
 export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
 
+function legendPillTone(route: string, display: RouteLineDisplayContext): RoutePillTone {
+  switch (routeLineDisplayKind(route, display)) {
+    case "idle-grey":
+      return "inactive";
+    case "idle-colored":
+      return "idle-colored";
+    default:
+      return "default";
+  }
+}
+
 export function LineChip({
   route,
   selected,
   dimmed,
-  inactive = false,
+  display,
   onSelect,
 }: {
   route: string;
   selected: boolean;
   dimmed: boolean;
-  /** Not running (no live bus, none due within the service window): grey chip. */
-  inactive?: boolean;
+  display: RouteLineDisplayContext;
   onSelect: (route: string) => void;
 }) {
+  const kind = routeLineDisplayKind(route, display);
+  const idleTitle =
+    kind === "idle-grey"
+      ? "Not running in the next 60 minutes (shown in grey)"
+      : kind === "idle-colored"
+        ? "Not running in the next 60 minutes (route color)"
+        : undefined;
   return (
     <RoutePillButton
       route={route}
       size="chip"
+      tone={legendPillTone(route, display)}
       selected={selected}
       dimmed={dimmed}
-      inactive={inactive}
-      title={inactive ? "Not running right now" : undefined}
+      title={idleTitle}
       onClick={() => onSelect(route)}
     />
   );
@@ -85,6 +108,7 @@ export function LayersPanel() {
   if (!layersOpen) return null;
 
   const routes = legendRouteOrder(networkRoutes);
+  const lineDisplay = routeDisplayContext(activeRoutes, showInactiveLines);
   // A legend tap does what tapping the line on the map does: open that route (stops list).
   const onRouteView = path.startsWith("/route/");
   const clearRoute = () => {
@@ -129,7 +153,7 @@ export function LayersPanel() {
         aria-checked={showBuses}
         onClick={() => setScene({ showBuses: !showBuses })}
       >
-        <span>Show buses</span>
+        <span>Show Live Buses</span>
         <span class="layers-switch__track" aria-hidden="true">
           <span class="layers-switch__thumb" />
         </span>
@@ -166,6 +190,12 @@ export function LayersPanel() {
               : " layers-direction__pill--inactive-off"
           }`}
           aria-pressed={showInactiveLines}
+          aria-label="Inactive lines"
+          title={
+            showInactiveLines
+              ? "Idle lines show their own faded route colors"
+              : "Idle lines are grey on the map; turn on to show faded route colors"
+          }
           onClick={() => {
             const next = !showInactiveLines;
             persistShowInactiveLines(next);
@@ -199,7 +229,7 @@ export function LayersPanel() {
                 route={route}
                 selected={selectedRoute === route}
                 dimmed={selectedRoute !== null && selectedRoute !== route}
-                inactive={activeRoutes ? !activeRoutes.has(route) : false}
+                display={lineDisplay}
                 onSelect={select}
               />
             ))}

@@ -77,11 +77,11 @@ test.describe("layers panel", () => {
     await expect(page).toHaveURL(/\/route\/SIM22$/);
   });
 
-  test("Show buses hides and restores the bus markers", async ({ page }) => {
+  test("Show Live Buses hides and restores the bus markers", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".bus-marker")).toHaveCount(1, { timeout: 20_000 });
     await page.getByRole("button", { name: "Map layers" }).click();
-    const toggle = page.getByRole("switch", { name: "Show buses" });
+    const toggle = page.getByRole("switch", { name: "Show Live Buses" });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-checked", "false");

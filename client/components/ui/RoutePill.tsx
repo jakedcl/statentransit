@@ -49,6 +49,7 @@ function pillClasses(
     SIZE_LEGACY[size],
     tone === "muted" ? "route-pill--muted route-bullet--idle" : "",
     tone === "inactive" ? "route-pill--inactive layers-line--idle" : "",
+    tone === "idle-colored" ? "route-pill--faded layers-line--faded" : "",
     extra ?? "",
   ];
   return parts.filter(Boolean).join(" ");

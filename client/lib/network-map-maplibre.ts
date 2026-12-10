@@ -19,6 +19,7 @@ import {
   sharedStreetSegments,
   styledLineFeatures,
 } from "./network-line-style";
+import { routeDisplayContext } from "./route-line-display";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
 
@@ -641,11 +642,12 @@ export function createNetworkMaplibre(
   const applyLines = () => {
     if (!payload) return;
     const isActive = activityFor(activeRoutes);
+    const display = routeDisplayContext(activeRoutes, showInactiveLines);
     (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(
-      styledLineFeatures(payload.lines, isActive),
+      styledLineFeatures(payload.lines, isActive, display),
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
-      overlapStripeFeatures(segments, isActive, showInactiveLines),
+      overlapStripeFeatures(segments, isActive, display),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };

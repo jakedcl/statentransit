@@ -1,11 +1,12 @@
 import { routeChipTextColor, routeMapColor } from "@config/route-palette";
-import { INACTIVE_LINE_COLOR, mutedColor } from "./network-line-style";
+import { INACTIVE_LINE_COLOR, inactiveRouteColor, mutedColor } from "./route-line-colors";
 
-export type RoutePillTone = "default" | "muted" | "inactive";
+export type RoutePillTone = "default" | "muted" | "inactive" | "idle-colored";
 
 export function routePillBackground(route: string, tone: RoutePillTone): string {
   const base = routeMapColor(route);
   if (tone === "inactive") return INACTIVE_LINE_COLOR;
+  if (tone === "idle-colored") return inactiveRouteColor(base);
   if (tone === "muted") return mutedColor(base);
   return base;
 }
