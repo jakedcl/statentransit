@@ -1,47 +1,95 @@
 :root {
+  /* Color — brand & status */
   --c-accent: #0039a6;
   --c-accent-press: #002d7a;
   --c-accent-soft: #e8eef9;
   --c-on-accent: #ffffff;
-  --c-bg: #ffffff;
-  --c-surface: #f4f6fa;
-  --c-line: #dce3ee;
-  --c-text: #0b1f3d;
-  --c-text-muted: #4a6085;
   --c-live: #00933c;
   --c-warn: #fccc0a;
   --c-danger: #c8102e;
+
+  /* Color — surfaces (elevation 0 = flat on parent) */
+  --c-bg: #ffffff;
+  --c-surface: #f4f6fa;
+  --c-surface-muted: #e9eef5;
+  --c-line: #dce3ee;
+  --c-scrim: rgba(11, 31, 61, 0.4);
+
+  /* Color — text */
+  --c-text: #0b1f3d;
+  --c-text-muted: #4a6085;
+
+  /* Color — map */
   --c-map-water: #cfe0f3;
   --c-map-land: #f4f6fa;
 
+  /* Semantic surface roles */
+  --c-surface-base: var(--c-bg);
+  --c-surface-raised: var(--c-surface);
+
+  /* Typography */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fs-1: 15px;
   --lh-1: 20px;
   --fs-2: 13px;
   --lh-2: 16px;
+  --fs-3: 17px;
+  --lh-3: 22px;
+  --fs-title: var(--fs-3);
+  --lh-title: var(--lh-3);
+  --fs-section: 12px;
+  --lh-section: 16px;
+  --fs-caption: 12px;
   --fs-num: 32px;
   --lh-num: 32px;
   --fw-regular: 400;
   --fw-strong: 600;
   --fw-num: 700;
 
+  /* Spacing */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
+  --s-5: 20px;
   --s-6: 24px;
   --s-8: 32px;
 
+  /* Radii */
+  --r-xs: 6px;
   --r-sm: 8px;
   --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
   --r-pill: 999px;
+  --r-sheet-top: 16px;
+  --r-control: var(--r-md);
 
+  /* Elevation */
+  --elev-0: none;
+  --elev-1: 0 1px 3px rgba(11, 31, 61, 0.08);
+  --elev-2: 0 2px 8px rgba(11, 31, 61, 0.12);
+  --elev-3: 0 4px 16px rgba(11, 31, 61, 0.18);
+  --elev-sheet: 0 -4px 20px rgba(11, 31, 61, 0.18);
+  --elev-chrome: 0 6px 16px rgba(11, 31, 61, 0.08);
+
+  /* Legacy shadow names → elevation */
+  --shadow-1: var(--elev-2);
+  --shadow-2: var(--elev-3);
+  --shadow-soft: var(--elev-1);
+  --shadow: var(--elev-3);
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 0.15s;
+  --dur-sheet: 0.25s;
+
+  /* Layout */
   --tap: 44px;
+  --field-h: 48px;
   --header-h: 60px;
   --strip-h: 184px;
   --panel-w: 400px;
-  --shadow-1: 0 2px 8px rgba(11, 31, 61, 0.12);
-  --shadow-2: 0 4px 16px rgba(11, 31, 61, 0.18);
 
   --pad-x: max(var(--s-4), env(safe-area-inset-left, 0px));
   --pad-x-right: max(var(--s-4), env(safe-area-inset-right, 0px));
@@ -53,7 +101,8 @@
   --mta-yellow: #f2b200;
   --mta-orange: #e0640a;
 
-  /* Legacy aliases (phased out) */
+  /* Legacy aliases (phased out — prefer tokens above) */
+  --c-bg-muted: var(--c-surface-muted);
   --mta-blue: var(--c-accent);
   --mta-blue-dark: var(--c-accent-press);
   --bg: var(--c-surface);
@@ -61,10 +110,22 @@
   --text: var(--c-text);
   --muted: var(--c-text-muted);
   --focus: var(--c-accent);
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
 }
 
 @media (min-width: 1024px) {
   :root {
     --header-h: 64px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Scaffold only — product dark theme not enabled yet */
+    color-scheme: light;
   }
 }

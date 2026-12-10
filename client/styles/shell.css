@@ -43,7 +43,7 @@ body:has(.shell) {
 .shell .maplibregl-ctrl-bottom-right,
 .shell .maplibregl-ctrl-bottom-left {
   margin-bottom: var(--sheet-h);
-  transition: margin-bottom 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: margin-bottom var(--dur-sheet) var(--ease-standard);
 }
 
 .shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-right,
@@ -197,7 +197,7 @@ body:has(.shell) {
 .map-controls__compass-needle {
   display: inline-flex;
   transform: rotate(calc(-1 * var(--map-bearing, 0deg)));
-  transition: transform 0.15s ease-out;
+  transition: transform var(--dur-fast) ease-out;
 }
 
 /* --- Locate dock ---------------------------------------------------------- */
@@ -268,7 +268,7 @@ body:has(.shell) {
 
 .locate-menu__item:hover,
 .locate-menu__item:focus-visible {
-  background: var(--c-bg-muted);
+  background: var(--c-surface-muted);
 }
 
 .locate-custom {
@@ -290,7 +290,7 @@ body:has(.shell) {
 
 .locate-custom__title {
   margin: 0;
-  font-size: var(--fs-3);
+  font-size: var(--fs-title);
   font-weight: var(--fw-strong);
 }
 
@@ -311,7 +311,7 @@ body:has(.shell) {
 }
 
 .locate-custom__suggestion:hover {
-  background: var(--c-bg-muted);
+  background: var(--c-surface-muted);
 }
 
 .locate-custom__hint {
@@ -469,7 +469,7 @@ body:has(.shell) {
 
 .layers-direction__pill--inactive-off {
   border-color: var(--c-line);
-  background: var(--c-bg-muted);
+  background: var(--c-surface-muted);
   color: var(--c-text-muted);
   box-shadow: inset 0 0 0 1px var(--c-line);
 }
@@ -507,7 +507,7 @@ body:has(.shell) {
   height: 26px;
   border-radius: var(--r-pill);
   background: #b9c4d8;
-  transition: background 0.15s;
+  transition: background var(--dur-fast);
 }
 
 .layers-switch__thumb {
@@ -519,7 +519,7 @@ body:has(.shell) {
   border-radius: 50%;
   background: #fff;
   box-shadow: var(--shadow-1);
-  transition: transform 0.15s;
+  transition: transform var(--dur-fast);
 }
 
 .layers-switch[aria-checked="true"] .layers-switch__track {
@@ -607,9 +607,9 @@ body:has(.shell) {
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--s-2));
   overflow: hidden;
   background: var(--c-surface);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -4px 20px rgba(11, 31, 61, 0.18);
-  transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  border-radius: var(--r-sheet-top) var(--r-sheet-top) 0 0;
+  box-shadow: var(--elev-sheet);
+  transition: height var(--dur-sheet) var(--ease-standard);
 }
 
 .sheet--dragging {
