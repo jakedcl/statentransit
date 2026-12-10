@@ -6,6 +6,7 @@
 @import "./styles/map.css";
 @import "./styles/plan.css";
 @import "./styles/shell.css";
+@import "./styles/motion.css";
 
 * {
   box-sizing: border-box;

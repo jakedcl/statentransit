@@ -83,8 +83,24 @@
 
   /* Motion */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-press: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   --dur-fast: 0.15s;
-  --dur-sheet: 0.25s;
+  --dur-press: 0.12s;
+  --dur-panel: 0.22s;
+  --dur-sheet: 0.28s;
+  --press-scale: 0.97;
+  --press-opacity: 0.88;
+
+  /* Dark palette (scaffold — light surfaces still active; no theme toggle yet) */
+  --c-dark-bg: #0c1220;
+  --c-dark-surface: #151d2e;
+  --c-dark-surface-muted: #1e283c;
+  --c-dark-line: #2a3650;
+  --c-dark-text: #e8eef9;
+  --c-dark-text-muted: #9aadcc;
+  --c-dark-accent: #4d8dff;
+  --c-dark-accent-press: #3a7aef;
+  --c-dark-scrim: rgba(0, 0, 0, 0.55);
 
   /* Layout */
   --tap: 44px;
@@ -129,5 +145,6 @@
   :root {
     /* Scaffold only — product dark theme not enabled yet */
     color-scheme: light;
+    /* When dark ships, map --c-bg → --c-dark-bg, etc. */
   }
 }

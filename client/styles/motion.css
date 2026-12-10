@@ -1,0 +1,116 @@
+/* Shared motion: sheet/panel entry and iOS-style control press feedback */
+
+@media (prefers-reduced-motion: no-preference) {
+  .layers-panel {
+    animation: st-panel-in var(--dur-panel) var(--ease-standard) both;
+  }
+
+  .line-choice--dock,
+  .line-choice--anchored {
+    animation: st-panel-in var(--dur-panel) var(--ease-standard) both;
+  }
+
+  .alert-sheet-backdrop {
+    animation: st-fade-in var(--dur-fast) var(--ease-standard) both;
+  }
+
+  .alert-sheet {
+    animation: st-sheet-pop var(--dur-panel) var(--ease-standard) both;
+  }
+
+  .icon-btn,
+  .ui-btn,
+  .map-controls__btn,
+  .layers-direction__pill,
+  .layers-line,
+  .layers-panel__clear,
+  .sheet-home-btn,
+  .alert-sheet-close,
+  .route-direction__btn,
+  .alert-chip,
+  .layers-switch,
+  .floating-bar__home,
+  .stop-also-routes__pill {
+    transition:
+      transform var(--dur-press) var(--ease-press),
+      opacity var(--dur-press) var(--ease-press),
+      background-color var(--dur-fast) var(--ease-standard),
+      border-color var(--dur-fast) var(--ease-standard),
+      box-shadow var(--dur-fast) var(--ease-standard);
+  }
+
+  .icon-btn:active:not(:disabled),
+  .ui-btn:active:not(:disabled),
+  .map-controls__btn:active:not(:disabled),
+  .layers-direction__pill:active:not(:disabled),
+  .layers-line:active:not(:disabled),
+  .layers-panel__clear:active:not(:disabled),
+  .sheet-home-btn:active:not(:disabled),
+  .alert-sheet-close:active:not(:disabled),
+  .route-direction__btn:active:not(:disabled),
+  .alert-chip:active:not(:disabled),
+  .layers-switch:active:not(:disabled),
+  .floating-bar__home:active:not(:disabled),
+  .stop-also-routes__pill:active {
+    transform: scale(var(--press-scale));
+    opacity: var(--press-opacity);
+  }
+}
+
+@keyframes st-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes st-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes st-sheet-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layers-panel,
+  .line-choice--dock,
+  .line-choice--anchored,
+  .alert-sheet-backdrop,
+  .alert-sheet {
+    animation: none;
+  }
+
+  .icon-btn:active:not(:disabled),
+  .ui-btn:active:not(:disabled),
+  .map-controls__btn:active:not(:disabled),
+  .layers-direction__pill:active:not(:disabled),
+  .layers-line:active:not(:disabled),
+  .layers-panel__clear:active:not(:disabled),
+  .sheet-home-btn:active:not(:disabled),
+  .alert-sheet-close:active:not(:disabled),
+  .route-direction__btn:active:not(:disabled),
+  .alert-chip:active:not(:disabled),
+  .layers-switch:active:not(:disabled),
+  .floating-bar__home:active:not(:disabled),
+  .stop-also-routes__pill:active {
+    transform: none;
+    opacity: 1;
+  }
+}
