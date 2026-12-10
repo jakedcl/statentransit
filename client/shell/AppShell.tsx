@@ -7,6 +7,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { LAYERS_PANEL_ID, LAYERS_TOGGLE_ID, LayersPanel } from "../views/LayersPanel";
 import { LocateDock } from "./LocateDock";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
+import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconLayers } from "./shell-icons";
 
@@ -165,10 +166,16 @@ function Shell({ children }: { children: ComponentChildren }) {
   );
 }
 
+function DeviceGpsSync() {
+  useDeviceGps();
+  return null;
+}
+
 /** Full-bleed map + the routed view in a bottom sheet (left sidebar on desktop). */
 export function AppShell({ children }: { children: ComponentChildren }) {
   return (
     <SceneProvider>
+      <DeviceGpsSync />
       <SheetProvider>
         <Shell>{children}</Shell>
       </SheetProvider>

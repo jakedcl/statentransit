@@ -52,11 +52,9 @@ import {
 } from "../lib/line-choice-layout";
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
 import { IconClose } from "./shell-icons";
-import {
-  readUserLocation,
-  saveGpsUserLocation,
-  isCustomUserLocation,
-} from "../lib/user-location";
+import { readUserLocation } from "../lib/user-location";
+import type { DeviceGps } from "./scene";
+import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
@@ -145,17 +143,43 @@ function pickPinEl(): HTMLElement {
   return el;
 }
 
+function customLocationPinEl(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "network-custom-location";
+  el.setAttribute("aria-hidden", "true");
+  return el;
+}
+
 function userDotEl(): HTMLElement {
   const el = document.createElement("div");
   el.className = "network-user-location";
   el.setAttribute("aria-hidden", "true");
-  el.style.width = "14px";
-  el.style.height = "14px";
-  el.style.borderRadius = "50%";
-  el.style.border = "3px solid #0039a6";
-  el.style.background = "#5b9fff";
-  el.style.boxSizing = "border-box";
+  const halo = document.createElement("div");
+  halo.className = "network-user-location__halo";
+  const cone = document.createElement("div");
+  cone.className = "network-user-location__cone";
+  cone.hidden = true;
+  const dot = document.createElement("div");
+  dot.className = "network-user-location__dot";
+  el.append(halo, cone, dot);
   return el;
+}
+
+function syncUserDotHeading(el: HTMLElement, heading: number | null) {
+  const cone = el.querySelector<HTMLElement>(".network-user-location__cone");
+  if (!cone) return;
+  if (heading == null) {
+    cone.hidden = true;
+    return;
+  }
+  cone.hidden = false;
+  cone.style.transform = `rotate(${heading}deg)`;
+}
+
+function gpsDotPosition(deviceGps: DeviceGps | null, fallback: { lat: number; lon: number } | null) {
+  if (deviceGps) return { lat: deviceGps.lat, lon: deviceGps.lon, heading: deviceGps.heading };
+  if (fallback) return { lat: fallback.lat, lon: fallback.lon, heading: null as number | null };
+  return null;
 }
 
 function stopMarkerEl(): HTMLElement {
@@ -196,7 +220,10 @@ export default function MapCanvas() {
   const handleRef = useRef<ReturnType<typeof createNetworkMaplibre> | null>(null);
   const busMarkersRef = useRef<Map<string, BusEntry>>(new Map());
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const customMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const deviceGpsOverlayRef = useRef<DeviceGpsOverlay | null>(null);
+  const centerOnNextGpsRef = useRef(false);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lineChoiceRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<number | null>(null);
@@ -647,7 +674,10 @@ export default function MapCanvas() {
       mapRef.current = null;
       busMarkersRef.current.clear();
       userMarkerRef.current = null;
+      customMarkerRef.current = null;
       pickMarkerRef.current = null;
+      deviceGpsOverlayRef.current?.destroy();
+      deviceGpsOverlayRef.current = null;
       stopMarkerRef.current = null;
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
@@ -709,36 +739,24 @@ export default function MapCanvas() {
       recordMapView(host, map);
       setViewReady(true);
 
-      // First visit with location already granted: center on the rider once.
-      if (!saved && mode === "fit" && urlZoom === null && navigator.permissions && navigator.geolocation) {
+      // First visit with geolocation granted: center when the live fix arrives (useDeviceGps).
+      if (
+        !saved &&
+        mode === "fit" &&
+        urlZoom === null &&
+        navigator.permissions &&
+        navigator.geolocation
+      ) {
         void navigator.permissions
           .query({ name: "geolocation" })
           .then((permission) => {
-            if (permission.state !== "granted" || mapRef.current !== map) return;
-            navigator.geolocation.getCurrentPosition(
-              ({ coords }) => {
-                const { latitude, longitude } = coords;
-                if (mapRef.current !== map || !isInNycServiceArea(latitude, longitude)) return;
-                const stored = readUserLocation();
-                if (stored && isCustomUserLocation(stored)) return;
-                saveGpsUserLocation(latitude, longitude);
-                sceneRef.current.setScene({
-                  userLocation: { lat: latitude, lon: longitude },
-                  userLocationIsCustom: false,
-                });
-                if (sceneRef.current.selectedRoute || sceneRef.current.selectedStopKey) return;
-                map.jumpTo({
-                  center: [longitude, latitude],
-                  zoom: 13,
-                  padding: readCameraPadding(host),
-                });
-                recordMapView(host, map);
-              },
-              () => undefined,
-              { maximumAge: 60_000, timeout: 2_500 },
-            );
+            if (permission.state === "granted" && mapRef.current === map) {
+              centerOnNextGpsRef.current = true;
+            }
           })
-          .catch(() => undefined);
+          .catch(() => {
+            centerOnNextGpsRef.current = true;
+          });
       }
     };
 
@@ -900,18 +918,81 @@ export default function MapCanvas() {
     };
   }, [scene.locationPick, mapReady]);
 
-  // User location dot (hidden while picking a custom spot).
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!viewReady || !map || !host || !centerOnNextGpsRef.current) return;
+    const fix = scene.deviceGps;
+    if (!fix || scene.userLocationIsCustom) return;
+    if (scene.selectedRoute || scene.selectedStopKey) return;
+    centerOnNextGpsRef.current = false;
+    map.jumpTo({
+      center: [fix.lon, fix.lat],
+      zoom: 13,
+      padding: readCameraPadding(host),
+    });
+    recordMapView(host, map);
+  }, [scene.deviceGps, scene.userLocationIsCustom, scene.selectedRoute, scene.selectedStopKey, viewReady]);
+
+  // Device GPS overlay + blue dot (hidden for custom pins and while picking).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const overlay = deviceGpsOverlayRef.current;
+    const showGpsDot =
+      !scene.locationPick && !scene.userLocationIsCustom && Boolean(scene.deviceGps ?? scene.userLocation);
+    overlay?.setFix(scene.deviceGps, showGpsDot);
+
+    if (!showGpsDot) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      return;
+    }
+
+    const pos = gpsDotPosition(scene.deviceGps, scene.userLocation);
+    if (!pos) return;
+
+    if (!userMarkerRef.current) {
+      userMarkerRef.current = new maplibregl.Marker({
+        element: userDotEl(),
+        anchor: "center",
+        className: "map-marker-user-location",
+      })
+        .setLngLat([pos.lon, pos.lat])
+        .addTo(map);
+    } else {
+      userMarkerRef.current.setLngLat([pos.lon, pos.lat]);
+    }
+    syncUserDotHeading(userMarkerRef.current.getElement(), pos.heading);
+  }, [
+    scene.deviceGps,
+    scene.userLocation,
+    scene.userLocationIsCustom,
+    scene.locationPick,
+    mapReady,
+  ]);
+
+  // Saved custom location pin (not the live GPS dot).
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || scene.locationPick) return;
-    userMarkerRef.current?.remove();
-    userMarkerRef.current = null;
+    customMarkerRef.current?.remove();
+    customMarkerRef.current = null;
+    if (!scene.userLocationIsCustom || !scene.userLocation) return;
     const loc = scene.userLocation;
-    if (!loc) return;
-    userMarkerRef.current = new maplibregl.Marker({ element: userDotEl(), anchor: "center" })
+    customMarkerRef.current = new maplibregl.Marker({
+      element: customLocationPinEl(),
+      anchor: "center",
+      className: "map-marker-custom-location",
+    })
       .setLngLat([loc.lon, loc.lat])
       .addTo(map);
-  }, [scene.userLocation, scene.locationPick, mapReady]);
+  }, [
+    scene.userLocation,
+    scene.userLocationIsCustom,
+    scene.locationPick,
+    mapReady,
+  ]);
 
   // Buses.
   useEffect(() => {
@@ -1038,6 +1119,8 @@ export default function MapCanvas() {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!mapReady || !map || !host) return;
+    const gpsOverlay = attachDeviceGpsOverlay(map);
+    deviceGpsOverlayRef.current = gpsOverlay;
     const trip = attachTripOverlay(map, () => readCameraPadding(host));
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
@@ -1055,6 +1138,8 @@ export default function MapCanvas() {
         : null,
     );
     return () => {
+      gpsOverlay.destroy();
+      deviceGpsOverlayRef.current = null;
       trip.destroy();
       tripRef.current = null;
     };

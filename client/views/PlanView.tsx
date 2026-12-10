@@ -81,12 +81,11 @@ export function PlanView() {
     const request = ++locationRequest.current;
     const previousFocus = document.activeElement;
     setLocating(true);
-    const readPosition =
-      source === "button"
-        ? readCurrentPosition({ maximumAge: 0 })
-        : stored
-          ? Promise.resolve({ coords: { latitude: stored.lat, longitude: stored.lon } })
-          : readCurrentPosition();
+    const readPosition = stored
+      ? Promise.resolve({ coords: { latitude: stored.lat, longitude: stored.lon } })
+      : readCurrentPosition(
+          source === "button" ? { maximumAge: 5_000 } : undefined,
+        );
     const position = await readPosition
       .then(({ coords }) => ({ lat: coords.latitude, lon: coords.longitude }))
       .catch(() => null);
@@ -109,8 +108,12 @@ export function PlanView() {
       setStartQuery(label);
     }
 
-    if (document.activeElement === previousFocus ||
-      (source === "button" && document.activeElement === document.body)) {
+    if (source === "button" && place?.ok) {
+      document.getElementById("trip-end")?.focus();
+    } else if (
+      document.activeElement === previousFocus ||
+      (source === "button" && document.activeElement === document.body)
+    ) {
       const focus = place?.ok || source === "destination-link" ? "end" : "start";
       document.getElementById(`trip-${focus}`)?.focus();
     }

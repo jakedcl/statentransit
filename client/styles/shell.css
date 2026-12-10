@@ -375,6 +375,18 @@ body:has(.shell) {
   border-color: var(--c-accent);
   background: color-mix(in srgb, var(--c-accent) 12%, var(--c-surface));
   color: var(--c-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+.layers-direction__pill--inactive-off {
+  border-color: var(--c-line);
+  background: var(--c-bg-muted);
+  color: var(--c-text-muted);
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+.layers-direction__pill--toggle[aria-pressed="true"] {
+  color: var(--c-text);
 }
 
 .layers-direction__pill:focus-visible {

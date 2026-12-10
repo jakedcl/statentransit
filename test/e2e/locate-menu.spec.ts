@@ -50,4 +50,6 @@ test("locate menu and custom location indicator", async ({ page }) => {
     timeout: 20_000,
   });
   await expect(page.getByText("Custom location", { exact: true })).toBeVisible();
+  await expect(page.locator(".network-map-host .network-custom-location")).toBeVisible();
+  await expect(page.locator(".network-map-host .network-user-location")).toHaveCount(0);
 });
