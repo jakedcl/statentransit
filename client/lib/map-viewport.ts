@@ -2,6 +2,7 @@ import type { PaddingOptions } from "maplibre-gl";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import { fitMapToRouteShapes, networkMapFitBounds } from "./network-map-maplibre";
 import type { Map as MlMap } from "maplibre-gl";
+import { DESKTOP_PANEL_PX, DESKTOP_QUERY } from "../shell/BottomSheet";
 
 /** Screen-space rectangle (CSS pixels, viewport coords). */
 export type ScreenRect = {
@@ -119,7 +120,7 @@ export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
 
 export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   const map = mapHost.getBoundingClientRect();
-  return paddingFromObstacles(
+  const padding = paddingFromObstacles(
     {
       top: map.top,
       left: map.left,
@@ -128,6 +129,17 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
     },
     measureMapObstacles(mapHost),
   );
+  if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) {
+    const sheet = mapHost.closest(".shell")?.querySelector(".sheet");
+    if (sheet?.getAttribute("data-snap") === "sidebar") {
+      return {
+        ...padding,
+        left: Math.max(padding.left, DESKTOP_PANEL_PX),
+        bottom: 0,
+      };
+    }
+  }
+  return padding;
 }
 
 export type MapCamera = {
