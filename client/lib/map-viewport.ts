@@ -114,6 +114,8 @@ export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
   return obstacles;
 }
 
+const LEGACY_TOP_PAD_PX = 64;
+
 export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   const map = mapHost.getBoundingClientRect();
   const padding = paddingFromObstacles(
@@ -125,6 +127,11 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
     },
     measureMapObstacles(mapHost),
   );
+  const shell = mapHost.closest<HTMLElement>(".shell");
+  const layersOpen = Boolean(shell?.querySelector("#layers-panel"));
+  if (!layersOpen && padding.top > LEGACY_TOP_PAD_PX) {
+    padding.top = LEGACY_TOP_PAD_PX;
+  }
   if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) {
     const sheet = mapHost.closest(".shell")?.querySelector(".sheet");
     if (sheet?.getAttribute("data-snap") === "sidebar") {
