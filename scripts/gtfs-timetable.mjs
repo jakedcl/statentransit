@@ -13,11 +13,14 @@
  *        days    7 chars "1"/"0" for Mon..Sun
  *        added   calendar_dates exception_type 1 (service runs even if days/range say no)
  *        removed calendar_dates exception_type 2 (service does not run that date)
+ *   i  trip_id strings (GTFS); each departure references an index into this table
+ *   h  trip_headsign strings (same indices as `i`)
  *   t  { stopId: entry[] } where stopId is the digits-only stop code used elsewhere.
- *      entry = [rd, groupIndex, m0, d1, d2, ...]
+ *      entry = [rd, groupIndex, m0, i0, d1, i1, d2, i2, ...]
  *        rd  routeIndex * 2 + directionId
  *        m0  first departure, whole minutes after service-day midnight (may be >= 1440
  *            for after-midnight GTFS times such as 25:10:00)
+ *        iN  index into `i` for the trip_id serving that departure
  *        dN  minutes since the previous departure (delta encoding, ascending, no repeats)
  *
  * Departures are floored to whole minutes. Stops where riders cannot board
@@ -105,7 +108,22 @@ export function buildTimetable({
     return index;
   };
 
-  // stop -> "rd:group" -> Set<minutes>
+  const tripIdIndex = new Map();
+  const tripIds = [];
+  const tripHeadsigns = [];
+  const tripIndex = (tripId) => {
+    let idx = tripIdIndex.get(tripId);
+    if (idx === undefined) {
+      idx = tripIds.length;
+      tripIds.push(tripId);
+      const meta = tripMeta.get(tripId);
+      tripHeadsigns.push(meta?.tripHeadsign || "");
+      tripIdIndex.set(tripId, idx);
+    }
+    return idx;
+  };
+
+  // stop -> "rd:group" -> Map<minutes, tripId>
   const byStop = new Map();
   for (const row of stopTimes) {
     const meta = tripMeta.get(row.trip_id);
@@ -121,24 +139,28 @@ export function buildTimetable({
     const stop = normStopCode(row.stop_id);
     let lists = byStop.get(stop);
     if (!lists) byStop.set(stop, (lists = new Map()));
-    let set = lists.get(key);
-    if (!set) lists.set(key, (set = new Set()));
-    set.add(minutes);
+    let minuteTrips = lists.get(key);
+    if (!minuteTrips) lists.set(key, (minuteTrips = new Map()));
+    if (!minuteTrips.has(minutes)) minuteTrips.set(minutes, row.trip_id);
   }
 
   const t = {};
   const stopIds = [...byStop.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (const stop of stopIds) {
     const entries = [];
-    for (const [key, set] of byStop.get(stop)) {
+    for (const [key, minuteTrips] of byStop.get(stop)) {
       const [rd, g] = key.split(":").map(Number);
-      const sorted = [...set].sort((a, b) => a - b);
-      const deltas = sorted.map((m, i) => (i === 0 ? m : m - sorted[i - 1]));
-      entries.push([rd, g, ...deltas]);
+      const sorted = [...minuteTrips.keys()].sort((a, b) => a - b);
+      const packed = [];
+      for (let i = 0; i < sorted.length; i++) {
+        const m = sorted[i];
+        packed.push(i === 0 ? m : m - sorted[i - 1], tripIndex(minuteTrips.get(m)));
+      }
+      entries.push([rd, g, ...packed]);
     }
     entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     t[stop] = entries;
   }
 
-  return { v: 1, b: builtAt, r: routeShorts, g: groups, t };
+  return { v: 1, b: builtAt, r: routeShorts, g: groups, i: tripIds, h: tripHeadsigns, t };
 }

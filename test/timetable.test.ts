@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { isInRouteScope } from "../config/scope";
-import { nextScheduledDepartures, type Timetable } from "../src/gtfs/timetable";
+import {
+  forEachEntryDeparture,
+  nextScheduledDepartures,
+  type Timetable,
+} from "../src/gtfs/timetable";
 import { gtfsTimetable } from "../src/gtfs/timetable-data";
 
 /** [rd, group, first, ...deltas] from absolute minute offsets. */
@@ -133,11 +137,17 @@ describe("committed gtfs-timetable.json", () => {
     expect(gtfsTimetable.r.length).toBeGreaterThan(0);
     expect(gtfsTimetable.r.every((route) => isInRouteScope(route))).toBe(true);
     for (const entries of Object.values(gtfsTimetable.t)) {
-      for (const [rd, group, first, ...deltas] of entries) {
+      for (const entry of entries) {
+        const rd = entry[0]!;
+        const group = entry[1]!;
         expect(gtfsTimetable.r[Math.floor(rd / 2)]).toBeDefined();
         expect(gtfsTimetable.g[group]).toBeDefined();
-        expect(first).toBeGreaterThanOrEqual(0);
-        expect(deltas.every((d) => d > 0)).toBe(true);
+        let index = 0;
+        forEachEntryDeparture(gtfsTimetable, entry, (delta) => {
+          if (index === 0) expect(delta).toBeGreaterThanOrEqual(0);
+          else expect(delta).toBeGreaterThan(0);
+          index += 1;
+        });
       }
     }
   });

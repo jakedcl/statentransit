@@ -332,6 +332,7 @@ export function parseVehicleMonitoringResponse(body: unknown): {
 
     vehicles.push({
       vehicleRef: firstString(journey.VehicleRef),
+      tripId: firstString(asObject(journey.FramedVehicleJourneyRef)?.DatedVehicleJourneyRef),
       lineRef: thisLine ?? "",
       routeShortName:
         firstString(journey.PublishedLineName) ?? shortRouteName(thisLine ?? ""),

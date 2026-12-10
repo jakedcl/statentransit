@@ -38,6 +38,8 @@ function cachedStopMonitoring(
       parsed.arrivals,
       stopId,
       parsed.responseTimestamp,
+      new Date(parsed.responseTimestamp),
+      parsed.alerts,
     );
     const payload: StopMonitoringPayload = {
       stopCode: stopId,

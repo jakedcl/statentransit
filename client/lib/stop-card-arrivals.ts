@@ -1,11 +1,15 @@
+import {
+  assertArrivalsDisplayable,
+  dedupeArrivals,
+  preferLiveOverScheduled,
+} from "@config/arrival-identity";
+import { MAX_ARRIVALS_PER_ROUTE } from "@config/arrivals";
 import { isInRouteScope } from "@config/scope";
 import {
   arrivalBoardableAtStop,
   type StopRouteServiceSource,
 } from "@config/stop-route-service";
 import type { StopArrival, StopMonitoringPayload } from "./types";
-
-import { MAX_ARRIVALS_PER_ROUTE } from "@config/arrivals";
 
 export { MAX_ARRIVALS_PER_ROUTE };
 
@@ -23,7 +27,7 @@ export function capArrivalsPerRoute(arrivals: StopArrival[]): StopArrival[] {
   return out;
 }
 
-/** Scoped arrivals for a stop card, capped per route. */
+/** Scoped arrivals for a stop card: scope, identity dedupe, per-route cap, identity guard. */
 export function scopedStopArrivals(
   data: StopMonitoringPayload | null | undefined,
   highlightRoute?: string,
@@ -37,5 +41,8 @@ export function scopedStopArrivals(
   if (service?.stopId) {
     list = list.filter((a) => arrivalBoardableAtStop(a, service.stopId!, service));
   }
-  return capArrivalsPerRoute(list);
+  const deduped = dedupeArrivals(list, { onDuplicate: preferLiveOverScheduled });
+  const capped = capArrivalsPerRoute(deduped);
+  assertArrivalsDisplayable(capped);
+  return capped;
 }

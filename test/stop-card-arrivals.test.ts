@@ -57,6 +57,33 @@ describe("scopedStopArrivals", () => {
     expect(rows).toHaveLength(MAX_ARRIVALS_PER_ROUTE * 2);
   });
 
+  it("dedupes live and scheduled for the same trip at one stop", () => {
+    const trip = "Weekday-trip-1";
+    const data: StopMonitoringPayload = {
+      responseTimestamp: new Date().toISOString(),
+      fetchedAt: new Date().toISOString(),
+      arrivals: [
+        {
+          ...sim3cArrival(12, "v-sched"),
+          tripId: trip,
+          trackingState: "scheduled",
+          vehicleRef: null,
+          expectedArrivalTime: null,
+          aimedArrivalTime: "2026-12-09T18:00:00Z",
+        },
+        {
+          ...sim3cArrival(8, "v-live"),
+          tripId: `MTA NYCT_${trip}`,
+          trackingState: "live",
+        },
+      ],
+      alerts: [],
+    };
+    const rows = scopedStopArrivals(data);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.trackingState).toBe("live");
+  });
+
   it("respects highlightRoute with the same per-line cap", () => {
     const data: StopMonitoringPayload = {
       responseTimestamp: new Date().toISOString(),

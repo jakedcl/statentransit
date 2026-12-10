@@ -231,6 +231,7 @@ async function main() {
       routeShortName: short,
       serviceId: t.service_id,
       directionId: Number(t.direction_id) || 0,
+      tripHeadsign: String(t.trip_headsign || "").trim(),
     });
   }
 

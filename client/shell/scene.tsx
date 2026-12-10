@@ -17,9 +17,13 @@ import {
 import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
 import { isCustomUserLocation, readUserLocation } from "../lib/user-location";
 
-/** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold. */
-export function vehicleKey(v: Pick<CompactNetworkVehicle, "id" | "route" | "lat" | "lon">): string {
-  return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
+/** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold (SIRI vehicleRef). */
+export function vehicleKey(
+  v: Pick<CompactNetworkVehicle, "id" | "route" | "lat" | "lon">,
+): string {
+  const id = v.id?.trim();
+  if (id) return id;
+  return `${v.route}:${v.lat}:${v.lon}`;
 }
 
 export type LatLon = { lat: number; lon: number };
