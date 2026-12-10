@@ -709,7 +709,8 @@ export default function MapCanvas() {
         if (!camera || !shapes) return;
         const s = sceneRef.current;
         if (s.trip) return;
-        const homeMap = path === "/" || path === "/map";
+        const currentPath = pathRef.current;
+        const homeMap = currentPath === "/" || currentPath === "/map";
         if (
           homeMap &&
           !suppressHomeNetworkRefit &&
@@ -726,10 +727,14 @@ export default function MapCanvas() {
           lastHomeFitBottomRef.current = pad.bottom;
           return;
         }
-        if (s.selectedRoute && path.startsWith("/route")) {
+        if (s.selectedRoute && currentPath.startsWith("/route")) {
           const host = hostRef.current;
           if (!host || !mapPaddingReady(readMapPadding(host))) return;
+          const pad = readMapPadding(host);
+          const routeKey = `${currentPath}:${s.selectedRoute}:${pad.bottom}`;
+          if (lastRouteFitKeyRef.current === routeKey) return;
           camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
+          lastRouteFitKeyRef.current = routeKey;
         }
       });
     };
@@ -753,6 +758,7 @@ export default function MapCanvas() {
 
   const postLayoutRouteFitRef = useRef<string | null>(null);
   const lastHomeFitBottomRef = useRef<number | null>(null);
+  const lastRouteFitKeyRef = useRef<string | null>(null);
   /** First paint often mis-measures sheet/sidebar padding; refit once when needed, not on route dismiss. */
   useEffect(() => {
     if (!viewReady || !mapReady) return;
@@ -768,12 +774,14 @@ export default function MapCanvas() {
       if (s.selectedRoute) {
         suppressHomeNetworkRefit = true;
         if (!path.startsWith("/route")) return;
-        const routeKey = `${path}:${s.selectedRoute}`;
-        if (postLayoutRouteFitRef.current === routeKey) return;
         const host = hostRef.current;
         if (!host || !mapPaddingReady(readMapPadding(host))) return;
+        const pad = readMapPadding(host);
+        const routeKey = `${path}:${s.selectedRoute}:${pad.bottom}`;
+        if (postLayoutRouteFitRef.current === routeKey) return;
         camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
         postLayoutRouteFitRef.current = routeKey;
+        lastRouteFitKeyRef.current = routeKey;
         return;
       }
       const homeMap = path === "/" || path === "/map";
