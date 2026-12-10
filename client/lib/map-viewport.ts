@@ -91,7 +91,7 @@ const SHELL_OBSTACLE_SELECTORS = [
   ".floating-bar",
   ".sheet",
   "#layers-panel",
-  ".locate-dock",
+  "[data-map-controls]",
 ].join(",");
 
 function rectOf(el: Element): ScreenRect | null {
@@ -109,11 +109,6 @@ export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
   const obstacles: ScreenRect[] = [];
   for (const el of shell.querySelectorAll(SHELL_OBSTACLE_SELECTORS)) {
     const r = rectOf(el);
-    if (r) obstacles.push(r);
-  }
-  const topRight = mapHost.querySelector(".maplibregl-ctrl-top-right");
-  if (topRight) {
-    const r = rectOf(topRight);
     if (r) obstacles.push(r);
   }
   return obstacles;
@@ -246,7 +241,8 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
 const VIEWPORT_OBSERVE_SELECTORS = [
   ".shell .sheet",
   ".shell .floating-bar",
-  ".shell .locate-dock",
+  ".shell .map-controls",
+  "#layers-panel",
 ].join(",");
 
 function paddingEqual(
