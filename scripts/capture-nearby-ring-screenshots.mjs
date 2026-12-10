@@ -24,14 +24,14 @@ const STOPS = [
   {
     stopId: "200535",
     name: "Victory Blvd / Mountainview Av",
-    lat: 40.6149,
-    lon: -74.1345,
+    lat: 40.6164,
+    lon: -74.1331,
   },
   {
     stopId: "200536",
     name: "Victory Blvd / Signs Rd",
-    lat: 40.6162,
-    lon: -74.1328,
+    lat: 40.6172,
+    lon: -74.1316,
   },
 ];
 
@@ -108,28 +108,44 @@ await page.screenshot({
   fullPage: false,
 });
 
-const mapStrip = page.locator(".map-strip-hit");
-if (await mapStrip.count()) {
-  await mapStrip.click();
-} else {
-  await page.evaluate(() => {
-    document.querySelector(".shell")?.style.setProperty("--sheet-h", "72px");
-  });
-}
-await page.waitForTimeout(800);
 await page.evaluate(() => {
+  const shell = document.querySelector(".shell");
+  shell?.style.setProperty("--sheet-h", "56px");
+});
+await page.waitForTimeout(400);
+await page.evaluate((center) => {
   const host = document.querySelector(".network-map-host");
   const map = host?.__maplibreMap;
   if (map) {
-    map.jumpTo({ center: [-74.1345, 40.6149], zoom: 13.8, duration: 0 });
+    map.jumpTo({ center: [center.lon, center.lat], zoom: 12.15, duration: 0 });
+    map.triggerRepaint();
   }
-});
-await page.waitForTimeout(1500);
+}, USER);
+await page.waitForFunction(() => {
+  const host = document.querySelector(".network-map-host");
+  const map = host?.__maplibreMap;
+  return Boolean(map?.getLayer?.("nearby-radius-line"));
+}, undefined, { timeout: 15_000 }).catch(() => undefined);
+await page.waitForTimeout(1200);
 
-await page.screenshot({
-  path: join(OUT, `${prefix}-map-nearby-ring-375x812.png`),
-  fullPage: false,
-});
+const mapHost = page.locator(".network-map-host");
+const mapBox = await mapHost.boundingBox();
+if (mapBox) {
+  await page.screenshot({
+    path: join(OUT, `${prefix}-map-nearby-ring-375x812.png`),
+    clip: {
+      x: mapBox.x,
+      y: mapBox.y,
+      width: Math.min(mapBox.width, 375),
+      height: Math.min(mapBox.height, 500),
+    },
+  });
+} else {
+  await page.screenshot({
+    path: join(OUT, `${prefix}-map-nearby-ring-375x812.png`),
+    fullPage: false,
+  });
+}
 
 await browser.close();
 console.log(`Wrote ${prefix}-home-nearby-375x812.png and ${prefix}-map-nearby-ring-375x812.png to ${OUT}`);
