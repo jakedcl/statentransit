@@ -27,7 +27,5 @@ test("Arrivals lists the nearest stops with distance when beyond the near range"
   await expect(page.locator(".arrivals-far-note")).toContainText(/Nearest stops?:/);
   const cards = page.locator(".arrivals-stop-list .stop-card");
   await expect(cards).toHaveCount(2);
-  await expect(cards.first().locator(".stop-card__meta")).toContainText(
-    /1\.3 mi · \d+ min walk/,
-  );
+  await expect(cards.first().locator(".stop-card__meta")).toContainText(/1\.3 mi/);
 });

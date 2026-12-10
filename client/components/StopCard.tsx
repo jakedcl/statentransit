@@ -13,7 +13,11 @@ import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { StopRouteServiceSource } from "@config/stop-route-service";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "../lib/types";
 import { usePolling } from "../hooks/usePolling";
-import { walkMinutesForStop } from "../lib/user-location";
+import { formatDistanceImperial } from "@config/distance-format";
+import {
+  walkDistanceMetersForStop,
+  walkMinutesForStop,
+} from "../lib/user-location";
 import { AlertBanner } from "./AlertBanner";
 import { AlertChip } from "./AlertChip";
 import { RouteArrivalGroup } from "./RouteArrivalGroup";
@@ -25,9 +29,6 @@ import type { RouteStatusItem } from "../lib/types";
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { StopAlsoRoutes } from "./StopAlsoRoutes";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
-
-/** Beyond the 0.5 mi Arrivals range, show the distance as well as the walk time. */
-const FAR_STOP_METERS = 0.5 * 1609.344;
 
 type NearbyMonitoring = {
   data: StopMonitoringPayload | null;
@@ -163,7 +164,10 @@ function NearbyStopCard({
   }, [data]);
 
   const displayName = titleCaseMtaLabel(stop.name);
-  const walkMinutes = stop.walkMinutes ?? walkMinutesForStop(stop.stopId);
+  const distanceMeters =
+    stop.distanceMeters > 0
+      ? stop.distanceMeters
+      : walkDistanceMetersForStop(stop.stopId);
   const hasSoonService =
     data != null &&
     stopHasServiceWithinMinutes(data, SERVICE_WINDOW_MINUTES, undefined, highlightRoute);
@@ -195,14 +199,8 @@ function NearbyStopCard({
           </h2>
           <p class="stop-card__meta">
             {stop.directionLabel}
-            {walkMinutes != null ? (
-              <>
-                {" "}
-                {stop.distanceMeters > FAR_STOP_METERS
-                  ? `· ${(stop.distanceMeters / 1609.344).toFixed(1)} mi `
-                  : ""}
-                · {walkMinutes} min walk
-              </>
+            {distanceMeters != null ? (
+              <> · {formatDistanceImperial(distanceMeters)}</>
             ) : null}
           </p>
         </div>
@@ -350,6 +348,7 @@ function FavoriteStopCard({
 
   const displayLabel = titleCaseMtaLabel(favorite.label);
   const walkMinutes = walkMinutesForStop(favorite.stopId);
+  const distanceMeters = walkDistanceMetersForStop(favorite.stopId);
 
   const hideCard =
     !loading &&
@@ -392,8 +391,8 @@ function FavoriteStopCard({
           <div>
             <h2 class="stop-title">{displayLabel}</h2>
             <p class="stop-sub">{favorite.subtitle}</p>
-            {walkMinutes != null ? (
-              <p class="stop-walk-hint">{walkMinutes} min walk</p>
+            {distanceMeters != null ? (
+              <p class="stop-walk-hint">{formatDistanceImperial(distanceMeters)}</p>
             ) : null}
           </div>
           <button
@@ -442,6 +441,7 @@ function FavoriteStopCard({
               route={route}
               arrivals={list}
               walkMinutes={walkMinutes}
+              walkDistanceMeters={distanceMeters}
             />
           ))}
         </div>

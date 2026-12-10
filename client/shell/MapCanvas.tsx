@@ -67,6 +67,10 @@ import { IconClose } from "./shell-icons";
 import { readUserLocation } from "../lib/user-location";
 import type { DeviceGps } from "./scene";
 import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
+import {
+  attachNearbyRadiusOverlay,
+  type NearbyRadiusOverlay,
+} from "./nearby-radius-overlay";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
@@ -249,6 +253,7 @@ export default function MapCanvas() {
   const customMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const deviceGpsOverlayRef = useRef<DeviceGpsOverlay | null>(null);
+  const nearbyRadiusOverlayRef = useRef<NearbyRadiusOverlay | null>(null);
   const centerOnNextGpsRef = useRef(false);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lineChoiceRef = useRef<HTMLDivElement | null>(null);
@@ -1129,6 +1134,32 @@ export default function MapCanvas() {
     mapReady,
   ]);
 
+  // Nearby arrivals search radius (home only, when location is on).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const overlay = nearbyRadiusOverlayRef.current;
+    const onHome = path === "/";
+    const loc = scene.userLocation;
+    const show =
+      onHome && Boolean(loc) && !scene.locationPick && scene.trip == null;
+    const center = loc
+      ? scene.userLocationIsCustom
+        ? { lat: loc.lat, lon: loc.lon }
+        : (gpsDotPosition(scene.deviceGps, loc) ?? loc)
+      : null;
+    overlay?.setRadius(center, show, scene.arrivalsNearMiles);
+  }, [
+    path,
+    scene.userLocation,
+    scene.userLocationIsCustom,
+    scene.deviceGps,
+    scene.locationPick,
+    scene.trip,
+    scene.arrivalsNearMiles,
+    mapReady,
+  ]);
+
   // Saved custom location pin (not the live GPS dot).
   useEffect(() => {
     const map = mapRef.current;
@@ -1297,6 +1328,8 @@ export default function MapCanvas() {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!mapReady || !map || !host) return;
+    const nearbyRadius = attachNearbyRadiusOverlay(map);
+    nearbyRadiusOverlayRef.current = nearbyRadius;
     const gpsOverlay = attachDeviceGpsOverlay(map);
     deviceGpsOverlayRef.current = gpsOverlay;
     const trip = attachTripOverlay(map, () => readMapPadding(host));
@@ -1316,6 +1349,8 @@ export default function MapCanvas() {
         : null,
     );
     return () => {
+      nearbyRadius.destroy();
+      nearbyRadiusOverlayRef.current = null;
       gpsOverlay.destroy();
       deviceGpsOverlayRef.current = null;
       trip.destroy();

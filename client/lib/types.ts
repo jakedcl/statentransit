@@ -224,6 +224,8 @@ export type TripPlanOption = {
   stopCount?: number;
   walkToMinutes: number;
   walkFromMinutes: number;
+  walkToMeters: number;
+  walkFromMeters: number;
   rideMinutesEstimate: number;
   waitMinutes: number | null;
   waitSource: "live" | "scheduled";
