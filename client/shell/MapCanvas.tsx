@@ -701,7 +701,7 @@ export default function MapCanvas() {
         const s = sceneRef.current;
         if (s.trip) return;
         if (s.selectedRoute) {
-          camera.fitRoute(s.selectedRoute, shapes, { margin: 24, duration: 0 });
+          camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
         } else if (
           !s.focus &&
           !s.selectedStopKey &&
@@ -727,6 +727,34 @@ export default function MapCanvas() {
   useEffect(() => {
     viewReadyRef.current = viewReady;
   }, [viewReady]);
+
+  /** First paint often mis-measures sheet/sidebar padding; refit once layout is stable. */
+  useEffect(() => {
+    if (!viewReady || !mapReady) return;
+    const camera = cameraRef.current;
+    const shapes = directionShapesRef.current;
+    if (!camera || !shapes) return;
+    let cancelled = false;
+    const refit = () => {
+      if (cancelled) return;
+      const s = sceneRef.current;
+      if (s.trip) return;
+      camera.syncPadding();
+      if (s.selectedRoute) {
+        camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
+      } else if (!s.focus && !s.selectedStopKey && !s.selectedBusId) {
+        camera.fitNetwork({ margin: 12 });
+      }
+    };
+    refit();
+    const t1 = window.setTimeout(refit, 50);
+    const t2 = window.setTimeout(refit, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [viewReady, mapReady, scene.selectedRoute]);
 
   useEffect(() => {
     cameraRef.current?.syncPadding();
@@ -787,7 +815,7 @@ export default function MapCanvas() {
         mode = "focus";
       } else if (
         s.selectedRoute &&
-        camera.fitRoute(s.selectedRoute, linesData.directionShapes, { margin: 24 })
+        camera.fitRoute(s.selectedRoute, linesData.directionShapes, { margin: 28 })
       ) {
         lastFitRouteRef.current = s.selectedRoute;
         mode = "route";
@@ -899,7 +927,7 @@ export default function MapCanvas() {
     lastFitRouteRef.current = route;
     if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
     camera.fitRoute(route, linesData.directionShapes, {
-      margin: 24,
+      margin: 28,
       duration: reduceMotionPreferred() ? 0 : 500,
     });
   }, [scene.selectedRoute, viewReady, linesData]);
