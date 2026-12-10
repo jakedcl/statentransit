@@ -24,19 +24,29 @@ function nearGeo(a: CompactNetworkVehicle, b: CompactNetworkVehicle): boolean {
   );
 }
 
+function overlapScale(mapZoom: number | undefined): number {
+  if (mapZoom == null || !Number.isFinite(mapZoom)) return 1;
+  if (mapZoom <= 10.5) return 1.55;
+  if (mapZoom <= 12) return 1.4;
+  if (mapZoom <= 14) return 1.15;
+  return 1;
+}
+
 function nearScreen(
   a: CompactNetworkVehicle,
   b: CompactNetworkVehicle,
   project: BusMarkerProject,
+  screenPx: number,
 ): boolean {
   const pa = project(a);
   const pb = project(b);
-  return Math.hypot(pa.x - pb.x, pa.y - pb.y) <= SCREEN_PROXIMITY_PX;
+  return Math.hypot(pa.x - pb.x, pa.y - pb.y) <= screenPx;
 }
 
 function clusterVehicles(
   vehicles: readonly CompactNetworkVehicle[],
-  project?: BusMarkerProject,
+  project: BusMarkerProject | undefined,
+  screenPx: number,
 ): CompactNetworkVehicle[][] {
   const parent = vehicles.map((_, i) => i);
   const find = (i: number): number => {
@@ -52,7 +62,8 @@ function clusterVehicles(
     if (ra !== rb) parent[rb] = ra;
   };
   const close = project
-    ? (a: CompactNetworkVehicle, b: CompactNetworkVehicle) => nearScreen(a, b, project)
+    ? (a: CompactNetworkVehicle, b: CompactNetworkVehicle) =>
+        nearScreen(a, b, project, screenPx)
     : nearGeo;
 
   for (let i = 0; i < vehicles.length; i++) {
@@ -76,10 +87,13 @@ export function layoutBusOverlaps(
   idle: (route: string) => boolean,
   selectedId: string | null,
   project?: BusMarkerProject,
+  mapZoom?: number,
 ): Map<string, BusOverlapLayout> {
   const out = new Map<string, BusOverlapLayout>();
+  const scale = overlapScale(mapZoom);
+  const screenPx = SCREEN_PROXIMITY_PX * scale;
 
-  for (const group of clusterVehicles(vehicles, project)) {
+  for (const group of clusterVehicles(vehicles, project, screenPx)) {
     const sorted = [...group].sort((a, b) => {
       const sa = selectedId === vehicleKey(a) ? 2 : idle(a.route) ? 0 : 1;
       const sb = selectedId === vehicleKey(b) ? 2 : idle(b.route) ? 0 : 1;
@@ -88,7 +102,9 @@ export function layoutBusOverlaps(
 
     const n = sorted.length;
     const radius =
-      n > 1 ? FAN_RADIUS_PX + Math.min(5, Math.max(0, n - 2)) : 0;
+      n > 1
+        ? FAN_RADIUS_PX * scale + Math.min(5, Math.max(0, n - 2))
+        : 0;
 
     sorted.forEach((v, index) => {
       const id = vehicleKey(v);

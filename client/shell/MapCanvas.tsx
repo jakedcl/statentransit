@@ -1051,6 +1051,7 @@ export default function MapCanvas() {
         const p = map.project([v.lon, v.lat]);
         return { x: p.x, y: p.y };
       },
+      map.getZoom(),
     );
     const drawOrder = [...visibleBuses].sort((a, b) => {
       const za = overlapLayouts.get(vehicleKey(a))?.zIndex ?? 1;
