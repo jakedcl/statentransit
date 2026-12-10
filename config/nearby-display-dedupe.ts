@@ -88,9 +88,6 @@ export function arrivalOwnerStopIds<T extends NearbyStopLike>(
   return owners;
 }
 
-/** @deprecated Use {@link arrivalOwnerStopIds}. */
-export const vehicleOwnerStopIds = arrivalOwnerStopIds;
-
 export function filterArrivalsForOwners<T extends StopArrivalLike>(
   arrivals: T[],
   stopId: string,
@@ -101,9 +98,6 @@ export function filterArrivalsForOwners<T extends StopArrivalLike>(
     return owner === undefined || owner === stopId;
   });
 }
-
-/** @deprecated Use {@link filterArrivalsForOwners}. */
-export const filterArrivalsForVehicleOwners = filterArrivalsForOwners;
 
 export function filterMonitoringForDisplay<
   T extends NearbyStopLike,
