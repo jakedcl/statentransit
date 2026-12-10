@@ -1,4 +1,4 @@
-import type { SheetSnap } from "./BottomSheet";
+export type SheetSnap = "peek" | "half" | "full";
 
 export const SHEET_SNAPS: SheetSnap[] = ["peek", "half", "full"];
 
