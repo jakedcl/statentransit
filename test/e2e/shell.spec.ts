@@ -195,15 +195,24 @@ test.describe("map-first shell", () => {
       )
       .toBe(400);
 
+    await page.evaluate(() => {
+      const map = (
+        document.querySelector(".network-map-host") as HTMLElement & {
+          __maplibreMap?: { rotateTo(deg: number, options?: { duration?: number }): void };
+        }
+      ).__maplibreMap;
+      map?.rotateTo(40, { duration: 0 });
+    });
+
     const locate = (await page.getByRole("button", { name: "Center map on your location" }).boundingBox())!;
     const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
     const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
-    const compass = (await page.locator(".maplibregl-ctrl-compass").boundingBox())!;
+    const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
     for (const b of [locate, zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
-    // One column down the top-right: layers, zoom, compass, locate.
-    expect(zoomIn.y).toBeGreaterThan(layers.y + layers.height);
-    expect(compass.y).toBeGreaterThan(zoomIn.y);
-    expect(locate.y).toBeGreaterThan(compass.y + compass.height);
-    expect(locate.y).toBeLessThan(300);
+    // One column down the top-right: layers, zoom pill, compass, locate.
+    expect(zoomIn.y).toBeGreaterThan(layers.y + layers.height - 2);
+    expect(compass!.y).toBeGreaterThan(zoomIn.y);
+    expect(locate.y).toBeGreaterThan(compass!.y + compass!.height - 2);
+    expect(locate.y).toBeLessThan(340);
   });
 });

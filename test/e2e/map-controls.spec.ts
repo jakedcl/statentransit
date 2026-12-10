@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
+
+test.describe("map controls column", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockNetworkMapApi(page);
+  });
+
+  test("zoom pill visible on desktop, hidden on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+
+    const pill = page.getByTestId("map-zoom-pill");
+    await expect(pill).toBeVisible();
+    await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
+    await expect(page.locator(".maplibregl-ctrl-zoom-in")).toHaveCount(0);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(pill).toBeHidden();
+  });
+
+  test("compass appears after rotate and hides after reset", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          (document.querySelector(".network-map-host") as MapHost | null)?.__maplibreMap
+            ?.loaded(),
+        ),
+      { timeout: 20_000 },
+    );
+
+    const compass = page.getByRole("button", { name: "Reset map to north" });
+    await expect(compass).toHaveCount(0);
+
+    await page.evaluate(() => {
+      const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
+      map.rotateTo(48, { duration: 0 });
+    });
+    await expect(compass).toBeVisible();
+
+    await compass.click();
+    await expect
+      .poll(() => compass.count())
+      .toBe(0);
+  });
+});

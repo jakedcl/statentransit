@@ -46,7 +46,7 @@ test.describe("network map MapLibre render", () => {
       { timeout: 25_000 },
     );
 
-    await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeAttached();
+    await expect(page.locator("[data-map-controls]")).toBeAttached();
   });
 
   test("map canvas has usable size after layout", async ({ page }) => {

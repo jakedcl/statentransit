@@ -44,3 +44,31 @@ export function IconClose() {
     </Svg>
   );
 }
+
+export function IconPlus() {
+  return (
+    <Svg>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}
+
+export function IconMinus() {
+  return (
+    <Svg>
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}
+
+/** North-pointing compass needle (rotates with map bearing). */
+export function IconCompass() {
+  return (
+    <Svg>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6v2" />
+      <path d="m12 8 3 7h-6l3-7Z" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
