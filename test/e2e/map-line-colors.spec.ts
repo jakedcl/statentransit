@@ -108,9 +108,10 @@ test.describe("line colors by service", () => {
     const chooser = page.getByRole("group", { name: "Lines on this street" });
     await expect(chooser).toBeVisible();
     const running = chooser.getByRole("button", { name: "Highlight SIM22 on the map" });
-    const idle = chooser.locator(".layers-line--idle").first();
+    const idle = chooser.locator(".layers-line--faded").first();
     await expect(running).not.toHaveCSS("background-color", IDLE_CHIP_BG);
-    await expect(idle).toHaveCSS("background-color", IDLE_CHIP_BG);
+    await expect(idle).not.toHaveCSS("background-color", IDLE_CHIP_BG);
+    await expect(idle).not.toHaveClass(/layers-line--idle/);
     const idleRoute = await idle.getAttribute("aria-label");
     await idle.click();
     await expect(page).toHaveURL(/\/route\/\w+$/);

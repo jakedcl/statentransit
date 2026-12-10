@@ -61,7 +61,7 @@ export type SceneState = {
   layersOpen: boolean;
   /** Draw live buses (Layers panel toggle). Default true. */
   showBuses: boolean;
-  /** When false, map omits route lines/stops that are inactive for the direction filter. */
+  /** When true, idle lines use faded route colors; default grey via `route-line-display`. */
   showInactiveLines: boolean;
   /** Map + nearby travel-direction filter (Layers panel). */
   travelDirectionFilter: TravelDirectionFilter;

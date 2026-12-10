@@ -19,6 +19,7 @@ import {
   sharedStreetSegments,
   styledLineFeatures,
 } from "./network-line-style";
+import { routeDisplayContext } from "./route-line-display";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
 
@@ -42,11 +43,11 @@ const OVERLAP_DASH_BASE_LAYER = "network-overlap-dash-base";
 const overlapDashLayer = (n: number, k: number) => `network-overlap-n${n}-k${k}`;
 const overlapBundleLayer = (n: number, k: number) => `network-overlap-bundle-n${n}-k${k}`;
 /**
- * Below this zoom shared streets are drawn as side-by-side colored lines (a bundle, like a
- * subway map) instead of alternating dashes: dashes restart on every short shared stretch
- * and turn to noise when zoomed out.
+ * At and above this zoom shared streets switch from alternating dash stripes to side-by-side
+ * colored lines (a bundle, like a subway map). Stripes read best at normal zoom; bundles
+ * separate colors when zoomed all the way in.
  */
-const OVERLAP_DASH_MIN_ZOOM = 16;
+const OVERLAP_BUNDLE_MIN_ZOOM = 16;
 const NETWORK_LINE_CASING_LAYER = "network-line-highlight-casing";
 export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
@@ -115,11 +116,11 @@ const lineColor = (muted: boolean, k?: number): ExpressionSpecification =>
  * out, so the stripes grow (in widths) to stay chunky instead of turning into noise.
  */
 const STRIPE_DASH_BY_ZOOM: ReadonlyArray<readonly [minZoom: number, dash: number]> = [
-  [0, 16],
-  [9, 12],
-  [11, 8],
-  [13, 6],
-  [15, 5],
+  [0, 18],
+  [9, 14],
+  [11, 10],
+  [13, 9],
+  [15, 7],
 ];
 
 /**
@@ -155,11 +156,10 @@ const overlapWidth: ExpressionSpecification = [
 ];
 /** One line of a bundle on a shared street (n of them sit side by side). */
 const BUNDLE_STOPS: ReadonlyArray<readonly [number, number]> = [
-  [6, 1],
-  [10, 1.5],
-  [12, 2],
-  [14, 2.6],
-  [16, 3],
+  [16, 2.4],
+  [17, 2.8],
+  [18, 3.2],
+  [19, 3.6],
 ];
 const bundleWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], ...BUNDLE_STOPS.flat(),
@@ -194,7 +194,10 @@ export type NetworkMaplibreHandle = {
     options?: { highlight?: boolean },
   ) => void;
   /** Routes that are running; `null` (unknown yet) draws every line in its color. */
-  setActiveRoutes: (routes: ReadonlySet<string> | null) => void;
+  setActiveRoutes: (
+    routes: ReadonlySet<string> | null,
+    options?: { showInactiveLines?: boolean },
+  ) => void;
   destroy: () => void;
 };
 
@@ -351,7 +354,7 @@ function overlapDashLayers(): LayerSpecification[] {
         id: overlapDashLayer(n, k),
         type: "line",
         source: OVERLAP_SOURCE,
-        minzoom: OVERLAP_DASH_MIN_ZOOM,
+        maxzoom: OVERLAP_BUNDLE_MIN_ZOOM,
         filter: ["==", ["get", "n"], n],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
@@ -369,7 +372,7 @@ function overlapDashLayers(): LayerSpecification[] {
         id: overlapBundleLayer(n, k),
         type: "line",
         source: OVERLAP_SOURCE,
-        maxzoom: OVERLAP_DASH_MIN_ZOOM,
+        minzoom: OVERLAP_BUNDLE_MIN_ZOOM,
         filter: ["==", ["get", "n"], n],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
@@ -414,7 +417,7 @@ function initialStyle(): StyleSpecification {
         id: OVERLAP_DASH_BASE_LAYER,
         type: "line",
         source: OVERLAP_SOURCE,
-        minzoom: OVERLAP_DASH_MIN_ZOOM,
+        maxzoom: OVERLAP_BUNDLE_MIN_ZOOM,
         filter: [">=", ["get", "n"], 2],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
@@ -515,6 +518,7 @@ export function createNetworkMaplibre(
   let payload: NetworkMapLinesPayload | null = null;
   let segments: ReturnType<typeof sharedStreetSegments> = [];
   let activeRoutes: ReadonlySet<string> | null = null;
+  let showInactiveLines = false;
   let mutedState = false;
 
   map.on("load", () => {
@@ -638,11 +642,12 @@ export function createNetworkMaplibre(
   const applyLines = () => {
     if (!payload) return;
     const isActive = activityFor(activeRoutes);
+    const display = routeDisplayContext(activeRoutes, showInactiveLines);
     (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(
-      styledLineFeatures(payload.lines, isActive),
+      styledLineFeatures(payload.lines, isActive, display),
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
-      overlapStripeFeatures(segments, isActive),
+      overlapStripeFeatures(segments, isActive, display),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };
@@ -670,8 +675,14 @@ export function createNetworkMaplibre(
     whenStyleReady(applySelection);
   };
 
-  const setActiveRoutes = (routes: ReadonlySet<string> | null) => {
+  const setActiveRoutes = (
+    routes: ReadonlySet<string> | null,
+    options?: { showInactiveLines?: boolean },
+  ) => {
     activeRoutes = routes;
+    if (options && typeof options.showInactiveLines === "boolean") {
+      showInactiveLines = options.showInactiveLines;
+    }
     whenStyleReady(applyLines);
   };
 

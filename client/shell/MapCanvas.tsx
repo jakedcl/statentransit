@@ -59,11 +59,7 @@ import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
-import {
-  filterLineFeaturesByRouteVisibility,
-  filterStopFeaturesByRouteVisibility,
-  routeVisibilityOnMap,
-} from "../lib/map-active-visibility";
+import { routeDisplayContext } from "../lib/route-line-display";
 import {
   filterNetworkLineFeatures,
   filterNetworkStopFeatures,
@@ -257,26 +253,17 @@ export default function MapCanvas() {
 
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
-    let lines = filterNetworkLineFeatures(
+    const lines = filterNetworkLineFeatures(
       linesData.lines,
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
-    let stops = filterNetworkStopFeatures(
+    const stops = filterNetworkStopFeatures(
       linesData,
       mapData,
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
-    const routeVisible = routeVisibilityOnMap(
-      scene.activeRoutes,
-      scene.showInactiveLines,
-      scene.selectedRoute,
-    );
-    if (routeVisible) {
-      lines = filterLineFeaturesByRouteVisibility(lines, routeVisible);
-      stops = filterStopFeaturesByRouteVisibility(stops, routeVisible);
-    }
     return {
       ...linesData,
       lines,
@@ -287,9 +274,6 @@ export default function MapCanvas() {
     linesData,
     mapData,
     scene.travelDirectionFilter,
-    scene.activeRoutes,
-    scene.showInactiveLines,
-    scene.selectedRoute,
     travelGeo,
   ]);
 
@@ -794,8 +778,10 @@ export default function MapCanvas() {
 
   useEffect(() => {
     if (!mapReady) return;
-    handleRef.current?.setActiveRoutes(scene.activeRoutes);
-  }, [scene.activeRoutes, mapReady]);
+    handleRef.current?.setActiveRoutes(scene.activeRoutes, {
+      showInactiveLines: scene.showInactiveLines,
+    });
+  }, [scene.activeRoutes, scene.showInactiveLines, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1269,7 +1255,10 @@ export default function MapCanvas() {
                 route={route}
                 selected={scene.selectedRoute === route}
                 dimmed={false}
-                inactive={scene.activeRoutes ? !scene.activeRoutes.has(route) : false}
+                display={routeDisplayContext(
+                  scene.activeRoutes,
+                  scene.showInactiveLines,
+                )}
                 onSelect={(r) => {
                   setLineChoice(null);
                   navigateRef.current(`/route/${encodeURIComponent(r)}`);

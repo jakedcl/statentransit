@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  MAX_STRIPES,
   addLineOverlaps,
   overlapSegments,
   stripeColors,
@@ -12,7 +13,16 @@ import { routeMapColor } from "../config/route-palette";
 import { activeRoutesSoon } from "../src/gtfs/timetable";
 import { gtfsTimetable } from "../src/gtfs/timetable-data";
 import { computeActiveRoutes } from "../client/lib/active-routes";
-import { mutedColor } from "../client/lib/network-line-style";
+import {
+  INACTIVE_LINE_COLOR,
+  inactiveRouteColor,
+  mutedColor,
+  overlapStripeFeatures,
+} from "../client/lib/network-line-style";
+import {
+  overlapDisplayColors,
+  routeDisplayContext,
+} from "../client/lib/route-line-display";
 
 function feature(route: string, coordinates: LonLat[]): OverlapLineFeature {
   return {
@@ -78,13 +88,89 @@ describe("stripeColors", () => {
   it("gives idle routes one grey stripe among the running colors", () => {
     const active = (r: string) => r === "SIM3" || r === "SIM4";
     expect(
-      stripeColors(["SIM1", "SIM2", "SIM3", "SIM4"], active, routeMapColor, 4, "#999"),
+      stripeColors(["SIM1", "SIM2", "SIM3", "SIM4"], active, routeMapColor, 4, { grey: "#999" }),
     ).toEqual(["#999", routeMapColor("SIM3"), routeMapColor("SIM4")]);
   });
 
   it("caps the number of stripes", () => {
     const routes = ["SIM1", "SIM2", "SIM3", "SIM4", "SIM5", "SIM15"];
     expect(stripeColors(routes, all, routeMapColor)).toHaveLength(4);
+  });
+
+  it("collapses many inactive routes to one grey", () => {
+    const idle = () => false;
+    expect(
+      stripeColors(["SIM1", "SIM3", "SIM31", "SIM4"], idle, routeMapColor, 4, {
+        grey: INACTIVE_LINE_COLOR,
+      }),
+    ).toEqual([INACTIVE_LINE_COLOR]);
+  });
+});
+
+describe("overlapDisplayColors", () => {
+  const noneRunning = () => false;
+  const activeSet = new Set(["SIM22"]);
+
+  const colors = (
+    routes: string[],
+    isActive: (r: string) => boolean,
+    showRouteColors: boolean,
+  ) =>
+    overlapDisplayColors(
+      routes,
+      isActive,
+      routeDisplayContext(activeSet, showRouteColors),
+      stripeColors,
+      MAX_STRIPES,
+    );
+
+  it("collapses idle routes to one grey when the Route colors pill is off", () => {
+    expect(colors(["SIM1", "SIM3", "SIM4"], noneRunning, false)).toEqual([
+      INACTIVE_LINE_COLOR,
+    ]);
+  });
+
+  it("gives each idle route a faded hue when the Route colors pill is on", () => {
+    const list = colors(["SIM1", "SIM3", "SIM4"], noneRunning, true);
+    expect(list).toEqual([
+      inactiveRouteColor(routeMapColor("SIM1")),
+      inactiveRouteColor(routeMapColor("SIM3")),
+      inactiveRouteColor(routeMapColor("SIM4")),
+    ]);
+  });
+
+  it("mixes running colors with one grey stripe for idle overlap (pill off)", () => {
+    const mixed = (r: string) => r !== "SIM1";
+    expect(colors(["SIM1", "SIM3", "SIM4"], mixed, false)).toEqual([
+      INACTIVE_LINE_COLOR,
+      routeMapColor("SIM3"),
+      routeMapColor("SIM4"),
+    ]);
+  });
+});
+
+describe("overlapStripeFeatures", () => {
+  it("uses deduped color count for n on shared streets", () => {
+    const seg = {
+      routes: ["SIM1", "SIM3", "SIM31", "SIM4"],
+      coordinates: [A, B] as LonLat[],
+    };
+    const noneRunning = () => false;
+    const grey = overlapStripeFeatures(
+      [seg],
+      noneRunning,
+      routeDisplayContext(new Set(), false),
+    );
+    expect(grey.features).toHaveLength(1);
+    expect(grey.features[0].properties?.n).toBe(1);
+    expect(grey.features[0].properties?.c0).toBe(INACTIVE_LINE_COLOR);
+
+    const colored = overlapStripeFeatures(
+      [seg],
+      noneRunning,
+      routeDisplayContext(new Set(), true),
+    );
+    expect(colored.features[0].properties?.n).toBeGreaterThan(1);
   });
 });
 
@@ -112,6 +198,11 @@ describe("mutedColor", () => {
     expect(r).toBeGreaterThan(g);
     expect(r).toBeGreaterThan(b);
     expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(0xb4 - 0x18);
+  });
+
+  it("differs from inactiveRouteColor so selection-dim and idle-colored read separately", () => {
+    const base = routeMapColor("SIM3");
+    expect(inactiveRouteColor(base)).not.toBe(mutedColor(base));
   });
 });
 

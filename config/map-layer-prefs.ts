@@ -16,7 +16,7 @@ function browserStorage(): { getItem(key: string): string | null; setItem(key: s
   }
 }
 
-/** Default OFF: inactive routes are hidden until the user opts in. */
+/** Default OFF: idle lines are grey; ON shows faded route colors. */
 export function readStoredShowInactiveLines(): boolean {
   return browserStorage()?.getItem(SHOW_INACTIVE_LINES_STORAGE_KEY) === "true";
 }
