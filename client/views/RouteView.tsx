@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeMapColor } from "@config/route-palette";
 import { isInRouteScope } from "@config/scope";
@@ -10,15 +10,18 @@ import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useCommuteDirection } from "../hooks/useCommuteDirection";
-import { usePolling } from "../hooks/usePolling";
-import { fetchBusAlerts, fetchRouteLayout, fetchRouteVehicles } from "../lib/api";
+import {
+  fetchBusAlerts,
+  fetchNetworkVehicles,
+  fetchRouteLayout,
+} from "../lib/api";
+import { routeVehiclesFromNetworkFeed } from "../lib/route-vehicle-compact";
 import { defaultDirectionId } from "../lib/route-timeline";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   RouteLayoutDirection,
   RouteLayoutPayload,
   ServiceAlert,
-  VehicleMonitoringPayload,
 } from "../lib/types";
 import { fetchGtfsGeoBundle } from "../lib/api";
 import { readUserLocation } from "../lib/user-location";
@@ -36,13 +39,17 @@ export function RouteView() {
   const routeId = decodeURIComponent(params?.id ?? "");
   const [path, navigate] = useLocation();
   const selectedBusId = new URLSearchParams(useSearch()).get("bus");
-  const [data, setData] = useState<VehicleMonitoringPayload | null>(null);
   const [layout, setLayout] = useState<RouteLayoutPayload | null>(null);
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
   const [geo, setGeo] = useState<Awaited<ReturnType<typeof fetchGtfsGeoBundle>> | null>(null);
-  const { userLocation: sceneUserLocation } = useScene();
+  const {
+    userLocation: sceneUserLocation,
+    networkVehicles,
+    networkVehiclesFetchedAt,
+    setScene,
+  } = useScene();
   const userLocation = useMemo(() => {
     if (sceneUserLocation) return sceneUserLocation;
     const stored = readUserLocation();
@@ -60,14 +67,30 @@ export function RouteView() {
   const { direction: commute } = useCommuteDirection();
   const [pickedDirection, setPickedDirection] = useState<number | null>(null);
 
-  const { loading, error, refresh } = usePolling(async () => {
-    try {
-      setData(await fetchRouteVehicles(routeId));
-    } catch {
-      setData(null);
-      throw new Error("Could not load route");
-    }
-  }, [routeId]);
+  const data = useMemo(
+    () => routeVehiclesFromNetworkFeed(routeId, networkVehicles, networkVehiclesFetchedAt),
+    [routeId, networkVehicles, networkVehiclesFetchedAt],
+  );
+  const [loading, setLoading] = useState(networkVehicles === null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    void fetchNetworkVehicles()
+      .then((payload) => {
+        setScene({
+          networkVehicles: payload.vehicles,
+          networkVehiclesFetchedAt: payload.fetchedAt,
+        });
+      })
+      .catch(() => {
+        setError("Couldn't load this route.");
+      })
+      .finally(() => setLoading(false));
+  }, [setScene]);
+  useEffect(() => {
+    if (networkVehicles) setLoading(false);
+  }, [networkVehicles]);
 
   useEffect(() => {
     void fetchBusAlerts([routeId])

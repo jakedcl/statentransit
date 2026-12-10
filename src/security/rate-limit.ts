@@ -30,7 +30,11 @@ export async function rateLimitByIp(
     }
   }
 
-  bucket.count += Math.max(1, Math.floor(opts.cost ?? 1));
+  const cost = Math.max(0, Math.floor(opts.cost ?? 1));
+  if (cost === 0) {
+    return { ok: true };
+  }
+  bucket.count += cost;
   if (bucket.count > opts.limit) {
     return { ok: false, retryAfter: opts.windowSeconds - (now - windowStart) };
   }

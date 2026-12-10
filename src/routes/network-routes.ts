@@ -4,15 +4,18 @@ import { networkDirectionLabel } from "../../config/network-direction";
 import { isInRouteScope } from "../../config/scope";
 import { networkMapData, networkMapPublicData } from "../gtfs/network-map-data";
 import { networkMapLinesData } from "../gtfs/network-map-lines-data";
-import { fetchNetworkVehicles } from "../mta/network-vehicles";
+import { matchCachedResponse } from "../mta/cache";
+import {
+  fetchNetworkVehicles,
+  NETWORK_VEHICLES_BUNDLE_CACHE_URL,
+} from "../mta/network-vehicles";
 import { isAllowedAppHost, isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import type { AppEnv } from "./api";
 
 type NetCtx = Context<AppEnv>;
 
-async function gateNetworkApi(c: NetCtx):
-  Promise<Response | null> {
+function gateNetworkOrigin(c: NetCtx): Response | null {
   if (!isAllowedBrowserRequest(c.req.raw)) {
     return c.json(
       {
@@ -22,6 +25,16 @@ async function gateNetworkApi(c: NetCtx):
       403,
     );
   }
+  return null;
+}
+
+async function gateNetworkApi(
+  c: NetCtx,
+  opts?: { chargeRateLimit?: boolean },
+): Promise<Response | null> {
+  const originBlock = gateNetworkOrigin(c);
+  if (originBlock) return originBlock;
+  if (opts?.chargeRateLimit === false) return null;
   const limited = await rateLimitByIp(c.req.raw, {
     limit: 30,
     windowSeconds: 60,
@@ -122,7 +135,12 @@ function networkVehiclesDebugEnabled(request: Request): boolean {
 }
 
 export async function networkVehiclesHandler(c: NetCtx) {
-  const blocked = await gateNetworkApi(c);
+  const originBlock = gateNetworkOrigin(c);
+  if (originBlock) return originBlock;
+  const bundleCached = await matchCachedResponse(NETWORK_VEHICLES_BUNDLE_CACHE_URL);
+  const blocked = await gateNetworkApi(c, {
+    chargeRateLimit: !bundleCached,
+  });
   if (blocked) return blocked;
   try {
     const response = await fetchNetworkVehicles(

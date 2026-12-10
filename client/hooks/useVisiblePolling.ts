@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { pollBackoffMs, userMessageForApiError } from "../lib/api-errors";
 
 export function useVisiblePolling(
   load: () => Promise<void>,
@@ -11,17 +12,22 @@ export function useVisiblePolling(
   const loadRef = useRef(load);
   loadRef.current = load;
 
+  const backoffUntil = useRef(0);
+
   const run = useCallback(async () => {
+    if (Date.now() < backoffUntil.current) return;
     try {
       setError(null);
       await loadRef.current();
       setLastUpdated(Date.now());
+      backoffUntil.current = 0;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load data");
+      setError(userMessageForApiError(e));
+      backoffUntil.current = Date.now() + pollBackoffMs(e, intervalMs);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [intervalMs]);
 
   const refresh = useCallback(() => {
     setLoading(true);

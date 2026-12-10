@@ -14,9 +14,11 @@ import {
   fetchNetworkMapBundle,
   fetchActiveRoutes,
   fetchNetworkVehicles,
-  fetchRouteVehicles,
 } from "../lib/api";
-import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
+import {
+  compactNetworkVehicleToPosition,
+  routeVehicleToCompact,
+} from "../lib/route-vehicle-compact";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
   directionShapesFromLines,
@@ -412,6 +414,10 @@ export default function MapCanvas() {
             setVehicles(payload.vehicles);
             setVehiclesKnown(true);
             setBusFailures(0);
+            sceneRef.current.setScene({
+              networkVehicles: payload.vehicles,
+              networkVehiclesFetchedAt: payload.fetchedAt,
+            });
           }
         })
         .catch((error: unknown) => {
@@ -464,37 +470,24 @@ export default function MapCanvas() {
       setPlanTripVehiclesKnown(false);
       return;
     }
-    let cancelled = false;
     const plan = planShapeFromOption(trip.option);
-    const load = async () => {
-      try {
-        const { vehicles: routeRows } = await fetchRouteVehicles(trip.option.routeShortName);
-        if (cancelled) return;
-        const approaching = filterPlanApproachingBuses(routeRows, plan).filter(
-          (v) => v.trackingState === "live",
-        );
-        setPlanTripVehicles(
-          approaching
-            .map((v) => routeVehicleToCompact(v, trip.option.routeShortName))
-            .filter((v): v is CompactNetworkVehicle => v !== null),
-        );
-        setPlanTripVehiclesKnown(true);
-      } catch {
-        if (!cancelled) {
-          setPlanTripVehicles([]);
-          setPlanTripVehiclesKnown(false);
-        }
-      }
-    };
-    void load();
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, NETWORK_VEHICLES_POLL_MS);
+    const routeRows = vehicles
+      .filter((v) => v.route === trip.option.routeShortName)
+      .map(compactNetworkVehicleToPosition);
+    const approaching = filterPlanApproachingBuses(routeRows, plan).filter(
+      (v) => v.trackingState === "live",
+    );
+    setPlanTripVehicles(
+      approaching
+        .map((v) => routeVehicleToCompact(v, trip.option.routeShortName))
+        .filter((v): v is CompactNetworkVehicle => v !== null),
+    );
+    setPlanTripVehiclesKnown(vehiclesKnown);
     return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
+      setPlanTripVehicles([]);
+      setPlanTripVehiclesKnown(false);
     };
-  }, [scene.trip]);
+  }, [scene.trip, vehicles, vehiclesKnown]);
 
   useEffect(() => {
     const onFocus = () => refreshVehiclesRef.current();

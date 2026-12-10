@@ -18,11 +18,30 @@ import type {
   GtfsGeoBundle,
 } from "./types";
 import { directionShapesFromLines } from "./bus-route-bearing";
+import { ApiError } from "./api-errors";
 
 async function getJson<T>(path: string, cache?: RequestCache): Promise<T> {
   const response = await fetch(path, { headers: { Accept: "application/json" }, cache });
+  const retryHeader = response.headers.get("Retry-After");
+  const retryAfterSeconds =
+    retryHeader != null && retryHeader.trim() !== "" ? Number(retryHeader) : null;
   if (!response.ok) {
-    throw new Error(`API ${response.status}`);
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    if (response.status === 429) {
+      throw new ApiError("rate_limited", 429, {
+        retryAfterSeconds:
+          retryAfterSeconds != null && Number.isFinite(retryAfterSeconds)
+            ? retryAfterSeconds
+            : null,
+        body,
+      });
+    }
+    throw new ApiError(`API ${response.status}`, response.status, { body });
   }
   return (await response.json()) as T;
 }

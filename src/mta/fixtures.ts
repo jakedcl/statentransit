@@ -5,6 +5,7 @@ export const FIXTURE_MAP: Record<string, string> = {
   "/api/siri/stop-monitoring.json:MTA_200535": "stop-monitoring-200535-v2",
   "/api/siri/stop-monitoring.json:MTA_203614": "stop-monitoring-203614",
   "/api/2/siri/stop-monitoring.json:MTA_200535": "stop-monitoring-200535-v2",
+  "/api/2/siri/stop-monitoring.json:MTA_203614": "stop-monitoring-203614",
   "/api/siri/vehicle-monitoring.json:MTA NYCT_SIM3C": "vehicle-monitoring-SIM3C",
   "/api/siri/vehicle-monitoring.json:MTA NYCT_SIM3": "vehicle-monitoring-SIM3C",
   "/api/siri/vehicle-monitoring.json:MTA NYCT_SIM31": "vehicle-monitoring-SIM3C",

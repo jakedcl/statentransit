@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { cachedFetch } from "../mta/cache";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
   buildStopInfoUrl,
   buildStopMonitoringUrl,
@@ -65,8 +65,13 @@ export async function stopsMonitoringBatchHandler(c: StopCtx) {
   }
   const unique = [...new Set(ids)];
 
-  // Each stop can cost an upstream MTA fetch, so charge the shared live-traffic quota per stop.
-  const blocked = await gateMtaLiveTraffic(c, unique.length);
+  let upstreamStops = 0;
+  for (const id of unique) {
+    if (!(await matchCachedResponse(stopMonitoringCacheKey(id, true)))) {
+      upstreamStops += 1;
+    }
+  }
+  const blocked = await gateMtaLiveTraffic(c, upstreamStops);
   if (blocked) return blocked;
 
   const entries = await Promise.all(unique.map(async (id) => {
@@ -81,24 +86,27 @@ export async function stopsMonitoringBatchHandler(c: StopCtx) {
 }
 
 export async function stopMonitoringHandler(c: StopMonitoringCtx) {
-  const blocked = await gateMtaLiveTraffic(c);
-  if (blocked) return blocked;
-
   const stopId = c.req.param("stopId").replace(/\D/g, "");
   if (!stopId) {
     return c.json({ error: "stopId required" }, 400);
   }
-  return cachedStopMonitoring(c.env, stopId, c.req.query("cancellation") !== "0");
+  const useV2 = c.req.query("cancellation") !== "0";
+  const needsUpstream = !(await matchCachedResponse(
+    stopMonitoringCacheKey(stopId, useV2),
+  ));
+  const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
+  if (blocked) return blocked;
+  return cachedStopMonitoring(c.env, stopId, useV2);
 }
 
 export async function stopInfoHandler(c: StopIdCtx) {
-  const blocked = await gateMtaLiveTraffic(c);
-  if (blocked) return blocked;
-
   const stopId = c.req.param("stopId").replace(/\D/g, "");
   if (!stopId) {
     return c.json({ error: "stopId required" }, 400);
   }
+  const needsUpstream = !(await matchCachedResponse(stopInfoCacheKey(stopId)));
+  const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
+  if (blocked) return blocked;
   const monitoringRef = `MTA_${stopId}`;
   const url = buildStopInfoUrl(monitoringRef);
   const fixtureKey = url.pathname;

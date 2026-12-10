@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { cachedFetch } from "../mta/cache";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import { DEFAULT_ROUTE_SHORTCUTS } from "../../config/favorites";
 import {
   filterAlertsForRoutes,
@@ -15,7 +15,8 @@ const BUS_ALERTS_JSON =
 const BUS_ALERTS_CACHE_KEY = "https://statentransit.internal/cache/bus-gtfs-alerts";
 
 export async function alertsHandler(c: AlertsCtx) {
-  const blocked = await gateMtaLiveTraffic(c);
+  const needsUpstream = !(await matchCachedResponse(BUS_ALERTS_CACHE_KEY));
+  const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
   if (blocked) return blocked;
 
   const routeList =

@@ -28,7 +28,8 @@ import {
 } from "./compact-vehicles";
 import type { MtaEnv } from "./client";
 
-const BUNDLE_CACHE_URL = "https://statentransit.internal/cache/network-vehicles-v5";
+export const NETWORK_VEHICLES_BUNDLE_CACHE_URL =
+  "https://statentransit.internal/cache/network-vehicles-v5";
 
 export type NetworkVehiclesFeedStatus =
   | "ok"
@@ -68,7 +69,7 @@ export async function fetchNetworkVehicles(
   if (opts?.debug) {
     return buildNetworkVehiclesResponse(env, ttlSeconds, opts);
   }
-  const cacheRequest = new Request(BUNDLE_CACHE_URL);
+  const cacheRequest = new Request(NETWORK_VEHICLES_BUNDLE_CACHE_URL);
   return cachedFetch(
     cacheRequest,
     async () => buildNetworkVehiclesResponse(env, ttlSeconds),

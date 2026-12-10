@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import { filterPlanApproachingBuses, planShapeFromOption } from "@config/plan-trip-vehicles";
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RoutePill } from "../ui/RoutePill";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
-import { fetchRouteVehicles } from "../../lib/api";
+import { compactNetworkVehicleToPosition } from "../../lib/route-vehicle-compact";
+import { useScene } from "../../shell/scene";
 import { vehicleProgressScore } from "../../lib/mta-label";
-import type { TripPlanOption, VehiclePosition } from "../../lib/types";
+import type { TripPlanOption } from "../../lib/types";
 import { TimelineBus } from "../RouteStopsList";
 
-const LIVE_BUS_POLL_MS = 30_000;
 const MAX_LIVE_BUSES = 3;
 
 export function ResultCard({
@@ -27,30 +27,17 @@ export function ResultCard({
   const arriveTime = option.totalMinutesEstimate == null
     ? null
     : formatNyTime(new Date(now + option.totalMinutesEstimate * 60_000).toISOString());
-  const [liveBuses, setLiveBuses] = useState<VehiclePosition[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      try {
-        const { vehicles } = await fetchRouteVehicles(option.routeShortName);
-        if (cancelled) return;
-        const approaching = filterPlanApproachingBuses(vehicles, planShapeFromOption(option))
-          .filter((v) => v.trackingState === "live")
-          .sort((a, b) => vehicleProgressScore(a) - vehicleProgressScore(b))
-          .slice(0, MAX_LIVE_BUSES);
-        setLiveBuses(approaching);
-      } catch {
-        if (!cancelled) setLiveBuses([]);
-      }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), LIVE_BUS_POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [option]);
+  const { networkVehicles } = useScene();
+  const liveBuses = useMemo(() => {
+    const plan = planShapeFromOption(option);
+    const vehicles = (networkVehicles ?? [])
+      .filter((v) => v.route === option.routeShortName)
+      .map(compactNetworkVehicleToPosition);
+    return filterPlanApproachingBuses(vehicles, plan)
+      .filter((v) => v.trackingState === "live")
+      .sort((a, b) => vehicleProgressScore(a) - vehicleProgressScore(b))
+      .slice(0, MAX_LIVE_BUSES);
+  }, [networkVehicles, option]);
 
   const liveArrivals = option.nextArrivals.filter((arrival) => arrival.trackingState === "live");
   const live = liveArrivals.length > 0;
