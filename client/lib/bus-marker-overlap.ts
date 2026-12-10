@@ -1,27 +1,43 @@
 import { vehicleKey } from "../shell/scene";
 import type { CompactNetworkVehicle } from "./types";
 
-/** ~25m in degrees; buses closer than this fan apart on screen. */
-const PROXIMITY_DEG = 0.00022;
+/** ~25m in degrees (fallback when no map projection). */
+const PROXIMITY_DEG = 0.00028;
 
-/** Screen-space ring radius (px) so stacked discs stay partially visible. */
-const FAN_RADIUS_PX = 12;
+/** Screen pixels; markers closer than this on the map fan apart. */
+const SCREEN_PROXIMITY_PX = 28;
+
+/** Screen-space ring radius so stacked discs stay partially visible. */
+const FAN_RADIUS_PX = 14;
 
 export type BusOverlapLayout = {
-  /** Pixel offset from MapLibre anchor (east, south in screen space). */
   offsetX: number;
   offsetY: number;
-  /** Draw order: higher = on top. */
   zIndex: number;
 };
 
-function near(a: CompactNetworkVehicle, b: CompactNetworkVehicle): boolean {
+export type BusMarkerProject = (v: CompactNetworkVehicle) => { x: number; y: number };
+
+function nearGeo(a: CompactNetworkVehicle, b: CompactNetworkVehicle): boolean {
   return (
     Math.abs(a.lat - b.lat) <= PROXIMITY_DEG && Math.abs(a.lon - b.lon) <= PROXIMITY_DEG
   );
 }
 
-function clusterVehicles(vehicles: readonly CompactNetworkVehicle[]): CompactNetworkVehicle[][] {
+function nearScreen(
+  a: CompactNetworkVehicle,
+  b: CompactNetworkVehicle,
+  project: BusMarkerProject,
+): boolean {
+  const pa = project(a);
+  const pb = project(b);
+  return Math.hypot(pa.x - pb.x, pa.y - pb.y) <= SCREEN_PROXIMITY_PX;
+}
+
+function clusterVehicles(
+  vehicles: readonly CompactNetworkVehicle[],
+  project?: BusMarkerProject,
+): CompactNetworkVehicle[][] {
   const parent = vehicles.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) {
@@ -35,9 +51,13 @@ function clusterVehicles(vehicles: readonly CompactNetworkVehicle[]): CompactNet
     const rb = find(b);
     if (ra !== rb) parent[rb] = ra;
   };
+  const close = project
+    ? (a: CompactNetworkVehicle, b: CompactNetworkVehicle) => nearScreen(a, b, project)
+    : nearGeo;
+
   for (let i = 0; i < vehicles.length; i++) {
     for (let j = i + 1; j < vehicles.length; j++) {
-      if (near(vehicles[i]!, vehicles[j]!)) unite(i, j);
+      if (close(vehicles[i]!, vehicles[j]!)) unite(i, j);
     }
   }
   const groups = new Map<number, CompactNetworkVehicle[]>();
@@ -55,10 +75,11 @@ export function layoutBusOverlaps(
   vehicles: readonly CompactNetworkVehicle[],
   idle: (route: string) => boolean,
   selectedId: string | null,
+  project?: BusMarkerProject,
 ): Map<string, BusOverlapLayout> {
   const out = new Map<string, BusOverlapLayout>();
 
-  for (const group of clusterVehicles(vehicles)) {
+  for (const group of clusterVehicles(vehicles, project)) {
     const sorted = [...group].sort((a, b) => {
       const sa = selectedId === vehicleKey(a) ? 2 : idle(a.route) ? 0 : 1;
       const sb = selectedId === vehicleKey(b) ? 2 : idle(b.route) ? 0 : 1;
@@ -67,7 +88,7 @@ export function layoutBusOverlaps(
 
     const n = sorted.length;
     const radius =
-      n > 1 ? FAN_RADIUS_PX + Math.min(4, Math.max(0, n - 2)) : 0;
+      n > 1 ? FAN_RADIUS_PX + Math.min(5, Math.max(0, n - 2)) : 0;
 
     sorted.forEach((v, index) => {
       const id = vehicleKey(v);

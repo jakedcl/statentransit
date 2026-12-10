@@ -268,6 +268,8 @@ export default function MapCanvas() {
   const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
   const [travelGeo, setTravelGeo] = useState<GtfsGeoBundle | null>(null);
   const [busFailures, setBusFailures] = useState(0);
+  /** Bumps when map zoom/center changes so screen-space bus offsets recompute. */
+  const [busLayoutEpoch, setBusLayoutEpoch] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
   const refreshVehiclesRef = useRef<() => void>(() => undefined);
 
@@ -658,11 +660,15 @@ export default function MapCanvas() {
     };
 
     const sizeMap = () => map.resize();
-    const syncMarkerVars = () => applyBusMarkerHostVars(host, map.getZoom());
+    const onMapViewForBuses = () => {
+      applyBusMarkerHostVars(host, map.getZoom());
+      setBusLayoutEpoch((n) => n + 1);
+    };
     if (map.loaded()) sizeMap();
     else map.once("load", sizeMap);
-    syncMarkerVars();
-    map.on("zoom", syncMarkerVars);
+    onMapViewForBuses();
+    map.on("zoom", onMapViewForBuses);
+    map.on("moveend", onMapViewForBuses);
     const observer = new ResizeObserver(sizeMap);
     observer.observe(host);
 
@@ -670,7 +676,8 @@ export default function MapCanvas() {
     setMapReady(true);
 
     return () => {
-      map.off("zoom", syncMarkerVars);
+      map.off("zoom", onMapViewForBuses);
+      map.off("moveend", onMapViewForBuses);
       observer.disconnect();
     };
   }, [mapData, linesData, linesForMap]);
@@ -1036,7 +1043,15 @@ export default function MapCanvas() {
       if (selectedRoute !== null && v.route !== selectedRoute) continue;
       visibleBuses.push(v);
     }
-    const overlapLayouts = layoutBusOverlaps(visibleBuses, isIdle, selectedBusId);
+    const overlapLayouts = layoutBusOverlaps(
+      visibleBuses,
+      isIdle,
+      selectedBusId,
+      (v) => {
+        const p = map.project([v.lon, v.lat]);
+        return { x: p.x, y: p.y };
+      },
+    );
     const drawOrder = [...visibleBuses].sort((a, b) => {
       const za = overlapLayouts.get(vehicleKey(a))?.zIndex ?? 1;
       const zb = overlapLayouts.get(vehicleKey(b))?.zIndex ?? 1;
@@ -1141,6 +1156,7 @@ export default function MapCanvas() {
     scene.trip,
     scene.activeRoutes,
     scene.showInactiveLines,
+    busLayoutEpoch,
     mapReady,
   ]);
 
