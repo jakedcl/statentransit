@@ -174,15 +174,15 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       const ne = map.project(bounds.getNorthEast());
       host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
     };
-    map.once("moveend", writeTripBox);
+    const finalizeBox = () => writeTripBox();
+    map.once("moveend", finalizeBox);
+    map.once("idle", finalizeBox);
     map.fitBounds(bounds, {
       padding: addPaddingMargin(base, margin),
       maxZoom: FIT_MAX_ZOOM,
       duration: 0,
     });
     map.setPadding(base);
-    writeTripBox();
-    requestAnimationFrame(writeTripBox);
   };
 
   const init = () => {
