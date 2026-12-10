@@ -24,9 +24,41 @@ export type Timetable = {
   r: string[];
   /** service groups (identical calendar + exceptions merged) */
   g: TimetableGroup[];
-  /** stopId -> [routeIndex * 2 + directionId, groupIndex, firstMinute, ...deltaMinutes] */
+  /** GTFS trip_id values; departure rows reference indices into this array when present. */
+  i?: string[];
+  /** stopId -> packed departure rows (see scripts/gtfs-timetable.mjs) */
   t: Record<string, number[][]>;
 };
+
+export type ScheduledDeparture = {
+  at: string;
+  tripId: string | null;
+};
+
+function entryHasTripIndices(timetable: Timetable, entry: number[]): boolean {
+  return (
+    Boolean(timetable.i?.length) &&
+    entry.length > 2 &&
+    (entry.length - 2) % 2 === 0
+  );
+}
+
+/** Walk each departure on a packed timetable row (minute delta + optional trip index). */
+export function forEachEntryDeparture(
+  timetable: Timetable,
+  entry: number[],
+  visit: (minuteDelta: number, tripId: string | null) => void,
+): void {
+  const paired = entryHasTripIndices(timetable, entry);
+  const step = paired ? 2 : 1;
+  for (let i = 2; i < entry.length; i += step) {
+    const tripId =
+      paired && timetable.i
+        ? (timetable.i[entry[i + 1]!] ?? null)
+        : null;
+    visit(entry[i]!, tripId);
+  }
+}
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -71,14 +103,14 @@ function serviceDayOriginMs(ymd: string): number {
  * attributed to the previous service day, so a 00:30 departure on Saturday
  * comes from Friday's service. Returns [] when nothing is scheduled.
  */
-export function nextScheduledDepartures(
+export function nextScheduledDeparturesDetailed(
   timetable: Timetable,
   stopId: string,
   routeShortName: string,
   directionId: number,
   now: Date,
   count: number,
-): string[] {
+): ScheduledDeparture[] {
   if (count <= 0) return [];
   const routeIdx = timetable.r.indexOf(routeShortName.trim().toUpperCase());
   const entries = timetable.t[stopId];
@@ -89,7 +121,7 @@ export function nextScheduledDepartures(
 
   const nowMs = now.getTime();
   const today = nyParts(now).ymd;
-  const found = new Set<number>();
+  const found = new Map<number, string | null>();
   for (let offset = FIRST_DAY_OFFSET; offset <= LAST_DAY_OFFSET; offset++) {
     const ymd = dateAddDaysYmd(today, offset);
     let origin: number | null = null;
@@ -98,17 +130,38 @@ export function nextScheduledDepartures(
       if (!group || !groupRunsOn(group, ymd)) continue;
       origin ??= serviceDayOriginMs(ymd);
       let minute = 0;
-      for (let i = 2; i < entry.length; i++) {
-        minute += entry[i];
-        const at = origin + minute * MINUTE_MS;
-        if (at >= nowMs) found.add(at);
-      }
+      forEachEntryDeparture(timetable, entry, (delta, tripId) => {
+        minute += delta;
+        const at = origin! + minute * MINUTE_MS;
+        if (at >= nowMs && !found.has(at)) found.set(at, tripId);
+      });
     }
   }
-  return [...found]
-    .sort((a, b) => a - b)
+  return [...found.entries()]
+    .sort((a, b) => a[0] - b[0])
     .slice(0, count)
-    .map((at) => new Date(at).toISOString());
+    .map(([at, tripId]) => ({
+      at: new Date(at).toISOString(),
+      tripId,
+    }));
+}
+
+export function nextScheduledDepartures(
+  timetable: Timetable,
+  stopId: string,
+  routeShortName: string,
+  directionId: number,
+  now: Date,
+  count: number,
+): string[] {
+  return nextScheduledDeparturesDetailed(
+    timetable,
+    stopId,
+    routeShortName,
+    directionId,
+    now,
+    count,
+  ).map((row) => row.at);
 }
 
 /**
@@ -150,15 +203,20 @@ export function activeRoutesSoon(
         }
         if (!ok) continue;
         let minute = 0;
-        for (let i = 2; i < entry.length; i++) {
-          minute += entry[i];
+        let matched = false;
+        forEachEntryDeparture(timetable, entry, (delta) => {
+          if (matched) return;
+          minute += delta;
           const at = origin + minute * MINUTE_MS;
-          if (at > to) break;
+          if (at > to) {
+            matched = true;
+            return;
+          }
           if (at >= from) {
             active.add(routeIdx);
-            break;
+            matched = true;
           }
-        }
+        });
       }
     }
   }

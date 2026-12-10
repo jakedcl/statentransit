@@ -1,5 +1,11 @@
 import { MAX_ARRIVALS_PER_ROUTE } from "../../config/arrivals.ts";
 import {
+  arrivalIdentityKey,
+  dedupeArrivals,
+  normalizeTripId,
+  preferLiveOverScheduled,
+} from "../../config/arrival-identity.ts";
+import {
   stopAllowsPickup,
   type StopRouteServiceSource,
 } from "../../config/stop-route-service.ts";
@@ -7,7 +13,10 @@ import { isInRouteScope } from "../../config/scope.ts";
 import { gtfsSchedule } from "../gtfs/schedule-data.ts";
 import { destinationNameForRouteDirection } from "../gtfs/route-destination.ts";
 import { gtfsTimetable } from "../gtfs/timetable-data.ts";
-import { nextScheduledDepartures, type Timetable } from "../gtfs/timetable.ts";
+import {
+  nextScheduledDeparturesDetailed,
+  type Timetable,
+} from "../gtfs/timetable.ts";
 import type { StopArrival, TrackingState } from "./types.ts";
 
 const MATCH_TOLERANCE_MS = 3 * 60_000;
@@ -57,10 +66,14 @@ export function matchesScheduledPair(
   routeShortName: string,
   directionId: 0 | 1,
   scheduledIso: string,
+  scheduledTripId?: string | null,
 ): boolean {
   if (live.routeShortName !== routeShortName) return false;
   if (live.directionId != null && live.directionId !== directionId) return false;
   if (!liveForMatching(live)) return false;
+  const liveTrip = normalizeTripId(live.tripId);
+  const schedTrip = normalizeTripId(scheduledTripId);
+  if (liveTrip && schedTrip && liveTrip === schedTrip) return true;
   const liveBucket = minuteBucket(
     live.aimedArrivalTime ?? live.expectedArrivalTime ?? "",
   );
@@ -78,6 +91,7 @@ function scheduledArrival(
   routeShortName: string,
   directionId: 0 | 1,
   aimedIso: string,
+  tripId: string | null,
   responseTimestamp: string,
 ): StopArrival {
   const minutesAway = minutesBetween(responseTimestamp, aimedIso);
@@ -96,7 +110,7 @@ function scheduledArrival(
     trackingState: "scheduled" satisfies TrackingState,
     vehicleRecordedAtTime: null,
     vehicleRef: null,
-    tripId: null,
+    tripId,
     monitored: false,
     progressStatus: [],
     schedulePunctuality: null,
@@ -139,6 +153,34 @@ function capPerRoute(arrivals: StopArrival[]): StopArrival[] {
   return out;
 }
 
+function liveConsumesScheduled(
+  live: StopArrival[],
+  routeShortName: string,
+  directionId: 0 | 1,
+  at: string,
+  tripId: string | null,
+  liveTripKeys: Set<string>,
+): boolean {
+  const norm = normalizeTripId(tripId);
+  if (norm) {
+    for (const row of live) {
+      if (!liveForMatching(row)) continue;
+      if (normalizeTripId(row.tripId) === norm) return true;
+    }
+  }
+  const bucket = minuteBucket(at);
+  if (
+    bucket != null &&
+    (liveTripKeys.has(`${routeShortName}:${directionId}:${bucket}`) ||
+      liveTripKeys.has(`${routeShortName}:any:${bucket}`))
+  ) {
+    return true;
+  }
+  return live.some((row) =>
+    matchesScheduledPair(row, routeShortName, directionId, at, tripId),
+  );
+}
+
 /**
  * Merge live SIRI stop monitoring with upcoming GTFS timetable trips at `stopId`.
  * Live rows win over scheduled duplicates; unmatched timetable rows use trackingState `scheduled`.
@@ -151,14 +193,18 @@ export function mergeStopArrivalsWithSchedule(
 ): StopArrival[] {
   const live = liveArrivals.filter((a) => isInRouteScope(a.routeShortName));
   const liveTripKeys = new Set<string>();
+  const liveIdentityKeys = new Set<string>();
   for (const row of live) {
-    if (!liveForMatching(row)) continue;
-    const bucket = minuteBucket(
-      row.aimedArrivalTime ?? row.expectedArrivalTime ?? "",
-    );
-    if (bucket == null) continue;
-    const dir = row.directionId ?? "any";
-    liveTripKeys.add(`${row.routeShortName}:${dir}:${bucket}`);
+    if (liveForMatching(row)) {
+      liveIdentityKeys.add(arrivalIdentityKey(row));
+      const bucket = minuteBucket(
+        row.aimedArrivalTime ?? row.expectedArrivalTime ?? "",
+      );
+      if (bucket != null) {
+        const dir = row.directionId ?? "any";
+        liveTripKeys.add(`${row.routeShortName}:${dir}:${bucket}`);
+      }
+    }
   }
   const scheduledCandidates: StopArrival[] = [];
 
@@ -169,7 +215,7 @@ export function mergeStopArrivalsWithSchedule(
     if (!stopAllowsPickup(SERVICE_SOURCE, stopId, routeShortName, directionId)) {
       continue;
     }
-    const isos = nextScheduledDepartures(
+    const departures = nextScheduledDeparturesDetailed(
       gtfsTimetable,
       stopId,
       routeShortName,
@@ -177,27 +223,39 @@ export function mergeStopArrivalsWithSchedule(
       now,
       SCHEDULED_FETCH_PER_ROUTE,
     );
-    for (const iso of isos) {
-      const bucket = minuteBucket(iso);
-      const consumedByLive =
-        bucket != null &&
-        (liveTripKeys.has(`${routeShortName}:${directionId}:${bucket}`) ||
-          liveTripKeys.has(`${routeShortName}:any:${bucket}`) ||
-          live.some((row) =>
-            matchesScheduledPair(row, routeShortName, directionId, iso),
-          ));
-      if (consumedByLive) continue;
-      scheduledCandidates.push(
-        scheduledArrival(routeShortName, directionId, iso, responseTimestamp),
+    for (const { at, tripId } of departures) {
+      if (
+        liveConsumesScheduled(
+          live,
+          routeShortName,
+          directionId,
+          at,
+          tripId,
+          liveTripKeys,
+        )
+      ) {
+        continue;
+      }
+      const candidate = scheduledArrival(
+        routeShortName,
+        directionId,
+        at,
+        tripId,
+        responseTimestamp,
       );
+      if (liveIdentityKeys.has(arrivalIdentityKey(candidate))) continue;
+      scheduledCandidates.push(candidate);
     }
   }
 
-  const merged = [...live, ...scheduledCandidates].sort((a, b) => {
-    const am = a.minutesAway ?? Infinity;
-    const bm = b.minutesAway ?? Infinity;
-    return am - bm || a.routeShortName.localeCompare(b.routeShortName);
-  });
+  const merged = dedupeArrivals(
+    [...live, ...scheduledCandidates].sort((a, b) => {
+      const am = a.minutesAway ?? Infinity;
+      const bm = b.minutesAway ?? Infinity;
+      return am - bm || a.routeShortName.localeCompare(b.routeShortName);
+    }),
+    { onDuplicate: preferLiveOverScheduled },
+  );
 
   return capPerRoute(merged);
 }

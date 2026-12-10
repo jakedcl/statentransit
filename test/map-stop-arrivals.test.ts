@@ -43,9 +43,17 @@ describe("merged map stop arrivals", () => {
 
   it("uses route, destination and minutes when the feed supplies no trip or vehicle ID", () => {
     const rows = mergeMapStopArrivals([
-      atStop("1", arrival()),
-      atStop("2", arrival({ destinationName: "MIDTOWN" }), arrival({ minutesAway: 12 })),
+      atStop("1", arrival({ destinationName: "Midtown" })),
+      atStop(
+        "2",
+        arrival({ destinationName: "Staten Island" }),
+        arrival({
+          minutesAway: 12,
+          destinationName: "Midtown",
+          expectedArrivalTime: "2026-12-02T22:28:01Z",
+        }),
+      ),
     ]).get("SIM3C");
-    expect(rows?.map((row) => row.minutesAway)).toEqual([3, 12]);
+    expect(rows?.map((row) => row.minutesAway)).toEqual([3, 3, 12]);
   });
 });

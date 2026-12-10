@@ -40,6 +40,14 @@ function liveArrival(
 }
 
 describe("mergeStopArrivalsWithSchedule", () => {
+  it("sets tripId on scheduled timetable rows", () => {
+    const at = "2026-12-09T17:00:00Z";
+    const merged = mergeStopArrivalsWithSchedule([], "200097", at, new Date(at));
+    const scheduled = merged.filter((a) => a.trackingState === "scheduled");
+    expect(scheduled.length).toBeGreaterThan(0);
+    expect(scheduled.every((a) => a.tripId?.trim())).toBe(true);
+  });
+
   it("adds scheduled trips when SIRI has no live visit", () => {
     const at = "2026-12-09T17:00:00Z";
     const stopId = "200097";

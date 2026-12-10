@@ -1,3 +1,4 @@
+import { vehicleIdentityKey } from "../../config/arrival-identity.ts";
 import type { VehiclePosition } from "./types";
 import {
   matchesNetworkMapRoute,
@@ -14,6 +15,7 @@ export type CompactNetworkVehicle = {
   bearing: number | null;
   occupancy: string | null;
   id: string | null;
+  tripId?: string | null;
   nextStopId: string | null;
 };
 
@@ -74,6 +76,7 @@ export function toCompactVehicle(v: VehiclePosition): CompactNetworkVehicle | nu
     bearing: v.bearing ?? null,
     occupancy: v.occupancy?.summary ?? null,
     id: v.vehicleRef,
+    tripId: v.tripId ?? null,
     nextStopId: v.nextStopId ?? null,
   };
 }
@@ -112,7 +115,13 @@ export function mergeCompactVehicles(
   const out: CompactNetworkVehicle[] = [];
   for (const batch of batches) {
     for (const v of batch) {
-      const key = v.id ?? `${v.route}:${v.lat.toFixed(5)}:${v.lon.toFixed(5)}`;
+      const key = vehicleIdentityKey({
+        tripId: v.tripId,
+        vehicleRef: v.id,
+        routeShortName: v.route,
+        lat: v.lat,
+        lon: v.lon,
+      });
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(v);

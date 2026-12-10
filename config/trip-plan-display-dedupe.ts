@@ -1,3 +1,4 @@
+import { arrivalIdentityKey, normalizeTripId } from "./arrival-identity.ts";
 import { haversineMeters } from "./geo.ts";
 
 export type TripPlanOptionLike = {
@@ -11,20 +12,45 @@ export type TripPlanOptionLike = {
   walkToMinutes: number;
   totalMinutesEstimate: number | null;
   nextArrivals: Array<{
+    tripId?: string | null;
     vehicleRef?: string | null;
+    routeShortName?: string;
     trackingState?: string;
+    expectedArrivalTime?: string | null;
+    aimedArrivalTime?: string | null;
+    minutesAway?: number | null;
   }>;
 };
 
 const NEIGHBOR_BOARD_STOPS_ON_PATTERN = 2;
 const NEIGHBOR_BOARD_METERS = 120;
 
-function liveVehicleRefs(option: TripPlanOptionLike): string[] {
+/** One physical bus must not appear on two plan cards (trip id, else vehicle ref). */
+function liveBusClaimKeys(option: TripPlanOptionLike): string[] {
   const out: string[] = [];
   for (const a of option.nextArrivals) {
     if (a.trackingState !== "live") continue;
-    const id = a.vehicleRef?.trim();
-    if (id) out.push(id);
+    const trip = normalizeTripId(a.tripId);
+    if (trip) {
+      out.push(`trip:${trip}`);
+      continue;
+    }
+    const vehicle = a.vehicleRef?.trim();
+    if (vehicle) {
+      out.push(`vehicle:${vehicle}`);
+      continue;
+    }
+    out.push(
+      arrivalIdentityKey({
+        routeShortName: a.routeShortName ?? option.routeShortName,
+        directionId: option.directionId,
+        tripId: a.tripId,
+        vehicleRef: a.vehicleRef,
+        expectedArrivalTime: a.expectedArrivalTime,
+        aimedArrivalTime: a.aimedArrivalTime,
+        minutesAway: a.minutesAway,
+      }),
+    );
   }
   return out;
 }
@@ -50,9 +76,9 @@ function neighboringBoardStops(a: TripPlanOptionLike, b: TripPlanOptionLike): bo
 }
 
 function sharesLiveVehicle(a: TripPlanOptionLike, b: TripPlanOptionLike): boolean {
-  const av = new Set(liveVehicleRefs(a));
+  const av = new Set(liveBusClaimKeys(a));
   if (!av.size) return false;
-  for (const id of liveVehicleRefs(b)) {
+  for (const id of liveBusClaimKeys(b)) {
     if (av.has(id)) return true;
   }
   return false;
@@ -60,7 +86,7 @@ function sharesLiveVehicle(a: TripPlanOptionLike, b: TripPlanOptionLike): boolea
 
 function optionSortKey(option: TripPlanOptionLike): number {
   if (option.totalMinutesEstimate != null) return option.totalMinutesEstimate;
-  return option.walkToMinutes + (liveVehicleRefs(option).length ? 0 : 50);
+  return option.walkToMinutes + (liveBusClaimKeys(option).length ? 0 : 50);
 }
 
 function isDuplicateSuggestion(
@@ -75,7 +101,7 @@ function isDuplicateSuggestion(
   }
   if (!neighboringBoardStops(candidate, kept)) return false;
   if (sharesLiveVehicle(candidate, kept)) return true;
-  if (liveVehicleRefs(candidate).length || liveVehicleRefs(kept).length) {
+  if (liveBusClaimKeys(candidate).length || liveBusClaimKeys(kept).length) {
     return false;
   }
   return true;
@@ -90,13 +116,13 @@ export function dedupeTripPlanOptions<T extends TripPlanOptionLike>(
 ): T[] {
   const sorted = [...options].sort((a, b) => optionSortKey(a) - optionSortKey(b));
   const kept: T[] = [];
-  const claimedVehicles = new Set<string>();
+  const claimedIdentities = new Set<string>();
 
   for (const option of sorted) {
-    const vehicles = liveVehicleRefs(option);
-    if (vehicles.some((id) => claimedVehicles.has(id))) continue;
+    const claims = liveBusClaimKeys(option);
+    if (claims.some((id) => claimedIdentities.has(id))) continue;
     if (kept.some((row) => isDuplicateSuggestion(option, row))) continue;
-    for (const id of vehicles) claimedVehicles.add(id);
+    for (const id of claims) claimedIdentities.add(id);
     kept.push(option);
   }
 

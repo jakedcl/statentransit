@@ -59,6 +59,7 @@ export interface StopMonitoringPayload {
 
 export interface VehiclePosition {
   vehicleRef: string | null;
+  tripId?: string | null;
   lineRef: string;
   routeShortName: string;
   /** GTFS direction_id from SIRI DirectionRef (0 | 1), when present. */

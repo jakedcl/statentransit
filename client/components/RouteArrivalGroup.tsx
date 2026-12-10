@@ -1,3 +1,4 @@
+import { arrivalIdentityKey } from "@config/arrival-identity";
 import { formatNyTime } from "../lib/format";
 import type { StopArrival } from "../lib/types";
 import { shortHeadsign } from "../lib/mta-label";
@@ -27,7 +28,7 @@ export function RouteArrivalGroup({
         {arrivals.map((arrival, index) => {
           const destination = shortHeadsign(arrival.destinationName);
           const scheduled = arrival.trackingState === "scheduled";
-          const key = `${arrival.vehicleRef ?? arrival.aimedArrivalTime ?? index}`;
+          const key = arrivalIdentityKey(arrival) || String(index);
           return (
             <li
               class={

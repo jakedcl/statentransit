@@ -1,3 +1,7 @@
+import {
+  arrivalIdentityKey,
+  type ArrivalIdentityLike,
+} from "./arrival-identity.ts";
 import { isInRouteScope, sortSimRouteShortNames } from "./scope.ts";
 import {
   routesAtStopForDirection,
@@ -59,13 +63,12 @@ export function dedupeNearbyStopsByRouteSet<T extends NearbyStopLike>(
   return kept;
 }
 
-export type StopArrivalLike = {
-  vehicleRef?: string | null;
+export type StopArrivalLike = ArrivalIdentityLike & {
   trackingState?: string;
 };
 
-/** First nearby stop (by distance) wins each live `vehicleRef`. */
-export function vehicleOwnerStopIds<T extends NearbyStopLike>(
+/** Closest nearby stop wins each arrival identity (trip, else vehicle, else weak key). */
+export function arrivalOwnerStopIds<T extends NearbyStopLike>(
   stops: T[],
   monitoring: Partial<Record<string, { arrivals: StopArrivalLike[] } | null>>,
 ): Map<string, string> {
@@ -77,27 +80,30 @@ export function vehicleOwnerStopIds<T extends NearbyStopLike>(
     const payload = monitoring[stop.stopId];
     if (!payload?.arrivals) continue;
     for (const a of payload.arrivals) {
-      if (a.trackingState !== "live") continue;
-      const id = a.vehicleRef?.trim();
-      if (!id || owners.has(id)) continue;
-      owners.set(id, stop.stopId);
+      const key = arrivalIdentityKey(a);
+      if (owners.has(key)) continue;
+      owners.set(key, stop.stopId);
     }
   }
   return owners;
 }
 
-export function filterArrivalsForVehicleOwners<T extends StopArrivalLike>(
+/** @deprecated Use {@link arrivalOwnerStopIds}. */
+export const vehicleOwnerStopIds = arrivalOwnerStopIds;
+
+export function filterArrivalsForOwners<T extends StopArrivalLike>(
   arrivals: T[],
   stopId: string,
   owners: ReadonlyMap<string, string>,
 ): T[] {
   return arrivals.filter((a) => {
-    const id = a.vehicleRef?.trim();
-    if (!id || a.trackingState !== "live") return true;
-    const owner = owners.get(id);
+    const owner = owners.get(arrivalIdentityKey(a));
     return owner === undefined || owner === stopId;
   });
 }
+
+/** @deprecated Use {@link filterArrivalsForOwners}. */
+export const filterArrivalsForVehicleOwners = filterArrivalsForOwners;
 
 export function filterMonitoringForDisplay<
   T extends NearbyStopLike,
@@ -113,18 +119,14 @@ export function filterMonitoringForDisplay<
     directionId,
     routeDirectionStops,
   );
-  const owners = vehicleOwnerStopIds(dedupedStops, monitoring);
+  const owners = arrivalOwnerStopIds(dedupedStops, monitoring);
   const next: Partial<Record<string, M | null>> = { ...monitoring };
   for (const stop of dedupedStops) {
     const row = monitoring[stop.stopId];
     if (!row) continue;
     next[stop.stopId] = {
       ...row,
-      arrivals: filterArrivalsForVehicleOwners(
-        row.arrivals,
-        stop.stopId,
-        owners,
-      ),
+      arrivals: filterArrivalsForOwners(row.arrivals, stop.stopId, owners),
     } as M;
   }
   return { stops: dedupedStops, monitoring: next };

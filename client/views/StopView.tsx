@@ -10,10 +10,10 @@ import { titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   NearbySimStop,
   ServiceAlert,
-  StopArrival,
   StopInfoPayload,
   StopMonitoringPayload,
 } from "../lib/types";
+import { dedupeArrivals, preferLiveOverScheduled } from "@config/arrival-identity";
 import { usePolling } from "../hooks/usePolling";
 import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
@@ -23,19 +23,10 @@ const STOP_FOCUS_ZOOM = 16;
 /** Merge monitoring payloads of a stop cluster: one list per route, soonest first, same bus once. */
 function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPayload {
   if (payloads.length === 1) return payloads[0];
-  const seen = new Set<string>();
-  const arrivals: StopArrival[] = [];
   const sorted = payloads
     .flatMap((p) => p.arrivals)
     .sort((a, b) => (a.minutesAway ?? Infinity) - (b.minutesAway ?? Infinity));
-  for (const a of sorted) {
-    if (a.vehicleRef) {
-      const key = `${a.routeShortName}|${a.vehicleRef}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-    }
-    arrivals.push(a);
-  }
+  const arrivals = dedupeArrivals(sorted, { onDuplicate: preferLiveOverScheduled });
   const alerts = new Map<string, ServiceAlert>();
   for (const p of payloads) for (const al of p.alerts) alerts.set(al.situationId, al);
   return { ...payloads[0], arrivals, alerts: [...alerts.values()] };

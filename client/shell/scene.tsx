@@ -14,12 +14,21 @@ import {
   readStoredTravelDirectionFilter,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
+import { vehicleIdentityKey } from "@config/arrival-identity";
 import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
 import { isCustomUserLocation, readUserLocation } from "../lib/user-location";
 
 /** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold. */
-export function vehicleKey(v: Pick<CompactNetworkVehicle, "id" | "route" | "lat" | "lon">): string {
-  return v.id ?? `${v.route}:${v.lat}:${v.lon}`;
+export function vehicleKey(
+  v: Pick<CompactNetworkVehicle, "id" | "tripId" | "route" | "lat" | "lon">,
+): string {
+  return vehicleIdentityKey({
+    tripId: v.tripId,
+    vehicleRef: v.id,
+    routeShortName: v.route,
+    lat: v.lat,
+    lon: v.lon,
+  });
 }
 
 export type LatLon = { lat: number; lon: number };

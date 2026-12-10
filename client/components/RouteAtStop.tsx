@@ -1,3 +1,4 @@
+import { arrivalIdentityKey } from "@config/arrival-identity";
 import { useState } from "preact/hooks";
 import type { StopArrival } from "../lib/types";
 import {
@@ -120,7 +121,7 @@ export function RouteAtStop({
 }
 
 function arrivalKey(arrival: StopArrival, index: number): string {
-  return `${arrival.vehicleRef ?? arrival.expectedArrivalTime ?? arrival.aimedArrivalTime ?? index}`;
+  return arrivalIdentityKey(arrival) || String(index);
 }
 
 function DetailChips({ arrival }: { arrival: StopArrival }) {
