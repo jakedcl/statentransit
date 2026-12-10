@@ -1221,6 +1221,10 @@ export default function MapCanvas() {
       end: trip.end,
       rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
     });
+  const refitTimers = [0, 150, 400].map((ms) =>
+      window.setTimeout(() => tripRef.current?.refit(), ms),
+    );
+    return () => refitTimers.forEach((id) => window.clearTimeout(id));
   }, [scene.trip, mapReady, linesData]);
 
   // The chooser belongs to one tap: drop it when the view changes or on Escape.
