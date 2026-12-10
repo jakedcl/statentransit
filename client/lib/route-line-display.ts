@@ -1,3 +1,4 @@
+import { MAX_STRIPES } from "@config/line-overlaps";
 import { routeMapColor } from "@config/route-palette";
 import {
   INACTIVE_LINE_COLOR,
@@ -67,25 +68,55 @@ export function routeLineDisplayFromActivity(
   return routeDisplayContext(activeRoutes, showInactiveRouteColors);
 }
 
-/** For overlap segments: same list powers stripe count and bundle offsets. */
+/**
+ * Collapse a color list to first-seen distinct values (stable route order upstream).
+ * One rule for dash stripes and z16+ side-by-side bundles.
+ */
+export function dedupeDistinctColorsInOrder(
+  colors: readonly string[],
+  max: number = MAX_STRIPES,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const color of colors) {
+    if (seen.has(color)) continue;
+    seen.add(color);
+    out.push(color);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Resolved map/legend color for one route on a shared street (before selection mute paint). */
+export function overlapRouteResolvedColor(
+  route: string,
+  _isActive: LineActivity,
+  ctx: RouteLineDisplayContext,
+): string {
+  return routeLineBaseColor(route, ctx);
+}
+
+/**
+ * Distinct display colors for one overlap segment — stripe count (`n`) and bundle bands.
+ * Dedupes by resolved color after idle-grey / idle-colored / running resolution.
+ */
+export function distinctOverlapDisplayColors(
+  routes: readonly string[],
+  isActive: LineActivity,
+  ctx: RouteLineDisplayContext,
+  maxStripes: number = MAX_STRIPES,
+): string[] {
+  const resolved = routes.map((route) => overlapRouteResolvedColor(route, isActive, ctx));
+  return dedupeDistinctColorsInOrder(resolved, maxStripes);
+}
+
+/** @deprecated Prefer `distinctOverlapDisplayColors`; kept for importers/tests. */
 export function overlapDisplayColors(
   routes: readonly string[],
   isActive: LineActivity,
   ctx: RouteLineDisplayContext,
-  stripeColors: (
-    routes: readonly string[],
-    isActive: (route: string) => boolean,
-    colorOf: (route: string) => string,
-    max?: number,
-    idle?: { grey?: string; colorOf?: (route: string) => string },
-  ) => string[],
-  maxStripes: number,
+  _stripeColors?: unknown,
+  maxStripes: number = MAX_STRIPES,
 ): string[] {
-  if (ctx.showInactiveRouteColors) {
-    const base = (r: string) => routeLineBaseColor(r, ctx);
-    return stripeColors(routes, isActive, base, maxStripes, { colorOf: base });
-  }
-  return stripeColors(routes, isActive, routeMapColor, maxStripes, {
-    grey: INACTIVE_LINE_COLOR,
-  });
+  return distinctOverlapDisplayColors(routes, isActive, ctx, maxStripes);
 }

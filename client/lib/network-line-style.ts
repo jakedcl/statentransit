@@ -1,14 +1,13 @@
 import {
   MAX_STRIPES,
   overlapSegments,
-  stripeColors,
   type LonLat,
   type OverlapSegment,
 } from "@config/line-overlaps";
 import { legendRouteOrder, routeMapColor } from "@config/route-palette";
 import { INACTIVE_LINE_COLOR, mutedColor } from "./route-line-colors";
 import {
-  overlapDisplayColors as overlapColorsForSegment,
+  distinctOverlapDisplayColors,
   routeDisplayContext,
   routeLineMapColors,
   type RouteLineDisplayContext,
@@ -53,7 +52,7 @@ export function styledLineFeatures(
   return { type: "FeatureCollection", features: [...idle, ...live] };
 }
 
-export { overlapColorsForSegment as overlapDisplayColors };
+export { distinctOverlapDisplayColors as overlapDisplayColors } from "./route-line-display";
 
 /** Every `c{k}` / `m{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
 export function overlapStripeFeatures(
@@ -63,7 +62,7 @@ export function overlapStripeFeatures(
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   for (const seg of segments) {
-    const list = overlapColorsForSegment(seg.routes, isActive, display, stripeColors, MAX_STRIPES);
+    const list = distinctOverlapDisplayColors(seg.routes, isActive, display, MAX_STRIPES);
     if (!list.length) continue;
     const props: Record<string, string | number> = { n: list.length };
     list.forEach((c, k) => {

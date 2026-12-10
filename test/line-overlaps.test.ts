@@ -20,6 +20,8 @@ import {
   overlapStripeFeatures,
 } from "../client/lib/network-line-style";
 import {
+  dedupeDistinctColorsInOrder,
+  distinctOverlapDisplayColors,
   overlapDisplayColors,
   routeDisplayContext,
 } from "../client/lib/route-line-display";
@@ -96,7 +98,7 @@ describe("stripeColors", () => {
     ).toEqual(["#999", routeMapColor("SIM3"), routeMapColor("SIM4")]);
   });
 
-  it("caps the number of stripes", () => {
+  it("dedupes MTA palette colors before the stripe cap", () => {
     const routes = ["SIM1", "SIM2", "SIM3", "SIM4", "SIM5", "SIM15"];
     expect(stripeColors(routes, all, routeMapColor)).toEqual([
       routeMapColor("SIM1"),
@@ -115,6 +117,57 @@ describe("stripeColors", () => {
   });
 });
 
+describe("dedupeDistinctColorsInOrder", () => {
+  it("returns first-seen distinct colors in order", () => {
+    expect(dedupeDistinctColorsInOrder(["#a", "#b", "#a", "#c", "#b"])).toEqual([
+      "#a",
+      "#b",
+      "#c",
+    ]);
+  });
+});
+
+describe("distinctOverlapDisplayColors", () => {
+  const allRunning = () => true;
+  const unknownCtx = routeDisplayContext(null, false);
+
+  it("4 lines with 3 same MTA blue -> 2 stripes", () => {
+    const routes = ["SIM1", "SIM2", "SIM4", "SIM3"];
+    expect(routeMapColor("SIM1")).toBe(routeMapColor("SIM2"));
+    expect(routeMapColor("SIM1")).toBe(routeMapColor("SIM4"));
+    expect(distinctOverlapDisplayColors(routes, allRunning, unknownCtx)).toEqual([
+      routeMapColor("SIM1"),
+      routeMapColor("SIM3"),
+    ]);
+  });
+
+  it("all same MTA color -> single solid stripe (n=1)", () => {
+    const routes = ["SIM1", "SIM2", "SIM4"];
+    expect(distinctOverlapDisplayColors(routes, allRunning, unknownCtx)).toEqual([
+      routeMapColor("SIM1"),
+    ]);
+  });
+
+  it("all grey when nothing is running (pill off)", () => {
+    const noneRunning = () => false;
+    const ctx = routeDisplayContext(new Set(["SIM22"]), false);
+    expect(
+      distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM31", "SIM4"], noneRunning, ctx),
+    ).toEqual([INACTIVE_LINE_COLOR]);
+  });
+
+  it("mixed active and grey (pill off)", () => {
+    const activeOnSegment = new Set(["SIM3", "SIM4"]);
+    const isActive = (r: string) => activeOnSegment.has(r);
+    const ctx = routeDisplayContext(activeOnSegment, false);
+    expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM4"], isActive, ctx)).toEqual([
+      INACTIVE_LINE_COLOR,
+      routeMapColor("SIM3"),
+      routeMapColor("SIM4"),
+    ]);
+  });
+});
+
 describe("overlapDisplayColors", () => {
   const noneRunning = () => false;
   const activeSet = new Set(["SIM22"]);
@@ -128,7 +181,7 @@ describe("overlapDisplayColors", () => {
       routes,
       isActive,
       routeDisplayContext(activeSet, showRouteColors),
-      stripeColors,
+      undefined,
       MAX_STRIPES,
     );
 
@@ -138,7 +191,7 @@ describe("overlapDisplayColors", () => {
     ]);
   });
 
-  it("gives each idle route a faded hue when the Route colors pill is on", () => {
+  it("gives each distinct idle hue when the Route colors pill is on", () => {
     const list = colors(["SIM1", "SIM3", "SIM4"], noneRunning, true);
     expect(list).toEqual([
       inactiveRouteColor(routeMapColor("SIM1")),
@@ -147,12 +200,15 @@ describe("overlapDisplayColors", () => {
   });
 
   it("mixes running colors with one grey stripe for idle overlap (pill off)", () => {
-    const mixed = (r: string) => r !== "SIM1";
-    expect(colors(["SIM1", "SIM3", "SIM4"], mixed, false)).toEqual([
-      INACTIVE_LINE_COLOR,
-      routeMapColor("SIM3"),
-      routeMapColor("SIM4"),
-    ]);
+    const activeOnSegment = new Set(["SIM3", "SIM4"]);
+    const isActive = (r: string) => activeOnSegment.has(r);
+    expect(
+      overlapDisplayColors(
+        ["SIM1", "SIM3", "SIM4"],
+        isActive,
+        routeDisplayContext(activeOnSegment, false),
+      ),
+    ).toEqual([INACTIVE_LINE_COLOR, routeMapColor("SIM3"), routeMapColor("SIM4")]);
   });
 });
 

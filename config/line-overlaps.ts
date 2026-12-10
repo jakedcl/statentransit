@@ -131,10 +131,9 @@ export function overlapSegments(
 }
 
 /**
- * The colors to alternate on a shared stretch: one entry per distinct color among the
- * routes on it (identical colors collapse, so SIM1/SIM3/SIM31 gives red/blue, never
- * red/blue/blue). Idle routes contribute `idle.grey` once (shared neutral stripe) or
- * per-route `idle.colorOf` hues. With neither, idle routes are omitted.
+ * Low-level overlap color list for tests and build tooling. Map UI uses
+ * `distinctOverlapDisplayColors` in `client/lib/route-line-display.ts`.
+ * Resolves per route, then keeps first-seen distinct colors in route order.
  */
 export function stripeColors(
   routes: readonly string[],
@@ -143,12 +142,19 @@ export function stripeColors(
   max: number = MAX_STRIPES,
   idle?: { grey?: string; colorOf?: (route: string) => string },
 ): string[] {
-  const seen = new Set<string>();
+  const resolved: string[] = [];
   for (const route of routes) {
-    if (isActive(route)) seen.add(colorOf(route));
-    else if (idle?.colorOf) seen.add(idle.colorOf(route));
-    else if (idle?.grey !== undefined) seen.add(idle.grey);
-    if (seen.size >= max) break;
+    if (isActive(route)) resolved.push(colorOf(route));
+    else if (idle?.colorOf) resolved.push(idle.colorOf(route));
+    else if (idle?.grey !== undefined) resolved.push(idle.grey);
   }
-  return [...seen];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const color of resolved) {
+    if (seen.has(color)) continue;
+    seen.add(color);
+    out.push(color);
+    if (out.length >= max) break;
+  }
+  return out;
 }
