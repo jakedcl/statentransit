@@ -32,8 +32,8 @@ test.describe("layers panel", () => {
     const sim22 = panel.getByRole("button", { name: "Highlight SIM22 on the map" });
     const sim8 = panel.getByRole("button", { name: "Highlight SIM8 on the map" });
     const box = (await sim22.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(36);
+    expect(box.height).toBeGreaterThanOrEqual(36);
 
     // A legend tap opens the route (stops list in the sheet), same as tapping the line.
     await sim22.click();

@@ -104,6 +104,7 @@
 
   /* Layout */
   --tap: 44px;
+  --tap-dense: 36px;
   --field-h: 48px;
   --header-h: 60px;
   --strip-h: 184px;

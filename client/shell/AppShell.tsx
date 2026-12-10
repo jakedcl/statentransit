@@ -5,6 +5,7 @@ import { useLocation, useSearch } from "wouter";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { IconButton } from "../components/ui/IconButton";
 import { LayersPanel } from "../views/LayersPanel";
+import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
 import { MapControls } from "./MapControls";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
@@ -164,6 +165,7 @@ function Shell({ children }: { children: ComponentChildren }) {
       <FloatingBar />
       <MapStripHit />
       <MapControls />
+      <LayersPanelBackdrop />
       <LayersPanel />
       <BottomSheet
         header={

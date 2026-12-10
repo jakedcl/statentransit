@@ -30,7 +30,13 @@
   .alert-chip,
   .layers-switch,
   .floating-bar__home,
-  .stop-also-routes__pill {
+  .stop-also-routes__pill,
+  .saved-stop,
+  .saved-stops__more,
+  .stop-card--arrivals,
+  .plan-suggestion,
+  .arrival-row,
+  .search-field {
     transition:
       transform var(--dur-press) var(--ease-press),
       opacity var(--dur-press) var(--ease-press),
@@ -51,9 +57,15 @@
   .alert-chip:active:not(:disabled),
   .layers-switch:active:not(:disabled),
   .floating-bar__home:active:not(:disabled),
-  .stop-also-routes__pill:active {
+  .stop-also-routes__pill:active,
+  .saved-stop:active,
+  .saved-stops__more:active,
+  .stop-card--arrivals:active,
+  .plan-suggestion:active,
+  .arrival-row:active {
     transform: scale(var(--press-scale));
     opacity: var(--press-opacity);
+    filter: brightness(0.96);
   }
 }
 
@@ -109,8 +121,14 @@
   .alert-chip:active:not(:disabled),
   .layers-switch:active:not(:disabled),
   .floating-bar__home:active:not(:disabled),
-  .stop-also-routes__pill:active {
+  .stop-also-routes__pill:active,
+  .saved-stop:active,
+  .saved-stops__more:active,
+  .stop-card--arrivals:active,
+  .plan-suggestion:active,
+  .arrival-row:active {
     transform: none;
     opacity: 1;
+    filter: none;
   }
 }
