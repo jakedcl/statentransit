@@ -709,8 +709,11 @@ export default function MapCanvas() {
       });
     };
     const sync = () => {
+      if (sceneRef.current.trip) {
+        tripRef.current?.refit();
+        return;
+      }
       cameraRef.current?.syncPadding();
-      tripRef.current?.refit();
       refitFramedCamera();
     };
     sync();

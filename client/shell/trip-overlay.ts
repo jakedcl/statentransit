@@ -169,20 +169,16 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     const margin = 24;
     // fitBounds padding is additive with setPadding; zero first, then restore after fit.
     map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
-    const writeTripBox = () => {
-      const sw = map.project(bounds.getSouthWest());
-      const ne = map.project(bounds.getNorthEast());
-      host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
-    };
-    const finalizeBox = () => writeTripBox();
-    map.once("moveend", finalizeBox);
-    map.once("idle", finalizeBox);
     map.fitBounds(bounds, {
       padding: addPaddingMargin(base, margin),
       maxZoom: FIT_MAX_ZOOM,
       duration: 0,
     });
-    map.setPadding(base);
+    // Leave MapLibre padding at zero (main behavior): restoring base padding shifts the
+    // canvas after fitBounds and breaks tripBox vs sheet/sidebar e2e checks.
+    const sw = map.project(bounds.getSouthWest());
+    const ne = map.project(bounds.getNorthEast());
+    host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
   };
 
   const init = () => {
