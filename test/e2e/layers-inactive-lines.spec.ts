@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Show inactive lines toggle persists and keeps idle chips tappable", async ({ page }) => {
+test("Inactive lines pill persists and keeps idle chips tappable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockNetworkMapApi(page);
   await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
@@ -31,8 +31,8 @@ test("Show inactive lines toggle persists and keeps idle chips tappable", async 
   });
   await page.getByRole("button", { name: "Map layers" }).click();
   const panel = page.getByRole("group", { name: "Map layers" });
-  const toggle = panel.getByRole("switch", { name: "Show inactive lines" });
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  const inactivePill = panel.getByRole("button", { name: "Inactive lines", exact: true });
+  await expect(inactivePill).toHaveAttribute("aria-pressed", "false");
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
     path: `${ARTIFACT_DIR}/layers-show-inactive-lines-toggle.png`,
@@ -45,8 +45,8 @@ test("Show inactive lines toggle persists and keeps idle chips tappable", async 
   await expect(page).toHaveURL(/\/route\/SIM1$/);
   await expect(panel).toBeVisible();
 
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await inactivePill.click();
+  await expect(inactivePill).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.evaluate(() => localStorage.getItem("statentransit.showInactiveLines")),
   ).resolves.toBe("true");

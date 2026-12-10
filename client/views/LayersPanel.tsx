@@ -155,27 +155,10 @@ export function LayersPanel() {
         </span>
       </button>
 
-      <button
-        type="button"
-        class="layers-switch"
-        role="switch"
-        aria-checked={showInactiveLines}
-        onClick={() => {
-          const next = !showInactiveLines;
-          persistShowInactiveLines(next);
-          setScene({ showInactiveLines: next });
-        }}
-      >
-        <span>Show inactive lines</span>
-        <span class="layers-switch__track" aria-hidden="true">
-          <span class="layers-switch__thumb" />
-        </span>
-      </button>
-
       <div
         class="layers-direction"
         role="group"
-        aria-label="Travel direction"
+        aria-label="Line filters"
       >
         {TRAVEL_DIRECTION_FILTERS.map((filter) => (
           <button
@@ -195,6 +178,22 @@ export function LayersPanel() {
             {travelDirectionFilterLabel(filter)}
           </button>
         ))}
+        <button
+          type="button"
+          class={`layers-direction__pill layers-direction__pill--toggle${
+            showInactiveLines
+              ? " layers-direction__pill--active"
+              : " layers-direction__pill--inactive-off"
+          }`}
+          aria-pressed={showInactiveLines}
+          onClick={() => {
+            const next = !showInactiveLines;
+            persistShowInactiveLines(next);
+            setScene({ showInactiveLines: next });
+          }}
+        >
+          Inactive lines
+        </button>
       </div>
 
       <div class="layers-panel__lines">
