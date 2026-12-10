@@ -24,6 +24,13 @@ export function vehicleKey(v: Pick<CompactNetworkVehicle, "id" | "route" | "lat"
 
 export type LatLon = { lat: number; lon: number };
 
+export type DeviceGps = {
+  lat: number;
+  lon: number;
+  accuracyMeters: number;
+  heading: number | null;
+};
+
 /** A planned trip the map should draw (Phase 1 plan view feeds this). */
 export type SceneTrip = {
   option: TripPlanOption;
@@ -67,6 +74,8 @@ export type SceneState = {
   userLocationIsCustom: boolean;
   /** Draggable pin while picking a custom location on the map. */
   locationPick: LatLon | null;
+  /** Live device fix for the blue map dot (independent of a saved custom pin). */
+  deviceGps: DeviceGps | null;
 };
 
 export const EMPTY_SCENE: SceneState = {
@@ -84,6 +93,7 @@ export const EMPTY_SCENE: SceneState = {
   userLocation: null,
   userLocationIsCustom: false,
   locationPick: null,
+  deviceGps: null,
 };
 
 function initialScene(): SceneState {

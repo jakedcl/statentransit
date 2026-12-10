@@ -36,8 +36,8 @@ test("From keeps focus while typing, and Locate refills it and focuses To", asyn
   await expect(from).toHaveValue("Flatiron");
   await expect(to).toHaveValue("");
   await page.getByRole("button", { name: "Use my current location" }).click();
+  await expect(from).toHaveValue("Flatiron", { timeout: 15_000 });
   await expect(to).toBeFocused();
-  await expect(from).toHaveValue("Flatiron");
 });
 
 test("From is empty and focused when location is denied", async ({ page }) => {

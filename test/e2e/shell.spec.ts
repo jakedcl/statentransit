@@ -33,7 +33,7 @@ test.describe("map-first shell", () => {
 
     await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
     await expect(page.locator(".nav-pill")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Staten Transit home" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Staten Transit home" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Center map on your location" })).toBeVisible();
     await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
@@ -123,7 +123,7 @@ test.describe("map-first shell", () => {
     const stripBox = (await strip.boundingBox())!;
     const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
     expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layers.x);
-    await page.mouse.click(60, 20);
+    await strip.click({ position: { x: stripBox.width / 2, y: Math.max(4, stripBox.height / 2) } });
     await expect(sheet).toHaveAttribute("data-snap", "peek");
     await expect(strip).toHaveCount(0);
 

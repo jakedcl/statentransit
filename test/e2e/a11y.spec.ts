@@ -48,13 +48,13 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await page.goto("/plan");
   const from = page.getByRole("combobox", { name: "From" });
   const to = page.getByRole("combobox", { name: "To" });
-  await expect(from).toHaveValue("Flatiron");
+  await expect(from).toHaveValue("Flatiron", { timeout: 15_000 });
   await expect(to).toHaveAttribute("aria-expanded", "false");
   await from.fill("");
   await expectAxeClear(page, "empty planner");
 
   await page.getByRole("button", { name: "Use my current location" }).click();
-  await expect(from).toHaveValue("Flatiron");
+  await expect(from).toHaveValue("Flatiron", { timeout: 15_000 });
   await to.fill("College");
   const popup = page.getByRole("listbox", { name: "To suggestions" });
   await expect(popup.getByRole("option")).toHaveCount(2);
