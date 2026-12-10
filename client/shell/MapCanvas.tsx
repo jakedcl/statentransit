@@ -67,7 +67,7 @@ import { IconClose } from "./shell-icons";
 import { readUserLocation } from "../lib/user-location";
 import type { DeviceGps } from "./scene";
 import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
-import { useSheet } from "./BottomSheet";
+import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
@@ -82,6 +82,12 @@ import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
 let suppressHomeNetworkRefit = false;
+
+function mapPaddingReady(pad: Required<import("maplibre-gl").PaddingOptions>): boolean {
+  if (typeof window === "undefined") return true;
+  if (window.matchMedia(DESKTOP_QUERY).matches) return pad.left >= 300;
+  return pad.bottom >= 120;
+}
 
 (
   window as unknown as {
@@ -703,7 +709,25 @@ export default function MapCanvas() {
         if (!camera || !shapes) return;
         const s = sceneRef.current;
         if (s.trip) return;
+        const homeMap = path === "/" || path === "/map";
+        if (
+          homeMap &&
+          !suppressHomeNetworkRefit &&
+          !s.focus &&
+          !s.selectedStopKey &&
+          !s.selectedBusId &&
+          readNetworkMapUrlZoom() === null
+        ) {
+          const pad = camera.syncPadding();
+          if (mapPaddingReady(pad)) {
+            camera.fitNetwork({ margin: 12 });
+            suppressHomeNetworkRefit = true;
+            return;
+          }
+        }
         if (s.selectedRoute && path.startsWith("/route")) {
+          const pad = camera.getPadding();
+          if (!mapPaddingReady(pad)) return;
           camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
         }
       });
@@ -746,6 +770,7 @@ export default function MapCanvas() {
         if (!path.startsWith("/route")) return;
         const routeKey = `${path}:${s.selectedRoute}`;
         if (postLayoutRouteFitRef.current === routeKey) return;
+        if (!mapPaddingReady(camera.getPadding())) return;
         camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
         postLayoutRouteFitRef.current = routeKey;
         return;
@@ -761,16 +786,19 @@ export default function MapCanvas() {
       ) {
         return;
       }
+      if (!mapPaddingReady(camera.getPadding())) return;
       camera.fitNetwork({ margin: 12 });
       suppressHomeNetworkRefit = true;
     };
     refit();
     const t1 = window.setTimeout(refit, 50);
     const t2 = window.setTimeout(refit, 250);
+    const t3 = window.setTimeout(refit, 600);
     return () => {
       cancelled = true;
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
     };
   }, [viewReady, mapReady, path, scene.selectedRoute]);
 
