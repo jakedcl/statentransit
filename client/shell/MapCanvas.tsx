@@ -4,7 +4,6 @@ import maplibregl from "maplibre-gl";
 import type { Map as MlMap, PaddingOptions } from "maplibre-gl";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
-import { routeMapColor } from "@config/route-palette";
 import {
   filterPlanApproachingBuses,
   planShapeFromOption,
@@ -25,6 +24,14 @@ import {
   type RouteDirectionShapes,
 } from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
+import { layoutBusOverlaps } from "../lib/bus-marker-overlap";
+import {
+  busMarkerDisplayContext,
+  busMarkerIsIdle,
+  busMarkerLabelColor,
+  busMarkerRouteColor,
+} from "../lib/bus-marker-style";
+import { applyBusMarkerHostVars } from "../lib/sync-bus-marker-host-vars";
 import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
 import { readNetworkMapUrlZoom } from "../lib/map-url-zoom";
 import {
@@ -117,19 +124,38 @@ function withMargin(p: Required<PaddingOptions>, m: number): Required<PaddingOpt
   };
 }
 
+function renderBusMarkerOnElement(
+  el: HTMLElement,
+  v: CompactNetworkVehicle,
+  selected: boolean,
+  pointerBearing: number | null,
+  displayCtx: ReturnType<typeof busMarkerDisplayContext>,
+  layout: { offsetX: number; offsetY: number; zIndex: number },
+): void {
+  const color = busMarkerRouteColor(v.route, displayCtx);
+  el.innerHTML = buildNetworkBusMarkerHtml({
+    routeShort: v.route,
+    color,
+    labelColor: busMarkerLabelColor(color),
+    bearing: pointerBearing,
+    selected,
+    idle: busMarkerIsIdle(v.route, displayCtx),
+  });
+  el.style.zIndex = String(layout.zIndex);
+  el.style.marginLeft = layout.offsetX ? `${layout.offsetX}px` : "";
+  el.style.marginTop = layout.offsetY ? `${layout.offsetY}px` : "";
+}
+
 function busMarkerEl(
   v: CompactNetworkVehicle,
   selected: boolean,
   pointerBearing: number | null,
+  displayCtx: ReturnType<typeof busMarkerDisplayContext>,
+  layout: { offsetX: number; offsetY: number; zIndex: number },
 ): HTMLElement {
   const el = document.createElement("div");
   el.className = "bus-marker bus-marker--clickable";
-  el.innerHTML = buildNetworkBusMarkerHtml({
-    routeShort: v.route,
-    color: routeMapColor(v.route),
-    bearing: pointerBearing,
-    selected,
-  });
+  renderBusMarkerOnElement(el, v, selected, pointerBearing, displayCtx, layout);
   return el;
 }
 
@@ -259,6 +285,8 @@ export default function MapCanvas() {
   const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
   const [travelGeo, setTravelGeo] = useState<GtfsGeoBundle | null>(null);
   const [busFailures, setBusFailures] = useState(0);
+  /** Bumps when map zoom/center changes so screen-space bus offsets recompute. */
+  const [busLayoutEpoch, setBusLayoutEpoch] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
   const refreshVehiclesRef = useRef<() => void>(() => undefined);
 
@@ -656,8 +684,15 @@ export default function MapCanvas() {
     };
 
     const sizeMap = () => map.resize();
+    const onMapViewForBuses = () => {
+      applyBusMarkerHostVars(host, map.getZoom());
+      setBusLayoutEpoch((n) => n + 1);
+    };
     if (map.loaded()) sizeMap();
     else map.once("load", sizeMap);
+    onMapViewForBuses();
+    map.on("zoom", onMapViewForBuses);
+    map.on("moveend", onMapViewForBuses);
     const observer = new ResizeObserver(sizeMap);
     observer.observe(host);
 
@@ -665,6 +700,8 @@ export default function MapCanvas() {
     setMapReady(true);
 
     return () => {
+      map.off("zoom", onMapViewForBuses);
+      map.off("moveend", onMapViewForBuses);
       observer.disconnect();
     };
   }, [mapData, linesData, linesForMap]);
@@ -1039,14 +1076,36 @@ export default function MapCanvas() {
     const selectedBusId = scene.selectedBusId;
     const trip = scene.trip;
     const busFeed = trip ? planTripVehicles : mapVehicles;
+    const displayCtx = busMarkerDisplayContext(scene.activeRoutes, scene.showInactiveLines);
+    const isIdle = (route: string) => busMarkerIsIdle(route, displayCtx);
     let tripBusesShown = 0;
 
+    const visibleBuses: CompactNetworkVehicle[] = [];
     for (const v of busFeed) {
-      // With a line highlighted, only that line's buses are drawn.
       if (selectedRoute !== null && v.route !== selectedRoute) continue;
+      visibleBuses.push(v);
+    }
+    const overlapLayouts = layoutBusOverlaps(
+      visibleBuses,
+      isIdle,
+      selectedBusId,
+      (v) => {
+        const p = map.project([v.lon, v.lat]);
+        return { x: p.x, y: p.y };
+      },
+      map.getZoom(),
+    );
+    const drawOrder = [...visibleBuses].sort((a, b) => {
+      const za = overlapLayouts.get(vehicleKey(a))?.zIndex ?? 1;
+      const zb = overlapLayouts.get(vehicleKey(b))?.zIndex ?? 1;
+      return za - zb;
+    });
+
+    for (const v of drawOrder) {
       if (trip) tripBusesShown += 1;
       const id = vehicleKey(v);
       activeIds.add(id);
+      const layout = overlapLayouts.get(id) ?? { offsetX: 0, offsetY: 0, zIndex: 2 };
       const selected = selectedBusId === id;
       const pointerBearing = pointerBearingFromRouteShape(
         v.lat,
@@ -1057,7 +1116,7 @@ export default function MapCanvas() {
       );
       const entry = markers.get(id);
       if (!entry) {
-        const el = busMarkerEl(v, selected, pointerBearing);
+        const el = busMarkerEl(v, selected, pointerBearing, displayCtx, layout);
         const marker = new maplibregl.Marker({ element: el, anchor: "center" })
           .setLngLat([v.lon, v.lat])
           .addTo(map);
@@ -1078,20 +1137,20 @@ export default function MapCanvas() {
       }
 
       entry.vehicle = v;
+      const el = entry.marker.getElement();
       if (
         entry.route !== v.route ||
         entry.pointerBearing !== pointerBearing ||
         entry.selected !== selected
       ) {
-        entry.marker.getElement().innerHTML = buildNetworkBusMarkerHtml({
-          routeShort: v.route,
-          color: routeMapColor(v.route),
-          bearing: pointerBearing,
-          selected,
-        });
+        renderBusMarkerOnElement(el, v, selected, pointerBearing, displayCtx, layout);
         entry.route = v.route;
         entry.pointerBearing = pointerBearing;
         entry.selected = selected;
+      } else {
+        el.style.zIndex = String(layout.zIndex);
+        el.style.marginLeft = layout.offsetX ? `${layout.offsetX}px` : "";
+        el.style.marginTop = layout.offsetY ? `${layout.offsetY}px` : "";
       }
       const from: [number, number] = [entry.lon, entry.lat];
       const to: [number, number] = [v.lon, v.lat];
@@ -1138,6 +1197,9 @@ export default function MapCanvas() {
     scene.selectedBusId,
     scene.showBuses,
     scene.trip,
+    scene.activeRoutes,
+    scene.showInactiveLines,
+    busLayoutEpoch,
     mapReady,
   ]);
 

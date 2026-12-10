@@ -203,9 +203,20 @@
   }
 }
 
+/* Sizing: --bus-marker-hit, --bus-marker-visual, --bus-marker-zoom-scale from config/bus-marker.ts */
+.network-map-host {
+  --bus-marker-hit: 32px;
+  --bus-marker-visual: 22px;
+  --bus-marker-zoom-scale: 1;
+}
+
 .bus-marker {
   background: transparent;
   border: none;
+  box-sizing: content-box;
+  padding: calc(
+    (var(--bus-marker-hit) - var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1)) / 2
+  );
 }
 
 .bus-marker--clickable {
@@ -214,51 +225,57 @@
 
 .bus-marker-root {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1));
+  height: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1));
 }
 
 .bus-marker-disc {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
   border-radius: 50%;
   background: var(--bus-color, var(--c-accent));
-  border: 2px solid var(--c-bg);
-  box-shadow: var(--shadow-2);
+  border: 2px solid #fff;
+  box-shadow:
+    0 1px 4px rgba(11, 31, 61, 0.38),
+    0 0 0 1px rgba(11, 31, 61, 0.14);
   line-height: 1;
   container-type: size;
+}
+
+.bus-marker--idle {
+  opacity: 0.92;
 }
 
 .bus-marker--selected .bus-marker-disc {
   box-shadow:
     0 0 0 2px var(--c-accent),
-    var(--shadow-2);
+    0 1px 4px rgba(11, 31, 61, 0.38),
+    0 0 0 1px rgba(11, 31, 61, 0.14);
 }
 
 .bus-marker-code {
-  color: var(--c-on-accent);
-  font-size: 0.84rem;
+  color: var(--bus-label-color, var(--c-on-accent));
+  font-size: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) * 0.41px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   pointer-events: none;
-  max-width: 100%;
+  max-width: 92%;
   text-align: center;
 }
 
 .bus-marker-code--tight {
-  font-size: 0.72rem;
+  font-size: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) * 0.355px);
   letter-spacing: -0.06em;
 }
 
 .bus-marker-code--mini {
-  font-size: 0.62rem;
+  font-size: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1) * 0.31px);
   letter-spacing: -0.07em;
 }
 
@@ -281,31 +298,13 @@
 
 .bus-marker-arrow path {
   fill: var(--bus-color, var(--c-accent));
-  stroke: var(--c-bg);
+  stroke: #fff;
   stroke-width: 2.5;
   stroke-linejoin: round;
   paint-order: stroke fill;
 }
 
-.arrivals-map-strip__map .bus-marker-root {
-  width: 26px;
-  height: 26px;
-}
-
-.arrivals-map-strip__map .bus-marker-disc {
-  width: 26px;
-  height: 26px;
-}
-
-.arrivals-map-strip__map .bus-marker-code {
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-.arrivals-map-strip__map .bus-marker-code--tight {
-  font-size: 0.62rem;
-}
-
-.arrivals-map-strip__map .bus-marker-code--mini {
-  font-size: 0.54rem;
+.arrivals-map-strip__map {
+  --bus-marker-visual: calc(22px * 0.86);
+  --bus-marker-zoom-scale: 1;
 }
