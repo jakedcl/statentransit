@@ -27,7 +27,7 @@ async function waitMapSettled(page) {
       if (!host || !m?.loaded()) return false;
       if (typeof host.__readMapPadding === "function") {
         const pad = host.__readMapPadding();
-        if (viewportWidth === 375 && pad.bottom < 120) return false;
+        if (viewportWidth === 375 && pad.bottom < 350) return false;
         if (viewportWidth === 1280 && pad.left < 300) return false;
       }
       return !m.isMoving();

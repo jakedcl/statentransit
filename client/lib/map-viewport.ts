@@ -116,6 +116,33 @@ export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
 const LEGACY_TOP_PAD_PX = 64;
 const MAX_BOTTOM_PAD_SHARE = 0.6;
 
+const ATTRIBUTION_SELECTORS = ".maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left";
+
+/** Mobile: inset from map bottom to the top of the sheet and the attribution strip above it. */
+function mobileBottomMapInset(mapHost: HTMLElement, map: ScreenRect): number {
+  const shell = mapHost.closest<HTMLElement>(".shell");
+  if (!shell) return 0;
+
+  let bottom = 0;
+  const sheet = shell.querySelector(".sheet");
+  if (sheet) {
+    const r = sheet.getBoundingClientRect();
+    if (r.top < map.bottom) {
+      bottom = Math.max(bottom, map.bottom - r.top);
+    }
+  }
+  for (const el of mapHost.querySelectorAll(ATTRIBUTION_SELECTORS)) {
+    const r = el.getBoundingClientRect();
+    if (r.top >= map.bottom || r.bottom <= map.top) continue;
+    bottom = Math.max(bottom, map.bottom - r.top);
+  }
+  if (bottom > 0) return Math.round(bottom);
+
+  const sheetH = parseFloat(getComputedStyle(shell).getPropertyValue("--sheet-h")) || 0;
+  const mapH = mapHost.clientHeight || map.height;
+  return Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE));
+}
+
 export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   const map = mapHost.getBoundingClientRect();
   const measured = paddingFromObstacles(
@@ -131,14 +158,15 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   const layersOpen = Boolean(shell?.querySelector("#layers-panel"));
   const desktop =
     typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
-  const sheetH = shell
-    ? parseFloat(getComputedStyle(shell).getPropertyValue("--sheet-h")) || 0
-    : 0;
-  const mapH = mapHost.clientHeight || map.height;
   const padding: Required<PaddingOptions> = {
     top: layersOpen ? measured.top : Math.min(measured.top, LEGACY_TOP_PAD_PX),
     right: measured.right,
-    bottom: desktop ? 0 : Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE)),
+    bottom: desktop ? 0 : mobileBottomMapInset(mapHost, {
+      top: map.top,
+      left: map.left,
+      right: map.right,
+      bottom: map.bottom,
+    }),
     left: measured.left,
   };
   if (desktop) {
@@ -163,7 +191,13 @@ export type MapCamera = {
   }) => void;
   fitBounds: (
     bounds: [[number, number], [number, number]],
-    options?: { maxZoom?: number; duration?: number; margin?: number },
+    options?: {
+      maxZoom?: number;
+      duration?: number;
+      margin?: number;
+      /** Allow zoom/pan outside maxBounds so long routes fit in padded viewports. */
+      relaxMaxBounds?: boolean;
+    },
   ) => void;
   fitNetwork: (options?: { maxZoom?: number; margin?: number }) => void;
   fitRoute: (
@@ -220,12 +254,22 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       const base = readMapPadding(mapHost);
       padding = base;
       const margin = options.margin ?? 0;
+      const savedMaxBounds = options.relaxMaxBounds ? map.getMaxBounds() : null;
+      const savedMinZoom = options.relaxMaxBounds ? map.getMinZoom() : null;
+      if (options.relaxMaxBounds) {
+        map.setMaxBounds(null);
+        map.setMinZoom(0);
+      }
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(bounds, {
         padding: addPaddingMargin(base, margin),
         maxZoom: options.maxZoom,
         duration: options.duration ?? 0,
       });
+      if (options.relaxMaxBounds) {
+        if (savedMaxBounds) map.setMaxBounds(savedMaxBounds);
+        if (savedMinZoom != null) map.setMinZoom(savedMinZoom);
+      }
     },
     fitNetwork(options = {}) {
       const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
@@ -240,10 +284,13 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
     fitRoute(routeId, shapes, options = {}) {
       const box = boundsForRouteShapes(routeId, shapes);
       if (!box) return false;
+      const desktop =
+        typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
       this.fitBounds(box, {
         margin: options.margin ?? 24,
-        maxZoom: options.maxZoom ?? 14,
+        maxZoom: options.maxZoom ?? (desktop ? 14 : 12),
         duration: options.duration ?? 0,
+        relaxMaxBounds: true,
       });
       return true;
     },

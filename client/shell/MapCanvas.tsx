@@ -86,7 +86,7 @@ let suppressHomeNetworkRefit = false;
 function mapPaddingReady(pad: Required<import("maplibre-gl").PaddingOptions>): boolean {
   if (typeof window === "undefined") return true;
   if (window.matchMedia(DESKTOP_QUERY).matches) return pad.left >= 300;
-  return pad.bottom >= 120;
+  return pad.bottom >= 350;
 }
 
 (
