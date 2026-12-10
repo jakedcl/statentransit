@@ -9,11 +9,8 @@ import { SearchField } from "../components/ui/SearchField";
 import { useLocationPickerSuggestions } from "../lib/location-picker-suggestions";
 import { suggestionDisplayLabel } from "../lib/plan-labels";
 import type { TripPlannerSuggestion } from "../lib/trip-suggestions";
-import {
-  clearStoredUserLocation,
-  saveCustomUserLocation,
-  saveGpsUserLocation,
-} from "../lib/user-location";
+import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
+import { clearStoredUserLocation, saveCustomUserLocation } from "../lib/user-location";
 import { useScene } from "./scene";
 
 const PICK_SUGGESTIONS_ID = "locate-pick-suggestions";
@@ -44,13 +41,15 @@ export function LocateDock() {
   }, [menuOpen]);
 
   const applyGps = useCallback(
-    (latitude: number, longitude: number) => {
-      saveGpsUserLocation(latitude, longitude);
-      setScene({
-        userLocation: { lat: latitude, lon: longitude },
-        userLocationIsCustom: false,
-        locationPick: null,
-        focus: { lat: latitude, lon: longitude, zoom: 14 },
+    (coords: GeolocationCoordinates) => {
+      const fix = deviceGpsFromCoords(coords);
+      if (!fix) {
+        setMessage("You’re outside the NYC area.");
+        return;
+      }
+      applyDeviceGpsFix(setScene, fix, {
+        updateUserLocation: true,
+        focus: { lat: fix.lat, lon: fix.lon, zoom: 14 },
       });
       setMessage(null);
     },
@@ -67,12 +66,7 @@ export function LocateDock() {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        const { latitude, longitude } = coords;
-        if (!isInNycServiceArea(latitude, longitude)) {
-          setMessage("You’re outside the NYC area.");
-          return;
-        }
-        applyGps(latitude, longitude);
+        applyGps(coords);
       },
       () => {
         setLocating(false);

@@ -11,11 +11,11 @@ import {
 } from "../lib/api";
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
+import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
 import { useScene } from "../shell/scene";
 import {
   isCustomUserLocation,
   readUserLocation,
-  saveGpsUserLocation,
   saveNearMeWalkContext,
 } from "../lib/user-location";
 import { useOnlineStatus } from "./useOnlineStatus";
@@ -31,7 +31,10 @@ export type ArrivalsGeoPhase =
   | "unavailable";
 
 export function useArrivalsFeed() {
-  const { travelDirectionFilter, userLocation, setScene } = useScene();
+  const { travelDirectionFilter, userLocation, userLocationIsCustom, setScene } =
+    useScene();
+  const customLocationRef = useRef(userLocationIsCustom);
+  customLocationRef.current = userLocationIsCustom;
   const [fixtureMode, setFixtureMode] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
@@ -79,11 +82,18 @@ export function useArrivalsFeed() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        saveGpsUserLocation(pos.coords.latitude, pos.coords.longitude);
-        setCoords({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-        });
+        const fix = deviceGpsFromCoords(pos.coords);
+        if (fix) {
+          applyDeviceGpsFix(setScene, fix, {
+            updateUserLocation: !customLocationRef.current,
+          });
+          setCoords({ lat: fix.lat, lon: fix.lon });
+        } else {
+          setCoords({
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+          });
+        }
         setGeoPhase("ready");
         setGeoMessage(null);
       },
@@ -97,7 +107,7 @@ export function useArrivalsFeed() {
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
-  }, [coords]);
+  }, [coords, setScene]);
 
   const loadNearby = useCallback(async () => {
     if (!coords || !geo) return;
@@ -182,15 +192,11 @@ export function useArrivalsFeed() {
     setGeoMessage(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        saveGpsUserLocation(lat, lon);
-        setScene({
-          userLocation: { lat, lon },
-          userLocationIsCustom: false,
-          locationPick: null,
-        });
-        setCoords({ lat, lon });
+        const fix = deviceGpsFromCoords(pos.coords);
+        if (fix) {
+          applyDeviceGpsFix(setScene, fix, { updateUserLocation: true });
+          setCoords({ lat: fix.lat, lon: fix.lon });
+        }
         setGeoPhase("ready");
         setGeoMessage(null);
         refresh();
