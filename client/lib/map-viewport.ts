@@ -139,7 +139,7 @@ function mobileBottomMapInset(mapHost: HTMLElement, map: ScreenRect): number {
   if (bottom > 0) return Math.round(bottom);
 
   const sheetH = parseFloat(getComputedStyle(shell).getPropertyValue("--sheet-h")) || 0;
-  const mapH = mapHost.clientHeight || map.height;
+  const mapH = mapHost.clientHeight || map.bottom - map.top;
   return Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE));
 }
 
