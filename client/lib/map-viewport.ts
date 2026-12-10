@@ -1,6 +1,6 @@
 import type { PaddingOptions } from "maplibre-gl";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
-import { boundsForRouteShapes } from "./network-map-maplibre";
+import { boundsForRouteShapes, networkMapMaxBoundsLngLat } from "./network-map-maplibre";
 import { NETWORK_MAP_INITIAL_BOUNDS } from "@config/network-map";
 import type { Map as MlMap } from "maplibre-gl";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY } from "../shell/BottomSheet";
@@ -254,7 +254,6 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       const base = readMapPadding(mapHost);
       padding = base;
       const margin = options.margin ?? 0;
-      const savedMaxBounds = options.relaxMaxBounds ? map.getMaxBounds() : null;
       const savedMinZoom = options.relaxMaxBounds ? map.getMinZoom() : null;
       if (options.relaxMaxBounds) {
         map.setMaxBounds(null);
@@ -266,12 +265,12 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         maxZoom: options.maxZoom,
         duration: options.duration ?? 0,
       });
-      if (options.relaxMaxBounds) {
-        if (savedMaxBounds) map.setMaxBounds(savedMaxBounds);
-        if (savedMinZoom != null) map.setMinZoom(savedMinZoom);
+      if (options.relaxMaxBounds && savedMinZoom != null) {
+        map.setMinZoom(savedMinZoom);
       }
     },
     fitNetwork(options = {}) {
+      map.setMaxBounds(networkMapMaxBoundsLngLat());
       const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
       this.fitBounds(
         [
