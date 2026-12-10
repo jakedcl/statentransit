@@ -59,7 +59,8 @@ import { DESKTOP_PANEL_PX, DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
 import { useScene, vehicleKey } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
-import { routeDisplayContext } from "../lib/route-line-display";
+import { routeDisplayContext, routeVisibleForLiveBus } from "../lib/route-line-display";
+import { useRouteFavorites } from "../lib/favorites";
 import {
   filterNetworkLineFeatures,
   filterNetworkStopFeatures,
@@ -208,6 +209,22 @@ type BusEntry = {
  */
 export default function MapCanvas() {
   const scene = useScene();
+  const { favoriteSet } = useRouteFavorites();
+  const lineDisplay = useMemo(
+    () =>
+      routeDisplayContext(
+        scene.activeRoutes,
+        scene.showInactiveLines,
+        scene.showFavoritesOnly,
+        favoriteSet,
+      ),
+    [
+      scene.activeRoutes,
+      scene.showInactiveLines,
+      scene.showFavoritesOnly,
+      favoriteSet,
+    ],
+  );
   const sheet = useSheet();
   const [path, navigate] = useLocation();
 
@@ -277,15 +294,22 @@ export default function MapCanvas() {
     travelGeo,
   ]);
 
-  const mapVehicles = useMemo(
-    () =>
-      filterNetworkVehicles(
-        vehicles,
-        scene.travelDirectionFilter,
-        travelGeo ?? undefined,
-      ),
-    [vehicles, scene.travelDirectionFilter, travelGeo],
-  );
+  const mapVehicles = useMemo(() => {
+    const filtered = filterNetworkVehicles(
+      vehicles,
+      scene.travelDirectionFilter,
+      travelGeo ?? undefined,
+    );
+    if (!scene.showFavoritesOnly || favoriteSet.size === 0) return filtered;
+    return filtered.filter((v) => routeVisibleForLiveBus(v.route, lineDisplay));
+  }, [
+    vehicles,
+    scene.travelDirectionFilter,
+    scene.showFavoritesOnly,
+    travelGeo,
+    favoriteSet,
+    lineDisplay,
+  ]);
 
   const clusters = useMemo(
     () =>
@@ -780,8 +804,26 @@ export default function MapCanvas() {
     if (!mapReady) return;
     handleRef.current?.setActiveRoutes(scene.activeRoutes, {
       showInactiveLines: scene.showInactiveLines,
+      showFavoritesOnly: scene.showFavoritesOnly,
+      favoriteRoutes: favoriteSet,
     });
-  }, [scene.activeRoutes, scene.showInactiveLines, mapReady]);
+  }, [
+    scene.activeRoutes,
+    scene.showInactiveLines,
+    scene.showFavoritesOnly,
+    favoriteSet,
+    mapReady,
+  ]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    if (scene.showFavoritesOnly && favoriteSet.size > 0) {
+      host.dataset.favoritesFilter = [...favoriteSet].sort().join(",");
+    } else {
+      delete host.dataset.favoritesFilter;
+    }
+  }, [scene.showFavoritesOnly, favoriteSet]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1255,10 +1297,7 @@ export default function MapCanvas() {
                 route={route}
                 selected={scene.selectedRoute === route}
                 dimmed={false}
-                display={routeDisplayContext(
-                  scene.activeRoutes,
-                  scene.showInactiveLines,
-                )}
+                display={lineDisplay}
                 onSelect={(r) => {
                   setLineChoice(null);
                   navigateRef.current(`/route/${encodeURIComponent(r)}`);

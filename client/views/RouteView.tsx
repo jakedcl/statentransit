@@ -5,6 +5,7 @@ import { isInRouteScope } from "@config/scope";
 import { AlertChip } from "../components/AlertChip";
 import { RouteStopsList } from "../components/RouteStopsList";
 import { VehicleList } from "../components/VehicleList";
+import { FavoriteRouteButton } from "../components/FavoriteRouteButton";
 import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
@@ -170,6 +171,7 @@ export function RouteView() {
         <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
           <RoutePill route={routeId} size="header" />
         </h1>
+        <FavoriteRouteButton route={routeId} />
       </header>
 
       {mergedAlerts.length ? <AlertChip alerts={mergedAlerts} lineFilter={[routeId]} /> : null}

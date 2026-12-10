@@ -120,6 +120,15 @@
   align-items: center;
 }
 
+.favorite-route-btn {
+  flex-shrink: 0;
+  color: var(--c-text-muted);
+}
+
+.favorite-route-btn--on {
+  color: var(--c-accent);
+}
+
 .save-stop-btn[aria-pressed="true"] {
   color: var(--c-accent);
 }

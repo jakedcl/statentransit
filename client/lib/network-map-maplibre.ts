@@ -196,7 +196,11 @@ export type NetworkMaplibreHandle = {
   /** Routes that are running; `null` (unknown yet) draws every line in its color. */
   setActiveRoutes: (
     routes: ReadonlySet<string> | null,
-    options?: { showInactiveLines?: boolean },
+    options?: {
+      showInactiveLines?: boolean;
+      showFavoritesOnly?: boolean;
+      favoriteRoutes?: ReadonlySet<string>;
+    },
   ) => void;
   destroy: () => void;
 };
@@ -519,6 +523,8 @@ export function createNetworkMaplibre(
   let segments: ReturnType<typeof sharedStreetSegments> = [];
   let activeRoutes: ReadonlySet<string> | null = null;
   let showInactiveLines = false;
+  let showFavoritesOnly = false;
+  let favoriteRoutes: ReadonlySet<string> = new Set();
   let mutedState = false;
 
   map.on("load", () => {
@@ -642,7 +648,12 @@ export function createNetworkMaplibre(
   const applyLines = () => {
     if (!payload) return;
     const isActive = activityFor(activeRoutes);
-    const display = routeDisplayContext(activeRoutes, showInactiveLines);
+    const display = routeDisplayContext(
+      activeRoutes,
+      showInactiveLines,
+      showFavoritesOnly,
+      favoriteRoutes,
+    );
     (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(
       styledLineFeatures(payload.lines, isActive, display),
     );
@@ -677,11 +688,23 @@ export function createNetworkMaplibre(
 
   const setActiveRoutes = (
     routes: ReadonlySet<string> | null,
-    options?: { showInactiveLines?: boolean },
+    options?: {
+      showInactiveLines?: boolean;
+      showFavoritesOnly?: boolean;
+      favoriteRoutes?: ReadonlySet<string>;
+    },
   ) => {
     activeRoutes = routes;
-    if (options && typeof options.showInactiveLines === "boolean") {
-      showInactiveLines = options.showInactiveLines;
+    if (options) {
+      if (typeof options.showInactiveLines === "boolean") {
+        showInactiveLines = options.showInactiveLines;
+      }
+      if (typeof options.showFavoritesOnly === "boolean") {
+        showFavoritesOnly = options.showFavoritesOnly;
+      }
+      if (options.favoriteRoutes !== undefined) {
+        favoriteRoutes = options.favoriteRoutes;
+      }
     }
     whenStyleReady(applyLines);
   };

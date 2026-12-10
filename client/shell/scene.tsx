@@ -9,7 +9,10 @@ import {
   useRef,
 } from "preact/hooks";
 import { isInNycServiceArea } from "@config/nyc-area";
-import { readStoredShowInactiveLines } from "@config/map-layer-prefs";
+import {
+  readStoredShowFavoritesOnly,
+  readStoredShowInactiveLines,
+} from "@config/map-layer-prefs";
 import {
   readStoredTravelDirectionFilter,
   type TravelDirectionFilter,
@@ -63,6 +66,8 @@ export type SceneState = {
   showBuses: boolean;
   /** When true, idle lines use faded route colors; default grey via `route-line-display`. */
   showInactiveLines: boolean;
+  /** When true, only favorite routes keep full line colors on the map and SIM grid. */
+  showFavoritesOnly: boolean;
   /** Map + nearby travel-direction filter (Layers panel). */
   travelDirectionFilter: TravelDirectionFilter;
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
@@ -91,6 +96,7 @@ export const EMPTY_SCENE: SceneState = {
   layersOpen: false,
   showBuses: true,
   showInactiveLines: false,
+  showFavoritesOnly: false,
   travelDirectionFilter: "all",
   networkRoutes: [],
   activeRoutes: null,
@@ -112,6 +118,7 @@ function initialScene(): SceneState {
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
     showInactiveLines: readStoredShowInactiveLines(),
+    showFavoritesOnly: readStoredShowFavoritesOnly(),
   };
 }
 
