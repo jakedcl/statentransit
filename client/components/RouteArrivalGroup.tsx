@@ -2,7 +2,7 @@ import { formatNyTime } from "../lib/format";
 import type { StopArrival } from "../lib/types";
 import { shortHeadsign } from "../lib/mta-label";
 import { ArrivalTime } from "./ui/ArrivalTime";
-import { RouteBullet } from "./RouteBullet";
+import { RoutePillLink } from "./ui/RoutePill";
 
 /** Route header (large bullet) with arrivals listed below. */
 export function RouteArrivalGroup({
@@ -22,7 +22,7 @@ export function RouteArrivalGroup({
 
   return (
     <section class={sectionClass} aria-label={route}>
-      <RouteBullet route={route} large />
+      <RoutePillLink route={route} size="bullet" />
       <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
         {arrivals.map((arrival, index) => {
           const destination = shortHeadsign(arrival.destinationName);

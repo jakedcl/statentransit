@@ -20,6 +20,23 @@ export default tseslint.config(
     },
   },
   {
+    files: ["client/**/*.{ts,tsx}"],
+    ignores: ["client/components/ui/RoutePill.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/components/RouteBullet", "**/RouteBullet"],
+              message: "Use RoutePill from components/ui/RoutePill.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     ignores: [
       "dist/**",
       "node_modules/**",

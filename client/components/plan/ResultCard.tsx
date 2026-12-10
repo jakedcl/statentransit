@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { filterPlanApproachingBuses, planShapeFromOption } from "@config/plan-trip-vehicles";
 import { IconBus, IconWalk } from "../ui/Icons";
-import { RouteBadge } from "../ui/RouteBadge";
+import { RoutePill } from "../ui/RoutePill";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
 import { fetchRouteVehicles } from "../../lib/api";
 import { vehicleProgressScore } from "../../lib/mta-label";
@@ -96,7 +96,7 @@ export function ResultCard({
       <span class="plan-result__chrome">
         <span class="plan-result__head">
           <span class="plan-result__head-main">
-            <RouteBadge route={option.routeShortName} />
+            <RoutePill route={option.routeShortName} />
             {arriveTime ? (
               <span class="plan-result__arrive">
                 Arrive {wait === null ? "about " : ""}{arriveTime}

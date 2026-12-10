@@ -1,4 +1,5 @@
 @import "./styles/tokens.css";
+@import "./styles/route-pill.css";
 @import "./styles/ui.css";
 @import "./styles/arrivals.css";
 @import "./styles/detail.css";
@@ -89,8 +90,6 @@ button:focus-visible {
 }
 
 .route-bullet--idle.route-bullet--express {
-  background: #b8c7e6;
-  color: #f4f7fc;
   box-shadow: none;
 }
 
@@ -118,11 +117,6 @@ button:focus-visible {
   font-size: 0.85rem;
   letter-spacing: 0.02em;
   box-shadow: var(--shadow-soft);
-}
-
-.route-bullet--express {
-  background: var(--mta-blue);
-  color: #fff;
 }
 
 .route-bullet--lg {

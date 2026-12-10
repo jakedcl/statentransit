@@ -497,16 +497,7 @@ body:has(.shell) {
 }
 
 .layers-line__label {
-  font-size: 0.72rem;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.03em;
   pointer-events: none;
-}
-
-.layers-line__label.bus-marker-code--tight {
-  font-size: 0.62rem;
-  letter-spacing: -0.05em;
 }
 
 .layers-line--dimmed {

@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { useLocation } from "wouter";
-import { legendRouteOrder, routeChipTextColor, routeMapColor } from "@config/route-palette";
-import { routeMarkerLabel, routeMarkerLabelSizeClass } from "@config/route-marker-label";
-import { INACTIVE_LINE_COLOR } from "../lib/network-line-style";
+import { legendRouteOrder } from "@config/route-palette";
+import { RoutePillButton } from "../components/ui/RoutePill";
 import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
 import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import {
@@ -36,35 +35,16 @@ export function LineChip({
   inactive?: boolean;
   onSelect: (route: string) => void;
 }) {
-  const color = inactive ? INACTIVE_LINE_COLOR : routeMapColor(route);
-  const suffix = routeMarkerLabel(route);
-  const state = selected
-    ? " layers-line--selected"
-    : dimmed
-      ? " layers-line--dimmed"
-      : "";
   return (
-    <button
-      type="button"
-      class={`layers-line${state}${inactive ? " layers-line--idle" : ""}`}
-      style={{
-        background: color,
-        color: routeChipTextColor(color),
-        borderColor: color,
-        "--route-color": color,
-      }}
-      aria-pressed={selected}
-      aria-label={`Highlight ${route} on the map`}
+    <RoutePillButton
+      route={route}
+      size="chip"
+      selected={selected}
+      dimmed={dimmed}
+      inactive={inactive}
       title={inactive ? "Not running right now" : undefined}
       onClick={() => onSelect(route)}
-    >
-      <span
-        class={`layers-line__label ${routeMarkerLabelSizeClass(suffix)}`}
-        aria-hidden="true"
-      >
-        {suffix || route}
-      </span>
-    </button>
+    />
   );
 }
 

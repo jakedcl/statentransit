@@ -181,14 +181,10 @@
 .stop-also-routes__pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 26px;
   padding: 0 var(--s-2);
   border-radius: var(--r-sm);
-  background: var(--pill-color, var(--c-line));
-  color: var(--c-text);
-  font-size: 12px;
-  line-height: 1.2;
-  font-weight: var(--fw-strong);
   text-decoration: none;
 }
 

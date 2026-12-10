@@ -20,7 +20,7 @@ import { RouteArrivalGroup } from "./RouteArrivalGroup";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import { scopedStopArrivals } from "../lib/stop-card-arrivals";
-import { stopPageHref } from "./ui/RouteBadge";
+import { stopPageHref } from "../lib/route-hrefs";
 import type { RouteStatusItem } from "../lib/types";
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { StopAlsoRoutes } from "./StopAlsoRoutes";

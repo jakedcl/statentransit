@@ -70,7 +70,7 @@ export function routeMapColor(shortName: string): string {
   return routeFamilyColor(shortName);
 }
 
-function relativeLuminance(r: number, g: number, b: number): number {
+export function relativeLuminance(r: number, g: number, b: number): number {
   const [rs, gs, bs] = [r, g, b].map((c) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -78,20 +78,67 @@ function relativeLuminance(r: number, g: number, b: number): number {
   return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
 }
 
-export function routeChipTextColor(routeColor: string): string {
-  if (routeColor.startsWith("#")) {
+function parseRouteColorRgb(routeColor: string): [number, number, number] | null {
+  if (routeColor.startsWith("#") && routeColor.length === 7) {
     const hex = routeColor.slice(1);
-    const r = parseInt(hex.slice(0, 2), 16);
-    const g = parseInt(hex.slice(2, 4), 16);
-    const b = parseInt(hex.slice(4, 6), 16);
-    return relativeLuminance(r, g, b) > 0.45 ? "#111827" : "#ffffff";
+    const n = parseInt(hex, 16);
+    if (Number.isNaN(n)) return null;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  const hsl = routeColor.match(/hsl\(\s*(\d+(?:\.\d+)?)\s+(\d+)%\s+(\d+)%\s*\)/);
-  if (hsl) {
-    const lightness = Number(hsl[3]);
-    return lightness > 52 ? "#111827" : "#ffffff";
+  const hsl = routeColor.match(
+    /hsl\(\s*(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%\s*\)/,
+  );
+  if (!hsl) return null;
+  const h = Number(hsl[1]) / 360;
+  const s = Number(hsl[2]) / 100;
+  const l = Number(hsl[3]) / 100;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const channel = (t: number) => {
+    const x = (t + 1) % 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  return [
+    Math.round(channel(h + 1 / 3) * 255),
+    Math.round(channel(h) * 255),
+    Math.round(channel(h - 1 / 3) * 255),
+  ];
+}
+
+const PILL_TEXT = [
+  { hex: "#ffffff", rgb: [255, 255, 255] as const },
+  { hex: "#111827", rgb: [17, 24, 39] as const },
+];
+
+/** WCAG contrast ratio between two sRGB colors (1–21). */
+export function contrastRatio(
+  a: [number, number, number],
+  b: [number, number, number],
+): number {
+  const l1 = relativeLuminance(a[0], a[1], a[2]);
+  const l2 = relativeLuminance(b[0], b[1], b[2]);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** Pick white or near-black label text for route-colored pills (target WCAG AA 4.5:1). */
+export function routeChipTextColor(routeColor: string): string {
+  const bg = parseRouteColorRgb(routeColor);
+  if (!bg) return "#ffffff";
+  let best = PILL_TEXT[0].hex;
+  let bestRatio = 0;
+  for (const candidate of PILL_TEXT) {
+    const ratio = contrastRatio(bg, [...candidate.rgb]);
+    if (ratio > bestRatio) {
+      bestRatio = ratio;
+      best = candidate.hex;
+    }
   }
-  return "#ffffff";
+  return best;
 }
 
 export function groupRoutesForLegend(routes: string[]): Array<{

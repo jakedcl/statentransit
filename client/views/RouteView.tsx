@@ -5,7 +5,7 @@ import { isInRouteScope } from "@config/scope";
 import { AlertChip } from "../components/AlertChip";
 import { RouteStopsList } from "../components/RouteStopsList";
 import { VehicleList } from "../components/VehicleList";
-import { RouteBadge } from "../components/ui/RouteBadge";
+import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useCommuteDirection } from "../hooks/useCommuteDirection";
@@ -168,7 +168,7 @@ export function RouteView() {
     >
       <header class="detail-header detail-header--route">
         <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
-          <RouteBadge route={routeId} class="route-badge--route-header" />
+          <RoutePill route={routeId} size="header" />
         </h1>
       </header>
 
