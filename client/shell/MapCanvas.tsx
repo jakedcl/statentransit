@@ -690,13 +690,39 @@ export default function MapCanvas() {
   useEffect(() => {
     const host = hostRef.current;
     if (!mapReady || !host || !cameraRef.current) return;
+    let refitFrame = 0;
+    const refitFramedCamera = () => {
+      cancelAnimationFrame(refitFrame);
+      refitFrame = requestAnimationFrame(() => {
+        if (!viewReadyRef.current) return;
+        const camera = cameraRef.current;
+        const shapes = directionShapesRef.current;
+        if (!camera || !shapes) return;
+        const s = sceneRef.current;
+        if (s.trip) return;
+        if (s.selectedRoute) {
+          camera.fitRoute(s.selectedRoute, shapes, { margin: 24, duration: 0 });
+        } else if (
+          !s.focus &&
+          !s.selectedStopKey &&
+          !s.selectedBusId &&
+          host.dataset.mapInit === "fit"
+        ) {
+          camera.fitNetwork({ margin: 12 });
+        }
+      });
+    };
     const sync = () => {
       cameraRef.current?.syncPadding();
       tripRef.current?.refit();
+      refitFramedCamera();
     };
     sync();
-    return observeMapViewport(host, sync);
-  }, [mapReady]);
+    return () => {
+      cancelAnimationFrame(refitFrame);
+      observeMapViewport(host, sync)();
+    };
+  }, [mapReady, linesData]);
 
   useEffect(() => {
     viewReadyRef.current = viewReady;
@@ -742,6 +768,7 @@ export default function MapCanvas() {
       if (cancelled || initialViewAppliedRef.current) return;
       const camera = cameraRef.current;
       if (!camera) return;
+      camera.syncPadding();
       const s = sceneRef.current;
       const stored = readUserLocation();
       const saved =

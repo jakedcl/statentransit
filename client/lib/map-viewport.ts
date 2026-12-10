@@ -1,6 +1,7 @@
 import type { PaddingOptions } from "maplibre-gl";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
-import { fitMapToRouteShapes, networkMapFitBounds } from "./network-map-maplibre";
+import { boundsForRouteShapes } from "./network-map-maplibre";
+import { NETWORK_MAP_INITIAL_BOUNDS } from "@config/network-map";
 import type { Map as MlMap } from "maplibre-gl";
 import { DESKTOP_PANEL_PX, DESKTOP_QUERY } from "../shell/BottomSheet";
 
@@ -209,27 +210,35 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       });
     },
     fitBounds(bounds, options = {}) {
-      refresh();
+      const base = refresh();
+      const margin = options.margin ?? 0;
+      map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(bounds, {
-        padding: options.margin ?? 0,
+        padding: addPaddingMargin(base, margin),
         maxZoom: options.maxZoom,
         duration: options.duration ?? 0,
       });
+      applyPadding(base);
     },
     fitNetwork(options = {}) {
-      refresh();
-      networkMapFitBounds(map, options.margin ?? 12, options.maxZoom ?? 13);
+      const [[latMin, lonMin], [latMax, lonMax]] = NETWORK_MAP_INITIAL_BOUNDS;
+      this.fitBounds(
+        [
+          [lonMin, latMin],
+          [lonMax, latMax],
+        ],
+        { margin: options.margin ?? 12, maxZoom: options.maxZoom ?? 12 },
+      );
     },
     fitRoute(routeId, shapes, options = {}) {
-      refresh();
-      return fitMapToRouteShapes(
-        map,
-        routeId,
-        shapes,
-        options.margin ?? 24,
-        options.maxZoom ?? 15,
-        options.duration ?? 0,
-      );
+      const box = boundsForRouteShapes(routeId, shapes);
+      if (!box) return false;
+      this.fitBounds(box, {
+        margin: options.margin ?? 24,
+        maxZoom: options.maxZoom ?? 14,
+        duration: options.duration ?? 0,
+      });
+      return true;
     },
   };
 }

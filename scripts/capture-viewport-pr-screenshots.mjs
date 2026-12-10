@@ -18,13 +18,27 @@ if (!baseUrl) {
 const OUT = "/opt/cursor/artifacts/viewport-pr";
 mkdirSync(OUT, { recursive: true });
 
+async function waitMapSettled(page) {
+  const vw = page.viewportSize()?.width ?? 0;
+  await page.waitForFunction(
+    (viewportWidth) => {
+      const host = document.querySelector(".network-map-host");
+      const m = host?.__maplibreMap;
+      if (!host || !m?.loaded()) return false;
+      const pad = host.__readMapPadding?.();
+      if (viewportWidth === 375 && (!pad || pad.bottom < 120)) return false;
+      if (viewportWidth === 1280 && (!pad || pad.left < 300)) return false;
+      return !m.isMoving();
+    },
+    vw,
+    { timeout: 60_000 },
+  );
+  await page.waitForTimeout(400);
+}
+
 async function waitMap(page) {
   await page.goto(`${baseUrl}/map`);
   await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
-  await page.waitForFunction(() => {
-    const m = document.querySelector(".network-map-host")?.__maplibreMap;
-    return Boolean(m?.loaded?.());
-  });
   if (page.viewportSize()?.width === 375) {
     const sheet = page.locator(".sheet");
     const handle = page.locator(".sheet__handle");
@@ -35,7 +49,15 @@ async function waitMap(page) {
       await page.waitForTimeout(200);
     }
   }
-  await page.waitForTimeout(800);
+  await waitMapSettled(page);
+}
+
+async function waitRoute(page) {
+  await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector(".network-map-host")?.dataset.selectedRoute),
+  );
+  await waitMapSettled(page);
 }
 
 async function shot(page, name) {
@@ -51,8 +73,7 @@ try {
     await waitMap(page);
     await shot(page, "mobile-home");
     await page.goto(`${baseUrl}/route/SIM1C`);
-    await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
-    await page.waitForTimeout(1200);
+    await waitRoute(page);
     await shot(page, "mobile-route-sim1c");
   }
   {
@@ -60,8 +81,7 @@ try {
     await waitMap(page);
     await shot(page, "desktop-home");
     await page.goto(`${baseUrl}/route/SIM1C`);
-    await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });
-    await page.waitForTimeout(1200);
+    await waitRoute(page);
     await shot(page, "desktop-route-sim1c");
   }
 } finally {

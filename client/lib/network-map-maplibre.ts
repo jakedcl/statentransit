@@ -243,17 +243,13 @@ export function networkMapFitBounds(
   );
 }
 
-/** Fit the map viewport to one route's direction shapes (MapLibre lon/lat bounds). */
-export function fitMapToRouteShapes(
-  map: MlMap,
+/** Lng/lat bounds for one route's direction shapes, or null when geometry is missing. */
+export function boundsForRouteShapes(
   routeId: string,
   shapes: RouteDirectionShapes | undefined,
-  padding: number | PaddingOptions = 36,
-  maxZoom = 15,
-  duration = 0,
-): boolean {
+): [[number, number], [number, number]] | null {
   const routeShapes = shapes?.[routeId];
-  if (!routeShapes) return false;
+  if (!routeShapes) return null;
   let south = Infinity;
   let north = -Infinity;
   let west = Infinity;
@@ -266,14 +262,25 @@ export function fitMapToRouteShapes(
       east = Math.max(east, lon);
     }
   }
-  if (!Number.isFinite(south)) return false;
-  map.fitBounds(
-    [
-      [west, south],
-      [east, north],
-    ],
-    { padding, maxZoom, duration },
-  );
+  if (!Number.isFinite(south)) return null;
+  return [
+    [west, south],
+    [east, north],
+  ];
+}
+
+/** Fit the map viewport to one route's direction shapes (MapLibre lon/lat bounds). */
+export function fitMapToRouteShapes(
+  map: MlMap,
+  routeId: string,
+  shapes: RouteDirectionShapes | undefined,
+  padding: number | PaddingOptions = 36,
+  maxZoom = 15,
+  duration = 0,
+): boolean {
+  const bounds = boundsForRouteShapes(routeId, shapes);
+  if (!bounds) return false;
+  map.fitBounds(bounds, { padding, maxZoom, duration });
   return true;
 }
 
