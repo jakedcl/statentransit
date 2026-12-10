@@ -719,11 +719,12 @@ export default function MapCanvas() {
           readNetworkMapUrlZoom() === null
         ) {
           const pad = readMapPadding(host);
-          if (mapPaddingReady(pad)) {
-            camera.fitNetwork({ margin: 12 });
-            suppressHomeNetworkRefit = true;
-            return;
-          }
+          if (!mapPaddingReady(pad)) return;
+          const prevBottom = lastHomeFitBottomRef.current;
+          if (prevBottom !== null && Math.abs(pad.bottom - prevBottom) < 32) return;
+          camera.fitNetwork({ margin: 12 });
+          lastHomeFitBottomRef.current = pad.bottom;
+          return;
         }
         if (s.selectedRoute && path.startsWith("/route")) {
           const host = hostRef.current;
@@ -751,6 +752,7 @@ export default function MapCanvas() {
   }, [viewReady]);
 
   const postLayoutRouteFitRef = useRef<string | null>(null);
+  const lastHomeFitBottomRef = useRef<number | null>(null);
   /** First paint often mis-measures sheet/sidebar padding; refit once when needed, not on route dismiss. */
   useEffect(() => {
     if (!viewReady || !mapReady) return;
@@ -787,8 +789,11 @@ export default function MapCanvas() {
       }
       const hostEl = hostRef.current;
       if (!hostEl || !mapPaddingReady(readMapPadding(hostEl))) return;
+      const pad = readMapPadding(hostEl);
+      const prevBottom = lastHomeFitBottomRef.current;
+      if (prevBottom !== null && Math.abs(pad.bottom - prevBottom) < 32) return;
       camera.fitNetwork({ margin: 12 });
-      suppressHomeNetworkRefit = true;
+      lastHomeFitBottomRef.current = pad.bottom;
     };
     refit();
     const t1 = window.setTimeout(refit, 50);
