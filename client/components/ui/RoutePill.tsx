@@ -1,3 +1,4 @@
+import { useRef } from "preact/hooks";
 import {
   routeMarkerLabel,
   routeMarkerLabelSizeClass,
@@ -188,6 +189,8 @@ export function RoutePillLink({
   );
 }
 
+const LONG_PRESS_MS = 520;
+
 export function RoutePillButton({
   route,
   size = "chip",
@@ -198,6 +201,7 @@ export function RoutePillButton({
   dimmed,
   inactive,
   onClick,
+  onLongPress,
   "aria-label": ariaLabel,
   title,
 }: RoutePillBaseProps & {
@@ -205,6 +209,7 @@ export function RoutePillButton({
   dimmed?: boolean;
   inactive?: boolean;
   onClick?: () => void;
+  onLongPress?: () => void;
   "aria-label"?: string;
   title?: string;
 }) {
@@ -215,6 +220,16 @@ export function RoutePillButton({
     : dimmed
       ? " layers-line--dimmed"
       : "";
+  const longPressRef = useRef<number | undefined>(undefined);
+  const longPressFiredRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressRef.current !== undefined) {
+      window.clearTimeout(longPressRef.current);
+      longPressRef.current = undefined;
+    }
+  };
+
   return (
     <button
       type="button"
@@ -223,7 +238,26 @@ export function RoutePillButton({
       aria-pressed={selected}
       aria-label={ariaLabel ?? `Highlight ${route} on the map`}
       title={title}
-      onClick={onClick}
+      onClick={(e) => {
+        if (longPressFiredRef.current) {
+          longPressFiredRef.current = false;
+          e.preventDefault();
+          return;
+        }
+        onClick?.();
+      }}
+      onPointerDown={() => {
+        if (!onLongPress) return;
+        longPressFiredRef.current = false;
+        clearLongPress();
+        longPressRef.current = window.setTimeout(() => {
+          longPressFiredRef.current = true;
+          onLongPress();
+        }, LONG_PRESS_MS);
+      }}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onPointerLeave={clearLongPress}
     >
       <ChipLabel text={text} hideFromA11yTree />
     </button>

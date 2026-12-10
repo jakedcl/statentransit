@@ -383,6 +383,28 @@ body:has(.shell) {
   gap: var(--s-2);
 }
 
+.layers-line-chip {
+  position: relative;
+  display: inline-flex;
+}
+
+.layers-line-chip__star {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 1;
+  display: flex;
+  width: 14px;
+  height: 14px;
+  color: var(--c-accent);
+  pointer-events: none;
+}
+
+.layers-line-chip__star svg {
+  width: 14px;
+  height: 14px;
+}
+
 .layers-direction {
   display: flex;
   flex-wrap: wrap;

@@ -24,6 +24,7 @@ import { stopPageHref } from "../lib/route-hrefs";
 import type { RouteStatusItem } from "../lib/types";
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { StopAlsoRoutes } from "./StopAlsoRoutes";
+import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
 
 /** Beyond the 0.5 mi Arrivals range, show the distance as well as the walk time. */
 const FAR_STOP_METERS = 0.5 * 1609.344;
@@ -136,6 +137,7 @@ function NearbyStopCard({
   service?: StopRouteServiceSource;
   travelDirectionFilter?: TravelDirectionFilter;
 } & NearbyMonitoring) {
+  const { favoriteSet } = useRouteFavorites();
   const arrivals = useMemo(
     () =>
       scopedStopArrivals(data, highlightRoute, {
@@ -146,8 +148,8 @@ function NearbyStopCard({
   );
 
   const byRoute = useMemo(
-    () => groupByRoute(arrivals, highlightRoute),
-    [arrivals, highlightRoute],
+    () => groupByRoute(arrivals, highlightRoute, favoriteSet),
+    [arrivals, highlightRoute, favoriteSet],
   );
 
   const presentRoutes = useMemo(
@@ -281,6 +283,7 @@ function FavoriteStopCard({
   highlightRoute?: string;
   embedded?: boolean;
 }) {
+  const { favoriteSet } = useRouteFavorites();
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const [routeStatus, setRouteStatus] = useState<
     Record<string, RouteStatusItem>
@@ -312,8 +315,8 @@ function FavoriteStopCard({
   );
 
   const byRoute = useMemo(
-    () => groupByRoute(arrivals, highlightRoute),
-    [arrivals, highlightRoute],
+    () => groupByRoute(arrivals, highlightRoute, favoriteSet),
+    [arrivals, highlightRoute, favoriteSet],
   );
 
   const untrackedRunning = useMemo(() => {
@@ -454,6 +457,7 @@ function FavoriteStopCard({
 function groupByRoute(
   arrivals: StopArrival[],
   primaryRoute?: string,
+  favoriteRoutes: ReadonlySet<string> = new Set(),
 ): Array<[string, StopArrival[]]> {
   const map = new Map<string, StopArrival[]>();
   for (const a of arrivals) {
@@ -461,15 +465,14 @@ function groupByRoute(
     list.push(a);
     map.set(a.routeShortName, list);
   }
-  const entries = [...map.entries()];
+  let routes = sortRoutesFavoritesFirst([...map.keys()], favoriteRoutes);
   if (primaryRoute) {
-    entries.sort((a, b) => {
-      if (a[0] === primaryRoute) return -1;
-      if (b[0] === primaryRoute) return 1;
-      return 0;
-    });
+    routes = [
+      primaryRoute,
+      ...routes.filter((r) => r !== primaryRoute),
+    ];
   }
-  return entries;
+  return routes.map((route) => [route, map.get(route)!] as [string, StopArrival[]]);
 }
 
 function nextAimedTime(arrivals: StopArrival[]): string | null {

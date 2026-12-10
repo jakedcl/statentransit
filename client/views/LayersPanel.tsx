@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import { useLocation } from "wouter";
 import { legendRouteOrder } from "@config/route-palette";
 import { RoutePillButton } from "../components/ui/RoutePill";
@@ -9,7 +9,12 @@ import {
 } from "../lib/route-line-display";
 import type { RoutePillTone } from "../lib/route-pill-style";
 import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
-import { persistShowInactiveLines } from "@config/map-layer-prefs";
+import {
+  persistShowFavoritesOnly,
+  persistShowInactiveLines,
+} from "@config/map-layer-prefs";
+import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
+import { IconStar } from "../components/ui/Icons";
 import {
   persistTravelDirectionFilter,
   travelDirectionFilterLabel,
@@ -43,13 +48,17 @@ export function LineChip({
   selected,
   dimmed,
   display,
+  starred,
   onSelect,
+  onLongPress,
 }: {
   route: string;
   selected: boolean;
   dimmed: boolean;
   display: RouteLineDisplayContext;
+  starred?: boolean;
   onSelect: (route: string) => void;
+  onLongPress?: (route: string) => void;
 }) {
   const kind = routeLineDisplayKind(route, display);
   const idleTitle =
@@ -59,15 +68,23 @@ export function LineChip({
         ? "Not running in the next 60 minutes (route color)"
         : undefined;
   return (
-    <RoutePillButton
-      route={route}
-      size="chip"
-      tone={legendPillTone(route, display)}
-      selected={selected}
-      dimmed={dimmed}
-      title={idleTitle}
-      onClick={() => onSelect(route)}
-    />
+    <span class={`layers-line-chip${starred ? " layers-line-chip--starred" : ""}`}>
+      {starred ? (
+        <span class="layers-line-chip__star" aria-hidden="true">
+          <IconStar filled />
+        </span>
+      ) : null}
+      <RoutePillButton
+        route={route}
+        size="chip"
+        tone={legendPillTone(route, display)}
+        selected={selected}
+        dimmed={dimmed}
+        title={idleTitle}
+        onClick={() => onSelect(route)}
+        onLongPress={onLongPress ? () => onLongPress(route) : undefined}
+      />
+    </span>
   );
 }
 
@@ -85,12 +102,21 @@ export function LayersPanel() {
     activeRoutes,
     showBuses,
     showInactiveLines,
+    showFavoritesOnly,
     travelDirectionFilter,
     setTravelDirectionFilter,
     setScene,
   } = useScene();
+  const { favorites, favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
   const [path, navigate] = useLocation();
   const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (showFavoritesOnly && favorites.length === 0) {
+      persistShowFavoritesOnly(false);
+      setScene({ showFavoritesOnly: false });
+    }
+  }, [favorites.length, showFavoritesOnly, setScene]);
 
   useEffect(() => {
     if (!layersOpen) return;
@@ -105,10 +131,18 @@ export function LayersPanel() {
     return () => document.removeEventListener("keydown", onKey);
   }, [layersOpen, setLayersOpen]);
 
-  if (!layersOpen) return null;
+  const routes = useMemo(
+    () => sortRoutesFavoritesFirst(legendRouteOrder(networkRoutes), favoriteSet),
+    [networkRoutes, favoriteSet],
+  );
+  const lineDisplay = routeDisplayContext(
+    activeRoutes,
+    showInactiveLines,
+    showFavoritesOnly,
+    favoriteSet,
+  );
 
-  const routes = legendRouteOrder(networkRoutes);
-  const lineDisplay = routeDisplayContext(activeRoutes, showInactiveLines);
+  if (!layersOpen) return null;
   // A legend tap does what tapping the line on the map does: open that route (stops list).
   const onRouteView = path.startsWith("/route/");
   const clearRoute = () => {
@@ -204,6 +238,30 @@ export function LayersPanel() {
         >
           Inactive lines
         </button>
+        {favorites.length > 0 ? (
+          <button
+            type="button"
+            class={`layers-direction__pill layers-direction__pill--toggle${
+              showFavoritesOnly
+                ? " layers-direction__pill--active"
+                : " layers-direction__pill--inactive-off"
+            }`}
+            aria-pressed={showFavoritesOnly}
+            aria-label="Favorites"
+            title={
+              showFavoritesOnly
+                ? "Only favorite lines use route colors"
+                : "Dim lines that are not in your favorites"
+            }
+            onClick={() => {
+              const next = !showFavoritesOnly;
+              persistShowFavoritesOnly(next);
+              setScene({ showFavoritesOnly: next });
+            }}
+          >
+            Favorites
+          </button>
+        ) : null}
       </div>
 
       <div class="layers-panel__lines">
@@ -218,7 +276,9 @@ export function LayersPanel() {
               Show all lines
             </button>
           ) : (
-            <p class="layers-panel__hint">Tap a line to see its stops.</p>
+            <p class="layers-panel__hint">
+              Tap a line to see its stops. Press and hold to favorite.
+            </p>
           )}
         </div>
         {routes.length ? (
@@ -230,7 +290,9 @@ export function LayersPanel() {
                 selected={selectedRoute === route}
                 dimmed={selectedRoute !== null && selectedRoute !== route}
                 display={lineDisplay}
+                starred={favoriteSet.has(route)}
                 onSelect={select}
+                onLongPress={toggleFavorite}
               />
             ))}
           </div>
