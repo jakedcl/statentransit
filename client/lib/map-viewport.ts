@@ -175,7 +175,14 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
 
   const refresh = (): Required<PaddingOptions> => {
     const next = readMapPadding(mapHost);
-    if (paddingEqual(padding, next)) return next;
+    const onMap = map.getPadding();
+    const onMapPad: Required<PaddingOptions> = {
+      top: onMap.top ?? 0,
+      right: onMap.right ?? 0,
+      bottom: onMap.bottom ?? 0,
+      left: onMap.left ?? 0,
+    };
+    if (paddingEqual(padding, next) && paddingEqual(onMapPad, next)) return next;
     applyPadding(next);
     return next;
   };
