@@ -2,6 +2,9 @@ import { isOnStatenIsland } from "./borough.ts";
 import type { CommuteDirection } from "./favorites.ts";
 
 export const ARRIVALS_NEAR_MILES = 0.75;
+
+/** Upcoming buses shown per route at a stop (not a per-stop total). */
+export const MAX_ARRIVALS_PER_ROUTE = 3;
 export const ARRIVALS_NEAREST_LIMIT = 12;
 export const STOP_MONITORING_BATCH_SIZE = 12;
 

@@ -1,5 +1,6 @@
 export type TrackingState =
   | "live"
+  | "scheduled"
   | "stale"
   | "not_monitored"
   | "cancelled"

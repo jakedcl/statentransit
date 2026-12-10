@@ -7,6 +7,7 @@ import {
 } from "../mta/client";
 import { loadFixture } from "../mta/load-fixture";
 import { parseStopMonitoringResponse } from "../mta/parse-siri";
+import { mergeStopArrivalsWithSchedule } from "../mta/stop-arrivals-merge";
 import { parseStopInfoResponse } from "../mta/route-shape";
 import { filterArrivalsToScope } from "../../config/scope";
 import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
@@ -33,12 +34,17 @@ function cachedStopMonitoring(
   return cachedFetch(new Request(stopMonitoringCacheKey(stopId, useV2)), async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(env, url, fixtureKey, loadFixture);
     const parsed = parseStopMonitoringResponse(data, stopId);
+    const merged = mergeStopArrivalsWithSchedule(
+      parsed.arrivals,
+      stopId,
+      parsed.responseTimestamp,
+    );
     const payload: StopMonitoringPayload = {
       stopCode: stopId,
       responseTimestamp: parsed.responseTimestamp,
       fetchedAt,
       cacheAgeSeconds: null,
-      arrivals: filterArrivalsToScope(parsed.arrivals),
+      arrivals: filterArrivalsToScope(merged),
       alerts: parsed.alerts,
     };
     return jsonResponse(payload, { "X-Data-Source": source });

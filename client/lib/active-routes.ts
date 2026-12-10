@@ -28,7 +28,7 @@ function vehicleCountsForFilter(
 
 /**
  * Routes to draw in color: those with a live vehicle in the vehicles feed, plus those the
- * timetable says have a departure in the next 30 minutes (server `/api/routes/active`, every
+ * timetable says have a departure in the service window (server `/api/routes/active`, every
  * route). Either source may be unknown (`null`, not loaded or failed); with both unknown
  * there is no answer yet (`null`) and the map draws every line normally.
  */

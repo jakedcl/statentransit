@@ -32,7 +32,7 @@ export function LineChip({
   route: string;
   selected: boolean;
   dimmed: boolean;
-  /** Not running (no live bus, none due within 30 minutes): the chip is grey like its line. */
+  /** Not running (no live bus, none due within the service window): grey chip. */
   inactive?: boolean;
   onSelect: (route: string) => void;
 }) {

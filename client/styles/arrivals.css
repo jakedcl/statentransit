@@ -204,6 +204,30 @@
   gap: var(--s-2);
 }
 
+.arrival-row--scheduled .arrival-scheduled,
+.arrival-row--scheduled .arrival-row__dest {
+  color: var(--c-text-muted);
+}
+
+.arrival-scheduled {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  white-space: nowrap;
+}
+
+.route-at-stop--scheduled .hero-scheduled {
+  margin: 0;
+  font-size: var(--fs-num);
+  line-height: var(--lh-num);
+  font-weight: var(--fw-num);
+  color: var(--c-text-muted);
+}
+
+.route-at-stop--scheduled .route-dest,
+.route-at-stop--scheduled .then-line {
+  color: var(--c-text-muted);
+}
+
 .arrival-time {
   display: inline-flex;
   align-items: baseline;

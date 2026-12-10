@@ -26,13 +26,14 @@ export function RouteArrivalGroup({
       <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
         {arrivals.map((arrival, index) => {
           const destination = shortHeadsign(arrival.destinationName);
+          const scheduled = arrival.trackingState === "scheduled";
           const key = `${arrival.vehicleRef ?? arrival.aimedArrivalTime ?? index}`;
           return (
             <li
               class={
                 variant === "map"
-                  ? "map-stop-arrival"
-                  : "arrival-row stop-route-group__row"
+                  ? `map-stop-arrival${scheduled ? " map-stop-arrival--scheduled" : ""}`
+                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}`
               }
               key={key}
             >
@@ -54,7 +55,13 @@ export function RouteArrivalGroup({
                   {destination}
                 </div>
               </div>
-              <ArrivalTime minutes={arrival.minutesAway} />
+              {scheduled ? (
+                <span class="arrival-scheduled">
+                  Scheduled {formatNyTime(arrival.aimedArrivalTime)}
+                </span>
+              ) : (
+                <ArrivalTime minutes={arrival.minutesAway} />
+              )}
               {variant === "compact" && asOf && index === 0 ? (
                 <span class="arrival-row__asof">
                   As of {formatNyTime(asOf)}
