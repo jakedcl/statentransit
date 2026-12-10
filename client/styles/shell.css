@@ -859,14 +859,6 @@ body:has(.shell) {
   min-height: 36px;
 }
 
-.line-choice--dock .layers-line__label {
-  font-size: 0.58rem;
-}
-
-.line-choice--dock .layers-line__label.bus-marker-code--tight {
-  font-size: 0.5rem;
-}
-
 @media (min-width: 641px) {
   .line-choice__close {
     display: none;
