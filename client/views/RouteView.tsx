@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeMapColor } from "@config/route-palette";
 import { isInRouteScope } from "@config/scope";
@@ -10,12 +10,8 @@ import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useCommuteDirection } from "../hooks/useCommuteDirection";
-import {
-  fetchBusAlerts,
-  fetchNetworkVehicles,
-  fetchRouteLayout,
-} from "../lib/api";
-import { routeVehiclesFromNetworkFeed } from "../lib/route-vehicle-compact";
+import { fetchBusAlerts, fetchRouteLayout } from "../lib/api";
+import { useRouteVehicles } from "../hooks/useRouteVehicles";
 import { defaultDirectionId } from "../lib/route-timeline";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type {
@@ -44,12 +40,7 @@ export function RouteView() {
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
   const [geo, setGeo] = useState<Awaited<ReturnType<typeof fetchGtfsGeoBundle>> | null>(null);
-  const {
-    userLocation: sceneUserLocation,
-    networkVehicles,
-    networkVehiclesFetchedAt,
-    setScene,
-  } = useScene();
+  const { userLocation: sceneUserLocation } = useScene();
   const userLocation = useMemo(() => {
     if (sceneUserLocation) return sceneUserLocation;
     const stored = readUserLocation();
@@ -67,30 +58,7 @@ export function RouteView() {
   const { direction: commute } = useCommuteDirection();
   const [pickedDirection, setPickedDirection] = useState<number | null>(null);
 
-  const data = useMemo(
-    () => routeVehiclesFromNetworkFeed(routeId, networkVehicles, networkVehiclesFetchedAt),
-    [routeId, networkVehicles, networkVehiclesFetchedAt],
-  );
-  const [loading, setLoading] = useState(networkVehicles === null);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    void fetchNetworkVehicles()
-      .then((payload) => {
-        setScene({
-          networkVehicles: payload.vehicles,
-          networkVehiclesFetchedAt: payload.fetchedAt,
-        });
-      })
-      .catch(() => {
-        setError("Couldn't load this route.");
-      })
-      .finally(() => setLoading(false));
-  }, [setScene]);
-  useEffect(() => {
-    if (networkVehicles) setLoading(false);
-  }, [networkVehicles]);
+  const { data, loading, error, refresh } = useRouteVehicles(routeId);
 
   useEffect(() => {
     void fetchBusAlerts([routeId])

@@ -3,8 +3,7 @@ import { filterPlanApproachingBuses, planShapeFromOption } from "@config/plan-tr
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RoutePill } from "../ui/RoutePill";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
-import { compactNetworkVehicleToPosition } from "../../lib/route-vehicle-compact";
-import { useScene } from "../../shell/scene";
+import { useRouteVehicles } from "../../hooks/useRouteVehicles";
 import { vehicleProgressScore } from "../../lib/mta-label";
 import type { TripPlanOption } from "../../lib/types";
 import { TimelineBus } from "../RouteStopsList";
@@ -27,17 +26,15 @@ export function ResultCard({
   const arriveTime = option.totalMinutesEstimate == null
     ? null
     : formatNyTime(new Date(now + option.totalMinutesEstimate * 60_000).toISOString());
-  const { networkVehicles } = useScene();
+  const { data: routeFeed } = useRouteVehicles(option.routeShortName);
   const liveBuses = useMemo(() => {
     const plan = planShapeFromOption(option);
-    const vehicles = (networkVehicles ?? [])
-      .filter((v) => v.route === option.routeShortName)
-      .map(compactNetworkVehicleToPosition);
+    const vehicles = routeFeed?.vehicles ?? [];
     return filterPlanApproachingBuses(vehicles, plan)
       .filter((v) => v.trackingState === "live")
       .sort((a, b) => vehicleProgressScore(a) - vehicleProgressScore(b))
       .slice(0, MAX_LIVE_BUSES);
-  }, [networkVehicles, option]);
+  }, [routeFeed, option]);
 
   const liveArrivals = option.nextArrivals.filter((arrival) => arrival.trackingState === "live");
   const live = liveArrivals.length > 0;
