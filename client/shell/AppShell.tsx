@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "preact/hooks";
 import { useLocation, useSearch } from "wouter";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { IconButton } from "../components/ui/IconButton";
-import { LayersPanel } from "../views/LayersPanel";
+import { LayersPanel, LineFilterPicker } from "../views/LayersPanel";
 import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
 import { MapControls } from "./MapControls";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
@@ -167,6 +167,7 @@ function Shell({ children }: { children: ComponentChildren }) {
       <MapControls />
       <LayersPanelBackdrop />
       <LayersPanel />
+      <LineFilterPicker />
       <BottomSheet
         header={
           path === "/" ? null : <SheetNavHeader onBack={goBack} onHome={goHome} />

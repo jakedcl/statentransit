@@ -72,6 +72,13 @@ async function openLayers(page: Page) {
   return { host, panel: page.getByRole("group", { name: "Map layers" }) };
 }
 
+/** The line filter picker (tap the Layers legend); its chips carry the same color states. */
+async function openLinePicker(page: Page) {
+  const { host } = await openLayers(page);
+  await page.getByRole("button", { name: /^Filter lines/ }).click();
+  return { host, panel: page.getByRole("group", { name: "Filter lines" }) };
+}
+
 test.describe("line colors by service", () => {
   test("lines with no live bus and no service are grey in the legend; running ones keep their color", async ({
     page,
@@ -80,23 +87,24 @@ test.describe("line colors by service", () => {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
       status: "none-running",
     });
-    const { host, panel } = await openLayers(page);
+    const { host, panel } = await openLinePicker(page);
     await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8");
-    const idle = panel.getByRole("button", { name: "Highlight SIM1 on the map" });
-    const live = panel.getByRole("button", { name: "Highlight SIM22 on the map" });
+    const idle = panel.getByRole("button", { name: "SIM1", exact: true });
+    const live = panel.getByRole("button", { name: "SIM22", exact: true });
     await expect(idle).toHaveClass(/layers-line--idle/);
     await expect(idle).toHaveCSS("background-color", IDLE_CHIP_BG);
     await expect(live).not.toHaveClass(/layers-line--idle/);
     await expect(live).not.toHaveCSS("background-color", IDLE_CHIP_BG);
-    // Grey chips stay tappable.
+    // Grey chips stay pickable.
     await idle.click();
-    await expect(page).toHaveURL(/\/route\/SIM1$/);
+    await expect(idle).toHaveAttribute("aria-pressed", "true");
+    await expect(host).toHaveAttribute("data-line-filter", "SIM1");
   });
 
   test("with both feeds unknown, nothing is grey", async ({ page }) => {
     await mockFeeds(page, { vehicles: "fail", status: "fail" });
-    const { panel } = await openLayers(page);
-    await expect(panel.getByRole("button", { name: "Highlight SIM1 on the map" })).toBeVisible();
+    const { panel } = await openLinePicker(page);
+    await expect(panel.getByRole("button", { name: "SIM1", exact: true })).toBeVisible();
     await expect(panel.locator(".layers-line--idle")).toHaveCount(0);
   });
 

@@ -17,6 +17,8 @@ import { dedupeArrivals, preferLiveOverScheduled } from "@config/arrival-identit
 import { usePolling } from "../hooks/usePolling";
 import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
+import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
+import { LineFilterNote } from "../components/LineFilterNote";
 
 const STOP_FOCUS_ZOOM = 16;
 
@@ -33,7 +35,7 @@ function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPaylo
 }
 
 export function StopView() {
-  const { travelDirectionFilter } = useScene();
+  const { travelDirectionFilter, lineFilter } = useScene();
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
   const search = useSearch();
@@ -82,6 +84,19 @@ export function StopView() {
     if (!ok.length) throw new Error("Could not load arrivals");
     setData(mergeMonitoring(ok));
   }, [idsKey]);
+
+  // Layers line filter; a `?route=` highlight always shows.
+  const routeAllowed = useMemo(
+    () => lineFilterPredicate(effectiveLineFilter(lineFilter, highlightRoute)),
+    [lineFilter, highlightRoute],
+  );
+  const shownData = useMemo(
+    () =>
+      data && routeAllowed
+        ? { ...data, arrivals: data.arrivals.filter((a) => routeAllowed(a.routeShortName)) }
+        : data,
+    [data, routeAllowed],
+  );
 
   const name = useMemo(() => {
     const known = [...DEFAULT_STOP_FAVORITES, ...buildFromCityStopFavorites()].find(
@@ -150,9 +165,10 @@ export function StopView() {
           {loading ? "…" : "↻"}
         </button>
       </header>
+      <LineFilterNote />
       <StopCard
         nearby={nearby}
-        nearbyMonitoring={{ data, loading, error: Boolean(error), refresh }}
+        nearbyMonitoring={{ data: shownData, loading, error: Boolean(error), refresh }}
         highlightRoute={highlightRoute}
         service={geo ?? undefined}
         travelDirectionFilter={travelDirectionFilter}

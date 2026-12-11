@@ -42,7 +42,7 @@ function useNetworkMap(): MlMap | null {
 }
 
 function MapControlColumn() {
-  const { layersOpen, setLayersOpen } = useScene();
+  const { layersOpen, setLayersOpen, lineFilter } = useScene();
   const { snap, setSnap } = useSheet();
   const map = useNetworkMap();
   const [bearing, setBearing] = useState(0);
@@ -101,6 +101,11 @@ function MapControlColumn() {
         onClick={toggleLayers}
       >
         <IconLayers />
+        {lineFilter.length > 0 ? (
+          <span class="map-controls__badge" data-testid="line-filter-badge" aria-hidden="true">
+            {lineFilter.length}
+          </span>
+        ) : null}
       </MapControlButton>
 
       <div class="map-controls__zoom" data-testid="map-zoom-pill">

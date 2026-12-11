@@ -552,3 +552,53 @@
   font-weight: var(--fw-strong);
   cursor: pointer;
 }
+
+/* Layers line filter note (Nearby, stop page). */
+.line-filter-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-muted);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.line-filter-note__label {
+  flex-shrink: 0;
+  font-weight: var(--fw-strong);
+}
+
+.line-filter-note__routes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.line-filter-note__more {
+  font-weight: var(--fw-strong);
+}
+
+.line-filter-note__clear {
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  font: inherit;
+  font-weight: var(--fw-strong);
+  color: var(--c-accent);
+  cursor: pointer;
+}
+
+.line-filter-note__clear:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}

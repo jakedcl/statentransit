@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CommuteDirection } from "@config/favorites";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
+import { lineFilterPredicate } from "@config/line-filter";
 import {
   findNearbyForTravelFilter,
   findNearestStopsForTravelFilter,
@@ -32,8 +33,10 @@ export type ArrivalsGeoPhase =
   | "unavailable";
 
 export function useArrivalsFeed() {
-  const { travelDirectionFilter, userLocation, userLocationIsCustom, setScene } =
+  const { travelDirectionFilter, lineFilter, userLocation, userLocationIsCustom, setScene } =
     useScene();
+  const lineFilterKey = lineFilter.join(",");
+  const routeAllowed = useMemo(() => lineFilterPredicate(lineFilter), [lineFilterKey]);
   const customLocationRef = useRef(userLocationIsCustom);
   customLocationRef.current = userLocationIsCustom;
   const [fixtureMode, setFixtureMode] = useState(false);
@@ -121,12 +124,17 @@ export function useArrivalsFeed() {
             coords.lat,
             coords.lon,
             travelDirectionFilter,
+            undefined,
+            routeAllowed,
           )
         : findNearbyForTravelFilter(
             bundle,
             coords.lat,
             coords.lon,
             travelDirectionFilter,
+            undefined,
+            undefined,
+            routeAllowed,
           );
       if (request !== latestNearbyRequest.current) return;
       setCommute(payload.commute);
@@ -159,7 +167,7 @@ export function useArrivalsFeed() {
     } finally {
       if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
-  }, [coords, nearestMode, geo, travelDirectionFilter]);
+  }, [coords, nearestMode, geo, travelDirectionFilter, routeAllowed]);
 
   const {
     loading: nearbyLoading,
@@ -171,6 +179,7 @@ export function useArrivalsFeed() {
     nearestMode,
     geo,
     travelDirectionFilter,
+    lineFilterKey,
   ]);
 
   useEffect(() => {
@@ -229,9 +238,9 @@ export function useArrivalsFeed() {
       monitoring,
       travelDirectionFilter,
       geo,
-      { monitoringLoading },
+      { monitoringLoading, routeAllowed },
     );
-  }, [stops, monitoring, monitoringLoading, travelDirectionFilter, geo]);
+  }, [stops, monitoring, monitoringLoading, travelDirectionFilter, geo, routeAllowed]);
 
   useEffect(() => {
     const onVisibility = () => {

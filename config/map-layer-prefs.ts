@@ -1,3 +1,5 @@
+import { LINE_FILTER_STORAGE_KEY, parseLineFilter } from "./line-filter.ts";
+
 export const SHOW_INACTIVE_LINES_STORAGE_KEY = "statentransit.showInactiveLines";
 export const SHOW_FAVORITES_ONLY_STORAGE_KEY = "statentransit.showFavoritesOnly";
 
@@ -43,6 +45,23 @@ export function persistShowFavoritesOnly(show: boolean): void {
       SHOW_FAVORITES_ONLY_STORAGE_KEY,
       show ? "true" : "false",
     );
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Layers line filter (empty = every line). */
+export function readStoredLineFilter(): string[] {
+  try {
+    return parseLineFilter(browserStorage()?.getItem(LINE_FILTER_STORAGE_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export function persistLineFilter(routes: readonly string[]): void {
+  try {
+    browserStorage()?.setItem(LINE_FILTER_STORAGE_KEY, JSON.stringify(routes));
   } catch {
     /* ignore */
   }

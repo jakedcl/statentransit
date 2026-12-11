@@ -284,6 +284,31 @@ body:has(.shell) {
   cursor: pointer;
 }
 
+.map-controls__btn {
+  position: relative;
+}
+
+/* Line filter count on the Layers button. */
+.map-controls__badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  color: #fff;
+  border: 2px solid var(--c-bg);
+  font-size: 10px;
+  font-weight: var(--fw-strong);
+  line-height: 1;
+  pointer-events: none;
+}
+
 .map-controls__btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -579,11 +604,6 @@ body:has(.shell) {
     gap: 2px;
   }
 
-  .layers-panel .layers-line {
-    min-height: 32px;
-    max-height: 32px;
-  }
-
   .layers-panel .layers-direction__pill {
     min-height: 26px;
     font-size: 9px;
@@ -598,13 +618,34 @@ body:has(.shell) {
   min-width: 0;
 }
 
+/* Legend chips are circles: as wide as their grid cell, capped at --legend-chip-max, never
+   taller than wide. (A fixed height with a stretching cell made ovals on wide panels.) */
+.layers-panel {
+  --legend-chip-max: 40px;
+  --legend-chip-font: 0.8rem;
+}
+
 .layers-panel .layers-line {
-  width: 100%;
+  width: min(100%, var(--legend-chip-max));
   aspect-ratio: 1;
   height: auto;
   min-width: 0;
-  min-height: var(--tap-dense);
-  max-height: var(--tap-dense);
+  min-height: 0;
+  max-height: none;
+  justify-self: center;
+}
+
+@media (min-width: 480px) {
+  .layers-panel {
+    --legend-chip-font: 0.95rem;
+  }
+}
+
+/* Phones in a short viewport: 12 narrow columns, so smaller labels (the panel must fit). */
+@media (max-height: 620px) and (max-width: 479px) {
+  .layers-panel {
+    --legend-chip-font: 0.65rem;
+  }
 }
 
 .layers-panel .layers-line-chip__star {
@@ -1054,11 +1095,9 @@ body:has(.shell) {
     gap: var(--s-2);
   }
 
-  .layers-panel .layers-line {
-    width: var(--tap);
-    height: var(--tap);
-    max-height: none;
-    aspect-ratio: auto;
+  .layers-panel {
+    --legend-chip-max: var(--tap);
+    --legend-chip-font: 0.95rem;
   }
 
   /* Old pages laid themselves out as panel + map columns; they are the panel now. */
@@ -1110,6 +1149,55 @@ body:has(.shell) {
   .shell .maplibregl-ctrl-bottom-left {
     transition: none;
   }
+}
+
+/* --- Layers lines legend (one button that opens the line filter) --------- */
+
+.layers-panel__legend {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.layers-panel__legend:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.layers-panel__legend:active {
+  background: var(--c-surface-muted);
+}
+
+.layers-panel .layers-panel__clear {
+  min-height: var(--tap-dense);
+  margin: -6px 0;
+  font-size: 11px;
+}
+
+.layers-panel__filter-cue {
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: var(--fw-strong);
+  color: var(--c-accent);
+}
+
+.layers-panel .layers-line--swatch {
+  cursor: inherit;
+  box-shadow: none;
+}
+
+.layers-panel .layers-line--swatch.layers-line__label {
+  display: inline-flex;
+  font-size: var(--legend-chip-font);
+  letter-spacing: -0.05em;
 }
 
 /* --- Overlapping lines chooser ------------------------------------------- */
@@ -1190,8 +1278,117 @@ body:has(.shell) {
   min-height: var(--tap);
 }
 
+/* Line filter: same spot as the Layers card (it replaces it while open). */
+.line-choice--layers {
+  position: absolute;
+  z-index: 30;
+  left: var(--pad-x);
+  right: var(--pad-x-right);
+  bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
+  max-height: calc(
+    100svh - var(--sheet-h) - env(safe-area-inset-top, 0px) - var(--tap) - 3 * var(--s-2) -
+      env(safe-area-inset-bottom, 0px)
+  );
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.line-choice--layers:focus {
+  outline: none;
+}
+
+.line-choice__hint {
+  flex-shrink: 0;
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.line-choice--multi .line-choice__routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 6px var(--s-1);
+  justify-items: center;
+  /* Room for the selected ring (5px) inside the scroll box. */
+  padding: 6px;
+  margin: 0 -6px;
+}
+
+.line-choice--multi .layers-line {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+}
+
+.line-choice--multi .route-pill--chip .route-pill__label.layers-line__label {
+  font-size: 0.7rem;
+}
+
+.line-choice--multi .route-pill--chip .route-pill__label.bus-marker-code--tight {
+  font-size: 0.62rem;
+}
+
+.line-choice__head .line-choice__title {
+  flex: 1 1 auto;
+}
+
+.line-choice__text-btn {
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-accent);
+  cursor: pointer;
+}
+
+.line-choice__done {
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  color: #fff;
+  min-height: var(--tap-dense);
+}
+
+.line-choice__text-btn:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.line-choice--layers .line-choice__head {
+  margin-bottom: var(--s-1);
+}
+
+.line-choice--layers .line-choice__title {
+  color: var(--c-text);
+  font-size: var(--fs-2);
+}
+
+.line-choice--layers .line-choice__close {
+  width: var(--tap-dense);
+  height: var(--tap-dense);
+}
+
+@media (min-width: 1024px) {
+  .line-choice--layers {
+    top: calc(env(safe-area-inset-top, 0px) + var(--s-2) + var(--tap) + var(--s-2));
+    bottom: auto;
+    left: auto;
+    right: calc(var(--s-4) + var(--tap) + var(--s-3));
+    width: 340px;
+    max-height: calc(100dvh - 96px);
+  }
+}
+
 @media (min-width: 641px) {
-  .line-choice__close {
+  .line-choice:not(.line-choice--layers) .line-choice__close {
     display: none;
   }
 

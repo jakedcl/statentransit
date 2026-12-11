@@ -1,20 +1,14 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
-import { useLocation } from "wouter";
 import { legendRouteOrder } from "@config/route-palette";
-import { RoutePillButton } from "../components/ui/RoutePill";
-import {
-  routeDisplayContext,
-  routeLineDisplayKind,
-  type RouteLineDisplayContext,
-} from "../lib/route-line-display";
-import type { RoutePillTone } from "../lib/route-pill-style";
-import { suppressNextHomeMapFocus } from "../lib/map-dismiss";
+import { lineFilterAllows } from "@config/line-filter";
+import { LinePicker, LineSwatch } from "../components/LinePicker";
+import { routeDisplayContext } from "../lib/route-line-display";
+import { useLineFilter } from "../lib/line-filter";
 import {
   persistShowFavoritesOnly,
   persistShowInactiveLines,
 } from "@config/map-layer-prefs";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
-import { IconStar } from "../components/ui/Icons";
 import {
   persistTravelDirectionFilter,
   travelDirectionFilterLabel,
@@ -31,73 +25,27 @@ const TRAVEL_DIRECTION_FILTERS: TravelDirectionFilter[] = [
 
 export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
+export const LINE_FILTER_PICKER_ID = "line-filter-picker";
+const LINES_LEGEND_ID = "layers-lines-legend";
 
-function legendPillTone(route: string, display: RouteLineDisplayContext): RoutePillTone {
-  switch (routeLineDisplayKind(route, display)) {
-    case "idle-grey":
-      return "inactive";
-    case "idle-colored":
-      return "idle-colored";
-    default:
-      return "default";
-  }
-}
-
-export function LineChip({
-  route,
-  selected,
-  dimmed,
-  display,
-  starred,
-  onSelect,
-  onLongPress,
-}: {
-  route: string;
-  selected: boolean;
-  dimmed: boolean;
-  display: RouteLineDisplayContext;
-  starred?: boolean;
-  onSelect: (route: string) => void;
-  onLongPress?: (route: string) => void;
-}) {
-  const kind = routeLineDisplayKind(route, display);
-  const idleTitle =
-    kind === "idle-grey"
-      ? "Not running in the next 60 minutes (shown in grey)"
-      : kind === "idle-colored"
-        ? "Not running in the next 60 minutes (route color)"
-        : undefined;
-  return (
-    <span class={`layers-line-chip${starred ? " layers-line-chip--starred" : ""}`}>
-      {starred ? (
-        <span class="layers-line-chip__star" aria-hidden="true">
-          <IconStar filled />
-        </span>
-      ) : null}
-      <RoutePillButton
-        route={route}
-        size="chip"
-        tone={legendPillTone(route, display)}
-        selected={selected}
-        dimmed={dimmed}
-        title={idleTitle}
-        onClick={() => onSelect(route)}
-        onLongPress={onLongPress ? () => onLongPress(route) : undefined}
-      />
-    </span>
-  );
+/** "All lines", "SIM1 only", "3 lines": what the legend button and badge say. */
+export function lineFilterSummary(filter: readonly string[]): string {
+  if (filter.length === 0) return "All lines";
+  if (filter.length === 1) return `${filter[0]} only`;
+  return `${filter.length} lines`;
 }
 
 /**
  * Map layers: a compact card floating over the map (not a route). It only edits the
- * scene (highlighted line, bus visibility), so it never navigates and closing it
- * leaves the current view exactly as it was.
+ * scene (bus visibility, direction, line filter), so it never navigates and closing it
+ * leaves the current view exactly as it was. Tapping the lines legend swaps the card
+ * for the line filter picker (`LineFilterPicker`).
  */
 export function LayersPanel() {
   const {
     layersOpen,
+    linePickerOpen,
     setLayersOpen,
-    selectedRoute,
     networkRoutes,
     activeRoutes,
     showBuses,
@@ -107,8 +55,8 @@ export function LayersPanel() {
     setTravelDirectionFilter,
     setScene,
   } = useScene();
-  const { favorites, favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
-  const [path, navigate] = useLocation();
+  const { favorites, favoriteSet } = useRouteFavorites();
+  const { filter, active: filterActive, clear: clearFilter } = useLineFilter();
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -118,9 +66,16 @@ export function LayersPanel() {
     }
   }, [favorites.length, showFavoritesOnly, setScene]);
 
+  // Back from the line filter: focus returns to the legend that opened it.
+  const pickerWasOpen = useRef(false);
   useEffect(() => {
-    if (!layersOpen) return;
-    panelRef.current?.focus({ preventScroll: true });
+    if (!layersOpen || linePickerOpen) {
+      pickerWasOpen.current = layersOpen && linePickerOpen;
+      return;
+    }
+    const legend = pickerWasOpen.current ? document.getElementById(LINES_LEGEND_ID) : null;
+    pickerWasOpen.current = false;
+    (legend ?? panelRef.current)?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -129,7 +84,7 @@ export function LayersPanel() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [layersOpen, setLayersOpen]);
+  }, [layersOpen, linePickerOpen, setLayersOpen]);
 
   const routes = useMemo(
     () => sortRoutesFavoritesFirst(legendRouteOrder(networkRoutes), favoriteSet),
@@ -142,19 +97,7 @@ export function LayersPanel() {
     favoriteSet,
   );
 
-  if (!layersOpen) return null;
-  // A legend tap does what tapping the line on the map does: open that route (stops list).
-  const onRouteView = path.startsWith("/route/");
-  const clearRoute = () => {
-    if (onRouteView) {
-      suppressNextHomeMapFocus();
-      navigate("/");
-      return;
-    }
-    setScene({ selectedRoute: null, selectedBusId: null });
-  };
-  const select = (route: string) =>
-    selectedRoute === route ? clearRoute() : navigate(`/route/${encodeURIComponent(route)}`);
+  if (!layersOpen || linePickerOpen) return null;
 
   return (
     <section
@@ -266,40 +209,105 @@ export function LayersPanel() {
 
       <div class="layers-panel__lines">
         <div class="layers-panel__subhead">
-          <h3 class="layers-panel__label">SIM lines</h3>
-          {selectedRoute ? (
-            <button
-              type="button"
-              class="layers-panel__clear"
-              onClick={clearRoute}
-            >
+          <h3 class="layers-panel__label" id={`${LINES_LEGEND_ID}-label`}>
+            SIM lines
+          </h3>
+          {filterActive ? (
+            <button type="button" class="layers-panel__clear" onClick={clearFilter}>
               Show all lines
             </button>
           ) : (
-            <p class="layers-panel__hint">
-              Tap a line · hold to favorite
-            </p>
+            <span class="layers-panel__filter-cue" aria-hidden="true">
+              Tap to filter ›
+            </span>
           )}
         </div>
         {routes.length ? (
-          <div class="layers-panel__routes">
+          <button
+            type="button"
+            id={LINES_LEGEND_ID}
+            class={`layers-panel__routes layers-panel__legend${
+              filterActive ? " layers-panel__legend--filtered" : ""
+            }`}
+            aria-label={`Filter lines, ${lineFilterSummary(filter).toLowerCase()} shown`}
+            aria-haspopup="dialog"
+            aria-controls={LINE_FILTER_PICKER_ID}
+            onClick={() => setScene({ linePickerOpen: true })}
+          >
             {routes.map((route) => (
-              <LineChip
+              <LineSwatch
                 key={route}
                 route={route}
-                selected={selectedRoute === route}
-                dimmed={selectedRoute !== null && selectedRoute !== route}
+                dimmed={!lineFilterAllows(filter, route)}
                 display={lineDisplay}
                 starred={favoriteSet.has(route)}
-                onSelect={select}
-                onLongPress={toggleFavorite}
               />
             ))}
-          </div>
+          </button>
         ) : (
           <p class="layers-panel__hint">Loading lines…</p>
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * The Layers line filter: the shared `LinePicker` in multi-select mode, in the Layers
+ * card's spot. Changes apply live (map + Nearby); Done or Escape returns to the Layers card.
+ */
+export function LineFilterPicker() {
+  const {
+    layersOpen,
+    linePickerOpen,
+    networkRoutes,
+    activeRoutes,
+    showInactiveLines,
+    showFavoritesOnly,
+    setScene,
+  } = useScene();
+  const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
+  const { filter, active, toggle, clear } = useLineFilter();
+  const routes = useMemo(
+    () => sortRoutesFavoritesFirst(legendRouteOrder(networkRoutes), favoriteSet),
+    [networkRoutes, favoriteSet],
+  );
+  if (!layersOpen || !linePickerOpen) return null;
+  const display = routeDisplayContext(
+    activeRoutes,
+    showInactiveLines,
+    showFavoritesOnly,
+    favoriteSet,
+  );
+  const back = () => setScene({ linePickerOpen: false });
+  const picked = new Set(filter);
+  return (
+    <LinePicker
+      id={LINE_FILTER_PICKER_ID}
+      title="Show these lines"
+      label="Filter lines"
+      mode="multi"
+      routes={routes}
+      display={display}
+      starred={favoriteSet}
+      isSelected={(route) => picked.has(route)}
+      isDimmed={(route) => active && !picked.has(route)}
+      chipLabel={(route) => route}
+      onChip={toggle}
+      onLongPress={toggleFavorite}
+      onClose={back}
+      closeLabel="Done"
+      closeText="Done"
+      placement={{ kind: "layers" }}
+      autoFocus
+      hint={active ? `${lineFilterSummary(filter)} · hold to favorite` : "Tap lines to show · hold to favorite"}
+      headerActions={
+        active ? (
+          <button type="button" class="line-choice__text-btn" onClick={clear}>
+            Show all
+          </button>
+        ) : null
+      }
+    />
   );
 }

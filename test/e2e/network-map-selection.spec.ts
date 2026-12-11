@@ -148,29 +148,33 @@ test.describe("faded network selection", () => {
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
   });
 
-  test("the layers panel switches the highlighted route and clears it", async ({ page }) => {
+  test("the line filter hides other lines but never the route you opened", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
     await page.getByRole("button", { name: "Map layers" }).click();
-    const sim8 = page.getByRole("button", { name: "Highlight SIM8 on the map" });
-    const sim22 = page.getByRole("button", { name: "Highlight SIM22 on the map" });
+    await page.getByRole("button", { name: /^Filter lines/ }).click();
+    await page
+      .getByRole("group", { name: "Filter lines" })
+      .getByRole("button", { name: "SIM8", exact: true })
+      .click();
+    await expect(host).toHaveAttribute("data-line-filter", "SIM8");
+    const routesDrawn = () =>
+      page.evaluate(() => {
+        const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
+        const src = map.getSource("network-lines") as unknown as {
+          serialize: () => { data: { features: { properties?: { route?: string } }[] } };
+        };
+        return [...new Set(src.serialize().data.features.map((f) => f.properties?.route))].sort();
+      });
+    await expect.poll(routesDrawn).toEqual(["SIM8"]);
 
-    await sim8.click();
-    await expect(host).toHaveAttribute("data-selected-route", "SIM8");
-    await sim22.click();
-    await expect(host).toHaveAttribute("data-selected-route", "SIM22");
-    await expect(sim8).toHaveAttribute("aria-pressed", "false");
-    await expect(sim8).toHaveClass(/layers-line--dimmed/);
-
-    await sim22.click();
-    await expect(host).toHaveAttribute("data-selected-route", "");
-
-    await sim8.click();
-    await page.getByRole("button", { name: "Show all lines" }).click();
-    await expect(host).toHaveAttribute("data-selected-route", "");
-    await expect(page).toHaveURL(/\/$/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.goto("/route/SIM22");
+    await expect(host).toHaveAttribute("data-selected-route", "SIM22", { timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-line-filter", "SIM8,SIM22");
+    await expect.poll(routesDrawn).toEqual(["SIM22", "SIM8"]);
   });
-
 
   test("?route= opens with that route highlighted", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
