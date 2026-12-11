@@ -49,4 +49,23 @@ test.describe("map controls column", () => {
       .poll(() => compass.count())
       .toBe(0);
   });
+
+  test("only the layers button stays above a full sheet (favorites and locate hide)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+      timeout: 20_000,
+    });
+    const sheet = page.locator(".sheet");
+    const favorites = page.getByRole("button", { name: "Favorites mode", exact: true });
+    await expect(favorites).toBeVisible();
+
+    await page.getByRole("button", { name: /Resize panel/ }).click();
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect(page.getByRole("button", { name: "Map layers", exact: true })).toBeVisible();
+    await expect(favorites).toBeHidden();
+    await expect(page.getByRole("button", { name: "Center map on your location" })).toBeHidden();
+  });
 });

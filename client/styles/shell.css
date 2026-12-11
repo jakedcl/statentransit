@@ -307,6 +307,7 @@ body:has(.shell) {
 }
 
 .shell:has(.sheet--full) .map-controls__zoom,
+.shell:has(.sheet--full) .map-controls__favorites,
 .shell:has(.sheet--full) .locate-dock,
 .shell:has(.sheet--full) .map-controls__compass {
   visibility: hidden;
