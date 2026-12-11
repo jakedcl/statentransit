@@ -14,6 +14,7 @@ import { stopPageHref } from "../lib/route-hrefs";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
+import { type LatLon, shouldFocusHomeMap } from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
 import { LineFilterNote } from "../components/LineFilterNote";
 import { useLineFilter } from "../lib/line-filter";
@@ -136,17 +137,17 @@ export function HomeView() {
     atHub,
   } = useArrivalsFeed();
 
-  // Point the map at you once per location (not on every poll); nearby stops are drawn around you.
-  const focusedFor = useRef<string | null>(null);
+  // Point the map at you when the page opens or your location really changes. GPS updates
+  // arrive every few seconds with a little drift; those must not drag the map back after you pan.
+  const focusedAt = useRef<LatLon | null>(null);
   useEffect(() => {
     if (geoPhase !== "ready" || !coords) return;
-    const key = `${coords.lat},${coords.lon}`;
     if (consumeSuppressHomeMapFocus()) {
-      focusedFor.current = key;
+      focusedAt.current = coords;
       return;
     }
-    if (focusedFor.current === key) return;
-    focusedFor.current = key;
+    if (!shouldFocusHomeMap(focusedAt.current, coords)) return;
+    focusedAt.current = coords;
     setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
   }, [geoPhase, coords, setFocus]);
 
