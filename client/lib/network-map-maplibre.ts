@@ -218,6 +218,11 @@ export type CreateNetworkMaplibreOptions = {
   /** Routes under a tapped line (legend order); never called with an empty list. */
   onRouteLinePick?: (routes: string[], point: { x: number; y: number }) => void;
   onMapClick?: () => void;
+  /**
+   * Called first on every map tap with its coordinates. Return true to take the tap (e.g.
+   * while picking a location on the map), so stops and lines underneath do not open.
+   */
+  onPointPick?: (point: { lat: number; lon: number }) => boolean;
   onMoveEnd?: () => void;
 };
 
@@ -609,6 +614,7 @@ export function createNetworkMaplibre(
     queryAround(point, LINE_HIT_LAYERS, lineHitPx);
 
   map.on("click", (e) => {
+    if (options?.onPointPick?.({ lat: e.lngLat.lat, lon: e.lngLat.lng })) return;
     if (options?.onStopKeyPick) {
       for (const feat of stopFeaturesAt(map, e.point)) {
         const key = feat.properties?.key;

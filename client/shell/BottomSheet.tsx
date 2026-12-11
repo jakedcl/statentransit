@@ -96,6 +96,31 @@ export function useSheetSnap(snap: SheetSnap | null): void {
   }, [snap, setSnap]);
 }
 
+/**
+ * For map-picking modes (setting a custom location, or any later "tap the map" mode): on
+ * mobile the sheet drops to its lowest snap while `active` so the map is free to tap, then
+ * goes back to the snap it had before when the mode ends (confirm or cancel). Desktop has
+ * a sidebar instead of a sheet, so nothing moves there.
+ */
+export function useSheetCollapsedWhile(active: boolean): void {
+  const { snap, setSnap, desktop } = useSheet();
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
+  const restoreRef = useRef<SheetSnap | null>(null);
+  useEffect(() => {
+    if (desktop) return;
+    if (active) {
+      if (restoreRef.current === null) restoreRef.current = snapRef.current;
+      setSnap("peek");
+      return;
+    }
+    if (restoreRef.current !== null) {
+      setSnap(restoreRef.current);
+      restoreRef.current = null;
+    }
+  }, [active, desktop, setSnap]);
+}
+
 export function useSheetScrollAtHalf(): void {
   const { setScrollAtHalf } = useSheet();
   useEffect(() => {
