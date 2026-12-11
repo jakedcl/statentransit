@@ -59,7 +59,7 @@ for (const { width, height, label } of [
       expect(metrics.lastBottom).toBeLessThanOrEqual(metrics.panelBottom + 1);
     });
 
-    test("fits with favorites filter chip row", async ({ page }) => {
+    test("fits with favorites saved (favorites mode lives on the map)", async ({ page }) => {
       await page.evaluate((routes) => {
         localStorage.setItem("st.favoriteRoutes", JSON.stringify(routes));
       }, SAMPLE_FAVORITES);
@@ -70,6 +70,9 @@ for (const { width, height, label } of [
       const panel = await openLayers(page);
       await expect(
         panel.getByRole("button", { name: "Favorites", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Favorites mode", exact: true }),
       ).toBeVisible();
       const metrics = await panel.evaluate((el) => {
         const routes = el.querySelectorAll(".layers-panel__routes .layers-line");

@@ -1,22 +1,61 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const IDLE_LINE = "#b4bac4";
+const FAVORITES = ["SIM1", "SIM8", "SIM22"];
 
 function busAt(id: string, route: string) {
   return { id, route, lat: 40.75, lon: -74.0, directionId: 0, bearing: 90 };
 }
 
-test.describe("favorites map filter", () => {
+async function lineColors(page: Page) {
+  return page.evaluate(() => {
+    const map = (
+      document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+      }
+    ).__maplibreMap!;
+    const src = map.getSource("network-lines") as {
+      serialize: () => { data: { features: { properties?: { route?: string; lc?: string } }[] } };
+    };
+    const byRoute: Record<string, string> = {};
+    for (const f of src.serialize().data.features) {
+      const route = f.properties?.route;
+      if (route && f.properties?.lc) byRoute[String(route)] = String(f.properties.lc);
+    }
+    return byRoute;
+  });
+}
+
+async function mutedStops(page: Page) {
+  return page.evaluate(() => {
+    const map = (
+      document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+      }
+    ).__maplibreMap!;
+    const src = map.getSource("network-stops") as {
+      serialize: () => { data: { features: { properties?: { routes?: string[]; muted?: number } }[] } };
+    };
+    const features = src.serialize().data.features;
+    return {
+      total: features.length,
+      muted: features.filter((f) => f.properties?.muted === 1).map((f) => f.properties?.routes ?? []),
+      kept: features.filter((f) => f.properties?.muted !== 1).map((f) => f.properties?.routes ?? []),
+    };
+  });
+}
+
+test.describe("favorites mode on the map", () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "st.favoriteRoutes",
-        JSON.stringify(["SIM1", "SIM8", "SIM22"]),
-      );
+    // Seed once per test so reloads keep what the test changed.
+    await page.addInitScript((favorites) => {
+      if (sessionStorage.getItem("favorites-spec-seeded")) return;
+      sessionStorage.setItem("favorites-spec-seeded", "1");
+      localStorage.setItem("st.favoriteRoutes", JSON.stringify(favorites));
       localStorage.setItem("statentransit.showFavoritesOnly", "false");
       localStorage.setItem("statentransit.showInactiveLines", "false");
-    });
+    }, FAVORITES);
     await mockNetworkMapApi(page);
     await page.route("**/api/health", (r) =>
       r.fulfill({ json: { fixtureMode: false } }),
@@ -31,63 +70,126 @@ test.describe("favorites map filter", () => {
           vehicles: [
             busAt("b8", "SIM8"),
             busAt("b22", "SIM22"),
-            busAt("b1", "SIM1"),
             busAt("b3c", "SIM3C"),
             busAt("b4c", "SIM4C"),
           ],
         },
       }),
     );
+    // SIM1 is a favorite with no service (no bus, nothing scheduled): it must be called out,
+    // not just greyed. A live bus also counts a route as running.
     await page.route("**/api/routes/active*", (r) =>
       r.fulfill({
-        json: { asOf: new Date().toISOString(), windowMinutes: 30, routes: [] },
+        json: {
+          asOf: new Date().toISOString(),
+          windowMinutes: 30,
+          routes: ["SIM8", "SIM22", "SIM3C", "SIM4C"],
+        },
       }),
     );
   });
 
-  test("Favorites pill greys non-favorite lines and hides their buses", async ({
+  test("map button greys non-favorite lines, stops and buses, and keeps them on the map", async ({
     page,
   }) => {
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-active-routes", /SIM8/);
+    await expect(page.locator(".bus-marker")).toHaveCount(4);
+    await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
 
-    await expect(host).not.toHaveAttribute("data-favorites-filter", /SIM/);
-    await expect(page.locator(".bus-marker")).toHaveCount(5);
+    const button = page.getByRole("button", { name: "Favorites mode", exact: true });
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(host).toHaveAttribute("data-favorites-filter", "SIM1,SIM22,SIM8");
 
-    await page.getByRole("button", { name: "Map layers" }).click();
-    const favorites = page.getByRole("button", { name: "Favorites", exact: true });
-    await expect(favorites).toHaveAttribute("aria-pressed", "false");
-    await favorites.click();
-    await expect(favorites).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".bus-marker")).toHaveCount(3);
+    // Buses are greyed, never hidden: all four stay, the two non-favorites go idle.
+    await expect(page.locator(".bus-marker")).toHaveCount(4);
+    await expect(
+      page.locator('.bus-marker-root.bus-marker--idle .bus-marker-disc[title="SIM3C"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('.bus-marker-root.bus-marker--idle .bus-marker-disc[title="SIM4C"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('.bus-marker-root:not(.bus-marker--idle) .bus-marker-disc[title="SIM8"]'),
+    ).toHaveCount(1);
 
-    const lineColors = await page.evaluate((idle) => {
-      const map = (
-        document.querySelector(".network-map-host") as HTMLElement & {
-          __maplibreMap?: import("maplibre-gl").Map;
-        }
-      ).__maplibreMap!;
-      const src = map.getSource("network-lines") as { serialize: () => { data: { features: { properties?: { route?: string; lc?: string } }[] } } };
-      const features = src.serialize().data.features;
-      const favorites = new Set(["SIM1", "SIM8", "SIM22"]);
-      const nonFav = features.filter(
-        (f) => f.properties?.route && !favorites.has(String(f.properties.route)),
-      );
-      return {
-        nonFavCount: nonFav.length,
-        allGrey: nonFav.every((f) => f.properties?.lc === idle),
-        sample: nonFav.slice(0, 3).map((f) => ({
-          route: f.properties?.route,
-          lc: f.properties?.lc,
-        })),
-      };
-    }, IDLE_LINE);
+    await expect.poll(async () => (await lineColors(page))["SIM3C"]).toBe(IDLE_LINE);
+    const colors = await lineColors(page);
+    expect(colors["SIM8"]).not.toBe(IDLE_LINE);
+    // The favorite with no service keeps a (faded) color of its own.
+    expect(colors["SIM1"]).not.toBe(IDLE_LINE);
 
-    expect(lineColors.nonFavCount).toBeGreaterThan(0);
-    expect(lineColors.allGrey).toBe(true);
+    const stops = await mutedStops(page);
+    expect(stops.muted.length).toBeGreaterThan(0);
+    expect(stops.kept.length).toBeGreaterThan(0);
+    for (const routes of stops.muted) {
+      expect(routes.some((r) => FAVORITES.includes(r))).toBe(false);
+    }
+    for (const routes of stops.kept) {
+      expect(routes.some((r) => FAVORITES.includes(r))).toBe(true);
+    }
 
-    await expect(page.locator('.bus-marker-disc[title="SIM3C"]')).toHaveCount(0);
-    await expect(page.locator('.bus-marker-disc[title="SIM4C"]')).toHaveCount(0);
+    // The status strip lists favorites and calls out the one not running.
+    const strip = page.getByTestId("favorites-strip");
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('[data-route="SIM8"]')).toBeVisible();
+    const idle = page.getByTestId("favorites-strip-idle");
+    await expect(idle).toContainText("Not running");
+    await expect(idle.locator('[data-route="SIM1"]')).toBeVisible();
+    await expect(idle.locator('[data-route="SIM8"]')).toHaveCount(0);
+
+    // Persists across reloads, and turning it off restores everything.
+    await page.reload();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(strip).toHaveCount(0);
+    await expect.poll(async () => (await mutedStops(page)).muted.length).toBe(0);
+    await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
+  });
+
+  test("composes with the line filter: the filter hides, favorites mode greys", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("statentransit.lineFilter", JSON.stringify(["SIM8", "SIM3C"]));
+      localStorage.setItem("statentransit.showFavoritesOnly", "true");
+    });
+    await page.goto("/");
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-active-routes", /SIM8/);
+
+    // Only the filtered lines' buses remain; the non-favorite one is grey.
+    await expect(page.locator(".bus-marker")).toHaveCount(2);
+    await expect(
+      page.locator('.bus-marker-root.bus-marker--idle .bus-marker-disc[title="SIM3C"]'),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('.bus-marker-root:not(.bus-marker--idle) .bus-marker-disc[title="SIM8"]'),
+    ).toHaveCount(1);
+
+    await expect.poll(async () => Object.keys(await lineColors(page)).sort()).toEqual([
+      "SIM3C",
+      "SIM8",
+    ]);
+    const colors = await lineColors(page);
+    expect(colors["SIM3C"]).toBe(IDLE_LINE);
+    expect(colors["SIM8"]).not.toBe(IDLE_LINE);
+  });
+
+  test("with no favorites saved the button explains how to add one", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("st.favoriteRoutes", "[]");
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Favorites mode", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "No favorite lines yet" })).toBeVisible();
+    await expect(page.locator(".bus-marker")).toHaveCount(4);
+    await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
   });
 });

@@ -4,10 +4,7 @@ import { lineFilterAllows } from "@config/line-filter";
 import { LinePicker, LineSwatch } from "../components/LinePicker";
 import { routeDisplayContext } from "../lib/route-line-display";
 import { useLineFilter } from "../lib/line-filter";
-import {
-  persistShowFavoritesOnly,
-  persistShowInactiveLines,
-} from "@config/map-layer-prefs";
+import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
 import {
   persistTravelDirectionFilter,
@@ -55,16 +52,9 @@ export function LayersPanel() {
     setTravelDirectionFilter,
     setScene,
   } = useScene();
-  const { favorites, favoriteSet } = useRouteFavorites();
+  const { favoriteSet } = useRouteFavorites();
   const { filter, active: filterActive, clear: clearFilter } = useLineFilter();
   const panelRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (showFavoritesOnly && favorites.length === 0) {
-      persistShowFavoritesOnly(false);
-      setScene({ showFavoritesOnly: false });
-    }
-  }, [favorites.length, showFavoritesOnly, setScene]);
 
   // Back from the line filter: focus returns to the legend that opened it.
   const pickerWasOpen = useRef(false);
@@ -181,30 +171,6 @@ export function LayersPanel() {
         >
           Inactive lines
         </button>
-        {favorites.length > 0 ? (
-          <button
-            type="button"
-            class={`layers-direction__pill layers-direction__pill--toggle${
-              showFavoritesOnly
-                ? " layers-direction__pill--active"
-                : " layers-direction__pill--inactive-off"
-            }`}
-            aria-pressed={showFavoritesOnly}
-            aria-label="Favorites"
-            title={
-              showFavoritesOnly
-                ? "Only favorite lines use route colors"
-                : "Dim lines that are not in your favorites"
-            }
-            onClick={() => {
-              const next = !showFavoritesOnly;
-              persistShowFavoritesOnly(next);
-              setScene({ showFavoritesOnly: next });
-            }}
-          >
-            Favorites
-          </button>
-        ) : null}
       </div>
 
       <div class="layers-panel__lines">
