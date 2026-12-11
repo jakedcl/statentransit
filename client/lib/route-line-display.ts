@@ -149,6 +149,8 @@ export function routeLineDisplayFromActivity(
 
 /**
  * Distinct display colors for one overlap segment — stripe count (`n`) and bundle bands.
+ * Grey routes take no part: a street shared by grey and colored routes is striped (or
+ * bundled) in the colored ones only. A street where every route is grey is one plain grey line.
  * Dedupes by resolved color after idle-grey / idle-colored / running resolution.
  */
 export function distinctOverlapDisplayColors(
@@ -156,6 +158,8 @@ export function distinctOverlapDisplayColors(
   ctx: RouteLineDisplayContext,
   maxStripes: number = MAX_STRIPES,
 ): string[] {
-  const resolved = routes.map((route) => routeLineBaseColor(route, ctx));
+  const colored = routes.filter((route) => routeLineDisplayKind(route, ctx) !== "idle-grey");
+  const drawn = colored.length > 0 ? colored : routes;
+  const resolved = drawn.map((route) => routeLineBaseColor(route, ctx));
   return dedupeDistinctColorsInOrder(resolved, maxStripes);
 }
