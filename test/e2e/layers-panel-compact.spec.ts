@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 const SAMPLE_FAVORITES = ["SIM1", "SIM3C", "SIM23", "SIM33C"];
 
 async function openLayers(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "Map layers" }).click();
+  await page.locator("#layers-toggle").click();
   const panel = page.locator("#layers-panel");
   await expect(panel).toBeVisible();
   return panel;
@@ -96,11 +96,9 @@ for (const { width, height, label } of [
       const snapBefore = await sheet.getAttribute("data-snap");
       await openLayers(page);
       await expect(sheet).toHaveAttribute("data-snap", snapBefore!);
-      const backdrop = page.locator(".layers-panel-backdrop");
-      const bb = (await backdrop.boundingBox())!;
-      await backdrop.click({
-        position: { x: 24, y: Math.max(24, bb.height * 0.12) },
-      });
+      await page
+        .getByRole("button", { name: "Close map layers", exact: true })
+        .click({ position: { x: 24, y: 24 } });
       await expect(page.locator("#layers-panel")).toHaveCount(0);
       await expect(sheet).toHaveAttribute("data-snap", snapBefore);
     });

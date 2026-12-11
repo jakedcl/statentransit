@@ -71,7 +71,27 @@ async function mockMap(page) {
     route.fulfill({ json: { fixtureMode: true } }),
   );
   await page.route("**/api/vehicles", (route) =>
-    route.fulfill({ json: { vehicles: [], routes: [] } }),
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        fetchedAt: new Date().toISOString(),
+        source: "fixture",
+        routes: [
+          "SIM1",
+          "SIM3C",
+          "SIM8",
+          "SIM22",
+          "SIM23",
+          "SIM33C",
+          "SIM4",
+          "SIM34",
+        ],
+        vehicles: [
+          { id: "bus-1", route: "SIM22", lat: 40.58, lon: -74.15, directionId: 0 },
+          { id: "bus-2", route: "SIM3C", lat: 40.59, lon: -74.14, directionId: 0 },
+        ],
+      },
+    }),
   );
 }
 

@@ -24,7 +24,7 @@ test.describe("sheet locked while layers open", () => {
 
   test("touch drag on sheet handle does not change snap", async ({ page }) => {
     const sheet = page.locator(".sheet");
-    await page.getByRole("button", { name: "Map layers" }).click();
+    await page.locator("#layers-toggle").click();
     await expect(sheet).toHaveClass(/sheet--layers-locked/);
     await expect(sheet).toHaveAttribute("data-snap", "half");
 

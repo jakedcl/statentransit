@@ -201,11 +201,12 @@ export function BottomSheet({
     const hadDrag = drag.active;
     if (!hadDrag) return;
 
-    suppressClicks();
     setDragging(false);
     if (drag.mode === "scroll") {
       return;
     }
+
+    suppressClicks();
 
     const h = heightsRef.current;
     const current = el ? el.getBoundingClientRect().height : drag.startH;
@@ -262,8 +263,10 @@ export function BottomSheet({
 
   const onPointerDown = (e: PointerEvent) => {
     if ((e.target as Element).closest?.(".sheet__handle")) return;
+    const header = (e.target as Element).closest?.(".sheet__header");
+    if (header && (e.target as Element).closest("button, a, [role='button']")) return;
     beginPointerDrag(e, {
-      handleOrHeader: Boolean((e.target as Element).closest?.(".sheet__header")),
+      handleOrHeader: Boolean(header),
     });
   };
 

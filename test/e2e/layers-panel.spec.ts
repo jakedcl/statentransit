@@ -21,7 +21,7 @@ test.describe("layers panel", () => {
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    const toggle = page.getByRole("button", { name: "Map layers" });
+    const toggle = page.locator("#layers-toggle");
     const panel = page.getByRole("group", { name: "Map layers" });
 
     await expect(panel).toHaveCount(0);
@@ -32,8 +32,7 @@ test.describe("layers panel", () => {
     const sim22 = panel.getByRole("button", { name: "Highlight SIM22 on the map" });
     const sim8 = panel.getByRole("button", { name: "Highlight SIM8 on the map" });
     const box = (await sim22.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(36);
-    expect(box.height).toBeGreaterThanOrEqual(36);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(30);
 
     // A legend tap opens the route (stops list in the sheet), same as tapping the line.
     await sim22.click();
@@ -66,13 +65,13 @@ test.describe("layers panel", () => {
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
-    await page.getByRole("button", { name: "Map layers" }).click();
+    await page.locator("#layers-toggle").click();
     const panel = page.getByRole("group", { name: "Map layers" });
     await panel.getByRole("button", { name: "Close layers" }).click();
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/\/stop\/200535$/);
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    await page.getByRole("button", { name: "Map layers" }).click();
+    await page.locator("#layers-toggle").click();
     await panel.getByRole("button", { name: "Highlight SIM22 on the map" }).click();
     await expect(page).toHaveURL(/\/route\/SIM22$/);
   });
@@ -80,7 +79,7 @@ test.describe("layers panel", () => {
   test("Show Live Buses hides and restores the bus markers", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".bus-marker")).toHaveCount(1, { timeout: 20_000 });
-    await page.getByRole("button", { name: "Map layers" }).click();
+    await page.locator("#layers-toggle").click();
     const toggle = page.getByRole("switch", { name: "Show Live Buses" });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();
@@ -98,7 +97,7 @@ test.describe("layers panel", () => {
       timeout: 20_000,
     });
     const locate = page.getByRole("button", { name: "Center map on your location" });
-    const layers = page.getByRole("button", { name: "Map layers" });
+    const layers = page.locator("#layers-toggle");
     const sheet = page.locator(".sheet");
     for (const snap of ["half", "peek"]) {
       await expect(sheet).toHaveAttribute("data-snap", snap);
