@@ -10,6 +10,7 @@ import {
 } from "preact/hooks";
 import { isInNycServiceArea } from "@config/nyc-area";
 import {
+  readStoredLineFilter,
   readStoredShowFavoritesOnly,
   readStoredShowInactiveLines,
 } from "@config/map-layer-prefs";
@@ -70,6 +71,13 @@ export type SceneState = {
   showFavoritesOnly: boolean;
   /** Map + nearby travel-direction filter (Layers panel). */
   travelDirectionFilter: TravelDirectionFilter;
+  /**
+   * Rider-picked SIM lines (`config/line-filter.ts`); empty = every line. Filters the map
+   * and the Nearby list. Write it through `useLineFilter` so it is persisted.
+   */
+  lineFilter: string[];
+  /** The line filter picker is open (it replaces the Layers card while open). */
+  linePickerOpen: boolean;
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
   networkRoutes: string[];
   /**
@@ -106,6 +114,8 @@ export const EMPTY_SCENE: SceneState = {
   showInactiveLines: false,
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
+  lineFilter: [],
+  linePickerOpen: false,
   networkRoutes: [],
   activeRoutes: null,
   networkVehicles: null,
@@ -128,6 +138,7 @@ function initialScene(): SceneState {
     userLocation,
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
+    lineFilter: readStoredLineFilter(),
     showInactiveLines: readStoredShowInactiveLines(),
     showFavoritesOnly: readStoredShowFavoritesOnly(),
   };
@@ -174,7 +185,8 @@ export function SceneProvider({ children }: { children: ComponentChildren }) {
       setSelectedBusId: (selectedBusId) => setScene({ selectedBusId }),
       setTrip: (trip) => setScene({ trip }),
       setFocus: (focus) => setScene({ focus }),
-      setLayersOpen: (layersOpen) => setScene({ layersOpen }),
+      setLayersOpen: (layersOpen) =>
+        setScene(layersOpen ? { layersOpen } : { layersOpen, linePickerOpen: false }),
       setShowBuses: (showBuses) => setScene({ showBuses }),
       setTravelDirectionFilter: (travelDirectionFilter) =>
         setScene({ travelDirectionFilter }),

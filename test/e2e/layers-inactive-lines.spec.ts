@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Inactive lines pill persists and keeps idle chips tappable", async ({ page }) => {
+test("Inactive lines pill persists and idle lines stay pickable in the line filter", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockNetworkMapApi(page);
   await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
@@ -39,10 +39,16 @@ test("Inactive lines pill persists and keeps idle chips tappable", async ({ page
     fullPage: false,
   });
 
-  const idle = panel.getByRole("button", { name: "Highlight SIM1 on the map" });
+  // The legend shows idle lines grey; the filter picker keeps them pickable.
+  await expect(panel.locator('.layers-line[data-route="SIM1"]')).toHaveClass(/layers-line--idle/);
+  await panel.getByRole("button", { name: /^Filter lines/ }).click();
+  const picker = page.getByRole("group", { name: "Filter lines" });
+  const idle = picker.getByRole("button", { name: "SIM1", exact: true });
   await expect(idle).toHaveClass(/layers-line--idle/);
   await idle.click();
-  await expect(page).toHaveURL(/\/route\/SIM1$/);
+  await expect(idle).toHaveAttribute("aria-pressed", "true");
+  await picker.getByRole("button", { name: "Show all" }).click();
+  await picker.getByRole("button", { name: "Done" }).click();
   await expect(panel).toBeVisible();
 
   await inactivePill.click();

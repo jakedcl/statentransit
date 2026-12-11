@@ -6,7 +6,8 @@
   }
 
   .line-choice--dock,
-  .line-choice--anchored {
+  .line-choice--anchored,
+  .line-choice--layers {
     animation: st-panel-in var(--dur-panel) var(--ease-standard) both;
   }
 
@@ -104,6 +105,7 @@
   .layers-panel,
   .line-choice--dock,
   .line-choice--anchored,
+  .line-choice--layers,
   .alert-sheet-backdrop,
   .alert-sheet {
     animation: none;

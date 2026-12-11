@@ -47,15 +47,34 @@ function filterMonitoringByTravelDirection(
   return out;
 }
 
+/** Line filter: keep only arrivals on allowed routes (`undefined` = keep all). */
+export function filterMonitoringByRoutes(
+  monitoring: Partial<Record<string, StopMonitoringPayload | null>>,
+  routeAllowed: ((route: string) => boolean) | undefined,
+): Partial<Record<string, StopMonitoringPayload | null>> {
+  if (!routeAllowed) return monitoring;
+  const out: Partial<Record<string, StopMonitoringPayload | null>> = {};
+  for (const [stopId, row] of Object.entries(monitoring)) {
+    out[stopId] = row
+      ? { ...row, arrivals: row.arrivals.filter((a) => routeAllowed(a.routeShortName)) }
+      : row;
+  }
+  return out;
+}
+
 export function prepareNearbyArrivalsDisplay(
   stops: NearbySimStop[],
   monitoring: Partial<Record<string, StopMonitoringPayload | null>>,
   filter: TravelDirectionFilter,
   geo: GtfsGeoBundle,
-  options: { monitoringLoading?: boolean } = {},
+  options: {
+    monitoringLoading?: boolean;
+    /** Layers line filter (`lineFilterPredicate`). */
+    routeAllowed?: (route: string) => boolean;
+  } = {},
 ): { stops: NearbySimStop[]; monitoring: Partial<Record<string, StopMonitoringPayload | null>> } {
   const filteredMonitoring = filterMonitoringByTravelDirection(
-    monitoring,
+    filterMonitoringByRoutes(monitoring, options.routeAllowed),
     filter,
     geo,
   );

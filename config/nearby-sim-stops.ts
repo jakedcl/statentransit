@@ -42,9 +42,13 @@ type NearbyStopsBundle = Pick<
   "stops" | "routeDirectionStops" | "routeDirectionPatterns"
 >;
 
+/** Optional line filter (`lineFilterPredicate`): only stops boardable on an allowed route. */
+export type NearbyRouteAllowed = ((route: string) => boolean) | undefined;
+
 export function scopedSimStopIds(
   bundle: NearbyStopsBundle,
   commute?: CommuteDirection,
+  routeAllowed?: NearbyRouteAllowed,
 ): Set<string> {
   const ids = new Set<string>();
   const byRoute = boardStopsSource(bundle);
@@ -52,6 +56,7 @@ export function scopedSimStopIds(
     commute === undefined ? null : commute === "to_city" ? (0 as const) : (1 as const);
   for (const route of Object.keys(byRoute)) {
     if (!isInRouteScope(route)) continue;
+    if (routeAllowed && !routeAllowed(route)) continue;
     for (const [directionId, list] of Object.entries(byRoute[route] ?? {})) {
       const gtfsDir = directionId === "1" ? 1 : (0 as const);
       if (wantedSemantic !== null) {
@@ -109,12 +114,13 @@ export function findNearbyForTravelFilter(
   filter: TravelDirectionFilter,
   nearMiles: number | null = ARRIVALS_NEAR_MILES,
   nearestFallback: number = ARRIVALS_FALLBACK_STOP_COUNT,
+  routeAllowed?: NearbyRouteAllowed,
 ): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
   const commute = commuteFromPosition(lat, lon);
   const leg = commuteDirectionForTravelFilter(filter);
   if (leg) {
     const maxMeters = arrivalsNearSearchMaxMeters(nearMiles);
-    let stops = collectSimStops(bundle, lat, lon, leg, maxMeters, filter);
+    let stops = collectSimStops(bundle, lat, lon, leg, maxMeters, filter, routeAllowed);
     if (nearMiles === null) {
       stops = stops.slice(0, nearestFallback);
       const within = collectSimStops(
@@ -124,6 +130,7 @@ export function findNearbyForTravelFilter(
         leg,
         arrivalsNearRadiusMeters(nearMiles),
         filter,
+        routeAllowed,
       );
       return {
         commute: leg,
@@ -141,6 +148,7 @@ export function findNearbyForTravelFilter(
       leg,
       Infinity,
       filter,
+      routeAllowed,
     ).slice(
       0,
       nearestFallback,
@@ -149,7 +157,7 @@ export function findNearbyForTravelFilter(
   }
 
   const maxMeters = arrivalsNearSearchMaxMeters(nearMiles);
-  const eligible = scopedSimStopIds(bundle);
+  const eligible = scopedSimStopIds(bundle, undefined, routeAllowed);
   const fallbackLabel = commuteDirectionLabel(commute);
   const catalog = bundle.stops ?? {};
   const results: NearbySimStopRow[] = [];
@@ -232,8 +240,9 @@ export function findNearestStopsForTravelFilter(
   lon: number,
   filter: TravelDirectionFilter,
   limit: number = ARRIVALS_NEAREST_LIMIT,
+  routeAllowed?: NearbyRouteAllowed,
 ): { commute: CommuteDirection; stops: NearbySimStopRow[]; beyondRange: boolean } {
-  return findNearbyForTravelFilter(bundle, lat, lon, filter, null, limit);
+  return findNearbyForTravelFilter(bundle, lat, lon, filter, null, limit, routeAllowed);
 }
 
 function collectSimStops(
@@ -243,9 +252,10 @@ function collectSimStops(
   commute: CommuteDirection,
   maxMeters: number,
   filter: TravelDirectionFilter = "all",
+  routeAllowed?: NearbyRouteAllowed,
 ): NearbySimStopRow[] {
   const fallbackLabel = commuteDirectionLabel(commute);
-  const eligibleIds = scopedSimStopIds(bundle, commute);
+  const eligibleIds = scopedSimStopIds(bundle, commute, routeAllowed);
   const catalog = bundle.stops ?? {};
   const results: NearbySimStopRow[] = [];
 

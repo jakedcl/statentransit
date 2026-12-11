@@ -70,15 +70,16 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Map layers" }).click();
-  const chip = page.locator(".layers-line").first();
+  await page.getByRole("button", { name: /^Filter lines/ }).click();
+  const chip = page.getByRole("group", { name: "Filter lines" }).locator(".layers-line").first();
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("aria-pressed", "false");
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
-  await expect(map).toHaveAttribute("data-selected-route", /^SIM/);
+  await expect(map).toHaveAttribute("data-line-filter", /^SIM/);
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "false");
-  await expect(map).toHaveAttribute("data-selected-route", "");
+  await expect(map).toHaveAttribute("data-line-filter", "");
 });
 
 

@@ -17,7 +17,7 @@ test.describe("layers panel", () => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: VEHICLES }));
   });
 
-  test("open, pick a line, clear: the URL never changes", async ({ page }) => {
+  test("open, filter lines, clear: the URL never changes", async ({ page }) => {
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
@@ -29,29 +29,33 @@ test.describe("layers panel", () => {
     await expect(panel).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-    const sim22 = panel.getByRole("button", { name: "Highlight SIM22 on the map" });
-    const sim8 = panel.getByRole("button", { name: "Highlight SIM8 on the map" });
+    // A legend tap opens the line filter in the Layers card's place.
+    await panel.getByRole("button", { name: /^Filter lines, all lines shown/ }).click();
+    const picker = page.getByRole("group", { name: "Filter lines" });
+    await expect(picker).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    const sim22 = picker.getByRole("button", { name: "SIM22", exact: true });
+    const sim8 = picker.getByRole("button", { name: "SIM8", exact: true });
     const box = (await sim22.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(30);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
 
-    // A legend tap opens the route (stops list in the sheet), same as tapping the line.
     await sim22.click();
-    await expect(page).toHaveURL(/\/route\/SIM22$/);
-    await expect(host).toHaveAttribute("data-selected-route", "SIM22");
+    await sim8.click();
     await expect(sim22).toHaveAttribute("aria-pressed", "true");
-    await expect(sim8).toHaveClass(/layers-line--dimmed/);
-    await expect(panel).toBeVisible();
-
+    await expect(host).toHaveAttribute("data-line-filter", "SIM8,SIM22");
     await sim8.click();
-    await expect(page).toHaveURL(/\/route\/SIM8$/);
-    await expect(host).toHaveAttribute("data-selected-route", "SIM8");
-    await sim8.click();
+    await expect(host).toHaveAttribute("data-line-filter", "SIM22");
     await expect(page).toHaveURL(/\/$/);
-    await expect(host).toHaveAttribute("data-selected-route", "");
 
-    await sim22.click();
+    // Escape steps back to the Layers card, which now says what is filtered.
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: /^Filter lines, sim22 only shown/ }),
+    ).toBeFocused();
     await panel.getByRole("button", { name: "Show all lines" }).click();
-    await expect(host).toHaveAttribute("data-selected-route", "");
+    await expect(host).toHaveAttribute("data-line-filter", "");
     await expect(page).toHaveURL(/\/$/);
 
     await page.keyboard.press("Escape");
@@ -60,7 +64,7 @@ test.describe("layers panel", () => {
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
   });
 
-  test("opening and closing the panel keeps the current view; a line tap opens that route", async ({ page }) => {
+  test("opening and closing the panel and the line filter keeps the current view", async ({ page }) => {
     await page.goto("/stop/200535");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
@@ -72,8 +76,17 @@ test.describe("layers panel", () => {
     await expect(page).toHaveURL(/\/stop\/200535$/);
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
     await page.locator("#layers-toggle").click();
-    await panel.getByRole("button", { name: "Highlight SIM22 on the map" }).click();
-    await expect(page).toHaveURL(/\/route\/SIM22$/);
+    await panel.getByRole("button", { name: /^Filter lines/ }).click();
+    const picker = page.getByRole("group", { name: "Filter lines" });
+    await picker.getByRole("button", { name: "SIM22", exact: true }).click();
+    await picker.getByRole("button", { name: "Done" }).click();
+    await expect(page).toHaveURL(/\/stop\/200535$/);
+    // The backdrop closes everything.
+    await page
+      .getByRole("button", { name: "Close map layers" })
+      .click({ position: { x: 12, y: 12 } });
+    await expect(panel).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
   });
 
   test("Show Live Buses hides and restores the bus markers", async ({ page }) => {

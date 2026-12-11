@@ -15,6 +15,8 @@ import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { useScene } from "../shell/scene";
+import { LineFilterNote } from "../components/LineFilterNote";
+import { useLineFilter } from "../lib/line-filter";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -84,6 +86,7 @@ function SavedStops({
 export function HomeView() {
   const { setFocus, setLayersOpen } = useScene();
   const { saved } = useSavedStops();
+  const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
   const {
     fixtureMode,
     scheduleReliable,
@@ -235,13 +238,20 @@ export function HomeView() {
         stops.length === 0 ? (
           <StateBlock
             message={
-              nearestMode
-                ? "No SIM stops on your commute side."
-                : "No SIM stops within 0.75 mi."
+              lineFilterOn
+                ? "No stops for your picked lines nearby."
+                : nearestMode
+                  ? "No SIM stops on your commute side."
+                  : `No SIM stops within ${ARRIVALS_NEAR_MILES} mi.`
             }
             action={
               <div class="state-block__actions">
-                {!nearestMode ? (
+                {lineFilterOn ? (
+                  <Button variant="secondary" onClick={clearLineFilter}>
+                    Show all lines
+                  </Button>
+                ) : null}
+                {!nearestMode && !lineFilterOn ? (
                   <Button variant="secondary" onClick={showNearest}>
                     Show nearest
                   </Button>
@@ -259,6 +269,7 @@ export function HomeView() {
             <h2 id={NEARBY_TITLE_ID} class="section-title">
               Nearby stops
             </h2>
+            <LineFilterNote />
             {beyondRange ? (
               <p class="arrivals-far-note">
                 No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}

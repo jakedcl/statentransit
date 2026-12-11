@@ -63,7 +63,6 @@ import {
   prefersDockedLineChoice,
 } from "../lib/line-choice-layout";
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
-import { IconClose } from "./shell-icons";
 import { readUserLocation } from "../lib/user-location";
 import type { DeviceGps } from "./scene";
 import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
@@ -72,7 +71,8 @@ import {
   type NearbyRadiusOverlay,
 } from "./nearby-radius-overlay";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
-import { LineChip } from "../views/LayersPanel";
+import { LinePicker } from "../components/LinePicker";
+import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { useScene, vehicleKey, type SceneState } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
 import { routeDisplayContext, routeVisibleForLiveBus } from "../lib/route-line-display";
@@ -82,6 +82,10 @@ import {
   filterNetworkStopFeatures,
   filterNetworkVehicles,
 } from "../lib/map-travel-direction";
+import {
+  filterLineFeaturesByRoutes,
+  filterStopFeaturesByRoutes,
+} from "../lib/map-line-filter";
 import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
@@ -305,18 +309,31 @@ export default function MapCanvas() {
       .catch(() => undefined);
   }, []);
 
+  // Line filter as the map applies it: the selected route always stays visible.
+  const mapLineFilter = useMemo(
+    () => effectiveLineFilter(scene.lineFilter, scene.selectedRoute),
+    [scene.lineFilter, scene.selectedRoute],
+  );
+  const mapRouteAllowed = useMemo(() => lineFilterPredicate(mapLineFilter), [mapLineFilter]);
+
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
-    const lines = filterNetworkLineFeatures(
-      linesData.lines,
-      scene.travelDirectionFilter,
-      travelGeo ?? undefined,
+    const lines = filterLineFeaturesByRoutes(
+      filterNetworkLineFeatures(
+        linesData.lines,
+        scene.travelDirectionFilter,
+        travelGeo ?? undefined,
+      ),
+      mapRouteAllowed,
     );
-    const stops = filterNetworkStopFeatures(
-      linesData,
-      mapData,
-      scene.travelDirectionFilter,
-      travelGeo ?? undefined,
+    const stops = filterStopFeaturesByRoutes(
+      filterNetworkStopFeatures(
+        linesData,
+        mapData,
+        scene.travelDirectionFilter,
+        travelGeo ?? undefined,
+      ),
+      mapRouteAllowed,
     );
     return {
       ...linesData,
@@ -329,14 +346,18 @@ export default function MapCanvas() {
     mapData,
     scene.travelDirectionFilter,
     travelGeo,
+    mapRouteAllowed,
   ]);
 
   const mapVehicles = useMemo(() => {
-    const filtered = filterNetworkVehicles(
+    const byDirection = filterNetworkVehicles(
       vehicles,
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
+    const filtered = mapRouteAllowed
+      ? byDirection.filter((v) => mapRouteAllowed(v.route))
+      : byDirection;
     if (!scene.showFavoritesOnly || favoriteSet.size === 0) return filtered;
     return filtered.filter((v) => routeVisibleForLiveBus(v.route, lineDisplay));
   }, [
@@ -346,6 +367,7 @@ export default function MapCanvas() {
     travelGeo,
     favoriteSet,
     lineDisplay,
+    mapRouteAllowed,
   ]);
 
   const clusters = useMemo(
@@ -998,6 +1020,12 @@ export default function MapCanvas() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    host.dataset.lineFilter = mapLineFilter.join(",");
+  }, [mapLineFilter]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
     if (scene.showFavoritesOnly && favoriteSet.size > 0) {
       host.dataset.favoritesFilter = [...favoriteSet].sort().join(",");
     } else {
@@ -1390,14 +1418,6 @@ export default function MapCanvas() {
 
   // The chooser belongs to one tap: drop it when the view changes or on Escape.
   useEffect(() => setLineChoice(null), [path]);
-  useEffect(() => {
-    if (!lineChoice) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLineChoice(null);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [lineChoice]);
 
   useEffect(() => {
     if (!lineChoice) return;
@@ -1465,47 +1485,26 @@ export default function MapCanvas() {
         aria-label="SIM express network map"
       />
       {lineChoice ? (
-        <div
-          ref={lineChoiceRef}
-          class={`line-choice${dockedLineChoice ? " line-choice--dock" : " line-choice--anchored"}`}
-          role="group"
-          aria-label="Lines on this street"
-          style={
+        <LinePicker
+          pickerRef={lineChoiceRef}
+          title="Which line?"
+          label="Lines on this street"
+          mode="single"
+          routes={lineChoice.routes}
+          display={lineDisplay}
+          isSelected={(route) => scene.selectedRoute === route}
+          onChip={(route) => {
+            setLineChoice(null);
+            navigateRef.current(`/route/${encodeURIComponent(route)}`);
+          }}
+          onClose={() => setLineChoice(null)}
+          closeLabel="Close line picker"
+          placement={
             lineChoiceAnchorStyle
-              ? {
-                  left: `${lineChoiceAnchorStyle.left}px`,
-                  top: `${lineChoiceAnchorStyle.top}px`,
-                }
-              : undefined
+              ? { kind: "anchored", ...lineChoiceAnchorStyle }
+              : { kind: "dock" }
           }
-        >
-          <div class="line-choice__head">
-            <p class="line-choice__title">Which line?</p>
-            <button
-              type="button"
-              class="icon-btn line-choice__close"
-              aria-label="Close line picker"
-              onClick={() => setLineChoice(null)}
-            >
-              <IconClose />
-            </button>
-          </div>
-          <div class="line-choice__routes">
-            {lineChoice.routes.map((route) => (
-              <LineChip
-                key={route}
-                route={route}
-                selected={scene.selectedRoute === route}
-                dimmed={false}
-                display={lineDisplay}
-                onSelect={(r) => {
-                  setLineChoice(null);
-                  navigateRef.current(`/route/${encodeURIComponent(r)}`);
-                }}
-              />
-            ))}
-          </div>
-        </div>
+        />
       ) : null}
       {overlay ? (
         <p class="state-friendly shell-map__status" role="alert">
