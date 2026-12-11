@@ -203,6 +203,8 @@ export type NetworkMaplibreHandle = {
       showInactiveLines?: boolean;
       showFavoritesOnly?: boolean;
       favoriteRoutes?: ReadonlySet<string>;
+      /** The opened route: favorites mode never greys it. */
+      focusRoute?: string | null;
     },
   ) => void;
   destroy: () => void;
@@ -462,6 +464,9 @@ function initialStyle(): StyleSpecification {
           "circle-color": "#ffffff",
           "circle-stroke-color": "#7d8797",
           "circle-stroke-width": 1.25,
+          // Favorites mode: stops only non-favorite lines board at fade back.
+          "circle-opacity": ["case", ["==", ["get", "muted"], 1], 0.4, 1],
+          "circle-stroke-opacity": ["case", ["==", ["get", "muted"], 1], 0.35, 1],
         },
       },
       {
@@ -575,6 +580,7 @@ export function createNetworkMaplibre(
   let showInactiveLines = false;
   let showFavoritesOnly = false;
   let favoriteRoutes: ReadonlySet<string> = new Set();
+  let focusRoute: string | null = null;
   let mutedState = false;
 
   map.on("load", () => {
@@ -698,6 +704,7 @@ export function createNetworkMaplibre(
       showInactiveLines,
       showFavoritesOnly,
       favoriteRoutes,
+      focusRoute,
     );
     (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(
       styledLineFeatures(payload.lines, isActive, display),
@@ -737,6 +744,7 @@ export function createNetworkMaplibre(
       showInactiveLines?: boolean;
       showFavoritesOnly?: boolean;
       favoriteRoutes?: ReadonlySet<string>;
+      focusRoute?: string | null;
     },
   ) => {
     activeRoutes = routes;
@@ -749,6 +757,9 @@ export function createNetworkMaplibre(
       }
       if (options.favoriteRoutes !== undefined) {
         favoriteRoutes = options.favoriteRoutes;
+      }
+      if (options.focusRoute !== undefined) {
+        focusRoute = options.focusRoute;
       }
     }
     whenStyleReady(applyLines);

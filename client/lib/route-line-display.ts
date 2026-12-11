@@ -1,4 +1,5 @@
 import { dedupeDistinctColorsInOrder, MAX_STRIPES } from "@config/line-overlaps";
+import { effectiveLineFilter, lineFilterAllows } from "@config/line-filter";
 import { routeMapColor } from "@config/route-palette";
 import {
   INACTIVE_LINE_COLOR,
@@ -13,9 +14,11 @@ export type RouteLineDisplayContext = {
   activeRoutes: ReadonlySet<string> | null;
   /** Layers “Inactive lines” pill: idle lines use faded route hues instead of grey. */
   showInactiveRouteColors: boolean;
-  /** Layers “Favorites” pill: non-favorite lines use the idle treatment. */
+  /** Map “Favorites” button: non-favorite lines, stops and buses are greyed. */
   showFavoritesOnly: boolean;
   favoriteRoutes: ReadonlySet<string>;
+  /** The route the user opened: never greyed by favorites mode (like the line filter). */
+  focusRoute: string | null;
 };
 
 export function routeDisplayContext(
@@ -23,12 +26,14 @@ export function routeDisplayContext(
   showInactiveRouteColors: boolean,
   showFavoritesOnly = false,
   favoriteRoutes: ReadonlySet<string> = new Set(),
+  focusRoute: string | null = null,
 ): RouteLineDisplayContext {
   return {
     activeRoutes,
     showInactiveRouteColors,
     showFavoritesOnly,
     favoriteRoutes,
+    focusRoute,
   };
 }
 
@@ -36,12 +41,54 @@ function idleKind(ctx: RouteLineDisplayContext): "idle-grey" | "idle-colored" {
   return ctx.showInactiveRouteColors ? "idle-colored" : "idle-grey";
 }
 
-function filteredByFavorites(route: string, ctx: RouteLineDisplayContext): boolean {
+/** Favorites mode is on and there is at least one favorite to show. */
+export function favoritesModeActive(ctx: RouteLineDisplayContext): boolean {
+  return ctx.showFavoritesOnly && ctx.favoriteRoutes.size > 0;
+}
+
+/** Favorites mode greys this route (lines, stops and buses). */
+export function routeMutedByFavorites(route: string, ctx: RouteLineDisplayContext): boolean {
   return (
-    ctx.showFavoritesOnly &&
-    ctx.favoriteRoutes.size > 0 &&
+    favoritesModeActive(ctx) &&
+    route !== ctx.focusRoute &&
     !ctx.favoriteRoutes.has(route)
   );
+}
+
+export type MapRouteFocus = "hidden" | "muted" | "shown";
+
+/**
+ * How the map shows one route when the line filter and favorites mode are both on.
+ * This is the only place the two are combined:
+ *
+ * 1. Line filter (Layers → SIM lines): routes you did not pick are **hidden**. The route
+ *    you opened (`focusRoute`) always passes, see `effectiveLineFilter`.
+ * 2. Favorites mode (map star button): of the routes still shown, non-favorites are
+ *    **muted** (grey lines, faded stops, grey buses), never hidden. The route you opened
+ *    is not muted.
+ * 3. Everything else is **shown**. Activity then picks the color: running routes use their
+ *    own color, an idle favorite in favorites mode uses its faded own color, and other
+ *    idle routes follow the “Inactive lines” pill (see `routeLineDisplayKind`).
+ */
+export function mapRouteFocus(
+  route: string,
+  lineFilter: readonly string[],
+  ctx: RouteLineDisplayContext,
+): MapRouteFocus {
+  if (!lineFilterAllows(effectiveLineFilter(lineFilter, ctx.focusRoute), route)) {
+    return "hidden";
+  }
+  if (routeMutedByFavorites(route, ctx)) return "muted";
+  return "shown";
+}
+
+/** A stop is muted only when every route that boards there is muted. */
+export function stopMutedByFavorites(
+  routes: readonly string[],
+  ctx: RouteLineDisplayContext,
+): boolean {
+  if (!favoritesModeActive(ctx) || routes.length === 0) return false;
+  return routes.every((route) => routeMutedByFavorites(route, ctx));
 }
 
 export type RouteLineDisplayKind =
@@ -54,9 +101,11 @@ export function routeLineDisplayKind(
   route: string,
   ctx: RouteLineDisplayContext,
 ): RouteLineDisplayKind {
-  if (filteredByFavorites(route, ctx)) return "idle-grey";
+  if (routeMutedByFavorites(route, ctx)) return "idle-grey";
   if (!ctx.activeRoutes) return "unknown";
   if (ctx.activeRoutes.has(route)) return "running";
+  // An idle favorite keeps its own (faded) hue so it reads as "no service", not "not a favorite".
+  if (favoritesModeActive(ctx) && ctx.favoriteRoutes.has(route)) return "idle-colored";
   return idleKind(ctx);
 }
 
@@ -96,15 +145,6 @@ export function routeLineDisplayFromActivity(
     showFavoritesOnly,
     favoriteRoutes,
   );
-}
-
-/** Live buses on the map when the favorites filter is active. */
-export function routeVisibleForLiveBus(
-  route: string,
-  ctx: RouteLineDisplayContext,
-): boolean {
-  if (filteredByFavorites(route, ctx)) return false;
-  return true;
 }
 
 /**

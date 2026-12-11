@@ -75,7 +75,11 @@ import { LinePicker } from "../components/LinePicker";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { useScene, vehicleKey, type SceneState } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
-import { routeDisplayContext, routeVisibleForLiveBus } from "../lib/route-line-display";
+import {
+  favoritesModeActive,
+  routeDisplayContext,
+  stopMutedByFavorites,
+} from "../lib/route-line-display";
 import { useRouteFavorites } from "../lib/favorites";
 import {
   filterNetworkLineFeatures,
@@ -236,8 +240,14 @@ type BusEntry = {
   route: string;
   pointerBearing: number | null;
   selected: boolean;
+  /** Color + idle state the marker was drawn with (favorites mode and activity change it). */
+  look: string;
   vehicle: CompactNetworkVehicle;
 };
+
+function busMarkerLook(route: string, displayCtx: ReturnType<typeof busMarkerDisplayContext>): string {
+  return `${busMarkerRouteColor(route, displayCtx)}|${busMarkerIsIdle(route, displayCtx) ? 1 : 0}`;
+}
 
 /**
  * The one always-mounted map. Reads the scene, never owns selection state:
@@ -253,12 +263,14 @@ export default function MapCanvas() {
         scene.showInactiveLines,
         scene.showFavoritesOnly,
         favoriteSet,
+        scene.selectedRoute,
       ),
     [
       scene.activeRoutes,
       scene.showInactiveLines,
       scene.showFavoritesOnly,
       favoriteSet,
+      scene.selectedRoute,
     ],
   );
   const sheet = useSheet();
@@ -316,6 +328,16 @@ export default function MapCanvas() {
   );
   const mapRouteAllowed = useMemo(() => lineFilterPredicate(mapLineFilter), [mapLineFilter]);
 
+  // Favorites mode as stops see it (activity does not matter here, so it is kept apart
+  // from `lineDisplay` to avoid rebuilding geometry on every activity poll).
+  const favoritesFocusRoute =
+    scene.showFavoritesOnly && favoriteSet.size > 0 ? scene.selectedRoute : null;
+  const stopMuteDisplay = useMemo(
+    () =>
+      routeDisplayContext(null, false, scene.showFavoritesOnly, favoriteSet, favoritesFocusRoute),
+    [scene.showFavoritesOnly, favoriteSet, favoritesFocusRoute],
+  );
+
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
     const lines = filterLineFeaturesByRoutes(
@@ -335,10 +357,21 @@ export default function MapCanvas() {
       ),
       mapRouteAllowed,
     );
+    const stopsShown = favoritesModeActive(stopMuteDisplay)
+      ? {
+          ...stops,
+          features: stops.features.map((f) => {
+            const routes = (f.properties as { routes?: string[] } | null)?.routes ?? [];
+            return stopMutedByFavorites(routes, stopMuteDisplay)
+              ? { ...f, properties: { ...f.properties, muted: 1 } }
+              : f;
+          }),
+        }
+      : stops;
     return {
       ...linesData,
       lines,
-      stops,
+      stops: stopsShown,
       directionShapes: directionShapesFromLines(lines),
     };
   }, [
@@ -347,6 +380,7 @@ export default function MapCanvas() {
     scene.travelDirectionFilter,
     travelGeo,
     mapRouteAllowed,
+    stopMuteDisplay,
   ]);
 
   const mapVehicles = useMemo(() => {
@@ -355,20 +389,11 @@ export default function MapCanvas() {
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
-    const filtered = mapRouteAllowed
+    // Favorites mode greys buses (see busMarkerIsIdle); only the line filter hides them.
+    return mapRouteAllowed
       ? byDirection.filter((v) => mapRouteAllowed(v.route))
       : byDirection;
-    if (!scene.showFavoritesOnly || favoriteSet.size === 0) return filtered;
-    return filtered.filter((v) => routeVisibleForLiveBus(v.route, lineDisplay));
-  }, [
-    vehicles,
-    scene.travelDirectionFilter,
-    scene.showFavoritesOnly,
-    travelGeo,
-    favoriteSet,
-    lineDisplay,
-    mapRouteAllowed,
-  ]);
+  }, [vehicles, scene.travelDirectionFilter, travelGeo, mapRouteAllowed]);
 
   const clusters = useMemo(
     () =>
@@ -1008,12 +1033,14 @@ export default function MapCanvas() {
       showInactiveLines: scene.showInactiveLines,
       showFavoritesOnly: scene.showFavoritesOnly,
       favoriteRoutes: favoriteSet,
+      focusRoute: favoritesFocusRoute,
     });
   }, [
     scene.activeRoutes,
     scene.showInactiveLines,
     scene.showFavoritesOnly,
     favoriteSet,
+    favoritesFocusRoute,
     mapReady,
   ]);
 
@@ -1272,6 +1299,7 @@ export default function MapCanvas() {
           route: v.route,
           pointerBearing,
           selected,
+          look: busMarkerLook(v.route, displayCtx),
           vehicle: v,
         });
         continue;
@@ -1279,15 +1307,18 @@ export default function MapCanvas() {
 
       entry.vehicle = v;
       const el = entry.marker.getElement();
+      const look = busMarkerLook(v.route, displayCtx);
       if (
         entry.route !== v.route ||
         entry.pointerBearing !== pointerBearing ||
-        entry.selected !== selected
+        entry.selected !== selected ||
+        entry.look !== look
       ) {
         renderBusMarkerOnElement(el, v, selected, pointerBearing, displayCtx, zIndex);
         entry.route = v.route;
         entry.pointerBearing = pointerBearing;
         entry.selected = selected;
+        entry.look = look;
       } else {
         el.style.zIndex = String(zIndex);
         el.style.marginLeft = "";

@@ -3,6 +3,7 @@ import { lazy, Suspense } from "preact/compat";
 import { useCallback, useEffect, useRef } from "preact/hooks";
 import { useLocation, useSearch } from "wouter";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { FavoritesModeStrip } from "../components/FavoritesModeStrip";
 import { IconButton } from "../components/ui/IconButton";
 import { LayersPanel, LineFilterPicker } from "../views/LayersPanel";
 import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
@@ -95,6 +96,7 @@ function FloatingBar() {
           Staten Transit
         </button>
       )}
+      <FavoritesModeStrip />
     </header>
   );
 }

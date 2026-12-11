@@ -7,6 +7,7 @@ export function MapControlButton({
   class: className,
   id,
   expanded,
+  pressed,
   controls,
   onClick,
   disabled,
@@ -18,6 +19,7 @@ export function MapControlButton({
   class?: string;
   id?: string;
   expanded?: boolean;
+  pressed?: boolean;
   controls?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -33,6 +35,7 @@ export function MapControlButton({
       aria-label={label}
       title={label}
       aria-expanded={expanded}
+      aria-pressed={pressed}
       aria-controls={controls}
       disabled={disabled}
       style={style}

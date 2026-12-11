@@ -241,6 +241,49 @@ body:has(.shell) {
   outline-offset: 2px;
 }
 
+/* Favorites mode: favorite lines with their live state, under the brand. */
+.favorites-strip {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-1);
+  font-size: var(--fs-2);
+  color: var(--c-text-muted);
+}
+
+.favorites-strip--empty {
+  pointer-events: none;
+  border-radius: var(--r-md);
+}
+
+.favorites-strip__star {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--c-accent);
+}
+
+.favorites-strip__idle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.favorites-strip__idle-label {
+  font-size: 11px;
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+
 /* --- Map controls (layers, zoom, compass, locate) ------------------------- */
 
 /* Single column for overlay measurement (`data-map-controls`). Hidden when the sheet
@@ -317,6 +360,11 @@ body:has(.shell) {
 .map-controls__btn--active {
   background: var(--c-accent-soft);
   color: var(--c-accent);
+}
+
+.map-controls__favorites svg {
+  width: 20px;
+  height: 20px;
 }
 
 .map-controls__btn--in-pill {
