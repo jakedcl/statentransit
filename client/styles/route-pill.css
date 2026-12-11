@@ -61,7 +61,7 @@
 }
 
 .layers-panel .route-pill--chip .route-pill__label.layers-line__label {
-  font-size: 0.62rem;
+  font-size: var(--legend-chip-font, 0.8rem);
   letter-spacing: -0.05em;
 }
 

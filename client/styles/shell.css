@@ -604,11 +604,6 @@ body:has(.shell) {
     gap: 2px;
   }
 
-  .layers-panel .layers-line {
-    min-height: 32px;
-    max-height: 32px;
-  }
-
   .layers-panel .layers-direction__pill {
     min-height: 26px;
     font-size: 9px;
@@ -623,13 +618,34 @@ body:has(.shell) {
   min-width: 0;
 }
 
+/* Legend chips are circles: as wide as their grid cell, capped at --legend-chip-max, never
+   taller than wide. (A fixed height with a stretching cell made ovals on wide panels.) */
+.layers-panel {
+  --legend-chip-max: 40px;
+  --legend-chip-font: 0.8rem;
+}
+
 .layers-panel .layers-line {
-  width: 100%;
+  width: min(100%, var(--legend-chip-max));
   aspect-ratio: 1;
   height: auto;
   min-width: 0;
-  min-height: var(--tap-dense);
-  max-height: var(--tap-dense);
+  min-height: 0;
+  max-height: none;
+  justify-self: center;
+}
+
+@media (min-width: 480px) {
+  .layers-panel {
+    --legend-chip-font: 0.95rem;
+  }
+}
+
+/* Phones in a short viewport: 12 narrow columns, so smaller labels (the panel must fit). */
+@media (max-height: 620px) and (max-width: 479px) {
+  .layers-panel {
+    --legend-chip-font: 0.65rem;
+  }
 }
 
 .layers-panel .layers-line-chip__star {
@@ -1079,11 +1095,9 @@ body:has(.shell) {
     gap: var(--s-2);
   }
 
-  .layers-panel .layers-line {
-    width: var(--tap);
-    height: var(--tap);
-    max-height: none;
-    aspect-ratio: auto;
+  .layers-panel {
+    --legend-chip-max: var(--tap);
+    --legend-chip-font: 0.95rem;
   }
 
   /* Old pages laid themselves out as panel + map columns; they are the panel now. */
@@ -1182,7 +1196,7 @@ body:has(.shell) {
 
 .layers-panel .layers-line--swatch.layers-line__label {
   display: inline-flex;
-  font-size: 0.62rem;
+  font-size: var(--legend-chip-font);
   letter-spacing: -0.05em;
 }
 
