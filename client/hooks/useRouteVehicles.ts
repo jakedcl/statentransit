@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useCallback, useMemo, useState } from "preact/hooks";
 import { fetchNetworkVehicles, fetchRouteVehicles } from "../lib/api";
 import { routeVehiclesFromNetworkFeed } from "../lib/route-vehicle-compact";
 import type { VehicleMonitoringPayload } from "../lib/types";
@@ -23,16 +23,14 @@ export function useRouteVehicles(routeId: string): {
     [routeId, networkVehicles, networkVehiclesFetchedAt],
   );
 
-  const networkSettled = networkVehicles !== null;
   const useNetwork = (fromNetwork?.vehicles.length ?? 0) > 0;
 
   const { loading: polling, error: pollError, refresh: refreshPoll } = usePolling(
     async () => {
       if (useNetwork) return;
-      if (!networkSettled) return;
       setFallback(await fetchRouteVehicles(routeId));
     },
-    [routeId, useNetwork, networkSettled],
+    [routeId, useNetwork],
   );
 
   const refresh = useCallback(() => {
@@ -47,13 +45,9 @@ export function useRouteVehicles(routeId: string): {
     refreshPoll();
   }, [refreshPoll, setScene]);
 
-  useEffect(() => {
-    if (useNetwork) setFallback(null);
-  }, [useNetwork]);
-
   const data = useNetwork ? fromNetwork : fallback;
   const loading =
-    !networkSettled || ((!data || data.vehicles.length === 0) && polling && !useNetwork);
+    (!data || data.vehicles.length === 0) && polling && !useNetwork;
 
   return {
     data,
