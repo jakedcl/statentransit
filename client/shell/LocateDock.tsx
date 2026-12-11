@@ -17,6 +17,7 @@ import {
   DOWNTOWN_HUB_LABEL,
 } from "../lib/downtown-hub";
 import { useScene } from "./scene";
+import { useSheetCollapsedWhile } from "./BottomSheet";
 
 const PICK_SUGGESTIONS_ID = "locate-pick-suggestions";
 
@@ -28,12 +29,17 @@ export function LocateDock() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [pickQuery, setPickQuery] = useState("");
-  const [pickLabel, setPickLabel] = useState("");
+  /** Search label and the point it names (a tap or drag elsewhere drops it). */
+  const [pickLabel, setPickLabel] = useState<{ text: string; lat: number; lon: number } | null>(
+    null,
+  );
   const menuRef = useRef<HTMLDivElement>(null);
   const hasStoredLocation = userLocation !== null;
 
   const pickSuggestions = useLocationPickerSuggestions(pickQuery, customOpen);
   const pickPoint = locationPick ?? userLocation;
+  // Picking happens on the map: on mobile, get the sheet out of the way until confirm/cancel.
+  useSheetCollapsedWhile(customOpen);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -97,7 +103,7 @@ export function LocateDock() {
     const seed = userLocation ?? { lat: 40.579, lon: -74.15 };
     setScene({ locationPick: seed, focus: { ...seed, zoom: 14 } });
     setPickQuery("");
-    setPickLabel("");
+    setPickLabel(null);
     setCustomOpen(true);
   };
 
@@ -105,11 +111,11 @@ export function LocateDock() {
     setCustomOpen(false);
     setScene({ locationPick: null });
     setPickQuery("");
-    setPickLabel("");
+    setPickLabel(null);
   };
 
   const movePick = (lat: number, lon: number, label?: string) => {
-    if (label) setPickLabel(label);
+    if (label) setPickLabel({ text: label, lat, lon });
     setScene({
       locationPick: { lat, lon },
       focus: { lat, lon, zoom: 15 },
@@ -119,7 +125,6 @@ export function LocateDock() {
   const applyPickSuggestion = (item: TripPlannerSuggestion) => {
     const label = suggestionDisplayLabel(item);
     setPickQuery(label);
-    setPickLabel(label);
     movePick(item.lat, item.lon, label);
   };
 
@@ -128,7 +133,9 @@ export function LocateDock() {
       setMessage("Pick a spot in the NYC area.");
       return;
     }
-    saveCustomUserLocation(pickPoint.lat, pickPoint.lon, pickLabel || pickQuery);
+    const labelStillFits =
+      pickLabel !== null && pickLabel.lat === pickPoint.lat && pickLabel.lon === pickPoint.lon;
+    saveCustomUserLocation(pickPoint.lat, pickPoint.lon, labelStillFits ? pickLabel.text : undefined);
     setScene({
       userLocation: { lat: pickPoint.lat, lon: pickPoint.lon },
       userLocationIsCustom: true,
@@ -205,7 +212,7 @@ export function LocateDock() {
               </li>
             ))}
           </ul>
-          <p class="locate-custom__hint">Drag the pin on the map, then confirm.</p>
+          <p class="locate-custom__hint">Tap the map or drag the pin, then confirm.</p>
           <div class="locate-custom__actions">
             <Button variant="secondary" onClick={closeCustomPicker}>
               Cancel

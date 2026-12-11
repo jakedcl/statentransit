@@ -704,6 +704,13 @@ export default function MapCanvas() {
         onStopKeyPick: (key) => pickRef.current.pickStopByKey(key),
         onRouteLinePick: (routes, point) => pickRef.current.pickRoutes(routes, point),
         onMapClick: () => pickRef.current.clearOrHome(),
+        // Picking a custom location: a tap anywhere moves the pin (dragging still works).
+        onPointPick: (point) => {
+          const s = sceneRef.current;
+          if (!s.locationPick) return false;
+          s.setScene({ locationPick: point });
+          return true;
+        },
         onMoveEnd: () => {
           if (mapRef.current) recordMapView(host, mapRef.current);
         },
