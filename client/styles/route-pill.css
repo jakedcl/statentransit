@@ -60,6 +60,11 @@
   border-width: 2px;
 }
 
+.layers-panel .route-pill--chip .route-pill__label.layers-line__label {
+  font-size: 0.62rem;
+  letter-spacing: -0.05em;
+}
+
 .route-pill--chip .route-pill__label.layers-line__label {
   display: block;
   font-size: 0.98rem;

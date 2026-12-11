@@ -277,7 +277,7 @@ export function LayersPanel() {
             </button>
           ) : (
             <p class="layers-panel__hint">
-              Tap a line to see its stops. Press and hold to favorite.
+              Tap a line · hold to favorite
             </p>
           )}
         </div>

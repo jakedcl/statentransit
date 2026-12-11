@@ -1,5 +1,17 @@
 /* Map-first shell: full-bleed map, floating bar, bottom sheet (sidebar on desktop). */
 
+.shell button,
+.shell a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet input,
+.sheet textarea,
+.sheet select {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 html:has(.shell),
 body:has(.shell) {
   height: 100%;
@@ -340,18 +352,37 @@ body:has(.shell) {
 
 /* --- Layers panel --------------------------------------------------------- */
 
+.layers-panel-backdrop {
+  position: absolute;
+  z-index: 28;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--c-scrim);
+  cursor: default;
+}
+
+.sheet--layers-locked {
+  touch-action: none;
+}
+
 .layers-panel {
   position: absolute;
   z-index: 30;
-  top: calc(env(safe-area-inset-top, 0px) + var(--s-2) + var(--tap) + var(--s-2));
   left: var(--pad-x);
   right: var(--pad-x-right);
-  max-height: max(14rem, calc(100dvh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 84px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
+  top: auto;
+  max-height: calc(
+    100svh - var(--sheet-h) - env(safe-area-inset-top, 0px) - var(--tap) - 3 * var(--s-2) -
+      env(safe-area-inset-bottom, 0px)
+  );
+  overflow: hidden;
+  overscroll-behavior: none;
   display: grid;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4) var(--s-4);
+  gap: 3px;
+  padding: 6px var(--s-3) var(--s-2);
   border-radius: var(--r-md);
   border: 1px solid var(--c-line);
   background: var(--c-bg);
@@ -372,9 +403,105 @@ body:has(.shell) {
 
 .layers-panel__title {
   margin: 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
   font-weight: var(--fw-strong);
+}
+
+.layers-panel .layers-panel__close {
+  width: var(--tap-dense);
+  height: var(--tap-dense);
+  min-width: var(--tap-dense);
+  min-height: var(--tap-dense);
+}
+
+.layers-panel .layers-switch {
+  min-height: var(--tap-dense);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+
+.layers-panel .layers-direction {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-1);
+}
+
+.layers-panel .layers-direction__pill {
+  min-height: 28px;
+  padding: 0 var(--s-1);
+  font-size: 10px;
+  line-height: 1.1;
+  font-weight: var(--fw-strong);
+  white-space: normal;
+  text-align: center;
+}
+
+.layers-panel__routes {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+@media (min-width: 360px) {
+  .layers-panel__routes {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 620px) {
+  .layers-panel {
+    gap: 2px;
+    padding: 4px var(--s-2) var(--s-1);
+  }
+
+  .layers-panel .layers-panel__subhead {
+    display: none;
+  }
+
+  .layers-panel__routes {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .layers-panel .layers-line {
+    min-height: 32px;
+    max-height: 32px;
+  }
+
+  .layers-panel .layers-direction__pill {
+    min-height: 26px;
+    font-size: 9px;
+  }
+
+  .layers-panel .layers-switch {
+    min-height: 30px;
+  }
+}
+
+.layers-panel .layers-line-chip {
+  min-width: 0;
+}
+
+.layers-panel .layers-line {
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  min-width: 0;
+  min-height: var(--tap-dense);
+  max-height: var(--tap-dense);
+}
+
+.layers-panel .layers-line-chip__star {
+  width: 10px;
+  height: 10px;
+  top: -2px;
+  right: -2px;
+}
+
+.layers-panel .layers-line-chip__star svg {
+  width: 10px;
+  height: 10px;
 }
 
 .layers-panel__label {
@@ -394,6 +521,19 @@ body:has(.shell) {
   color: var(--c-text-muted);
 }
 
+.layers-panel .layers-panel__hint {
+  display: none;
+}
+
+.layers-panel .layers-panel__label {
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.layers-panel .layers-panel__lines {
+  gap: var(--s-1);
+}
+
 .layers-panel__clear {
   min-height: var(--tap);
   padding: 0 var(--s-2);
@@ -411,12 +551,7 @@ body:has(.shell) {
   gap: var(--s-2);
 }
 
-.layers-panel__routes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-
+/* Default (non-panel) route chips keep the looser wrap layout. */
 .layers-line-chip {
   position: relative;
   display: inline-flex;
@@ -606,6 +741,9 @@ body:has(.shell) {
   border-radius: var(--r-sheet-top) var(--r-sheet-top) 0 0;
   box-shadow: var(--elev-sheet);
   transition: height var(--dur-sheet) var(--ease-standard);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .sheet--dragging {
@@ -706,7 +844,7 @@ body:has(.shell) {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  touch-action: none;
 }
 
 .sheet__inner {
@@ -733,10 +871,17 @@ body:has(.shell) {
     border-radius: 0;
     transition: none;
     box-shadow: var(--shadow-2);
+    touch-action: auto;
+    user-select: auto;
+    -webkit-user-select: auto;
   }
 
   .sheet__content {
     overflow-y: auto;
+    touch-action: auto;
+  }
+
+  .sheet__content--scroll {
     touch-action: auto;
   }
 
@@ -768,11 +913,37 @@ body:has(.shell) {
   }
 
   .layers-panel {
+    top: calc(env(safe-area-inset-top, 0px) + var(--s-2) + var(--tap) + var(--s-2));
+    bottom: auto;
     left: auto;
     /* Sits left of the zoom/compass/locate column instead of covering it. */
     right: calc(var(--s-4) + var(--tap) + var(--s-3));
     width: 340px;
     max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+  }
+
+  .layers-panel .layers-direction {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+
+  .layers-panel .layers-direction__pill {
+    min-height: var(--tap);
+    font-size: var(--fs-1);
+  }
+
+  .layers-panel__routes {
+    grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr));
+    gap: var(--s-2);
+  }
+
+  .layers-panel .layers-line {
+    width: var(--tap);
+    height: var(--tap);
+    max-height: none;
+    aspect-ratio: auto;
   }
 
   /* Old pages laid themselves out as panel + map columns; they are the panel now. */

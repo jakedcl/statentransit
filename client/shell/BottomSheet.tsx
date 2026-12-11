@@ -9,24 +9,29 @@ import {
   useRef,
   useState,
 } from "preact/hooks";
+import {
+  dragIntentAfterThreshold,
+  isInteractiveSheetTarget,
+  rubberBandHeight,
+  SHEET_SNAPS,
+  snapFromRelease,
+  type SheetSnap,
+} from "./sheet-drag-logic";
+import { useScene } from "./scene";
 
-export type SheetSnap = "peek" | "half" | "full";
-
+export type { SheetSnap };
 export const SHEET_PEEK_PX = 120;
 export const DESKTOP_QUERY = "(min-width: 1024px)";
 export const DESKTOP_PANEL_PX = 400;
-const SNAPS: SheetSnap[] = ["peek", "half", "full"];
-const DRAG_START_PX = 8;
-const FLING_MS = 180;
+const DRAG_START_PX = 10;
+const FLING_MS = 200;
+const CLICK_SUPPRESS_MS = 400;
 
 export type SheetApi = {
   snap: SheetSnap;
   setSnap: (snap: SheetSnap) => void;
-  /** True at >=1024px: the sheet is a static 400px sidebar and snaps do nothing. */
   desktop: boolean;
-  /** Settled sheet height in px (0 on desktop). Mirrors the `--sheet-h` CSS var. */
   height: number;
-  /** True while a view asked for its content to scroll at half height (see useSheetScrollAtHalf). */
   scrollAtHalf: boolean;
   setScrollAtHalf: (on: boolean) => void;
 };
@@ -84,12 +89,6 @@ export function useSheet(): SheetApi {
   return ctx;
 }
 
-/**
- * For views: ask for a snap when the view mounts (and again if `snap` changes).
- * Does not restore the previous snap on unmount. Pass null to leave it alone.
- *
- *   useSheetSnap("full");   // plan view while typing
- */
 export function useSheetSnap(snap: SheetSnap | null): void {
   const { setSnap } = useSheet();
   useEffect(() => {
@@ -97,10 +96,6 @@ export function useSheetSnap(snap: SheetSnap | null): void {
   }, [snap, setSnap]);
 }
 
-/**
- * For views with a long list (the route timeline): let the content scroll at half height
- * instead of the default "drag the content up to open the sheet". Cleared on unmount.
- */
 export function useSheetScrollAtHalf(): void {
   const { setScrollAtHalf } = useSheet();
   useEffect(() => {
@@ -109,47 +104,36 @@ export function useSheetScrollAtHalf(): void {
   }, [setScrollAtHalf]);
 }
 
-function nearestSnap(
-  projected: number,
-  heights: Record<SheetSnap, number>,
-): SheetSnap {
-  let best: SheetSnap = "half";
-  let bestD = Infinity;
-  for (const s of SNAPS) {
-    const d = Math.abs(heights[s] - projected);
-    if (d < bestD) {
-      bestD = d;
-      best = s;
-    }
-  }
-  return best;
-}
+type DragMode = "sheet" | "scroll";
 
 type DragState = {
   pointerId: number;
   startY: number;
   startH: number;
+  startScrollTop: number;
   active: boolean;
+  mode: DragMode | null;
+  fromHandleOrHeader: boolean;
   samples: { t: number; y: number }[];
-  source: "handle" | "content";
+  lastY: number;
 };
 
-/**
- * Bottom sheet (peek / half / full) on phones, static 400px sidebar at >=1024px.
- * Renders `children` in a content area that scrolls at full (and at half when a view opts in).
- */
 export function BottomSheet({
   children,
   header,
 }: {
   children: ComponentChildren;
-  /** Rendered above the content, below the drag handle (e.g. the back arrow row). */
   header?: ComponentChildren;
 }) {
   const { snap, setSnap, desktop, height, scrollAtHalf } = useSheet();
+  const { layersOpen } = useScene();
+  const layersOpenRef = useRef(layersOpen);
+  layersOpenRef.current = layersOpen;
   const sheetRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const viewportH = useViewportHeight();
   const heights = snapHeights(viewportH);
@@ -165,14 +149,22 @@ export function BottomSheet({
     shell?.style.setProperty("--sheet-h", `${Math.round(px)}px`);
   }, []);
 
-  // Settled height -> CSS var (layout effect so map padding reads the new value).
   useLayoutEffect(() => {
     setShellVar(height);
   }, [height, setShellVar]);
 
+  const suppressClicks = useCallback(() => {
+    suppressClickRef.current = true;
+    if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressTimerRef.current = null;
+    }, CLICK_SUPPRESS_MS);
+  }, []);
+
   const cycle = useCallback(() => {
-    const idx = SNAPS.indexOf(snapRef.current);
-    setSnap(SNAPS[(idx + 1) % SNAPS.length]);
+    const idx = SHEET_SNAPS.indexOf(snapRef.current);
+    setSnap(SHEET_SNAPS[(idx + 1) % SHEET_SNAPS.length]);
   }, [setSnap]);
 
   const applyDragHeight = (px: number) => {
@@ -182,61 +174,104 @@ export function BottomSheet({
     setShellVar(px);
   };
 
+  const contentScrollMetrics = () => {
+    const el = contentRef.current;
+    if (!el) return { scrollTop: 0, scrollHeight: 0, clientHeight: 0 };
+    return {
+      scrollTop: el.scrollTop,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    };
+  };
+
   const finishDrag = (e: PointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
     const el = sheetRef.current;
-    if (!drag.active) return;
-    suppressClickRef.current = true;
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 0);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      try {
+        el?.releasePointerCapture(e.pointerId);
+      } catch {
+        /* gone */
+      }
+    }
+    const hadDrag = drag.active;
+    if (!hadDrag) return;
+
     setDragging(false);
+    if (drag.mode === "scroll") {
+      return;
+    }
+
+    suppressClicks();
+
     const h = heightsRef.current;
     const current = el ? el.getBoundingClientRect().height : drag.startH;
     const now = performance.now();
     const recent = drag.samples.filter((s) => now - s.t <= FLING_MS);
-    let velocity = 0; // px/ms, positive = moving up
+    let velocity = 0;
     if (recent.length >= 2) {
       const a = recent[0];
       const b = recent[recent.length - 1];
       if (b.t > a.t) velocity = (a.y - b.y) / (b.t - a.t);
     }
-    const target = nearestSnap(current + velocity * 220, h);
+    const target = snapFromRelease(current, velocity, h);
+    const clamped = h[target];
     if (el) {
-      // Re-enable the height transition, then animate from the dragged height to the snap.
       el.classList.remove("sheet--dragging");
       void el.offsetHeight;
-      el.style.height = `${h[target]}px`;
+      el.style.height = `${clamped}px`;
     }
-    setShellVar(h[target]);
+    setShellVar(clamped);
     setSnap(target);
   };
 
-  const onPointerDown = (source: "handle" | "content") => (e: PointerEvent) => {
-    if (desktop) return;
+  const beginPointerDrag = (
+    e: PointerEvent,
+    source: { handleOrHeader: boolean },
+  ) => {
+    if (desktop || layersOpenRef.current) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (source === "content" && snapRef.current === "full") return;
-    if (source === "content" && snapRef.current === "half" && scrollAtHalfRef.current) return;
+    if (!source.handleOrHeader && isInteractiveSheetTarget(e.target)) return;
+
     const el = sheetRef.current;
+    const content = contentRef.current;
     if (!el) return;
+
     dragRef.current = {
       pointerId: e.pointerId,
       startY: e.clientY,
       startH: el.getBoundingClientRect().height,
+      startScrollTop: content?.scrollTop ?? 0,
       active: false,
+      mode: null,
+      fromHandleOrHeader: source.handleOrHeader,
       samples: [{ t: performance.now(), y: e.clientY }],
-      source,
+      lastY: e.clientY,
     };
-    if (source === "handle") {
-      // The sheet moves under the pointer; keep receiving its events.
+    if (source.handleOrHeader) {
       try {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       } catch {
-        /* pointer already gone */
+        /* pointer already released */
       }
     }
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if ((e.target as Element).closest?.(".sheet__handle")) return;
+    const header = (e.target as Element).closest?.(".sheet__header");
+    if (header && (e.target as Element).closest("button, a, [role='button']")) return;
+    beginPointerDrag(e, {
+      handleOrHeader: Boolean(header),
+    });
+  };
+
+  const onHandlePointerDown = (e: PointerEvent) => {
+    beginPointerDrag(e, { handleOrHeader: true });
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -245,31 +280,69 @@ export function BottomSheet({
     const dy = e.clientY - drag.startY;
     if (!drag.active) {
       if (Math.abs(dy) < DRAG_START_PX) return;
+
+      const metrics = contentScrollMetrics();
+      drag.mode = dragIntentAfterThreshold({
+        snap: snapRef.current,
+        scrollAtHalf: scrollAtHalfRef.current,
+        scrollTop: metrics.scrollTop,
+        scrollHeight: metrics.scrollHeight,
+        clientHeight: metrics.clientHeight,
+        fromHandleOrHeader: drag.fromHandleOrHeader,
+        dy,
+      });
       drag.active = true;
       setDragging(true);
-      try {
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      } catch {
-        /* pointer already gone */
+      if (drag.mode === "sheet") {
+        sheetRef.current?.classList.add("sheet--dragging");
+      }
+      if (!drag.fromHandleOrHeader) {
+        try {
+          sheetRef.current?.setPointerCapture(e.pointerId);
+        } catch {
+          /* gone */
+        }
       }
     }
-    const h = heightsRef.current;
-    const next = Math.min(h.full, Math.max(h.peek, drag.startH - dy));
-    applyDragHeight(next);
+
+    const content = contentRef.current;
+    const stepDy = e.clientY - drag.lastY;
+    drag.lastY = e.clientY;
     drag.samples.push({ t: performance.now(), y: e.clientY });
-    if (drag.samples.length > 8) drag.samples.shift();
+    if (drag.samples.length > 10) drag.samples.shift();
+
+    if (drag.mode === "scroll" && content) {
+      const maxScroll = Math.max(0, content.scrollHeight - content.clientHeight);
+      const next = Math.min(maxScroll, Math.max(0, content.scrollTop - stepDy));
+      content.scrollTop = next;
+      const metrics = contentScrollMetrics();
+      if (metrics.scrollTop <= 0 && e.clientY - drag.startY > DRAG_START_PX) {
+        drag.mode = "sheet";
+        drag.startH = sheetRef.current?.getBoundingClientRect().height ?? drag.startH;
+        drag.startY = e.clientY;
+        sheetRef.current?.classList.add("sheet--dragging");
+      }
+    }
+
+    if (drag.mode === "sheet") {
+      const h = heightsRef.current;
+      const raw = drag.startH - (e.clientY - drag.startY);
+      const next = rubberBandHeight(raw, h.peek, h.full);
+      applyDragHeight(next);
+    }
+
     if (e.cancelable) e.preventDefault();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      const idx = SNAPS.indexOf(snap);
-      setSnap(SNAPS[Math.min(SNAPS.length - 1, idx + 1)]);
+      const idx = SHEET_SNAPS.indexOf(snap);
+      setSnap(SHEET_SNAPS[Math.min(SHEET_SNAPS.length - 1, idx + 1)]);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      const idx = SNAPS.indexOf(snap);
-      setSnap(SNAPS[Math.max(0, idx - 1)]);
+      const idx = SHEET_SNAPS.indexOf(snap);
+      setSnap(SHEET_SNAPS[Math.max(0, idx - 1)]);
     }
   };
 
@@ -280,25 +353,35 @@ export function BottomSheet({
     }
   };
 
-  const scrollable = desktop || snap === "full" || (snap === "half" && scrollAtHalf);
+  const onHandleClick = () => {
+    if (suppressClickRef.current) return;
+    cycle();
+  };
+
+  const scrollable =
+    !desktop && (snap === "full" || (snap === "half" && scrollAtHalf));
 
   return (
     <section
       ref={sheetRef}
-      class={`sheet sheet--${desktop ? "desktop" : snap}${dragging ? " sheet--dragging" : ""}`}
+      class={`sheet sheet--${desktop ? "desktop" : snap}${dragging ? " sheet--dragging" : ""}${layersOpen ? " sheet--layers-locked" : ""}`}
       aria-label="Transit details"
       style={desktop ? undefined : { height: `${height}px` }}
       data-snap={desktop ? "sidebar" : snap}
       onClickCapture={onClickCapture}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
     >
       {desktop ? null : (
         <button
           type="button"
           class="sheet__handle"
           aria-label={`Resize panel, now ${snap}`}
-          onClick={cycle}
+          onClick={onHandleClick}
           onKeyDown={onKeyDown}
-          onPointerDown={onPointerDown("handle")}
+          onPointerDown={onHandlePointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
@@ -308,12 +391,9 @@ export function BottomSheet({
       )}
       {header ? <div class="sheet__header">{header}</div> : null}
       <main
+        ref={contentRef}
         id="main"
         class={`sheet__content${scrollable ? " sheet__content--scroll" : ""}`}
-        onPointerDown={onPointerDown("content")}
-        onPointerMove={onPointerMove}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
       >
         {children}
       </main>
@@ -321,12 +401,6 @@ export function BottomSheet({
   );
 }
 
-
-/**
- * Phones, sheet at full: the sliver of map still showing above the sheet becomes one big
- * "Show the map" target that drops the sheet to peek. Transparent; it leaves the right
- * gutter alone so the layers button and map controls stay tappable. Not rendered on desktop.
- */
 export function MapStripHit() {
   const { snap, setSnap, desktop } = useSheet();
   if (desktop || snap !== "full") return null;
