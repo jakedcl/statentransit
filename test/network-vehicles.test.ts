@@ -3,6 +3,7 @@ import { networkMapData, networkMapRouteList } from "../src/gtfs/network-map-dat
 import { NETWORK_VEHICLE_MAX_BACKFILL_LINES } from "../config/network-map";
 import {
   batchedLinesForNetworkMap,
+  chooseBackfillLines,
   buildNetworkVehiclesResponse,
 } from "../src/mta/network-vehicles";
 import { loadFixture } from "../src/mta/load-fixture";
@@ -160,5 +161,86 @@ describe("buildNetworkVehiclesResponse", () => {
     expect(body.fetchMode).toBe("batched-lines");
     expect(["partial", "operator_failed"]).toContain(body.feedStatus);
     vi.restoreAllMocks();
+  });
+});
+describe("chooseBackfillLines", () => {
+  const lines = Array.from({ length: 20 }, (_, i) => `SIM${i + 1}`);
+  const none = new Set<string>();
+
+  it("takes everything when under the cap", () => {
+    const r = chooseBackfillLines(lines.slice(0, 5), none, 12, 3);
+    expect(r.selected).toEqual(lines.slice(0, 5));
+    expect(r.deferred).toEqual([]);
+  });
+
+  it("never exceeds the cap and splits candidates between selected and deferred", () => {
+    const r = chooseBackfillLines(lines, none, 12, 7);
+    expect(r.selected).toHaveLength(12);
+    expect(new Set([...r.selected, ...r.deferred]).size).toBe(20);
+    expect(r.selected.filter((l) => r.deferred.includes(l))).toEqual([]);
+  });
+
+  it("puts lines with trips soon ahead of idle lines", () => {
+    const active = new Set(["SIM18", "SIM19", "SIM20"]);
+    for (let seed = 0; seed < 10; seed++) {
+      const r = chooseBackfillLines(lines, active, 12, seed);
+      expect(r.selected).toEqual(expect.arrayContaining([...active]));
+    }
+  });
+
+  it("reaches every line over successive rotations instead of the same first lines", () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 4; seed++) {
+      chooseBackfillLines(lines, none, 12, seed).selected.forEach((l) => seen.add(l));
+    }
+    expect(seen.size).toBe(20);
+  });
+
+  it("rotates among active lines when there are more of them than the cap", () => {
+    const active = new Set(lines);
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 4; seed++) {
+      const r = chooseBackfillLines(lines, active, 12, seed);
+      expect(r.selected).toHaveLength(12);
+      r.selected.forEach((l) => seen.add(l));
+    }
+    expect(seen.size).toBe(20);
+  });
+});
+
+describe("backfill coverage across requests", () => {
+  it("asks for different lines in different 30 s windows when the operator feed is empty", async () => {
+    const lineRefsPerRun: string[][] = [];
+    let current: string[] = [];
+    const spy = vi.spyOn(mtaClient, "fetchMtaJson").mockImplementation(
+      async (_env, _url, fixtureKey) => {
+        if (!fixtureKey.includes("operator=")) current.push(fixtureKey);
+        return {
+          data: await loadFixture("vehicle-monitoring-operator-empty"),
+          source: "fixture" as const,
+          fetchedAt: new Date().toISOString(),
+        };
+      },
+    );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const t of ["2026-12-09T15:00:00Z", "2026-12-09T15:00:30Z", "2026-12-09T15:01:00Z"]) {
+        vi.setSystemTime(new Date(t));
+        current = [];
+        await buildNetworkVehiclesResponse({}, 15);
+        lineRefsPerRun.push(current);
+      }
+    } finally {
+      vi.useRealTimers();
+      spy.mockRestore();
+    }
+    const mapCount = networkMapRouteList(networkMapData).length;
+    if (mapCount <= NETWORK_VEHICLE_MAX_BACKFILL_LINES) return;
+    for (const run of lineRefsPerRun) {
+      expect(run.length).toBeLessThanOrEqual(NETWORK_VEHICLE_MAX_BACKFILL_LINES);
+    }
+    expect(new Set(lineRefsPerRun.flat()).size).toBeGreaterThan(
+      NETWORK_VEHICLE_MAX_BACKFILL_LINES,
+    );
   });
 });
