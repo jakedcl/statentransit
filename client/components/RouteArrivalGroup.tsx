@@ -1,5 +1,5 @@
 import { arrivalIdentityKey } from "@config/arrival-identity";
-import { formatNyTime } from "../lib/format";
+import { formatNyTime, formatScheduledAt } from "../lib/format";
 import type { StopArrival } from "../lib/types";
 import { shortHeadsign } from "../lib/mta-label";
 import { ArrivalTime } from "./ui/ArrivalTime";
@@ -58,7 +58,7 @@ export function RouteArrivalGroup({
               </div>
               {scheduled ? (
                 <span class="arrival-scheduled">
-                  Scheduled {formatNyTime(arrival.aimedArrivalTime)}
+                  Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}
                 </span>
               ) : (
                 <ArrivalTime minutes={arrival.minutesAway} />

@@ -66,6 +66,39 @@ export function formatNyTime(iso: string | null): string {
   }).format(d);
 }
 
+const NY_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Whole New York calendar days from `now` to `at` (0 = today, 1 = tomorrow). */
+function nyDaysAhead(at: Date, now: Date): number {
+  const [ay, am, ad] = NY_DAY.format(at).split("-").map(Number);
+  const [ny, nm, nd] = NY_DAY.format(now).split("-").map(Number);
+  return Math.round((Date.UTC(ay, am - 1, ad) - Date.UTC(ny, nm - 1, nd)) / 86_400_000);
+}
+
+/**
+ * A scheduled time for a timetable row. Times today read "4:58 AM"; anything later says which
+ * day, so "4:58 AM" on a Friday afternoon is never mistaken for this morning ("Mon 4:58 AM").
+ */
+export function formatScheduledAt(iso: string | null, now: Date = new Date()): string {
+  const time = formatNyTime(iso);
+  if (!iso || time === "—") return time;
+  const at = new Date(iso);
+  const days = nyDaysAhead(at, now);
+  if (days <= 0) return time;
+  if (days === 1) return `Tomorrow ${time}`;
+  const opts: Intl.DateTimeFormatOptions =
+    days < 7
+      ? { weekday: "short" }
+      : { month: "short", day: "numeric" };
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...opts }).format(at);
+  return `${day} ${time}`;
+}
+
 export function isExpressRoute(shortName: string): boolean {
   return /^SIM/i.test(shortName) || /^[XB]M/i.test(shortName) || /^X\d/i.test(shortName);
 }

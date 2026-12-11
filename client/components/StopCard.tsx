@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
-import { formatNextBusAt, formatNyTime } from "../lib/format";
+import { formatNextBusAt, formatScheduledAt } from "../lib/format";
 import {
   SERVICE_WINDOW_MINUTES,
   stopHasServiceWithinMinutes,
@@ -425,7 +425,7 @@ function FavoriteStopCard({
             <p class="state-empty-sub">{emptyMessage}</p>
             {nextScheduled ? (
               <p class="state-empty-next">
-                Next scheduled around <strong>{formatNyTime(nextScheduled)}</strong>
+                Next scheduled around <strong>{formatScheduledAt(nextScheduled)}</strong>
               </p>
             ) : null}
           </div>
