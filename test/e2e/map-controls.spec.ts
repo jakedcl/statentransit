@@ -8,6 +8,26 @@ test.describe("map controls column", () => {
     await mockNetworkMapApi(page);
   });
 
+  test("brand title is a pill over the map on home, same as on other pages", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    const brand = page.locator(".floating-bar__brand");
+    await expect(brand).toBeVisible();
+    const style = await brand.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, shadow: cs.boxShadow, radius: parseFloat(cs.borderTopLeftRadius) };
+    });
+    expect(style.bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(style.shadow).not.toBe("none");
+    expect(style.radius).toBeGreaterThan(10);
+
+    await page.goto("/plan");
+    const home = page.locator(".floating-bar__home");
+    await expect(home).toBeVisible();
+    const homeBg = await home.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(homeBg).toBe(style.bg);
+  });
+
   test("zoom pill visible on desktop, hidden on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");

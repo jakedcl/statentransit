@@ -220,11 +220,8 @@ body:has(.shell) {
   color: var(--c-text);
 }
 
-.floating-bar__brand {
-  pointer-events: none;
-  user-select: none;
-}
-
+/* Same pill as the home button so the title reads over map labels on every page. */
+.floating-bar__brand,
 .floating-bar__home {
   min-height: var(--tap);
   padding: 0 var(--s-2);
@@ -233,6 +230,16 @@ body:has(.shell) {
   border-radius: var(--r-pill);
   background: var(--c-bg);
   box-shadow: var(--shadow-1);
+}
+
+.floating-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.floating-bar__home {
   cursor: pointer;
 }
 
