@@ -15,6 +15,7 @@ import {
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
+import { locateDevice } from "../lib/device-position";
 import { useScene } from "../shell/scene";
 import {
   isCustomUserLocation,
@@ -31,6 +32,8 @@ export type ArrivalsGeoPhase =
   | "locating"
   | "ready"
   | "denied"
+  /** Permission is fine but no fix arrived (no signal, slow GPS): retryable, not "off". */
+  | "failed"
   | "unavailable";
 
 export function useArrivalsFeed() {
@@ -88,41 +91,60 @@ export function useArrivalsFeed() {
     setGeoMessage(null);
   }, [userLocation?.lat, userLocation?.lon]);
 
+  // Ask the device where it is: on first load with no saved spot, and from the "use my location" button.
+  const refreshRef = useRef<() => void>(() => undefined);
+  const stopLocateRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopLocateRef.current?.(), []);
+
+  const locate = useCallback(
+    (opts: { fresh: boolean }) => {
+      stopLocateRef.current?.();
+      let applied = false;
+      stopLocateRef.current = locateDevice(
+        {
+          onFix: (position) => {
+            const fix = deviceGpsFromCoords(position);
+            if (fix) {
+              applyDeviceGpsFix(setScene, fix, {
+                updateUserLocation: opts.fresh || !customLocationRef.current,
+              });
+              setCoords({ lat: fix.lat, lon: fix.lon });
+            } else if (!applied) {
+              setCoords({ lat: position.latitude, lon: position.longitude });
+            }
+            setGeoPhase("ready");
+            setGeoMessage(null);
+            // Pressing the button at the same spot still reloads; a later precise fix just moves coords.
+            if (opts.fresh && !applied) refreshRef.current();
+            applied = true;
+          },
+          onFail: (failure) => {
+            if (failure === "denied") {
+              setGeoPhase("denied");
+              setGeoMessage(
+                opts.fresh
+                  ? "Location is off."
+                  : "Location is off. Turn it on in settings to see nearby stops.",
+              );
+            } else if (failure === "unsupported") {
+              setGeoPhase("unavailable");
+              setGeoMessage("This browser can’t share location.");
+            } else {
+              setGeoPhase("failed");
+              setGeoMessage("We couldn’t find you. Check your signal and try again.");
+            }
+          },
+        },
+        { quickMaxAgeMs: opts.fresh ? 10_000 : undefined },
+      );
+    },
+    [setScene],
+  );
+
   useEffect(() => {
     if (coords) return;
-    if (!navigator.geolocation) {
-      setGeoPhase("unavailable");
-      setGeoMessage("This browser can’t share location.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const fix = deviceGpsFromCoords(pos.coords);
-        if (fix) {
-          applyDeviceGpsFix(setScene, fix, {
-            updateUserLocation: !customLocationRef.current,
-          });
-          setCoords({ lat: fix.lat, lon: fix.lon });
-        } else {
-          setCoords({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-          });
-        }
-        setGeoPhase("ready");
-        setGeoMessage(null);
-      },
-      (err) => {
-        setGeoPhase("denied");
-        setGeoMessage(
-          err.code === err.PERMISSION_DENIED
-            ? "Location is off. Turn it on in settings to see nearby stops."
-            : "We couldn’t get your location. Try again with signal.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
-    );
-  }, [coords, setScene]);
+    locate({ fresh: false });
+  }, [coords, locate]);
 
   const loadNearby = useCallback(async () => {
     if (!coords || !geo) return;
@@ -193,6 +215,8 @@ export function useArrivalsFeed() {
     lineFilterKey,
   ]);
 
+  refreshRef.current = refresh;
+
   useEffect(() => {
     setNearestMode(false);
   }, [coords?.lat, coords?.lon]);
@@ -210,35 +234,10 @@ export function useArrivalsFeed() {
   }, [offline, refresh]);
 
   const requestLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGeoPhase("unavailable");
-      setGeoMessage("This browser can't share location.");
-      return;
-    }
     setGeoPhase("locating");
     setGeoMessage(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const fix = deviceGpsFromCoords(pos.coords);
-        if (fix) {
-          applyDeviceGpsFix(setScene, fix, { updateUserLocation: true });
-          setCoords({ lat: fix.lat, lon: fix.lon });
-        }
-        setGeoPhase("ready");
-        setGeoMessage(null);
-        refresh();
-      },
-      (err) => {
-        setGeoPhase("denied");
-        setGeoMessage(
-          err.code === err.PERMISSION_DENIED
-            ? "Location is off."
-            : "Couldn't get your location.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
-    );
-  }, [refresh, setScene]);
+    locate({ fresh: true });
+  }, [locate]);
 
   const display = useMemo(() => {
     if (!geo) {

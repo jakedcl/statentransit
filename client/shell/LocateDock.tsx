@@ -10,6 +10,7 @@ import { useLocationPickerSuggestions } from "../lib/location-picker-suggestions
 import { suggestionDisplayLabel } from "../lib/plan-labels";
 import type { TripPlannerSuggestion } from "../lib/trip-suggestions";
 import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
+import { locateDevice } from "../lib/device-position";
 import { clearStoredUserLocation, saveCustomUserLocation } from "../lib/user-location";
 import {
   applyDowntownHubLocation,
@@ -52,43 +53,49 @@ export function LocateDock() {
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [menuOpen]);
 
-  const applyGps = useCallback(
-    (coords: GeolocationCoordinates) => {
-      const fix = deviceGpsFromCoords(coords);
-      if (!fix) {
-        setMessage("You’re outside the NYC area.");
-        return;
-      }
-      applyDeviceGpsFix(setScene, fix, {
-        updateUserLocation: true,
-        focus: { lat: fix.lat, lon: fix.lon, zoom: 14 },
-      });
-      setMessage(null);
-    },
-    [setScene],
-  );
+  const stopLocateRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopLocateRef.current?.(), []);
 
   const requestGps = useCallback(() => {
-    if (!navigator.geolocation) {
-      setMessage("Location isn’t available in this browser.");
-      return;
-    }
+    stopLocateRef.current?.();
     setLocating(true);
     setMessage("Finding you…");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
+    let centered = false;
+    stopLocateRef.current = locateDevice({
+      onFix: (coords) => {
+        const fix = deviceGpsFromCoords(coords);
+        if (!fix) {
+          setLocating(false);
+          setMessage("You’re outside the NYC area.");
+          return;
+        }
+        // Center once, on the first answer. A later, more precise fix only moves the dot and
+        // nearby stops, so it never drags the map back after you've panned away.
+        applyDeviceGpsFix(setScene, fix, {
+          updateUserLocation: true,
+          ...(centered ? {} : { focus: { lat: fix.lat, lon: fix.lon, zoom: 14 } }),
+        });
+        centered = true;
         setLocating(false);
-        applyGps(coords);
+        setMessage(null);
       },
-      () => {
+      onFail: (failure) => {
         setLocating(false);
-        setScene({ userLocation: null, userLocationIsCustom: false, userLocationAtHub: false });
-        clearStoredUserLocation();
-        setMessage("Turn on location to center the map.");
+        if (failure === "denied" || failure === "unsupported") {
+          setScene({ userLocation: null, userLocationIsCustom: false, userLocationAtHub: false });
+          clearStoredUserLocation();
+          setMessage(
+            failure === "denied"
+              ? "Turn on location to center the map."
+              : "Location isn’t available in this browser.",
+          );
+          return;
+        }
+        // No signal / slow GPS: keep whatever location we already have and let them retry.
+        setMessage("Couldn’t find you yet. Check your signal and try again.");
       },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
-    );
-  }, [applyGps, setScene]);
+    });
+  }, [setScene]);
 
   const onLocateClick = useCallback(() => {
     if (!hasStoredLocation) {

@@ -173,7 +173,7 @@ export function HomeView() {
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" ref={chromeRef}>
         <WhereToBar onLocate={requestLocation} locating={locating} />
-        {geoMessage && geoPhase !== "denied" ? (
+        {geoMessage && geoPhase !== "denied" && geoPhase !== "failed" ? (
           <p class="where-to-locate-msg" role="status">
             {geoMessage}
           </p>
@@ -221,23 +221,27 @@ export function HomeView() {
           </section>
         ) : null}
 
-        {geoPhase === "denied" || geoPhase === "unavailable" ? (
+        {geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable" ? (
           <StateBlock
             message={
               geoPhase === "denied"
                 ? "Location is off."
-                : (geoMessage ?? "This browser can’t share location.")
+                : geoPhase === "failed"
+                  ? "Couldn’t find you."
+                  : (geoMessage ?? "This browser can’t share location.")
             }
             detail={
               geoPhase === "denied"
                 ? "Turn it on to see buses near you, or browse every line on the map."
-                : "Browse every line on the map, or search for a stop above."
+                : geoPhase === "failed"
+                  ? "Your phone didn’t answer in time. Check your signal and try again, or pick a spot instead."
+                  : "Browse every line on the map, or search for a stop above."
             }
             action={
               <div class="state-block__actions">
-                {geoPhase === "denied" ? (
+                {geoPhase === "denied" || geoPhase === "failed" ? (
                   <Button variant="primary" onClick={requestLocation}>
-                    Use my location
+                    {geoPhase === "failed" ? "Try again" : "Use my location"}
                   </Button>
                 ) : null}
                 <Button variant="secondary" onClick={() => applyDowntownHubLocation(setScene)}>
