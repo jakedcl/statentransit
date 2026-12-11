@@ -56,6 +56,7 @@ export function applyDeviceGpsFix(
   if (options.updateUserLocation) {
     patch.userLocation = { lat: fix.lat, lon: fix.lon };
     patch.userLocationIsCustom = false;
+    patch.userLocationAtHub = false;
     patch.locationPick = null;
   }
   if (options.focus) patch.focus = options.focus;

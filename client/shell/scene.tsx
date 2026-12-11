@@ -19,7 +19,11 @@ import {
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
 import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
-import { isCustomUserLocation, readUserLocation } from "../lib/user-location";
+import {
+  isCustomUserLocation,
+  isHubUserLocation,
+  readUserLocation,
+} from "../lib/user-location";
 
 /** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold (SIRI vehicleRef). */
 export function vehicleKey(
@@ -92,6 +96,8 @@ export type SceneState = {
   userLocation: LatLon | null;
   /** True when `userLocation` came from a saved custom pin, not GPS. */
   userLocationIsCustom: boolean;
+  /** True when `userLocation` is the Downtown hub preset (also custom). */
+  userLocationAtHub: boolean;
   /** Draggable pin while picking a custom location on the map. */
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
@@ -122,6 +128,7 @@ export const EMPTY_SCENE: SceneState = {
   networkVehiclesFetchedAt: null,
   userLocation: null,
   userLocationIsCustom: false,
+  userLocationAtHub: false,
   locationPick: null,
   deviceGps: null,
   arrivalsNearMiles: null,
@@ -137,6 +144,7 @@ function initialScene(): SceneState {
     ...EMPTY_SCENE,
     userLocation,
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
+    userLocationAtHub: stored ? isHubUserLocation(stored) : false,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
     lineFilter: readStoredLineFilter(),
     showInactiveLines: readStoredShowInactiveLines(),

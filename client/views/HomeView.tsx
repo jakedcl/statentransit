@@ -17,6 +17,11 @@ import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { useScene } from "../shell/scene";
 import { LineFilterNote } from "../components/LineFilterNote";
 import { useLineFilter } from "../lib/line-filter";
+import {
+  applyDowntownHubLocation,
+  DOWNTOWN_HUB_LABEL,
+  DOWNTOWN_HUB_NEAR_STOP,
+} from "../lib/downtown-hub";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -82,9 +87,29 @@ function SavedStops({
   );
 }
 
+/** At the Downtown hub: say where Nearby is looking, and offer the way back to GPS. */
+function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; locating: boolean }) {
+  return (
+    <div class="hub-note" data-testid="hub-note">
+      <p class="hub-note__text">
+        <strong>{DOWNTOWN_HUB_LABEL}</strong> · near {DOWNTOWN_HUB_NEAR_STOP}
+        <span class="hub-note__sub">To Staten Island · soonest first</span>
+      </p>
+      <button
+        type="button"
+        class="hub-note__action"
+        onClick={onUseMyLocation}
+        disabled={locating}
+      >
+        {locating ? "Locating…" : "Use my location"}
+      </button>
+    </div>
+  );
+}
+
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
-  const { setFocus, setLayersOpen } = useScene();
+  const { setFocus, setLayersOpen, setScene } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
   const {
@@ -108,6 +133,7 @@ export function HomeView() {
     locating,
     geoMessage,
     geo,
+    atHub,
   } = useArrivalsFeed();
 
   // Point the map at you once per location (not on every poll); nearby stops are drawn around you.
@@ -213,6 +239,9 @@ export function HomeView() {
                     Use my location
                   </Button>
                 ) : null}
+                <Button variant="secondary" onClick={() => applyDowntownHubLocation(setScene)}>
+                  {DOWNTOWN_HUB_LABEL}
+                </Button>
                 <Button variant="secondary" onClick={() => setLayersOpen(true)}>
                   All lines
                 </Button>
@@ -269,6 +298,7 @@ export function HomeView() {
             <h2 id={NEARBY_TITLE_ID} class="section-title">
               Nearby stops
             </h2>
+            {atHub ? <HubNote onUseMyLocation={requestLocation} locating={locating} /> : null}
             <LineFilterNote />
             {beyondRange ? (
               <p class="arrivals-far-note">

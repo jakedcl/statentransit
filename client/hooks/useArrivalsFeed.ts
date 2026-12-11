@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import type { CommuteDirection } from "@config/favorites";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { lineFilterPredicate } from "@config/line-filter";
+import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import {
   findNearbyForTravelFilter,
   findNearestStopsForTravelFilter,
@@ -33,8 +34,18 @@ export type ArrivalsGeoPhase =
   | "unavailable";
 
 export function useArrivalsFeed() {
-  const { travelDirectionFilter, lineFilter, userLocation, userLocationIsCustom, setScene } =
-    useScene();
+  const {
+    travelDirectionFilter: layersDirectionFilter,
+    lineFilter,
+    userLocation,
+    userLocationIsCustom,
+    userLocationAtHub,
+    setScene,
+  } = useScene();
+  // The Downtown hub is for catching a bus home: always Staten Island-bound there.
+  const travelDirectionFilter: TravelDirectionFilter = userLocationAtHub
+    ? "to_staten_island"
+    : layersDirectionFilter;
   const lineFilterKey = lineFilter.join(",");
   const routeAllowed = useMemo(() => lineFilterPredicate(lineFilter), [lineFilterKey]);
   const customLocationRef = useRef(userLocationIsCustom);
@@ -238,9 +249,17 @@ export function useArrivalsFeed() {
       monitoring,
       travelDirectionFilter,
       geo,
-      { monitoringLoading, routeAllowed },
+      { monitoringLoading, routeAllowed, order: userLocationAtHub ? "soonest" : "service" },
     );
-  }, [stops, monitoring, monitoringLoading, travelDirectionFilter, geo, routeAllowed]);
+  }, [
+    stops,
+    monitoring,
+    monitoringLoading,
+    travelDirectionFilter,
+    geo,
+    routeAllowed,
+    userLocationAtHub,
+  ]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -275,6 +294,7 @@ export function useArrivalsFeed() {
     requestLocation,
     locating: geoPhase === "locating",
     nearestMode,
+    atHub: userLocationAtHub,
     showNearest: () => setNearestMode(true),
     geo,
   };

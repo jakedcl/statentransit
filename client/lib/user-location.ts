@@ -4,7 +4,8 @@ import type { NearbyStopResult } from "./types";
 const LOCATION_KEY = "statentransit.userLocation";
 const WALK_KEY = "statentransit.nearMeWalk";
 
-export type UserLocationSource = "gps" | "custom";
+/** `hub`: the one-tap Downtown hub preset (config/downtown-hub.data.ts). */
+export type UserLocationSource = "gps" | "custom" | "hub";
 
 export type StoredUserLocation = {
   lat: number;
@@ -66,10 +67,24 @@ export function saveCustomUserLocation(
   } satisfies StoredUserLocation);
 }
 
+export function saveHubUserLocation(lat: number, lon: number) {
+  safeWrite(LOCATION_KEY, {
+    lat,
+    lon,
+    at: new Date().toISOString(),
+    source: "hub",
+  } satisfies StoredUserLocation);
+}
+
+/** Set by hand (a custom pin or the Downtown hub), so GPS fixes must not replace it. */
 export function isCustomUserLocation(
   row: StoredUserLocation | null | undefined,
 ): boolean {
-  return row?.source === "custom";
+  return row?.source === "custom" || row?.source === "hub";
+}
+
+export function isHubUserLocation(row: StoredUserLocation | null | undefined): boolean {
+  return row?.source === "hub";
 }
 
 export function clearStoredUserLocation() {

@@ -98,3 +98,33 @@ describe("stopHasServiceWithinMinutes", () => {
     expect(stopHasServiceWithinMinutes(payload, 60, now)).toBe(false);
   });
 });
+describe("sortNearbyStopsByService order: soonest (Downtown hub)", () => {
+  it("orders stops by their next bus, not by distance", () => {
+    const stops = [stop("near", 50), stop("mid", 300), stop("far", 900)];
+    const data = {
+      near: monitoring(14),
+      mid: monitoring(3),
+      far: monitoring(7),
+    };
+    const sorted = sortNearbyStopsByService(stops, data, { now, order: "soonest" });
+    expect(sorted.map((s) => s.stopId)).toEqual(["mid", "far", "near"]);
+  });
+
+  it("puts stops with nothing coming last, by distance", () => {
+    const stops = [stop("a", 400), stop("b", 100), stop("c", 200)];
+    const empty: StopMonitoringPayload = { ...monitoring(5), arrivals: [] };
+    const data = { a: monitoring(9), b: empty, c: { ...empty } };
+    const sorted = sortNearbyStopsByService(stops, data, { now, order: "soonest" });
+    expect(sorted.map((s) => s.stopId)).toEqual(["a", "b", "c"]);
+  });
+
+  it("keeps distance order while times are loading", () => {
+    const stops = [stop("far", 900), stop("near", 50)];
+    const sorted = sortNearbyStopsByService(stops, {}, {
+      now,
+      order: "soonest",
+      monitoringLoading: true,
+    });
+    expect(sorted.map((s) => s.stopId)).toEqual(["near", "far"]);
+  });
+});

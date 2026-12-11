@@ -713,6 +713,11 @@ async function main() {
     { stdio: "inherit", cwd: join(import.meta.dirname, "..") },
   );
 
+  execSync(
+    "node --experimental-strip-types scripts/build-downtown-hub.mjs",
+    { stdio: "inherit", cwd: join(import.meta.dirname, "..") },
+  );
+
   rmSync(work, { recursive: true, force: true });
 }
 

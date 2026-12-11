@@ -91,6 +91,12 @@ export function sortNearbyStopsByService(
     now?: Date;
     highlightRoute?: string;
     windowMinutes?: number;
+    /**
+     * `service` (default): stops with a bus soon first, then by distance.
+     * `soonest`: by the next bus at each stop (used at the Downtown hub, where every stop is a
+     * short walk and the first bus wins); stops with nothing coming go last, by distance.
+     */
+    order?: "service" | "soonest";
   } = {},
 ): NearbySimStop[] {
   const byDistance = [...stops].sort(
@@ -99,6 +105,15 @@ export function sortNearbyStopsByService(
   if (options.monitoringLoading) return byDistance;
 
   const now = options.now ?? new Date();
+  if (options.order === "soonest") {
+    const nextMs = new Map<string, number>();
+    for (const stop of byDistance) {
+      const iso = stopNextServiceIso(monitoring[stop.stopId], options.highlightRoute, now);
+      nextMs.set(stop.stopId, iso ? Date.parse(iso) : Number.POSITIVE_INFINITY);
+    }
+    // Stable sort: equal times keep distance order.
+    return byDistance.sort((a, b) => nextMs.get(a.stopId)! - nextMs.get(b.stopId)!);
+  }
   const windowMinutes = options.windowMinutes ?? SERVICE_WINDOW_MINUTES;
   const soon: NearbySimStop[] = [];
   const later: NearbySimStop[] = [];
