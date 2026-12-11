@@ -10,15 +10,14 @@ import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useCommuteDirection } from "../hooks/useCommuteDirection";
-import { usePolling } from "../hooks/usePolling";
-import { fetchBusAlerts, fetchRouteLayout, fetchRouteVehicles } from "../lib/api";
+import { fetchBusAlerts, fetchRouteLayout } from "../lib/api";
+import { useRouteVehicles } from "../hooks/useRouteVehicles";
 import { defaultDirectionId } from "../lib/route-timeline";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   RouteLayoutDirection,
   RouteLayoutPayload,
   ServiceAlert,
-  VehicleMonitoringPayload,
 } from "../lib/types";
 import { fetchGtfsGeoBundle } from "../lib/api";
 import { readUserLocation } from "../lib/user-location";
@@ -36,7 +35,6 @@ export function RouteView() {
   const routeId = decodeURIComponent(params?.id ?? "");
   const [path, navigate] = useLocation();
   const selectedBusId = new URLSearchParams(useSearch()).get("bus");
-  const [data, setData] = useState<VehicleMonitoringPayload | null>(null);
   const [layout, setLayout] = useState<RouteLayoutPayload | null>(null);
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
   const [layoutSettled, setLayoutSettled] = useState(false);
@@ -60,14 +58,7 @@ export function RouteView() {
   const { direction: commute } = useCommuteDirection();
   const [pickedDirection, setPickedDirection] = useState<number | null>(null);
 
-  const { loading, error, refresh } = usePolling(async () => {
-    try {
-      setData(await fetchRouteVehicles(routeId));
-    } catch {
-      setData(null);
-      throw new Error("Could not load route");
-    }
-  }, [routeId]);
+  const { data, loading, error, refresh } = useRouteVehicles(routeId);
 
   useEffect(() => {
     void fetchBusAlerts([routeId])

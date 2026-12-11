@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { pollBackoffMs, userMessageForApiError } from "../lib/api-errors";
 
 const INTERVAL_MS = 30_000;
 
@@ -11,12 +12,17 @@ export function usePolling(
   const loadRef = useRef(load);
   loadRef.current = load;
 
+  const backoffUntil = useRef(0);
+
   const run = useCallback(async () => {
+    if (Date.now() < backoffUntil.current) return;
     try {
       setError(null);
       await loadRef.current();
+      backoffUntil.current = 0;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load data");
+      setError(userMessageForApiError(e));
+      backoffUntil.current = Date.now() + pollBackoffMs(e, INTERVAL_MS);
     } finally {
       setLoading(false);
     }

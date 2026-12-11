@@ -77,6 +77,9 @@ export type SceneState = {
    * MapCanvas. `null` while unknown: lines are drawn normally, never grey.
    */
   activeRoutes: Set<string> | null;
+  /** Latest `/api/vehicles` payload for the map (route sheet reuses this instead of per-route polls). */
+  networkVehicles: CompactNetworkVehicle[] | null;
+  networkVehiclesFetchedAt: string | null;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
   userLocation: LatLon | null;
   /** True when `userLocation` came from a saved custom pin, not GPS. */
@@ -100,6 +103,8 @@ export const EMPTY_SCENE: SceneState = {
   travelDirectionFilter: "all",
   networkRoutes: [],
   activeRoutes: null,
+  networkVehicles: null,
+  networkVehiclesFetchedAt: null,
   userLocation: null,
   userLocationIsCustom: false,
   locationPick: null,

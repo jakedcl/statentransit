@@ -10,6 +10,16 @@ function maxAgeFromCacheControl(header: string | null): number | null {
 
 const inflight = new Map<string, Promise<Response>>();
 
+export async function matchCachedResponse(
+  cacheKey: Request | string,
+): Promise<Response | undefined> {
+  const cache = caches.default;
+  const request =
+    typeof cacheKey === "string" ? new Request(cacheKey, { method: "GET" }) : cacheKey;
+  const hit = await cache.match(request);
+  return hit ?? undefined;
+}
+
 export async function cachedFetch(
   request: Request,
   fetcher: () => Promise<Response>,

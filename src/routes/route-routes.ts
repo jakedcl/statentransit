@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { cachedFetch } from "../mta/cache";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
   buildAgencyRoutesUrl,
   buildVehicleMonitoringUrl,
@@ -87,15 +87,15 @@ export function routesActiveHandler(c: RouteCtx) {
 }
 
 export async function routeVehiclesHandler(c: RouteVehiclesCtx) {
-  const blocked = await gateMtaLiveTraffic(c);
-  if (blocked) return blocked;
-
   const routeRef = decodeURIComponent(c.req.param("routeRef"));
   const lineRef = normalizeLineRef(routeRef);
   const url = buildVehicleMonitoringUrl(lineRef);
   const fixtureKey = `${url.pathname}:${lineRef}`;
 
   const cacheRequest = new Request(vehicleMonitoringCacheKey(lineRef));
+  const needsUpstream = !(await matchCachedResponse(cacheRequest));
+  const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
+  if (blocked) return blocked;
   return cachedFetch(cacheRequest, async () => {
     try {
       const { data, source, fetchedAt } = await fetchMtaJson(
@@ -131,9 +131,6 @@ export async function routeVehiclesHandler(c: RouteVehiclesCtx) {
 }
 
 export async function agencyRoutesHandler(c: AgencyRoutesCtx) {
-  const blocked = await gateMtaLiveTraffic(c);
-  if (blocked) return blocked;
-
   const agencyId = decodeURIComponent(c.req.param("agencyId"));
   const url = buildAgencyRoutesUrl(agencyId);
   const queryRaw = c.req.query("q");
@@ -143,6 +140,9 @@ export async function agencyRoutesHandler(c: AgencyRoutesCtx) {
   }
 
   const cacheRequest = new Request(agencyRoutesCacheKey(agencyId, query));
+  const needsUpstream = !(await matchCachedResponse(cacheRequest));
+  const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
+  if (blocked) return blocked;
   return cachedFetch(cacheRequest, async () => {
     if (usingFixtureMode(c.env)) {
       const simRoutes: AgencyRoute[] = sortSimRouteShortNames(

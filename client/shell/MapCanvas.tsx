@@ -398,6 +398,10 @@ export default function MapCanvas() {
             setVehicles(payload.vehicles);
             setVehiclesKnown(true);
             setBusFailures(0);
+            sceneRef.current.setScene({
+              networkVehicles: payload.vehicles,
+              networkVehiclesFetchedAt: payload.fetchedAt,
+            });
           }
         })
         .catch((error: unknown) => {
@@ -479,6 +483,8 @@ export default function MapCanvas() {
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
+      setPlanTripVehicles([]);
+      setPlanTripVehiclesKnown(false);
     };
   }, [scene.trip]);
 

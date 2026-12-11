@@ -51,13 +51,32 @@ describe("batched stop monitoring", () => {
     });
     vi.stubGlobal("caches", { default: { match: quotaMatch, put: quotaPut } });
 
-    const ok = await app.request(origin + "/api/stops/monitoring?ids=200535,200536,200535", undefined, env);
+    const ok = await app.request(
+      origin + "/api/stops/monitoring?ids=200535,203614,200535",
+      undefined,
+      env,
+    );
     expect(ok.status).toBe(200);
+    expect([...buckets.values()]).toEqual([{ count: 2 }]);
+
+    const warm = await app.request(
+      origin + "/api/stops/monitoring?ids=200535,203614,200535",
+      undefined,
+      env,
+    );
+    expect(warm.status).toBe(200);
     expect([...buckets.values()]).toEqual([{ count: 2 }]);
 
     const [key] = [...buckets.keys()];
     buckets.set(key, { count: 89 });
-    const limited = await app.request(origin + "/api/stops/monitoring?ids=200535,200536", undefined, env);
+    for (const url of [...stored.keys()]) {
+      if (url.includes("/mta/stop-monitoring/")) stored.delete(url);
+    }
+    const limited = await app.request(
+      origin + "/api/stops/monitoring?ids=200535,203614",
+      undefined,
+      env,
+    );
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
   });

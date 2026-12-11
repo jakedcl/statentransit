@@ -6,11 +6,15 @@ import {
 
 type Ctx = Context;
 
-/** `cost` = upstream MTA fetches this request may trigger (batch stop monitoring charges one per stop). */
+/**
+ * `cost` = upstream MTA fetches this request may trigger (batch: one per cache miss).
+ * Pass `0` when the Worker cache already has a fresh answer and no upstream call is needed.
+ */
 export async function gateMtaLiveTraffic(
   c: Ctx,
   cost = 1,
 ): Promise<Response | null> {
+  if (cost <= 0) return null;
   const limited = await rateLimitByIp(c.req.raw, {
     limit: 90,
     windowSeconds: 60,
