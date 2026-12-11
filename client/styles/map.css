@@ -205,14 +205,14 @@
 
 /* Sizing: --bus-marker-hit, --bus-marker-visual, --bus-marker-zoom-scale from config/bus-marker.ts */
 .network-map-host {
-  --bus-marker-hit: 32px;
-  --bus-marker-visual: 22px;
+  --bus-marker-hit: 40px;
+  --bus-marker-visual: 28px;
   --bus-marker-zoom-scale: 1;
-  --bus-marker-label-ratio-single: 0.4;
-  --bus-marker-label-ratio-double: 0.36;
-  --bus-marker-label-ratio-tight: 0.29;
-  --bus-marker-label-ratio-mini: 0.24;
-  --bus-marker-suffix-em: 0.62;
+  --bus-marker-label-ratio-single: 0.48;
+  --bus-marker-label-ratio-double: 0.42;
+  --bus-marker-label-ratio-tight: 0.33;
+  --bus-marker-label-ratio-mini: 0.27;
+  --bus-marker-suffix-em: 0.76;
 }
 
 .bus-marker {

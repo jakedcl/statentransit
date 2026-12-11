@@ -1,18 +1,18 @@
 /** Tap target (px); visual disc may be smaller inside this box. */
-export const BUS_MARKER_HIT_PX = 32;
+export const BUS_MARKER_HIT_PX = 40;
 
-/** Default disc diameter at {@link BUS_MARKER_REF_ZOOM} (px). ~65% of legacy 32px markers. */
-export const BUS_MARKER_VISUAL_PX = 22;
+/** Default disc diameter at {@link BUS_MARKER_REF_ZOOM} (px). Big enough to read the route on a phone. */
+export const BUS_MARKER_VISUAL_PX = 28;
 
 /** Map zoom at which {@link BUS_MARKER_VISUAL_PX} applies before zoom scaling. */
 export const BUS_MARKER_REF_ZOOM = 12;
 
-const FINE_ZOOM_SCALE_MIN = 0.88;
-const FINE_ZOOM_SCALE_MAX = 1.12;
+const FINE_ZOOM_SCALE_MIN = 0.9;
+const FINE_ZOOM_SCALE_MAX = 1.3;
 const FINE_ZOOM_SCALE_AT = { low: 9, high: 16 } as const;
 
-/** Island-wide: shrink disc + pointer below this zoom (~75–80% at z11). */
-export const BUS_MARKER_LOW_ZOOM_MIN_SCALE = 0.77;
+/** Island-wide: shrink disc + pointer a little below this zoom (~85% at z11). */
+export const BUS_MARKER_LOW_ZOOM_MIN_SCALE = 0.85;
 export const BUS_MARKER_LOW_ZOOM_RAMP_START = 11;
 export const BUS_MARKER_LOW_ZOOM_FULL_AT = 15;
 
@@ -20,20 +20,20 @@ export type BusMarkerLabelTier = "single" | "double" | "tight" | "mini";
 
 /** Font size as a fraction of the scaled disc diameter (unitless). */
 export const BUS_MARKER_LABEL_RATIO: Record<BusMarkerLabelTier, number> = {
-  single: 0.4,
-  double: 0.36,
-  tight: 0.29,
-  mini: 0.24,
+  single: 0.48,
+  double: 0.42,
+  tight: 0.33,
+  mini: 0.27,
 };
 
 /** Trailing express letter (C/X) size relative to the main label em box. */
-export const BUS_MARKER_SUFFIX_EM = 0.62;
+export const BUS_MARKER_SUFFIX_EM = 0.76;
 
 const BOLD_DIGIT_WIDTH_EM = 0.56;
 const DISC_BORDER_PX = 4;
 const DISC_INNER_PADDING_RATIO = 0.1;
 
-/** Fine zoom tweak: slightly smaller zoomed out, slightly larger zoomed in. */
+/** Fine zoom tweak: a bit smaller zoomed out, noticeably larger zoomed in. */
 export function busMarkerFineZoomScale(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;
   const t = Math.min(
