@@ -8,6 +8,11 @@ await import("../config/line-overlaps.ts");
 await import("../src/gtfs/lines-pack.ts");
 await import("./network-map-line-geojson.mjs");
 
+const { findDowntownHub } = await import("../config/downtown-hub.ts");
+if (typeof findDowntownHub !== "function") {
+  throw new Error("config/downtown-hub.ts did not export findDowntownHub");
+}
+
 const { buildNetworkMapLinesArtifact } = await import("./build-network-map-lines.mjs");
 if (typeof buildNetworkMapLinesArtifact !== "function") {
   throw new Error("build-network-map-lines.mjs did not export buildNetworkMapLinesArtifact");

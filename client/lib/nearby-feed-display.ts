@@ -71,6 +71,8 @@ export function prepareNearbyArrivalsDisplay(
     monitoringLoading?: boolean;
     /** Layers line filter (`lineFilterPredicate`). */
     routeAllowed?: (route: string) => boolean;
+    /** `soonest` sorts stops by their next bus (the Downtown hub). */
+    order?: "service" | "soonest";
   } = {},
 ): { stops: NearbySimStop[]; monitoring: Partial<Record<string, StopMonitoringPayload | null>> } {
   const filteredMonitoring = filterMonitoringByTravelDirection(
@@ -104,6 +106,7 @@ export function prepareNearbyArrivalsDisplay(
 
   mergedStops = sortNearbyStopsByService(mergedStops, mergedMonitoring, {
     monitoringLoading: options.monitoringLoading,
+    order: options.order,
   });
 
   return { stops: mergedStops, monitoring: mergedMonitoring };

@@ -11,12 +11,18 @@ import { suggestionDisplayLabel } from "../lib/plan-labels";
 import type { TripPlannerSuggestion } from "../lib/trip-suggestions";
 import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
 import { clearStoredUserLocation, saveCustomUserLocation } from "../lib/user-location";
+import {
+  applyDowntownHubLocation,
+  DOWNTOWN_HUB,
+  DOWNTOWN_HUB_LABEL,
+} from "../lib/downtown-hub";
 import { useScene } from "./scene";
 
 const PICK_SUGGESTIONS_ID = "locate-pick-suggestions";
 
 export function LocateDock() {
-  const { setScene, userLocation, userLocationIsCustom, locationPick } = useScene();
+  const { setScene, userLocation, userLocationIsCustom, userLocationAtHub, locationPick } =
+    useScene();
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,7 +76,7 @@ export function LocateDock() {
       },
       () => {
         setLocating(false);
-        setScene({ userLocation: null, userLocationIsCustom: false });
+        setScene({ userLocation: null, userLocationIsCustom: false, userLocationAtHub: false });
         clearStoredUserLocation();
         setMessage("Turn on location to center the map.");
       },
@@ -126,6 +132,7 @@ export function LocateDock() {
     setScene({
       userLocation: { lat: pickPoint.lat, lon: pickPoint.lon },
       userLocationIsCustom: true,
+      userLocationAtHub: false,
       locationPick: null,
       focus: { lat: pickPoint.lat, lon: pickPoint.lon, zoom: 14 },
     });
@@ -138,11 +145,17 @@ export function LocateDock() {
     requestGps();
   };
 
+  const goToHub = () => {
+    setMenuOpen(false);
+    applyDowntownHubLocation(setScene);
+    setMessage(null);
+  };
+
   return (
     <div class="locate-dock" data-locate-dock ref={menuRef}>
       {userLocationIsCustom ? (
         <p class="locate-dock__custom" role="status">
-          Custom location
+          {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
         </p>
       ) : null}
       {message ? (
@@ -205,6 +218,18 @@ export function LocateDock() {
         <div class="locate-menu" role="menu">
           <button type="button" class="locate-menu__item" role="menuitem" onClick={resetToGps}>
             Reset to my location
+          </button>
+          <button
+            type="button"
+            class="locate-menu__item locate-menu__item--hub"
+            role="menuitem"
+            aria-current={userLocationAtHub ? "true" : undefined}
+            onClick={goToHub}
+          >
+            {DOWNTOWN_HUB_LABEL}
+            <span class="locate-menu__sub">
+              {DOWNTOWN_HUB.routes.length} SIM lines to Staten Island
+            </span>
           </button>
           <button
             type="button"

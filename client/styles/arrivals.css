@@ -464,6 +464,49 @@
   color: var(--c-text-muted);
 }
 
+/* Downtown hub preset: where Nearby is looking, and the way back to GPS. */
+.hub-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--c-accent-soft);
+}
+
+.hub-note__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: 1.35;
+  color: var(--c-text);
+}
+
+.hub-note__sub {
+  display: block;
+  color: var(--c-text-muted);
+}
+
+.hub-note__action {
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  color: #fff;
+  font: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+
+.hub-note__action:disabled {
+  opacity: 0.6;
+}
+
 .arrivals-far-note {
   margin: 0;
   font-size: var(--fs-2);

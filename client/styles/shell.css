@@ -472,6 +472,17 @@ body:has(.shell) {
   background: var(--c-surface-muted);
 }
 
+.locate-menu__sub {
+  display: block;
+  font-weight: var(--fw-regular);
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+
+.locate-menu__item[aria-current="true"] {
+  color: var(--c-accent);
+}
+
 .locate-custom {
   width: min(18rem, calc(100vw - var(--pad-x) - var(--pad-x-right)));
   padding: var(--s-3);
