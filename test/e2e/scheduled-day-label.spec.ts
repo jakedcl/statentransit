@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+const SI = { lat: 40.6149, lon: -74.1345 };
+
+test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+test("scheduled times that are not today say which day", async ({ page }) => {
+  await page.addInitScript((loc) => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({ ...loc, at: new Date().toISOString(), source: "gps" }),
+    );
+  }, SI);
+  await mockNetworkMapApi(page);
+  await mockGtfsGeoNearbyStops(page, [
+    { stopId: "200535", name: "VICTORY BLVD/MOUNTAINVIEW AV", lat: SI.lat, lon: SI.lon },
+  ]);
+  const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const arrival = (id: string, hours: number) => ({
+    routeShortName: "SIM3C",
+    destinationName: "MIDTOWN VIA N GANNON AV",
+    minutesAway: Math.round(hours * 60),
+    vehicleRef: id,
+    trackingState: "scheduled",
+    aimedArrivalTime: inHours(hours),
+    expectedArrivalTime: null,
+  });
+  await page.route("**/api/stops/monitoring?*", (route) =>
+    route.fulfill({
+      json: {
+        "200535": {
+          arrivals: [
+            {
+              routeShortName: "SIM3C",
+              destinationName: "MIDTOWN VIA N GANNON AV",
+              minutesAway: 0,
+              vehicleRef: "live-1",
+              trackingState: "live",
+              aimedArrivalTime: null,
+              expectedArrivalTime: inHours(0),
+            },
+            arrival("a", 24),
+            arrival("b", 72),
+          ],
+          alerts: [],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({ json: { vehicles: [], routes: [] } }),
+  );
+  await page.goto("/");
+
+  const rows = page.locator(".arrival-scheduled");
+  await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+  const texts = await rows.allInnerTexts();
+  // Exactly one day ahead is "Tomorrow …"; three days ahead names the weekday.
+  expect(texts[0]).toMatch(/^Scheduled Tomorrow \d{1,2}:\d{2} [AP]M$/);
+  expect(texts[1]).toMatch(/^Scheduled (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}:\d{2} [AP]M$/);
+});

@@ -4,6 +4,7 @@ import type { StopArrival } from "../lib/types";
 import {
   formatMinutesWithUnit,
   formatNyTime,
+  formatScheduledAt,
   formatObservationAge,
   punctualityLabel,
   stopsAwayLabel,
@@ -60,7 +61,7 @@ export function RouteAtStop({
             </p>
           ) : nextScheduled ? (
             <p class="hero-scheduled" aria-live="polite">
-              Scheduled {formatNyTime(next.aimedArrivalTime)}
+              Scheduled {formatScheduledAt(next.aimedArrivalTime)}
             </p>
           ) : (
             <div class="hero-minutes" aria-live="polite">
@@ -88,7 +89,7 @@ export function RouteAtStop({
               <li class="then-line" key={arrivalKey(arrival, index)}>
                 then{" "}
                 {arrival.trackingState === "scheduled" ? (
-                  <strong>Scheduled {formatNyTime(arrival.aimedArrivalTime)}</strong>
+                  <strong>Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}</strong>
                 ) : (
                   <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
                 )}
