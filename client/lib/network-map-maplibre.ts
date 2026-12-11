@@ -503,6 +503,45 @@ function initialStyle(): StyleSpecification {
   };
 }
 
+const MAP_DESKTOP_QUERY = "(min-width: 1024px)";
+
+/** MapLibre defaults mobile compact attribution to expanded; keep (i) until tap. */
+function attachMobileAttributionCollapse(map: MlMap) {
+  const isDesktop = () =>
+    typeof window !== "undefined" && window.matchMedia(MAP_DESKTOP_QUERY).matches;
+
+  let userExpanded = false;
+
+  const attrib = () =>
+    map.getContainer().querySelector<HTMLDetailsElement>("details.maplibregl-ctrl-attrib");
+
+  const collapseIfAllowed = () => {
+    if (isDesktop()) return;
+    const el = attrib();
+    if (!el?.classList.contains("maplibregl-compact") || userExpanded) return;
+    el.classList.remove("maplibregl-compact-show");
+    el.removeAttribute("open");
+  };
+
+  map.getContainer().addEventListener(
+    "click",
+    (e) => {
+      if (!(e.target as Element).closest(".maplibregl-ctrl-attrib-button")) return;
+      if (isDesktop()) return;
+      queueMicrotask(() => {
+        const el = attrib();
+        userExpanded = Boolean(el?.classList.contains("maplibregl-compact-show"));
+      });
+    },
+    true,
+  );
+
+  const schedule = () => queueMicrotask(collapseIfAllowed);
+  map.on("load", schedule);
+  map.on("resize", schedule);
+  map.on("sourcedata", schedule);
+}
+
 export function createNetworkMaplibre(
   container: HTMLElement,
   options?: CreateNetworkMaplibreOptions,
@@ -524,6 +563,8 @@ export function createNetworkMaplibre(
     attributionControl: options?.attributionControl === false ? false : { compact: true },
     fadeDuration: 0,
   });
+
+  attachMobileAttributionCollapse(map);
 
   let destroyed = false;
   let selectedRoute: string | null = null;

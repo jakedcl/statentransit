@@ -64,6 +64,121 @@ body:has(.shell) {
   transition: none;
 }
 
+/* MapLibre attribution — mobile compact (i) by default; expanded panel is subtle. */
+.shell .maplibregl-ctrl-attrib {
+  margin: 0;
+}
+
+.shell .maplibregl-ctrl-attrib a {
+  color: var(--c-text-muted);
+  font-weight: var(--fw-regular);
+}
+
+@media (max-width: 1023px) {
+  .shell .maplibregl-ctrl-bottom-left,
+  .shell .maplibregl-ctrl-bottom-right {
+    margin-bottom: calc(var(--sheet-h) + var(--s-2));
+  }
+
+  .shell .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+    width: var(--tap);
+    height: var(--tap);
+    min-width: var(--tap);
+    min-height: var(--tap);
+    max-width: var(--tap);
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    position: relative;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+  }
+
+  .shell .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)::after {
+    display: none;
+  }
+
+  .shell .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-button {
+    display: block;
+    position: absolute;
+    inset: 0;
+    top: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background-color: color-mix(in srgb, var(--c-bg) 88%, transparent);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 20px 20px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: var(--elev-1);
+    cursor: pointer;
+  }
+
+  .shell .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    width: auto;
+    height: auto;
+    max-width: min(72vw, 260px);
+    min-height: 0;
+    padding: 0;
+    background-color: color-mix(in srgb, var(--c-bg) 88%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: var(--r-sm);
+    box-shadow: var(--elev-1);
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--c-text-muted);
+  }
+
+  .shell .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+    display: block;
+    padding: var(--s-2) var(--s-3);
+    max-height: 40vh;
+    overflow: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell .maplibregl-ctrl-attrib {
+    max-width: min(420px, 38vw);
+    background-color: color-mix(in srgb, var(--c-bg) 90%, transparent);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border-radius: var(--r-sm);
+    box-shadow: var(--elev-1);
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--c-text-muted);
+  }
+
+  .shell .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner {
+    padding: var(--s-1) var(--s-2);
+  }
+}
+
+.shell .maplibregl-ctrl-group {
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  background: var(--c-bg);
+}
+
+.shell .maplibregl-ctrl-group button {
+  width: var(--tap);
+  height: var(--tap);
+}
+
 .scene-stop-marker {
   width: 30px;
   height: 30px;

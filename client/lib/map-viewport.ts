@@ -322,6 +322,9 @@ export function observeMapViewport(
       targets.add(el);
     }
   }
+  for (const el of mapHost.querySelectorAll(ATTRIBUTION_SELECTORS)) {
+    targets.add(el);
+  }
 
   let frame = 0;
   let last = readMapPadding(mapHost);
