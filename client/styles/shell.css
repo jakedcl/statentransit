@@ -64,6 +64,64 @@ body:has(.shell) {
   transition: none;
 }
 
+/* MapLibre attribution — light, blurred chip (compact “i” by default). */
+.shell .maplibregl-ctrl-attrib {
+  margin: 0;
+  max-width: min(72vw, 280px);
+  background: color-mix(in srgb, var(--c-bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: var(--r-sm);
+  box-shadow: var(--elev-1);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--c-text-muted);
+}
+
+.shell .maplibregl-ctrl-attrib a {
+  color: var(--c-text-muted);
+  font-weight: var(--fw-regular);
+}
+
+.shell .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-height: var(--tap);
+}
+
+.shell .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--c-bg) 92%, transparent);
+  color: var(--c-text-muted);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.shell .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  padding: var(--s-2) var(--s-3);
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.shell .maplibregl-ctrl-group {
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  background: var(--c-bg);
+}
+
+.shell .maplibregl-ctrl-group button {
+  width: var(--tap);
+  height: var(--tap);
+}
+
 .scene-stop-marker {
   width: 30px;
   height: 30px;
