@@ -1162,6 +1162,19 @@ body:has(.shell) {
   background: var(--c-surface-muted);
 }
 
+.layers-panel .layers-panel__clear {
+  min-height: var(--tap-dense);
+  margin: -6px 0;
+  font-size: 11px;
+}
+
+.layers-panel__filter-cue {
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: var(--fw-strong);
+  color: var(--c-accent);
+}
+
 .layers-panel .layers-line--swatch {
   cursor: inherit;
   box-shadow: none;

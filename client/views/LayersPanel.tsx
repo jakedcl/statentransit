@@ -217,7 +217,9 @@ export function LayersPanel() {
               Show all lines
             </button>
           ) : (
-            <p class="layers-panel__hint">Tap to filter</p>
+            <span class="layers-panel__filter-cue" aria-hidden="true">
+              Tap to filter ›
+            </span>
           )}
         </div>
         {routes.length ? (
