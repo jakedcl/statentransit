@@ -53,3 +53,8 @@ export function vehicleProgressScore(v: {
   }
   return 9999;
 }
+
+/** The number printed on the bus-stop sign: MTA_200535 → 200535. */
+export function stopCode(stopId: string): string {
+  return stopId.replace(/^MTA(?:\s+NYCT)?_/, "");
+}

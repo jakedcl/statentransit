@@ -6,7 +6,7 @@ import { StopCard } from "../components/StopCard";
 import { StateBlock } from "../components/ui/StateBlock";
 import { fetchGtfsGeoBundle, fetchStopInfo, fetchStopMonitoring } from "../lib/api";
 import type { GtfsGeoBundle } from "../lib/types";
-import { titleCaseMtaLabel } from "../lib/mta-label";
+import { stopCode, titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   NearbySimStop,
   ServiceAlert,
@@ -102,7 +102,7 @@ export function StopView() {
     const known = [...DEFAULT_STOP_FAVORITES, ...buildFromCityStopFavorites()].find(
       (s) => s.stopId === stopId,
     );
-    return titleCaseMtaLabel(labelOverride ?? info?.name ?? known?.label ?? `Stop ${stopId}`);
+    return titleCaseMtaLabel(labelOverride ?? info?.name ?? known?.label ?? `Stop ${stopCode(stopId)}`);
   }, [stopId, labelOverride, info]);
 
   useEffect(() => {
@@ -151,7 +151,7 @@ export function StopView() {
       <header class="detail-header">
         <div class="detail-header__titles">
           <h1 class="detail-title">{name}</h1>
-          <p class="detail-meta">Stop {stopId}</p>
+          <p class="detail-meta">Stop {stopCode(stopId)}</p>
         </div>
         <SaveStopButton stopId={stopId} name={name} />
         <button
