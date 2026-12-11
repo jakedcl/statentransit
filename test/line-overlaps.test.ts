@@ -127,12 +127,25 @@ describe("distinctOverlapDisplayColors", () => {
     ]);
   });
 
-  it("mixed active and grey (pill off)", () => {
+  it("grey routes take no part in a shared street with running ones (pill off)", () => {
     const ctx = routeDisplayContext(new Set(["SIM3", "SIM4"]), false);
     expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM4"], ctx)).toEqual([
-      INACTIVE_LINE_COLOR,
       routeMapColor("SIM3"),
       routeMapColor("SIM4"),
+    ]);
+  });
+
+  it("one running route over grey ones is a single solid color, not striped with grey", () => {
+    const ctx = routeDisplayContext(new Set(["SIM3"]), false);
+    expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM4"], ctx)).toEqual([
+      routeMapColor("SIM3"),
+    ]);
+  });
+
+  it("favorites mode: muted (grey) routes drop out of the stripes too", () => {
+    const ctx = routeDisplayContext(new Set(["SIM1", "SIM3", "SIM4"]), false, true, new Set(["SIM3"]));
+    expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM4"], ctx)).toEqual([
+      routeMapColor("SIM3"),
     ]);
   });
 });
@@ -150,6 +163,16 @@ describe("overlapStripeFeatures", () => {
 
     const colored = overlapStripeFeatures([seg], routeDisplayContext(new Set(), true));
     expect(colored.features[0].properties?.n).toBeGreaterThan(1);
+  });
+
+  it("greys do not count toward n or take a stripe slot", () => {
+    const seg = {
+      routes: ["SIM1", "SIM3", "SIM31", "SIM4"],
+      coordinates: [A, B] as LonLat[],
+    };
+    const mixed = overlapStripeFeatures([seg], routeDisplayContext(new Set(["SIM3"]), false));
+    expect(mixed.features[0].properties?.n).toBe(1);
+    expect(mixed.features[0].properties?.c0).toBe(routeMapColor("SIM3"));
   });
 });
 
