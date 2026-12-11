@@ -88,6 +88,11 @@ export type SceneState = {
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
   deviceGps: DeviceGps | null;
+  /**
+   * Nearby arrivals search radius in miles (`null` = uncapped nearest list).
+   * Drives the map ring via `arrivalsNearRadiusMeters`.
+   */
+  arrivalsNearMiles: number | null;
 };
 
 export const EMPTY_SCENE: SceneState = {
@@ -109,6 +114,7 @@ export const EMPTY_SCENE: SceneState = {
   userLocationIsCustom: false,
   locationPick: null,
   deviceGps: null,
+  arrivalsNearMiles: null,
 };
 
 function initialScene(): SceneState {

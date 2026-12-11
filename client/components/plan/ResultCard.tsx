@@ -2,6 +2,7 @@ import { useMemo } from "preact/hooks";
 import { filterPlanApproachingBuses, planShapeFromOption } from "@config/plan-trip-vehicles";
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RoutePill } from "../ui/RoutePill";
+import { formatDistanceImperial } from "@config/distance-format";
 import { formatNyTime, titleCaseMtaLabel } from "../../lib/format";
 import { useRouteVehicles } from "../../hooks/useRouteVehicles";
 import { vehicleProgressScore } from "../../lib/mta-label";
@@ -105,7 +106,9 @@ export function ResultCard({
           <IconWalk class="plan-result__step-icon" />
           <span>
             <span class="plan-result__stop">{titleCaseMtaLabel(option.boardStopName)}</span>
-            <span class="plan-result__detail">Walk {option.walkToMinutes} min · board here</span>
+            <span class="plan-result__detail">
+              {formatDistanceImperial(option.walkToMeters)} · board here
+            </span>
           </span>
         </span>
         <span class="plan-result__step">
@@ -119,7 +122,9 @@ export function ResultCard({
         </span>
         <span class="plan-result__step">
           <IconWalk class="plan-result__step-icon" />
-          <span class="plan-result__detail">Walk {option.walkFromMinutes} min to destination</span>
+          <span class="plan-result__detail">
+            {formatDistanceImperial(option.walkFromMeters)} to destination
+          </span>
         </span>
       </span>
 

@@ -1,6 +1,7 @@
 import type { CommuteDirection } from "../../config/favorites";
 import { stopEligibleForNearMe } from "../../config/borough";
 import { haversineMeters } from "../../config/geo";
+import { formatDistanceImperial } from "../../config/distance-format.ts";
 import { walkMinutesForDistance } from "../../config/walking";
 import type { GtfsScheduleBundle } from "./schedule-data";
 
@@ -20,15 +21,10 @@ export type NearestStopResult = {
   walkMinutes: number;
 };
 
-const METERS_PER_MILE = 1609.344;
+export { formatDistanceImperial };
 
 export function walkMinutesFromMeters(meters: number): number {
   return walkMinutesForDistance(meters);
-}
-
-export function formatDistanceImperial(meters: number): string {
-  if (meters < 400) return `${Math.round(meters * 3.28084)} ft`;
-  return `${(meters / METERS_PER_MILE).toFixed(1)} mi`;
 }
 
 export function findNearestStopForRoute(

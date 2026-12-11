@@ -67,9 +67,13 @@ import { IconClose } from "./shell-icons";
 import { readUserLocation } from "../lib/user-location";
 import type { DeviceGps } from "./scene";
 import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
+import {
+  attachNearbyRadiusOverlay,
+  type NearbyRadiusOverlay,
+} from "./nearby-radius-overlay";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LineChip } from "../views/LayersPanel";
-import { useScene, vehicleKey } from "./scene";
+import { useScene, vehicleKey, type SceneState } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
 import { routeDisplayContext, routeVisibleForLiveBus } from "../lib/route-line-display";
 import { useRouteFavorites } from "../lib/favorites";
@@ -190,6 +194,23 @@ function gpsDotPosition(deviceGps: DeviceGps | null, fallback: { lat: number; lo
   return null;
 }
 
+function syncNearbyRadiusOverlay(
+  overlay: NearbyRadiusOverlay | null,
+  path: string,
+  scene: SceneState,
+): void {
+  if (!overlay) return;
+  const onHome = path === "/";
+  const loc = scene.userLocation;
+  const show = onHome && Boolean(loc) && !scene.locationPick && scene.trip == null;
+  const center = loc
+    ? scene.userLocationIsCustom
+      ? { lat: loc.lat, lon: loc.lon }
+      : (gpsDotPosition(scene.deviceGps, loc) ?? loc)
+    : null;
+  overlay.setRadius(center, show, scene.arrivalsNearMiles);
+}
+
 function stopMarkerEl(): HTMLElement {
   const el = document.createElement("div");
   el.className = "scene-stop-marker";
@@ -249,6 +270,7 @@ export default function MapCanvas() {
   const customMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
   const deviceGpsOverlayRef = useRef<DeviceGpsOverlay | null>(null);
+  const nearbyRadiusOverlayRef = useRef<NearbyRadiusOverlay | null>(null);
   const centerOnNextGpsRef = useRef(false);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lineChoiceRef = useRef<HTMLDivElement | null>(null);
@@ -1303,6 +1325,8 @@ export default function MapCanvas() {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!mapReady || !map || !host) return;
+    const nearbyRadius = attachNearbyRadiusOverlay(map);
+    nearbyRadiusOverlayRef.current = nearbyRadius;
     const gpsOverlay = attachDeviceGpsOverlay(map);
     deviceGpsOverlayRef.current = gpsOverlay;
     const trip = attachTripOverlay(map, () => readMapPadding(host));
@@ -1321,13 +1345,29 @@ export default function MapCanvas() {
           }
         : null,
     );
+    syncNearbyRadiusOverlay(nearbyRadius, path, sceneRef.current);
     return () => {
+      nearbyRadius.destroy();
+      nearbyRadiusOverlayRef.current = null;
       gpsOverlay.destroy();
       deviceGpsOverlayRef.current = null;
       trip.destroy();
       tripRef.current = null;
     };
-  }, [mapReady]);
+  }, [mapReady, path]);
+  useEffect(() => {
+    if (!mapReady) return;
+    syncNearbyRadiusOverlay(nearbyRadiusOverlayRef.current, path, scene);
+  }, [
+    mapReady,
+    path,
+    scene.userLocation,
+    scene.userLocationIsCustom,
+    scene.deviceGps,
+    scene.locationPick,
+    scene.trip,
+    scene.arrivalsNearMiles,
+  ]);
   useEffect(() => {
     const overlay = tripRef.current;
     if (!overlay) return;

@@ -1,7 +1,30 @@
 import { isOnStatenIsland } from "./borough.ts";
 import type { CommuteDirection } from "./favorites.ts";
+import { METERS_PER_MILE } from "./geo.ts";
 
 export const ARRIVALS_NEAR_MILES = 0.75;
+
+/** Miles used for the nearby ring when search has no distance cap (`nearMiles` null). */
+export function effectiveArrivalsNearMiles(
+  nearMiles: number | null = ARRIVALS_NEAR_MILES,
+): number {
+  return nearMiles ?? ARRIVALS_NEAR_MILES;
+}
+
+/** Map ring and labels: same nominal radius as the nearby search (cap), not unbounded nearest mode. */
+export function arrivalsNearRadiusMeters(
+  nearMiles: number | null = ARRIVALS_NEAR_MILES,
+): number {
+  return effectiveArrivalsNearMiles(nearMiles) * METERS_PER_MILE;
+}
+
+/** Max straight-line distance for the nearby stop query (`Infinity` when uncapped). */
+export function arrivalsNearSearchMaxMeters(
+  nearMiles: number | null = ARRIVALS_NEAR_MILES,
+): number {
+  if (nearMiles === null) return Number.POSITIVE_INFINITY;
+  return nearMiles * METERS_PER_MILE;
+}
 
 /** Upcoming buses shown per route at a stop (not a per-stop total). */
 export const MAX_ARRIVALS_PER_ROUTE = 3;

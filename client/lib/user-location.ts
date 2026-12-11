@@ -110,6 +110,10 @@ export function walkMinutesForStop(stopId: string): number | null {
   return readWalkByStop()[stopId]?.walkMinutes ?? null;
 }
 
+export function walkDistanceMetersForStop(stopId: string): number | null {
+  return readWalkByStop()[stopId]?.distanceMeters ?? null;
+}
+
 export function sortFavoritesByWalkDistance(
   stops: StopFavorite[],
   walkByStop: WalkByStop,

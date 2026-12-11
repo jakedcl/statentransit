@@ -9,6 +9,7 @@ import {
   stopsAwayLabel,
 } from "../lib/format";
 import { shortHeadsign } from "../lib/mta-label";
+import { formatDistanceImperial } from "@config/distance-format";
 import { leaveInMinutes, leaveNowLabel, tooFarToCatch } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
@@ -20,10 +21,12 @@ export function RouteAtStop({
   route,
   arrivals,
   walkMinutes,
+  walkDistanceMeters,
 }: {
   route: string;
   arrivals: StopArrival[];
   walkMinutes?: number | null;
+  walkDistanceMeters?: number | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const visible = arrivals.slice(0, MAX_ARRIVALS_PER_ROUTE);
@@ -70,11 +73,8 @@ export function RouteAtStop({
           <p class="hero-bus-sub">
             {next.minutesAway > 0 ? "Bus in " : "Bus "}
             <strong>{formatMinutesWithUnit(next.minutesAway)}</strong>
-            {walkMinutes != null ? (
-              <>
-                {" "}
-                · {walkMinutes} min walk
-              </>
+            {walkDistanceMeters != null ? (
+              <> · {formatDistanceImperial(walkDistanceMeters)}</>
             ) : null}
           </p>
         ) : null}

@@ -13,15 +13,11 @@ export function haversineMeters(
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+import { formatDistanceImperial } from "@config/distance-format";
 import { walkMinutesForDistance } from "@config/walking";
 
-const METERS_PER_MILE = 1609.344;
+export { formatDistanceImperial };
 
 export function walkMinutesFromMeters(meters: number): number {
   return walkMinutesForDistance(meters);
-}
-
-export function formatDistanceImperial(meters: number): string {
-  if (meters < 400) return `${Math.round(meters * 3.28084)} ft`;
-  return `${(meters / METERS_PER_MILE).toFixed(1)} mi`;
 }

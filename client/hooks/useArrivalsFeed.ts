@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CommuteDirection } from "@config/favorites";
+import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import {
   findNearbyForTravelFilter,
   findNearestStopsForTravelFilter,
@@ -175,6 +176,12 @@ export function useArrivalsFeed() {
   useEffect(() => {
     setNearestMode(false);
   }, [coords?.lat, coords?.lon]);
+
+  useEffect(() => {
+    setScene({
+      arrivalsNearMiles: nearestMode ? null : ARRIVALS_NEAR_MILES,
+    });
+  }, [nearestMode, setScene]);
 
   const wasOffline = useRef(offline);
   useEffect(() => {

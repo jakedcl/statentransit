@@ -2,6 +2,8 @@ import { stopEligibleForNearMe } from "./borough.ts";
 import {
   ARRIVALS_NEAR_MILES,
   ARRIVALS_NEAREST_LIMIT,
+  arrivalsNearRadiusMeters,
+  arrivalsNearSearchMaxMeters,
   commuteDirectionLabel,
   commuteFromPosition,
 } from "./arrivals.ts";
@@ -19,8 +21,6 @@ import { isInRouteScope } from "./scope.ts";
 import { walkMinutesForDistance } from "./walking.ts";
 import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data.ts";
 import { boardStopsSource } from "./stop-route-service.ts";
-
-const METERS_PER_MILE = 1609.344;
 
 export type NearbySimStopRow = {
   stopId: string;
@@ -72,8 +72,7 @@ export function findNearbySimStops(
   limit: number = ARRIVALS_NEAREST_LIMIT,
 ): { commute: CommuteDirection; stops: NearbySimStopRow[] } {
   const commute = commuteFromPosition(lat, lon);
-  const maxMeters =
-    nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+  const maxMeters = arrivalsNearSearchMaxMeters(nearMiles);
   const results = collectSimStops(bundle, lat, lon, commute, maxMeters);
   const stops =
     nearMiles === null ? results.slice(0, Math.max(1, limit)) : results;
@@ -114,8 +113,7 @@ export function findNearbyForTravelFilter(
   const commute = commuteFromPosition(lat, lon);
   const leg = commuteDirectionForTravelFilter(filter);
   if (leg) {
-    const maxMeters =
-      nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+    const maxMeters = arrivalsNearSearchMaxMeters(nearMiles);
     let stops = collectSimStops(bundle, lat, lon, leg, maxMeters, filter);
     if (nearMiles === null) {
       stops = stops.slice(0, nearestFallback);
@@ -124,7 +122,7 @@ export function findNearbyForTravelFilter(
         lat,
         lon,
         leg,
-        ARRIVALS_NEAR_MILES * METERS_PER_MILE,
+        arrivalsNearRadiusMeters(nearMiles),
         filter,
       );
       return {
@@ -150,8 +148,7 @@ export function findNearbyForTravelFilter(
     return { commute: leg, stops: fallback, beyondRange: fallback.length > 0 };
   }
 
-  const maxMeters =
-    nearMiles === null ? Number.POSITIVE_INFINITY : nearMiles * METERS_PER_MILE;
+  const maxMeters = arrivalsNearSearchMaxMeters(nearMiles);
   const eligible = scopedSimStopIds(bundle);
   const fallbackLabel = commuteDirectionLabel(commute);
   const catalog = bundle.stops ?? {};
@@ -185,7 +182,7 @@ export function findNearbyForTravelFilter(
   }
   results.sort((a, b) => a.distanceMeters - b.distanceMeters);
   if (nearMiles === null) {
-    const nearCap = ARRIVALS_NEAR_MILES * METERS_PER_MILE;
+    const nearCap = arrivalsNearRadiusMeters(nearMiles);
     const within = results.filter((r) => r.distanceMeters <= nearCap);
     const stops = results.slice(0, nearestFallback);
     return {
