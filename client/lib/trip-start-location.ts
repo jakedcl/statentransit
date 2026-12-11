@@ -1,4 +1,5 @@
 import { fetchNearbyRoutes } from "./api";
+import { locateDevice } from "./device-position";
 
 export type StartLocationResolve =
   | {
@@ -37,19 +38,27 @@ export async function resolvePlaceAt(
   }
 }
 
+/** Resolves with the first fix (quick Wi-Fi/cell or GPS, whichever answers first). */
 export function readCurrentPosition(options?: {
   maximumAge?: number;
 }): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error("unsupported"));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: options?.maximumAge ?? 60_000,
-    });
+    let settled = false;
+    locateDevice(
+      {
+        onFix: (coords) => {
+          if (settled) return;
+          settled = true;
+          resolve({ coords, timestamp: Date.now() } as GeolocationPosition);
+        },
+        onFail: (failure) => {
+          if (settled) return;
+          settled = true;
+          reject(Object.assign(new Error(failure), { failure }));
+        },
+      },
+      { quickMaxAgeMs: options?.maximumAge },
+    );
   });
 }
 
