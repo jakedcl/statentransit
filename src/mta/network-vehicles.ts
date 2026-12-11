@@ -8,6 +8,8 @@ import {
   NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS,
 } from "../../config/network-map";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
+import { activeRoutesSoon } from "../gtfs/timetable";
+import { gtfsTimetable } from "../gtfs/timetable-data";
 import { networkMapData, networkMapRouteList } from "../gtfs/network-map-data";
 import { cachedFetch } from "./cache";
 import {
@@ -105,6 +107,64 @@ function routesMissingFromVehicles(
 ): string[] {
   const have = new Set(vehicles.map((v) => v.route));
   return lines.filter((line) => !have.has(line));
+}
+
+/** Rotate the backfill window every 30 s so successive requests walk through the lines. */
+const BACKFILL_ROTATION_MS = 30_000;
+
+/** `count` items from `items`, starting `seed * count` places in and wrapping around. */
+function rotatingSlice<T>(items: T[], count: number, seed: number): T[] {
+  if (items.length === 0 || count <= 0) return [];
+  if (count >= items.length) return items.slice();
+  const start = (seed * count) % items.length;
+  return Array.from(
+    { length: count },
+    (_, i) => items[(start + i) % items.length]!,
+  );
+}
+
+/**
+ * Pick which lines get a per-line backfill call when there are more candidates than the
+ * subrequest cap allows. Taking `candidates.slice(0, cap)` always favours the same
+ * (alphabetically early) lines, so the rest never got buses. Instead: lines with a trip
+ * on the road or about to leave go first, and both groups rotate with `seed` so every
+ * line is reached over a few requests. `deferred` is everything left out this time.
+ */
+export function chooseBackfillLines(
+  candidates: string[],
+  activeSoon: ReadonlySet<string>,
+  cap: number,
+  seed: number,
+): { selected: string[]; deferred: string[] } {
+  const active = candidates.filter((line) => activeSoon.has(line));
+  const idle = candidates.filter((line) => !activeSoon.has(line));
+  const selected = rotatingSlice(active, cap, seed);
+  if (selected.length < cap) {
+    selected.push(...rotatingSlice(idle, cap - selected.length, seed));
+  }
+  const chosen = new Set(selected);
+  return { selected, deferred: candidates.filter((line) => !chosen.has(line)) };
+}
+
+function pickBackfillLines(
+  candidates: string[],
+  now: Date,
+): { selected: string[]; deferredActive: string[] } {
+  if (candidates.length <= NETWORK_VEHICLE_MAX_BACKFILL_LINES) {
+    return { selected: candidates, deferredActive: [] };
+  }
+  const activeSoon = new Set(activeRoutesSoon(gtfsTimetable, now));
+  const { selected, deferred } = chooseBackfillLines(
+    candidates,
+    activeSoon,
+    NETWORK_VEHICLE_MAX_BACKFILL_LINES,
+    Math.floor(now.getTime() / BACKFILL_ROTATION_MS),
+  );
+  // Only lines that should have buses count as "partial"; idle lines being skipped is fine.
+  return {
+    selected,
+    deferredActive: deferred.filter((line) => activeSoon.has(line)),
+  };
 }
 
 function mergeFetchSources(
@@ -246,7 +306,7 @@ async function fetchBatchedLineVehicles(
 
 async function loadNetworkVehicleFeedOperatorFirst(
   env: MtaEnv,
-  _now: Date,
+  now: Date,
 ): Promise<{
   vehicles: CompactNetworkVehicle[];
   source: NetworkVehiclesPayload["source"];
@@ -271,9 +331,10 @@ async function loadNetworkVehicleFeedOperatorFirst(
     let batchedLinesRequested = 0;
 
     const missing = routesMissingFromVehicles(vehicles, mapLines);
-    const linesToFetch = (
-      vehicles.length === 0 ? mapLines : missing.length > 0 ? missing : []
-    ).slice(0, NETWORK_VEHICLE_MAX_BACKFILL_LINES);
+    const { selected: linesToFetch, deferredActive } = pickBackfillLines(
+      vehicles.length === 0 ? mapLines : missing,
+      now,
+    );
 
     if (linesToFetch.length > 0) {
       usedBatchedFallback = true;
@@ -281,7 +342,7 @@ async function loadNetworkVehicleFeedOperatorFirst(
       const batched = await fetchBatchedLineVehicles(env, linesToFetch);
       vehicles = mergeCompactVehicles([vehicles, batched.vehicles]);
       upstreamCalls += batched.upstreamCalls;
-      partialErrors = batched.partialErrors;
+      partialErrors = [...batched.partialErrors, ...deferredActive];
       fetchMode = "operator-then-batched";
       source = mergeFetchSources(source, batched.source);
     }
@@ -298,7 +359,9 @@ async function loadNetworkVehicleFeedOperatorFirst(
       filterDebug: operator.filterDebug,
     };
   } catch {
-    const fallbackLines = mapLines.slice(0, NETWORK_VEHICLE_MAX_BACKFILL_LINES);
+    // Deferred lines are not reported here: any partialErrors would take priority over
+    // "operator_failed" in resolveFeedStatus and hide the operator outage from the client.
+    const { selected: fallbackLines } = pickBackfillLines(mapLines, now);
     const batched = await fetchBatchedLineVehicles(env, fallbackLines);
     return {
       vehicles: batched.vehicles,
