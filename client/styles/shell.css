@@ -249,7 +249,8 @@ body:has(.shell) {
   align-items: center;
   gap: 4px;
   width: fit-content;
-  max-width: 100%;
+  /* Stop short of the map control column on the right. */
+  max-width: calc(100% - var(--tap) - var(--s-2));
   margin: 0;
   padding: 4px 8px;
   border-radius: var(--r-pill);
