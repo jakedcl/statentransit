@@ -159,6 +159,34 @@ export function computeRouteStatusFromBundle(
   const todayWindows = windowsForActiveService(routeWindows, todayServices);
   const span = serviceSpanMinutes(todayWindows);
 
+  // GTFS times run past 24:00 on the day service started (SIM33C: "26:33"), so
+  // at 1:00 AM Saturday Friday's buses may still be out. Yesterday's service day
+  // is running when now, counted in minutes since yesterday's midnight, is still
+  // inside its first-to-last window.
+  const yesterdayYmd = dateAddDaysYmd(ymd, -1);
+  const yesterdayServices = activeServiceIdsForDate(
+    bundle,
+    yesterdayYmd,
+    weekdayShortForYmd(yesterdayYmd),
+  );
+  const yesterdaySpan = serviceSpanMinutes(
+    windowsForActiveService(routeWindows, yesterdayServices),
+  );
+  const sinceYesterdayMidnight = nowMinutes + 24 * 60;
+  if (
+    yesterdaySpan &&
+    sinceYesterdayMidnight >= yesterdaySpan.first &&
+    sinceYesterdayMidnight <= yesterdaySpan.last
+  ) {
+    return {
+      shortName,
+      running: true,
+      firstBusLabel: null,
+      todayFirstMinutes: span?.first ?? null,
+      todayLastMinutes: span?.last ?? null,
+    };
+  }
+
   if (span && nowMinutes >= span.first && nowMinutes <= span.last) {
     return {
       shortName,
