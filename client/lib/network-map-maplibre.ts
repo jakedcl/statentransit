@@ -515,41 +515,58 @@ function initialStyle(): StyleSpecification {
 
 const MAP_DESKTOP_QUERY = "(min-width: 1024px)";
 
-/** MapLibre defaults mobile compact attribution to expanded; keep (i) until tap. */
+/**
+ * MapLibre opens its compact attribution whenever it (re)builds it — on load, on style data,
+ * on resize — so a one-shot collapse races it and sometimes leaves the credits covering the
+ * map. Watch the element instead: any time MapLibre expands it without a tap on the (i),
+ * fold it back. A tap is MapLibre's own toggle, so the state after the tap is the user's.
+ */
 function attachMobileAttributionCollapse(map: MlMap) {
   const isDesktop = () =>
     typeof window !== "undefined" && window.matchMedia(MAP_DESKTOP_QUERY).matches;
 
-  let userExpanded = false;
+  const el = map
+    .getContainer()
+    .querySelector<HTMLDetailsElement>("details.maplibregl-ctrl-attrib");
+  if (!el) return;
 
-  const attrib = () =>
-    map.getContainer().querySelector<HTMLDetailsElement>("details.maplibregl-ctrl-attrib");
+  let userExpanded = false;
+  let tapping = false;
 
   const collapseIfAllowed = () => {
-    if (isDesktop()) return;
-    const el = attrib();
-    if (!el?.classList.contains("maplibregl-compact") || userExpanded) return;
+    if (isDesktop() || userExpanded) return;
+    if (!el.classList.contains("maplibregl-compact")) return;
+    if (!el.classList.contains("maplibregl-compact-show") && !el.hasAttribute("open")) return;
     el.classList.remove("maplibregl-compact-show");
     el.removeAttribute("open");
   };
 
+  // Capture runs before MapLibre's toggle on the button; the observer callback below then sees
+  // the toggled class while `tapping` is still set and records it as the user's choice.
   map.getContainer().addEventListener(
     "click",
     (e) => {
       if (!(e.target as Element).closest(".maplibregl-ctrl-attrib-button")) return;
       if (isDesktop()) return;
-      queueMicrotask(() => {
-        const el = attrib();
-        userExpanded = Boolean(el?.classList.contains("maplibregl-compact-show"));
-      });
+      tapping = true;
+      setTimeout(() => {
+        tapping = false;
+      }, 0);
     },
     true,
   );
 
-  const schedule = () => queueMicrotask(collapseIfAllowed);
-  map.on("load", schedule);
-  map.on("resize", schedule);
-  map.on("sourcedata", schedule);
+  new MutationObserver(() => {
+    if (tapping) {
+      userExpanded = el.classList.contains("maplibregl-compact-show");
+      return;
+    }
+    collapseIfAllowed();
+  }).observe(el, { attributes: true, attributeFilter: ["class", "open"] });
+
+  collapseIfAllowed();
+  map.on("load", collapseIfAllowed);
+  map.on("resize", collapseIfAllowed);
 }
 
 export function createNetworkMaplibre(
