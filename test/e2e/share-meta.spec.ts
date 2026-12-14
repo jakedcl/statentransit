@@ -16,7 +16,7 @@ test.describe("share and SEO metadata", () => {
     await mockNetworkMapApi(page);
     await page.goto("/");
 
-    await expect(page.locator("title")).toHaveText(SITE_TITLE);
+    await expect(page).toHaveTitle(SITE_TITLE);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
       SITE_DESCRIPTION,
