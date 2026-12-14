@@ -67,4 +67,30 @@ test.describe("mobile map attribution", () => {
     await expect(attrib).not.toHaveClass(/maplibregl-compact-show/);
     await expect(sheet).toHaveAttribute("data-snap", "half");
   });
+
+  test("folds back when MapLibre re-expands it on its own, but not after you open it", async ({
+    page,
+  }) => {
+    const attrib = page.locator("details.maplibregl-ctrl-attrib");
+    await expect(attrib).not.toHaveClass(/maplibregl-compact-show/);
+
+    // MapLibre rebuilds the compact control (style/source data, resize) as expanded.
+    await attrib.evaluate((el) => {
+      el.classList.add("maplibregl-compact-show");
+      el.setAttribute("open", "");
+    });
+    await expect(attrib).not.toHaveClass(/maplibregl-compact-show/);
+
+    // Once you open it, it stays open through the same kind of rebuild.
+    await attrib.locator(".maplibregl-ctrl-attrib-button").click();
+    await expect(attrib).toHaveClass(/maplibregl-compact-show/);
+    await page.evaluate(() => {
+      const host = document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: { fire(type: string): void };
+      };
+      host.__maplibreMap?.fire("resize");
+    });
+    await page.waitForTimeout(300);
+    await expect(attrib).toHaveClass(/maplibregl-compact-show/);
+  });
 });
