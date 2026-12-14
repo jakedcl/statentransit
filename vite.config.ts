@@ -1,9 +1,22 @@
 import preact from "@preact/preset-vite";
 import path from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { shareMetaTags } from "./config/site-share.ts";
+
+function injectShareMeta(): Plugin {
+  return {
+    name: "inject-share-meta",
+    transformIndexHtml: {
+      order: "pre",
+      handler() {
+        return { tags: shareMetaTags() };
+      },
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [injectShareMeta(), preact()],
   root: "client",
   resolve: {
     alias: {

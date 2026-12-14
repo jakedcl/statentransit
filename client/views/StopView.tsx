@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { useRoute, useSearch } from "wouter";
 import { DEFAULT_STOP_FAVORITES, buildFromCityStopFavorites } from "@config/favorites";
+import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 import { SaveStopButton } from "../components/SaveStopButton";
 import { StopCard } from "../components/StopCard";
 import { StateBlock } from "../components/ui/StateBlock";
@@ -106,9 +107,9 @@ export function StopView() {
   }, [stopId, labelOverride, info]);
 
   useEffect(() => {
-    document.title = `${name} · Staten Transit`;
+    document.title = `${name} · ${SITE_BRAND}`;
     return () => {
-      document.title = "Staten Transit";
+      document.title = SITE_TITLE;
     };
   }, [name]);
 
