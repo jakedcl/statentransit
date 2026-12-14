@@ -72,7 +72,8 @@ describe("buildNetworkVehiclesResponse", () => {
     };
     expect(body.vehicles.length).toBeGreaterThan(0);
     expect(["operator", "operator-then-batched"]).toContain(body.fetchMode);
-    expect(body.feedStatus).toBe("ok");
+    // Off-peak operator feed can still merge batched lines with partialErrors → "partial".
+    expect(["ok", "partial"]).toContain(body.feedStatus);
     expect(body.upstreamCalls).toBeGreaterThanOrEqual(1);
   });
 
