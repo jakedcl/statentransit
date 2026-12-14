@@ -102,7 +102,7 @@ test.describe("layers panel", () => {
     await expect(page.locator(".bus-marker")).toHaveCount(1);
   });
 
-  test("the locate button rides above the sheet and clear of the layers button", async ({
+  test("the locate button sits at the top of the column, clear of the layers button and the sheet", async ({
     page,
   }) => {
     await page.goto("/");
@@ -121,7 +121,7 @@ test.describe("layers panel", () => {
       }).toBe(true);
       const lb = (await layers.boundingBox())!;
       const l = (await locate.boundingBox())!;
-      expect(l.y).toBeGreaterThan(lb.y + lb.height);
+      expect(lb.y).toBeGreaterThan(l.y + l.height);
       await page.locator(".sheet__handle").click();
       if (snap === "half") await page.locator(".sheet__handle").click();
     }

@@ -167,6 +167,14 @@ export function LocateDock() {
 
   return (
     <div class="locate-dock" data-locate-dock ref={menuRef}>
+      <span class="locate-dock__btn">
+        <LocateButton
+          surface="map"
+          label="Center map on your location"
+          locating={locating}
+          onClick={onLocateClick}
+        />
+      </span>
       {userLocationIsCustom ? (
         <p class="locate-dock__custom" role="status">
           {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
@@ -255,14 +263,6 @@ export function LocateDock() {
           </button>
         </div>
       ) : null}
-      <span class="locate-dock__btn">
-        <LocateButton
-          surface="map"
-          label="Center map on your location"
-          locating={locating}
-          onClick={onLocateClick}
-        />
-      </span>
     </div>
   );
 }
