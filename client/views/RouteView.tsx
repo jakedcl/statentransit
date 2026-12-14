@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeMapColor } from "@config/route-palette";
 import { isInRouteScope } from "@config/scope";
+import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 import { AlertChip } from "../components/AlertChip";
 import { RouteStopsList } from "../components/RouteStopsList";
 import { VehicleList } from "../components/VehicleList";
@@ -91,9 +92,9 @@ export function RouteView() {
   }, [routeId, selectedBusId]);
 
   useEffect(() => {
-    document.title = `${routeId} · Staten Transit`;
+    document.title = `${routeId} · ${SITE_BRAND}`;
     return () => {
-      document.title = "Staten Transit";
+      document.title = SITE_TITLE;
     };
   }, [routeId]);
 

@@ -6,6 +6,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { E2eThrowProbe } from "./components/E2eThrowProbe";
 import { StateBlock } from "./components/ui/StateBlock";
 import { AppShell } from "./shell/AppShell";
+import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 
 // Heavy pages load on demand so the first screen stays small.
 const StopView = lazy(() => import("./views/StopView").then((m) => ({ default: m.StopView })));
@@ -14,9 +15,9 @@ const PlanView = lazy(() => import("./views/PlanView").then((m) => ({ default: m
 
 function NotFoundPage() {
   useEffect(() => {
-    document.title = "Not found · Staten Transit";
+    document.title = `Not found · ${SITE_BRAND}`;
     return () => {
-      document.title = "Staten Transit";
+      document.title = SITE_TITLE;
     };
   }, []);
 
