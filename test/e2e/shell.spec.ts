@@ -214,10 +214,10 @@ test.describe("map-first shell", () => {
     const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
     const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
     for (const b of [locate, zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
-    // One column down the top-right: layers, zoom pill, compass, locate.
-    expect(zoomIn.y).toBeGreaterThan(layers.y + layers.height - 2);
-    expect(compass!.y).toBeGreaterThan(zoomIn.y);
-    expect(locate.y).toBeGreaterThan(compass!.y + compass!.height - 2);
-    expect(locate.y).toBeLessThan(340);
+    // One column down the top-right: locate, compass, zoom pill, then favorites and layers.
+    expect(compass.y).toBeGreaterThan(locate.y + locate.height - 2);
+    expect(zoomIn.y).toBeGreaterThan(compass.y + compass.height - 2);
+    expect(layers.y).toBeGreaterThan(zoomIn.y + zoomIn.height - 2);
+    expect(locate.y).toBeLessThan(100);
   });
 });

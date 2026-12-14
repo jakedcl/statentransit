@@ -100,29 +100,19 @@ function MapControlColumn() {
 
   return (
     <nav class="map-controls" data-map-controls aria-label="Map controls">
-      <MapControlButton
-        label="Map layers"
-        class={layersOpen ? "map-controls__btn--active" : undefined}
-        expanded={layersOpen}
-        controls={LAYERS_PANEL_ID}
-        id={LAYERS_TOGGLE_ID}
-        onClick={toggleLayers}
-      >
-        <IconLayers />
-        {lineFilter.length > 0 ? (
-          <span class="map-controls__badge" data-testid="line-filter-badge" aria-hidden="true">
-            {lineFilter.length}
-          </span>
-        ) : null}
-      </MapControlButton>
+      <LocateDock />
 
       <MapControlButton
-        label="Favorites mode"
-        class={`map-controls__favorites${showFavoritesOnly ? " map-controls__btn--active" : ""}`}
-        pressed={showFavoritesOnly}
-        onClick={toggleFavoritesMode}
+        label="Reset map to north"
+        class="map-controls__compass"
+        hidden={!showCompass}
+        onClick={resetNorth}
+        disabled={!map}
+        style={`--map-bearing: ${bearing}deg`}
       >
-        <IconStar filled={showFavoritesOnly} />
+        <span class="map-controls__compass-needle" aria-hidden="true">
+          <IconCompass />
+        </span>
       </MapControlButton>
 
       <div class="map-controls__zoom" data-testid="map-zoom-pill">
@@ -145,19 +135,29 @@ function MapControlColumn() {
       </div>
 
       <MapControlButton
-        label="Reset map to north"
-        class="map-controls__compass"
-        hidden={!showCompass}
-        onClick={resetNorth}
-        disabled={!map}
-        style={`--map-bearing: ${bearing}deg`}
+        label="Favorites mode"
+        class={`map-controls__favorites${showFavoritesOnly ? " map-controls__btn--active" : ""}`}
+        pressed={showFavoritesOnly}
+        onClick={toggleFavoritesMode}
       >
-        <span class="map-controls__compass-needle" aria-hidden="true">
-          <IconCompass />
-        </span>
+        <IconStar filled={showFavoritesOnly} />
       </MapControlButton>
 
-      <LocateDock />
+      <MapControlButton
+        label="Map layers"
+        class={layersOpen ? "map-controls__btn--active" : undefined}
+        expanded={layersOpen}
+        controls={LAYERS_PANEL_ID}
+        id={LAYERS_TOGGLE_ID}
+        onClick={toggleLayers}
+      >
+        <IconLayers />
+        {lineFilter.length > 0 ? (
+          <span class="map-controls__badge" data-testid="line-filter-badge" aria-hidden="true">
+            {lineFilter.length}
+          </span>
+        ) : null}
+      </MapControlButton>
     </nav>
   );
 }

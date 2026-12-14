@@ -69,6 +69,11 @@ body:has(.shell) {
   margin: 0;
 }
 
+/* Same right inset as the control column up top; the 44px tap box centres the (i) under it. */
+.shell .maplibregl-ctrl-bottom-right {
+  right: var(--pad-x-right);
+}
+
 .shell .maplibregl-ctrl-attrib a {
   color: var(--c-text-muted);
   font-weight: var(--fw-regular);
@@ -115,13 +120,14 @@ body:has(.shell) {
     padding: 0;
     border: 0;
     border-radius: var(--r-sm);
-    background-color: color-mix(in srgb, var(--c-bg) 88%, transparent);
+    /* Just the (i) glyph — no block behind it. */
+    background-color: transparent;
     background-repeat: no-repeat;
     background-position: center;
     background-size: 20px 20px;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: var(--elev-1);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
     cursor: pointer;
   }
 
