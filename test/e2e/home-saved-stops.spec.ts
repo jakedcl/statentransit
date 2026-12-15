@@ -27,7 +27,7 @@ test("saved stops render under Where to? and open the stop", async ({ page }) =>
   const saved = page.getByRole("region", { name: "Saved stops" });
   await expect(saved).toBeVisible();
   await expect(saved.getByRole("link")).toHaveCount(2);
-  await expect(saved.getByRole("link", { name: /Broadway\/E 13 St/ })).toBeVisible();
+  await expect(saved.getByRole("link", { name: /Broadway\s*\/\s*E 13 St/ })).toBeVisible();
 
   await saved.getByRole("link", { name: /Victory Blvd/ }).click();
   await expect(page).toHaveURL(/\/stop\/200535$/);
