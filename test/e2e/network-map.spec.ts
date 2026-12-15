@@ -66,7 +66,9 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
   await expect(map.locator(".maplibregl-canvas")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.getByRole("button", { name: "Center map on your location" }),
+    page
+      .locator(".where-to-row__tools")
+      .getByRole("button", { name: /^(Use my location|Location options)$/ }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Map layers" }).click();

@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { Map as MlMap } from "maplibre-gl";
+import { useLocation } from "wouter";
 import { MapControlButton } from "../components/ui/MapControlButton";
 import { IconStar } from "../components/ui/Icons";
 import { persistShowFavoritesOnly } from "@config/map-layer-prefs";
 import { mapNeedsCompassControl } from "../lib/map-controls-state";
-import {
-  LAYERS_PANEL_ID,
-  LAYERS_TOGGLE_ID,
-} from "../views/LayersPanel";
 import { useSheet } from "./BottomSheet";
+import { LayersToggleButton } from "./layers-toggle";
 import { LocateDock } from "./LocateDock";
 import { useScene } from "./scene";
-import { IconCompass, IconLayers, IconMinus, IconPlus } from "./shell-icons";
+import { IconCompass, IconMinus, IconPlus } from "./shell-icons";
 
 function useNetworkMap(): MlMap | null {
   const [map, setMap] = useState<MlMap | null>(null);
@@ -44,8 +42,12 @@ function useNetworkMap(): MlMap | null {
 }
 
 function MapControlColumn() {
-  const { layersOpen, setLayersOpen, lineFilter, showFavoritesOnly, setScene } = useScene();
-  const { snap, setSnap } = useSheet();
+  const [path] = useLocation();
+  const onHome = path === "/";
+  const { showFavoritesOnly, setScene } = useScene();
+  const { desktop } = useSheet();
+  const layersOnMap = !onHome || desktop;
+  const locateOnMap = !onHome;
   const map = useNetworkMap();
   const [bearing, setBearing] = useState(0);
   const [pitch, setPitch] = useState(0);
@@ -66,11 +68,6 @@ function MapControlColumn() {
       map.off("moveend", sync);
     };
   }, [map]);
-
-  const toggleLayers = useCallback(() => {
-    if (!layersOpen && snap === "full") setSnap("half");
-    setLayersOpen(!layersOpen);
-  }, [layersOpen, setLayersOpen, snap, setSnap]);
 
   const toggleFavoritesMode = useCallback(() => {
     const next = !showFavoritesOnly;
@@ -100,7 +97,7 @@ function MapControlColumn() {
 
   return (
     <nav class="map-controls" data-map-controls aria-label="Map controls">
-      <LocateDock />
+      {locateOnMap ? <LocateDock /> : null}
 
       <MapControlButton
         label="Reset map to north"
@@ -143,21 +140,7 @@ function MapControlColumn() {
         <IconStar filled={showFavoritesOnly} />
       </MapControlButton>
 
-      <MapControlButton
-        label="Map layers"
-        class={layersOpen ? "map-controls__btn--active" : undefined}
-        expanded={layersOpen}
-        controls={LAYERS_PANEL_ID}
-        id={LAYERS_TOGGLE_ID}
-        onClick={toggleLayers}
-      >
-        <IconLayers />
-        {lineFilter.length > 0 ? (
-          <span class="map-controls__badge" data-testid="line-filter-badge" aria-hidden="true">
-            {lineFilter.length}
-          </span>
-        ) : null}
-      </MapControlButton>
+      {layersOnMap ? <LayersToggleButton /> : null}
     </nav>
   );
 }
