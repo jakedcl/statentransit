@@ -740,7 +740,9 @@ body:has(.shell) {
 }
 
 .layers-panel .layers-direction__pill--toggle {
-  grid-column: 1 / -1;
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
 }
 
 .layers-panel__routes {
