@@ -44,12 +44,17 @@ body:has(.shell) {
 .shell-map__status {
   position: absolute;
   left: var(--pad-x);
-  right: var(--pad-x-right);
-  top: calc(env(safe-area-inset-top, 0px) + 72px);
-  z-index: 1;
-  margin: 0;
-  text-align: center;
+  right: auto;
+  bottom: calc(var(--sheet-h) + var(--s-2));
+  top: auto;
+  z-index: 2;
+  max-width: min(18rem, calc(100% - var(--pad-x) - var(--pad-x-right)));
   pointer-events: none;
+  transition: bottom var(--dur-sheet) var(--ease-standard);
+}
+
+.shell:has(.sheet--dragging) .shell-map__status {
+  transition: none;
 }
 
 .shell .maplibregl-ctrl-bottom-right,
@@ -200,7 +205,7 @@ body:has(.shell) {
 .floating-bar {
   position: absolute;
   z-index: 10;
-  top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
+  top: var(--map-chrome-inset-top);
   left: var(--pad-x);
   right: var(--pad-x-right);
   display: flex;
@@ -306,11 +311,11 @@ body:has(.shell) {
   position: absolute;
   z-index: 25;
   right: var(--pad-x-right);
-  top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
+  top: var(--map-chrome-inset-top);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--s-2);
+  gap: var(--map-control-gap);
   max-width: calc(100% - var(--pad-x) - var(--pad-x-right));
   pointer-events: none;
 }
@@ -333,17 +338,21 @@ body:has(.shell) {
   justify-content: center;
   width: var(--tap);
   height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--r-md);
   background: var(--c-bg);
   color: var(--c-text);
-  box-shadow: var(--elev-overlay);
+  box-shadow: var(--elev-card);
   cursor: pointer;
+  position: relative;
 }
 
-.map-controls__btn {
-  position: relative;
+.map-controls__btn svg {
+  width: var(--map-control-icon);
+  height: var(--map-control-icon);
 }
 
 /* Line filter count on the Layers button. */
@@ -377,11 +386,6 @@ body:has(.shell) {
   color: var(--c-accent);
 }
 
-.map-controls__favorites svg {
-  width: 20px;
-  height: 20px;
-}
-
 .map-controls__btn--in-pill {
   border-radius: 0;
   box-shadow: none;
@@ -389,6 +393,16 @@ body:has(.shell) {
 
 .map-controls__btn--in-pill + .map-controls__btn--in-pill {
   border-top: 1px solid var(--c-line);
+}
+
+.map-controls__zoom .map-controls__btn--in-pill:first-child {
+  border-top-left-radius: var(--r-md);
+  border-top-right-radius: var(--r-md);
+}
+
+.map-controls__zoom .map-controls__btn--in-pill:last-child {
+  border-bottom-left-radius: var(--r-md);
+  border-bottom-right-radius: var(--r-md);
 }
 
 .map-controls__btn--locate {
@@ -399,8 +413,9 @@ body:has(.shell) {
   display: none;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--r-pill);
-  box-shadow: var(--elev-overlay);
+  gap: 0;
+  border-radius: var(--r-md);
+  box-shadow: var(--elev-card);
 }
 
 @media (min-width: 1024px) {
@@ -421,7 +436,7 @@ body:has(.shell) {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--s-2);
+  gap: var(--map-control-gap);
   max-width: 100%;
 }
 
@@ -434,11 +449,11 @@ body:has(.shell) {
   position: absolute;
   z-index: 35;
   right: var(--pad-x-right);
-  top: calc(env(safe-area-inset-top, 0px) + var(--s-2) + var(--tap) + var(--s-2));
+  top: calc(var(--map-chrome-inset-top) + var(--tap) + var(--map-control-gap));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--s-2);
+  gap: var(--map-control-gap);
   max-width: calc(100% - var(--pad-x) - var(--pad-x-right));
   pointer-events: none;
 }

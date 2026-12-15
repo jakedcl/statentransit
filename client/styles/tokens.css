@@ -138,6 +138,9 @@
   /* Layout */
   --tap: 44px;
   --tap-dense: 36px;
+  --map-control-gap: var(--s-1);
+  --map-control-icon: 18px;
+  --map-chrome-inset-top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
   --field-h: 48px;
   --header-h: 60px;
   --strip-h: 184px;

@@ -1557,17 +1557,17 @@ export default function MapCanvas() {
         />
       ) : null}
       {overlay ? (
-        <p class="state-friendly shell-map__status" role="alert">
+        <p class="map-chrome-chip shell-map__status" role="alert">
           {overlay}
         </p>
       ) : !mapReady ? (
-        <p class="state-friendly shell-map__status">Loading map…</p>
+        <p class="map-chrome-chip shell-map__status">Loading map…</p>
       ) : busFailures >= 2 && !scene.trip ? (
-        <p class="state-friendly shell-map__status" role="status">
+        <p class="map-chrome-chip shell-map__status" role="status">
           Buses aren't on the map yet.
         </p>
       ) : scene.trip && scene.showBuses && planTripVehiclesKnown && planTripBusCount === 0 ? (
-        <p class="state-friendly shell-map__status map-trip-bus-empty" role="status">
+        <p class="map-chrome-chip shell-map__status map-trip-bus-empty" role="status">
           No buses on the way yet
         </p>
       ) : null}
