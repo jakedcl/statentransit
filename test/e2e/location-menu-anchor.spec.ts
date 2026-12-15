@@ -161,6 +161,33 @@ async function expectMobileMenuClearOfHomeCopy(page: Page) {
   await expectMenuClearOfBusesStatus(page);
 }
 
+async function waitForMenuAboveStatusPill(page: Page) {
+  await page.waitForFunction(() => {
+    const menu = document.getElementById("location-menu");
+    const status = document.querySelector(".shell-map__status");
+    if (!menu || !status) return false;
+    const mr = menu.getBoundingClientRect();
+    const sr = status.getBoundingClientRect();
+    return mr.bottom <= sr.top - 1;
+  });
+}
+
+async function stubDelayedVehicleFailures(page: Page, delayMs: number) {
+  let requests = 0;
+  await page.route("**/api/vehicles", async (route) => {
+    requests++;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    await route.fulfill({
+      json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+    });
+  });
+  return {
+    get requests() {
+      return requests;
+    },
+  };
+}
+
 async function openHomeMenuLocationOff(page: Page) {
   await mockLocationDenied(page);
   await mockNetworkMapApi(page);
@@ -238,6 +265,37 @@ test.describe("location menu opens beside the home button", () => {
       fullPage: false,
     });
   });
+
+  for (const height of [812, 667]) {
+    test(`menu repositions when buses pill appears after open (${375}x${height})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height });
+      const vehicles = await stubDelayedVehicleFailures(page, 500);
+      await mockLocationDenied(page);
+      await mockNetworkMapApi(page);
+      const menuClicked = page.goto("/").then(() =>
+        page.locator('[data-testid="home-location-control"] button').click(),
+      );
+      await menuClicked;
+      await expect(page.locator("#location-menu")).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+        timeout: 20_000,
+      });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
+      const status = page.locator(".shell-map__status");
+      await expect(status).toContainText("Buses aren't on the map yet.", { timeout: 20_000 });
+      await waitForMenuAboveStatusPill(page);
+      await waitForMenuAlignedToButton(page);
+      await expectMobileMenuClearOfHomeCopy(page);
+      mkdirSync(ARTIFACT_DIR, { recursive: true });
+      await page.screenshot({
+        path: `${ARTIFACT_DIR}/location-menu-mobile-delayed-pill-375x${height}.png`,
+        fullPage: false,
+      });
+    });
+  }
 
   test("buses status pill on short mobile 375x667", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });

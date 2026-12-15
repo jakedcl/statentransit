@@ -106,22 +106,55 @@ function ChromeMenuPortal({
   }, [anchorRef, portalRef]);
 
   useLayoutEffect(() => {
-    sync();
+    const shell = document.querySelector(".shell");
+    let observedStatus: Element | null = null;
+    let ro: ResizeObserver | null = null;
+
+    const ensureStatusObserved = () => {
+      if (!ro) return;
+      const status = document.querySelector(".shell-map__status");
+      if (status === observedStatus) return;
+      if (observedStatus) ro.unobserve(observedStatus);
+      observedStatus = status;
+      if (status) ro.observe(status);
+    };
+
+    const relayout = () => {
+      ensureStatusObserved();
+      sync();
+    };
+
+    ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(relayout) : null;
+    relayout();
     const sheet = document.querySelector(".sheet");
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
     if (sheet && ro) ro.observe(sheet);
     const anchor = anchorRef.current;
     if (anchor && ro) ro.observe(anchor);
     const portal = portalRef.current;
     if (portal && ro) ro.observe(portal);
-    const status = document.querySelector(".shell-map__status");
-    if (status && ro) ro.observe(status);
-    window.addEventListener("resize", sync);
-    window.addEventListener("scroll", sync, true);
+    ensureStatusObserved();
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            relayout();
+          })
+        : null;
+    if (shell && mo) {
+      mo.observe(shell, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+
+    window.addEventListener("resize", relayout);
+    window.addEventListener("scroll", relayout, true);
     return () => {
+      mo?.disconnect();
       ro?.disconnect();
-      window.removeEventListener("resize", sync);
-      window.removeEventListener("scroll", sync, true);
+      window.removeEventListener("resize", relayout);
+      window.removeEventListener("scroll", relayout, true);
     };
   }, [sync, children, anchorRef, portalRef]);
 
