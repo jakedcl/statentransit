@@ -445,13 +445,6 @@ export function PlanView() {
             onKeyDown={(e) => onFieldKeyDown("end", e)}
           />
           </div>
-          <div class="plan-locate-slot">
-            <LocateButton
-              label="Use my current location"
-              locating={locating}
-              onClick={() => void locateStart(null, "button")}
-            />
-          </div>
           <IconButton
             class="plan-swap-btn"
             label="Swap start and destination"
@@ -459,6 +452,13 @@ export function PlanView() {
           >
             <IconSwap />
           </IconButton>
+          <div class="plan-locate-slot">
+            <LocateButton
+              label="Use my current location"
+              locating={locating}
+              onClick={() => void locateStart(null, "button")}
+            />
+          </div>
         </div>
       </div>
 

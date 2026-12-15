@@ -122,7 +122,7 @@ test.describe("route timeline", () => {
 
   test("direction toggle swaps the stop list and buses", async ({ page }) => {
     await page.goto("/route/SIM1");
-    const group = page.getByRole("group", { name: "Direction" });
+    const group = page.getByRole("group", { name: "Route direction" });
     await expect(group.getByRole("button", { name: /To Manhattan/ })).toHaveAttribute("aria-pressed", "true");
     await group.getByRole("button", { name: /To Staten Island/ }).click();
     const stops = page.getByRole("region", { name: "Stops" });

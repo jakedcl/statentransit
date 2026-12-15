@@ -45,14 +45,24 @@ export function RouteAtStop({
   const leaveLabel = missed ? "Too far to catch" : leaveNowLabel(leaveIn);
   const showLeave = leaveLabel != null;
 
+  const destination = shortHeadsign(next.destinationName);
+  const toggleLabel = [
+    `${route} to ${destination}`,
+    showLeave
+      ? leaveLabel
+      : nextScheduled
+        ? `scheduled ${formatScheduledAt(next.aimedArrivalTime)}`
+        : next.minutesAway === 0
+          ? "now"
+          : next.minutesAway != null
+            ? `${next.minutesAway} ${next.minutesAway === 1 ? "minute" : "minutes"}`
+            : "time unavailable",
+    detailsOpen ? "collapse details" : "expand details",
+  ].join(", ");
+
   return (
     <article class={`route-at-stop${nextScheduled ? " route-at-stop--scheduled" : ""}`}>
-      <button
-        type="button"
-        class="route-at-stop-main"
-        onClick={() => setDetailsOpen((v) => !v)}
-        aria-expanded={detailsOpen}
-      >
+      <div class="route-at-stop-main">
         <div class="route-at-stop-head">
           <RoutePillLink route={route} size="bullet" />
           {showLeave ? (
@@ -69,41 +79,49 @@ export function RouteAtStop({
             </div>
           )}
         </div>
-        <p class="route-dest">{shortHeadsign(next.destinationName)}</p>
-        {showLeave && next.minutesAway != null ? (
-          <p class="hero-bus-sub">
-            {next.minutesAway > 0 ? "Bus in " : "Bus "}
-            <strong>{formatMinutesWithUnit(next.minutesAway)}</strong>
-            {walkDistanceMeters != null ? (
-              <> · {formatDistanceImperial(walkDistanceMeters)}</>
-            ) : null}
-          </p>
-        ) : null}
-        <div class="route-occ-row">
-          <OccupancyMeter occupancy={next.occupancy} />
-          <CrowdingBadge occupancy={next.occupancy} compact />
-        </div>
-        {more.length ? (
-          <ul class="route-at-stop-upcoming" aria-label="More buses on this line">
-            {more.map((arrival, index) => (
-              <li class="then-line" key={arrivalKey(arrival, index)}>
-                then{" "}
-                {arrival.trackingState === "scheduled" ? (
-                  <strong>Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}</strong>
-                ) : (
-                  <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
-                )}
-                <span class="route-at-stop-upcoming__dest">
-                  {" "}
-                  · {shortHeadsign(arrival.destinationName)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="then-hint tap-hint">Tap for schedule &amp; tracking details</p>
-        )}
-      </button>
+        <button
+          type="button"
+          class="route-at-stop-toggle"
+          onClick={() => setDetailsOpen((v) => !v)}
+          aria-expanded={detailsOpen}
+          aria-label={toggleLabel}
+        >
+          <p class="route-dest">{destination}</p>
+          {showLeave && next.minutesAway != null ? (
+            <p class="hero-bus-sub">
+              {next.minutesAway > 0 ? "Bus in " : "Bus "}
+              <strong>{formatMinutesWithUnit(next.minutesAway)}</strong>
+              {walkDistanceMeters != null ? (
+                <> · {formatDistanceImperial(walkDistanceMeters)}</>
+              ) : null}
+            </p>
+          ) : null}
+          <div class="route-occ-row">
+            <OccupancyMeter occupancy={next.occupancy} />
+            <CrowdingBadge occupancy={next.occupancy} compact />
+          </div>
+          {more.length ? (
+            <ul class="route-at-stop-upcoming" aria-label="More buses on this line">
+              {more.map((arrival, index) => (
+                <li class="then-line" key={arrivalKey(arrival, index)}>
+                  then{" "}
+                  {arrival.trackingState === "scheduled" ? (
+                    <strong>Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}</strong>
+                  ) : (
+                    <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
+                  )}
+                  <span class="route-at-stop-upcoming__dest">
+                    {" "}
+                    · {shortHeadsign(arrival.destinationName)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="then-hint tap-hint">Tap for schedule &amp; tracking details</p>
+          )}
+        </button>
+      </div>
 
       {detailsOpen ? (
         <div class="route-at-stop-details">

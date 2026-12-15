@@ -114,8 +114,8 @@ export function RouteView() {
           class="icon-btn"
           onClick={refresh}
           disabled={loading}
-          aria-label="Refresh"
-          title="Refresh"
+          aria-label="Refresh route"
+          title="Refresh route"
         >
           {loading ? "…" : "↻"}
         </button>
@@ -246,7 +246,7 @@ function DirectionToggle({
   onPick: (directionId: number) => void;
 }) {
   return (
-    <div class="route-direction" role="group" aria-label="Direction">
+    <div class="route-direction" role="group" aria-label="Route direction">
       {directions.map((dir) => {
         const active = dir.directionId === activeId;
         return (

@@ -403,6 +403,7 @@ function FavoriteStopCard({
             class="btn-chunky btn-chunky--ghost"
             onClick={refresh}
             disabled={loading}
+            aria-label="Refresh arrivals"
           >
             {loading ? "…" : "↻"}
           </button>

@@ -120,7 +120,7 @@ export function LayersPanel() {
       <div
         class="layers-direction"
         role="group"
-        aria-label="Line filters"
+        aria-label="Travel direction"
       >
         {TRAVEL_DIRECTION_FILTERS.map((filter) => (
           <button

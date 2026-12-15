@@ -69,6 +69,9 @@ function SavedStops({
           type="button"
           class="saved-stops__more"
           aria-expanded={expanded}
+          aria-label={
+            expanded ? "Show fewer saved stops" : `Show all ${saved.length} saved stops`
+          }
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "Show fewer" : `Show all ${saved.length}`}

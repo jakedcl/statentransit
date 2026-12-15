@@ -147,6 +147,7 @@ function Shell({ children }: { children: ComponentChildren }) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const anchor = (e.target as Element | null)?.closest?.("a");
       if (!anchor) return;
+      if (anchor.classList.contains("skip-link")) return;
       const target = anchor.getAttribute("target");
       if ((target && target !== "_self") || anchor.hasAttribute("download")) return;
       const url = new URL(anchor.href, window.location.href);
@@ -159,16 +160,21 @@ function Shell({ children }: { children: ComponentChildren }) {
 
   return (
     <div class="shell" onClick={onClick}>
+      <a
+        href="#main"
+        class="skip-link"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus({ preventScroll: false });
+        }}
+      >
+        Skip to main content
+      </a>
       <ErrorBoundary mapChunk>
         <Suspense fallback={<div class="shell-map" aria-hidden="true" />}>
           <MapCanvas />
         </Suspense>
       </ErrorBoundary>
-      <FloatingBar />
-      <MapStripHit />
-      <MapControls />
-      <LayersPanelBackdrop />
-      <LayersPanel />
       <BottomSheet
         header={
           path === "/" ? null : <SheetNavHeader onBack={goBack} onHome={goHome} />
@@ -176,6 +182,11 @@ function Shell({ children }: { children: ComponentChildren }) {
       >
         <div class="sheet__inner">{children}</div>
       </BottomSheet>
+      <FloatingBar />
+      <MapStripHit />
+      <MapControls />
+      <LayersPanelBackdrop />
+      <LayersPanel />
       <SceneUrlSync />
       <SheetOpenOnNavigate />
     </div>

@@ -418,6 +418,7 @@ export function BottomSheet({
       <main
         ref={contentRef}
         id="main"
+        tabIndex={-1}
         class={`sheet__content${scrollable ? " sheet__content--scroll" : ""}`}
       >
         {children}
