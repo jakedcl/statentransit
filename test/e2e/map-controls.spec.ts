@@ -21,6 +21,12 @@ test.describe("map controls column", () => {
     expect(style.shadow).not.toBe("none");
     expect(style.radius).toBeGreaterThan(10);
 
+    const brandBox = await brand.boundingBox();
+    expect(brandBox).not.toBeNull();
+    // Below the favorites control; top-left stays open for basemap labels.
+    expect(brandBox!.x).toBeGreaterThan(200);
+    expect(brandBox!.y).toBeGreaterThanOrEqual(52);
+
     await page.goto("/plan");
     const home = page.locator(".floating-bar__home");
     await expect(home).toBeVisible();
