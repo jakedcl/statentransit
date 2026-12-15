@@ -307,11 +307,11 @@ export function HomeView() {
                     nearbyMonitoring={{
                       data: monitoring[stop.stopId] ?? null,
                       loading:
-                        monitoringLoading ||
-                        monitoring[stop.stopId] === undefined,
+                        monitoring[stop.stopId] === undefined &&
+                        monitoringLoading,
                       error: monitoring[stop.stopId] === null,
                       refresh,
-                      asOf: offline ? lastFetchedAt : null,
+                      asOf: offline && monitoring[stop.stopId] != null ? lastFetchedAt : null,
                     }}
                   />
                 </li>

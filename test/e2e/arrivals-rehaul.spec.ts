@@ -206,9 +206,7 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
   });
 
   await page.goto("/");
-  await expect(
-    page.getByText("Couldn’t load arrivals. Try again shortly."),
-  ).toBeVisible();
+  await expect(page.getByText("Arrivals didn’t load.")).toBeVisible();
   failMonitoring = false;
   await page.getByRole("button", { name: "Refresh arrivals" }).click();
   await expect(page.getByText("Victory Blvd")).toBeVisible();

@@ -289,6 +289,15 @@
   color: var(--c-text-muted);
 }
 
+.stop-card--stale .arrival-time__number,
+.stop-card--stale .arrival-row__dest {
+  color: var(--c-text-muted);
+}
+
+.stop-card--stale .arrival-time__unit {
+  opacity: 0.85;
+}
+
 .arrival-row__dest {
   font-size: var(--fs-2);
   line-height: var(--lh-2);
