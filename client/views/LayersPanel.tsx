@@ -7,10 +7,10 @@ import { useLineFilter } from "../lib/line-filter";
 import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
 import {
-  persistTravelDirectionFilter,
   travelDirectionFilterLabel,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
+import { useTravelDirectionFilter } from "../lib/travel-direction-layer";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
 
@@ -48,10 +48,10 @@ export function LayersPanel() {
     showBuses,
     showInactiveLines,
     showFavoritesOnly,
-    travelDirectionFilter,
-    setTravelDirectionFilter,
     setScene,
   } = useScene();
+  const { filter: travelDirectionFilter, set: setTravelDirectionFilter } =
+    useTravelDirectionFilter();
   const { favoriteSet } = useRouteFavorites();
   const { filter, active: filterActive, clear: clearFilter } = useLineFilter();
   const panelRef = useRef<HTMLElement>(null);
@@ -141,10 +141,7 @@ export function LayersPanel() {
                 : ""
             }`}
             aria-pressed={travelDirectionFilter === filter}
-            onClick={() => {
-              persistTravelDirectionFilter(filter);
-              setTravelDirectionFilter(filter);
-            }}
+            onClick={() => setTravelDirectionFilter(filter)}
           >
             {travelDirectionFilterLabel(filter)}
           </button>

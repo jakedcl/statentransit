@@ -76,6 +76,26 @@
   background: transparent;
 }
 
+.where-to-row--home {
+  align-items: center;
+}
+
+.where-to-row__tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.where-to-location-mode {
+  margin: var(--s-1) 0 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+  text-align: right;
+}
+
 .where-to-bar {
   display: block;
   flex: 1;
@@ -455,6 +475,10 @@
   line-height: var(--lh-1);
 }
 
+.stop-route-group__row.arrival-row--dest-continued {
+  min-height: 1.75rem;
+}
+
 /* "Nearby stops" heading over the stop cards (same look as the Saved title). */
 .nearby-stops {
   display: flex;
@@ -635,6 +659,14 @@
 
 .line-filter-note__more {
   font-weight: var(--fw-strong);
+}
+
+.line-filter-note__star {
+  width: 0.9rem;
+  height: 0.9rem;
+  vertical-align: -0.15em;
+  margin-inline-end: var(--s-1);
+  color: var(--c-accent);
 }
 
 .line-filter-note__clear {

@@ -20,7 +20,7 @@ import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { directionLabelForSimStop } from "@config/nearby-sim-stops";
-import { LineFilterNote } from "../components/LineFilterNote";
+import { MapFilterNotes } from "../components/MapFilterNotes";
 
 const STOP_FOCUS_ZOOM = 16;
 
@@ -186,7 +186,7 @@ export function StopView() {
           {loading ? "…" : "↻"}
         </button>
       </header>
-      <LineFilterNote />
+      <MapFilterNotes />
       <StopCard
         nearby={nearby}
         nearbyMonitoring={{ data: shownData, loading, error: Boolean(error), refresh }}

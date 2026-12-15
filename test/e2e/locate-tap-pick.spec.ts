@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const SI_HOME = { lat: 40.6149, lon: -74.1345 };
@@ -23,8 +24,10 @@ async function setup(page: Page) {
 }
 
 async function openCustomPicker(page: Page) {
-  await page.getByRole("button", { name: "Center map on your location" }).click();
-  await page.getByRole("menuitem", { name: "Set custom location" }).click();
+  await homeLocationButton(page).click();
+  const item = page.getByRole("menuitem", { name: "Set custom location" });
+  await expect(item).toBeVisible();
+  await item.click();
   await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
 }
 

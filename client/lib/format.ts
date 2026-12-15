@@ -1,5 +1,5 @@
 import type { SchedulePunctuality, StopArrival } from "./types";
-import { hasOccupancyData, PASSENGER_INFO_UNAVAILABLE } from "./occupancy";
+import { hasOccupancyData } from "./occupancy";
 import { formatMtaDisplayName, titleCaseMtaLabel } from "./mta-label";
 
 export function formatMinutes(min: number | null): string {
@@ -27,7 +27,7 @@ export function punctualityLabel(
 export function formatOccupancyFrom(
   o: StopArrival["occupancy"],
 ): string | null {
-  if (!o || !hasOccupancyData(o)) return PASSENGER_INFO_UNAVAILABLE;
+  if (!o || !hasOccupancyData(o)) return null;
   if (
     typeof o.passengerCount === "number" &&
     typeof o.capacity === "number"
@@ -39,7 +39,7 @@ export function formatOccupancyFrom(
 
 export function formatOccupancy(arrival: StopArrival): string | null {
   const o = arrival.occupancy;
-  if (!o || !hasOccupancyData(o)) return PASSENGER_INFO_UNAVAILABLE;
+  if (!o || !hasOccupancyData(o)) return null;
   if (
     typeof o.passengerCount === "number" &&
     typeof o.capacity === "number"

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
+import { LocationMenuControl } from "../shell/location-menu";
+import { LayersToggleButton } from "../shell/layers-toggle";
+import { useSheet } from "../shell/BottomSheet";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
@@ -15,7 +18,8 @@ import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { type LatLon, shouldFocusHomeMap } from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
-import { LineFilterNote } from "../components/LineFilterNote";
+import { MapFilterNotes } from "../components/MapFilterNotes";
+import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
 import {
   applyDowntownHubLocation,
@@ -96,6 +100,7 @@ function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; l
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
+  const { desktop } = useSheet();
   const { setFocus, setLayersOpen, setScene } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
@@ -158,7 +163,13 @@ export function HomeView() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" ref={chromeRef}>
-        <WhereToBar onLocate={requestLocation} locating={locating} />
+        <div class="where-to-row where-to-row--home">
+          <WhereToBar />
+          <div class="where-to-row__tools" aria-label="Map shortcuts">
+            <LocationMenuControl placement="chrome" />
+            {!desktop ? <LayersToggleButton /> : null}
+          </div>
+        </div>
         {geoMessage && geoPhase !== "denied" && geoPhase !== "failed" ? (
           <p class="where-to-locate-msg" role="status">
             {geoMessage}
@@ -181,6 +192,8 @@ export function HomeView() {
               : "Offline · no saved times"}
           </Banner>
         ) : null}
+
+        <MapFilterNotes />
 
         {showingSkeletons ? (
           <section class="nearby-stops" aria-busy="true" aria-labelledby={NEARBY_TITLE_ID}>
@@ -268,7 +281,7 @@ export function HomeView() {
               <div class="state-block__actions">
                 {lineFilterOn ? (
                   <Button variant="secondary" onClick={clearLineFilter}>
-                    Show all lines
+                    {MAP_FILTER_SHOW_ALL_LABEL}
                   </Button>
                 ) : null}
                 {!nearestMode && !lineFilterOn ? (
@@ -290,7 +303,6 @@ export function HomeView() {
               Nearby stops
             </h2>
             {atHub ? <HubNote onUseMyLocation={requestLocation} locating={locating} /> : null}
-            <LineFilterNote />
             {beyondRange ? (
               <p class="arrivals-far-note">
                 No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}
