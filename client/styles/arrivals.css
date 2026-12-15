@@ -80,6 +80,14 @@
   align-items: center;
 }
 
+.home-sheet-brand-row {
+  margin: 0 0 var(--s-1);
+}
+
+.home-sheet-brand {
+  margin-left: 0;
+}
+
 .where-to-row__tools {
   display: flex;
   flex-shrink: 0;

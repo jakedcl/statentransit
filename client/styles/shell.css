@@ -288,25 +288,10 @@ body:has(.shell) {
   user-select: none;
 }
 
-/* Home mobile: tuck the brand under the favorites control so NJ labels stay top-left. */
+/* Home mobile: brand lives in the sheet chrome, not over the map. */
 @media (max-width: 1023px) {
-  .floating-bar:has(.floating-bar__brand) {
-    left: auto;
-    right: var(--pad-x-right);
-    top: calc(var(--map-chrome-inset-top) + var(--tap) + var(--map-control-gap));
-    width: auto;
-    max-width: none;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .floating-bar:has(.floating-bar__brand):not(:has(.favorites-strip)) {
-    flex-wrap: nowrap;
-  }
-
-  .floating-bar:has(.floating-bar__brand) .floating-bar__brand {
-    margin-left: 0;
-    max-width: min(11rem, calc(100vw - 2 * var(--pad-x)));
+  .shell:has(.where-to-row--home) .floating-bar > .floating-bar__brand {
+    display: none;
   }
 }
 

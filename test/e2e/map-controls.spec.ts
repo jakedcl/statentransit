@@ -11,7 +11,7 @@ test.describe("map controls column", () => {
   test("brand title is a pill over the map on home, same as on other pages", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    const brand = page.locator(".floating-bar__brand");
+    const brand = page.locator(".home-sheet-brand");
     await expect(brand).toBeVisible();
     const style = await brand.evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -21,11 +21,14 @@ test.describe("map controls column", () => {
     expect(style.shadow).not.toBe("none");
     expect(style.radius).toBeGreaterThan(10);
 
-    const brandBox = await brand.boundingBox();
-    expect(brandBox).not.toBeNull();
-    // Below the favorites control; top-left stays open for basemap labels.
-    expect(brandBox!.x).toBeGreaterThan(200);
-    expect(brandBox!.y).toBeGreaterThanOrEqual(52);
+    await expect(page.locator(".floating-bar .floating-bar__brand")).toBeHidden();
+    const sheetBrand = page.locator(".home-sheet-brand");
+    await expect(sheetBrand).toBeVisible();
+    const mapBox = await page.locator(".network-map-host").boundingBox();
+    const sheetBrandBox = await sheetBrand.boundingBox();
+    expect(mapBox).not.toBeNull();
+    expect(sheetBrandBox).not.toBeNull();
+    expect(sheetBrandBox!.y).toBeGreaterThanOrEqual(mapBox!.y + mapBox!.height * 0.4);
 
     await page.goto("/plan");
     const home = page.locator(".floating-bar__home");
