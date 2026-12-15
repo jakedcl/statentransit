@@ -1,4 +1,9 @@
 import { haversineMeters } from "@config/geo";
+import {
+  plannerSuggestionSortScore,
+  type PlannerSuggestionContext,
+} from "@config/planner-suggestions";
+import { stopSuggestionTextRank } from "@config/stop-autocomplete";
 import { suggestionDisplayLabel } from "./plan-labels";
 import type { GeocodeResult, StopSuggestion } from "./types";
 
@@ -10,6 +15,8 @@ export type TripStopSuggestion = StopSuggestion & {
 };
 
 export type TripPlannerSuggestion = TripAddressSuggestion | TripStopSuggestion;
+
+export type { PlannerSuggestionContext };
 
 const MAX_SUGGESTIONS = 6;
 const DUPLICATE_DISTANCE_METERS = 25;
@@ -28,6 +35,7 @@ export function mergeTripSuggestions(
   stops: StopSuggestion[],
   addresses: GeocodeResult[],
   limit = MAX_SUGGESTIONS,
+  context?: PlannerSuggestionContext,
 ): TripPlannerSuggestion[] {
   const max = Math.min(limit, MAX_SUGGESTIONS);
   if (max <= 0) return [];
@@ -47,20 +55,44 @@ export function mergeTripSuggestions(
 
   const labels = new Set<string>();
   const stopIds = new Set<string>();
-  const out: TripPlannerSuggestion[] = [];
+  const pool: TripPlannerSuggestion[] = [];
   for (const item of ordered) {
     const label = suggestionDisplayLabel(item).toLowerCase();
     if (!label || labels.has(label)) continue;
     if (item.kind === "stop" && stopIds.has(item.stopId)) continue;
-    if (out.some((other) =>
+    if (pool.some((other) =>
       haversineMeters(item.lat, item.lon, other.lat, other.lon) <= DUPLICATE_DISTANCE_METERS,
     )) continue;
     labels.add(label);
     if (item.kind === "stop") stopIds.add(item.stopId);
-    out.push(item);
-    if (out.length >= max) break;
+    pool.push(item);
   }
-  return out;
+
+  pool.sort((a, b) => {
+    if (addressFirst && a.kind !== b.kind) {
+      return a.kind === "address" ? -1 : 1;
+    }
+    const scoreA = plannerSuggestionSortScore(
+      a.kind === "stop"
+        ? { ...a, kind: "stop", name: a.name }
+        : { ...a, kind: "address", label: a.label, layer: a.layer },
+      query,
+      stopSuggestionTextRank,
+      context,
+    );
+    const scoreB = plannerSuggestionSortScore(
+      b.kind === "stop"
+        ? { ...b, kind: "stop", name: b.name }
+        : { ...b, kind: "address", label: b.label, layer: b.layer },
+      query,
+      stopSuggestionTextRank,
+      context,
+    );
+    if (scoreA !== scoreB) return scoreA - scoreB;
+    return suggestionDisplayLabel(a).localeCompare(suggestionDisplayLabel(b));
+  });
+
+  return pool.slice(0, max);
 }
 
 export function suggestionPrimaryLabel(item: TripPlannerSuggestion): string {

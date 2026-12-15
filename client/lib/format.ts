@@ -1,6 +1,6 @@
 import type { SchedulePunctuality, StopArrival } from "./types";
 import { hasOccupancyData, PASSENGER_INFO_UNAVAILABLE } from "./occupancy";
-import { titleCaseMtaLabel } from "./mta-label";
+import { formatMtaDisplayName, titleCaseMtaLabel } from "./mta-label";
 
 export function formatMinutes(min: number | null): string {
   if (min === null) return "—";
@@ -134,7 +134,7 @@ export function vehicleProximityLabel(v: {
   return "—";
 }
 
-export { titleCaseMtaLabel };
+export { formatMtaDisplayName, titleCaseMtaLabel };
 
 /** "Next service 5:40 AM" today, or "Next service Fri 5:40 AM" on another New York day. */
 export function formatNextService(iso: string, now: Date = new Date()): string {
@@ -148,8 +148,13 @@ export function formatNextService(iso: string, now: Date = new Date()): string {
   return `Next service ${weekday} ${time}`;
 }
 
+/** Clock time portion of {@link formatNextService} (e.g. "3:13 PM", "Fri 3:13 PM"). */
+export function formatNextServiceDetail(iso: string, now: Date = new Date()): string {
+  return formatNextService(iso, now).replace(/^Next service\s+/, "");
+}
+
 /** Arrivals list line: reuses {@link formatNextService} phrasing for the time portion. */
 export function formatNextBusAt(iso: string, now: Date = new Date()): string {
-  const detail = formatNextService(iso, now).replace(/^Next service\s+/, "");
+  const detail = formatNextServiceDetail(iso, now);
   return detail ? `Next bus ${detail}` : "";
 }

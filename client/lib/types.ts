@@ -208,6 +208,8 @@ export type StopSuggestion = {
 export type NearestScopedStop = {
   stopId: string;
   stopName: string;
+  lat: number;
+  lon: number;
   distanceMeters: number;
   walkMinutes: number;
   routes: string[];

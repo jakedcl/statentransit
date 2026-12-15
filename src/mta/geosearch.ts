@@ -2,8 +2,13 @@ const GEOSEARCH_AUTOCOMPLETE =
   "https://geosearch.planninglabs.nyc/v2/autocomplete";
 const USER_AGENT = "StatenTransit/1.0 (https://statentransit.dcldev.com)";
 
+import {
+  STATEN_ISLAND_GEOCODE_FOCUS,
+  type GeocodeFocus,
+} from "../../config/planner-suggestions.ts";
+
 /** Default focus near NYC–Staten Island corridor for ranking autocomplete. */
-const DEFAULT_FOCUS = { lat: 40.64, lon: -74.08 };
+const DEFAULT_FOCUS = STATEN_ISLAND_GEOCODE_FOCUS;
 
 export type GeocodeFeature = {
   label: string;
@@ -26,9 +31,16 @@ type PeliasSearch = {
   features?: PeliasFeature[];
 };
 
-export function geocodeCacheKey(query: string): string {
+export function geocodeCacheKey(
+  query: string,
+  focus?: { lat: number; lon: number },
+): string {
   const norm = query.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
-  return `https://statentransit.internal/geocode/v2/${encodeURIComponent(norm)}`;
+  const focusPart =
+    focus && Number.isFinite(focus.lat) && Number.isFinite(focus.lon)
+      ? `@${focus.lat.toFixed(3)},${focus.lon.toFixed(3)}`
+      : "";
+  return `https://statentransit.internal/geocode/v3/${encodeURIComponent(norm)}${focusPart}`;
 }
 
 export function parsePeliasFeatures(data: PeliasSearch): GeocodeFeature[] {
@@ -55,7 +67,7 @@ export function parsePeliasFeatures(data: PeliasSearch): GeocodeFeature[] {
 
 export async function fetchGeosearch(
   query: string,
-  focus = DEFAULT_FOCUS,
+  focus: GeocodeFocus = DEFAULT_FOCUS,
   signal?: AbortSignal,
 ): Promise<GeocodeFeature[]> {
   const url = new URL(GEOSEARCH_AUTOCOMPLETE);

@@ -1,9 +1,10 @@
 import {
   canonicalHeadsign,
+  formatMtaDisplayName,
   titleCaseMtaLabel,
 } from "@config/destination-label";
 
-export { titleCaseMtaLabel };
+export { formatMtaDisplayName, titleCaseMtaLabel };
 
 /** Short readable headsign: MIDTOWN via … 6 AV → Midtown via 6 Av */
 export function shortHeadsign(destinationName: string): string {

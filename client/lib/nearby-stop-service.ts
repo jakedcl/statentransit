@@ -3,6 +3,7 @@ import {
   NEXT_BUS_FALLBACK_MINUTES,
   SERVICE_WINDOW_MINUTES,
 } from "@config/service-window";
+import { formatMinutesWithUnit, formatNextServiceDetail } from "./format";
 import type { NearbySimStop, StopArrival, StopMonitoringPayload } from "./types";
 
 export { SERVICE_WINDOW_MINUTES };
@@ -81,6 +82,57 @@ export function stopNextServiceIso(
     }
   }
   return best;
+}
+
+/** Soonest scoped arrival within `windowMinutes`, or null when nothing qualifies. */
+export function stopSoonestArrivalMinutes(
+  payload: StopMonitoringPayload,
+  windowMinutes: number = SERVICE_WINDOW_MINUTES,
+  now: Date = new Date(),
+  highlightRoute?: string,
+): number | null {
+  const nowMs = now.getTime();
+  let best: number | null = null;
+  for (const a of scopedArrivals(payload.arrivals, highlightRoute)) {
+    if (
+      a.trackingState === "cancelled" ||
+      a.trackingState === "no_scheduled_service"
+    ) {
+      continue;
+    }
+    const mins = minutesUntilArrival(a, nowMs);
+    if (mins == null || mins > windowMinutes) continue;
+    if (best == null || mins < best) best = mins;
+  }
+  return best;
+}
+
+/**
+ * Compact next-bus label for the Saved row: minutes when a bus is soon (same window as stop cards),
+ * otherwise the shared clock-time phrasing used by deferred stop cards.
+ */
+export function stopNextServiceLabel(
+  payload: StopMonitoringPayload | null | undefined,
+  now: Date = new Date(),
+  highlightRoute?: string,
+): string | null {
+  if (!payload) return null;
+  if (
+    stopHasServiceWithinMinutes(payload, SERVICE_WINDOW_MINUTES, now, highlightRoute)
+  ) {
+    const mins = stopSoonestArrivalMinutes(
+      payload,
+      SERVICE_WINDOW_MINUTES,
+      now,
+      highlightRoute,
+    );
+    if (mins == null) return null;
+    return formatMinutesWithUnit(Math.max(0, Math.round(mins)));
+  }
+  const iso = stopNextServiceIso(payload, highlightRoute, now);
+  if (!iso) return null;
+  const detail = formatNextServiceDetail(iso, now);
+  return detail || null;
 }
 
 export function sortNearbyStopsByService(

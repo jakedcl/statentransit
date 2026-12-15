@@ -22,6 +22,7 @@ import {
   readUserLocation,
   saveNearMeWalkContext,
 } from "../lib/user-location";
+import { mergeMonitoringBatch } from "../lib/monitoring-merge";
 import { useOnlineStatus } from "./useOnlineStatus";
 import { useVisiblePolling } from "./useVisiblePolling";
 
@@ -71,6 +72,8 @@ export function useArrivalsFeed() {
   const latestNearbyRequest = useRef(0);
   const [nearestMode, setNearestMode] = useState(false);
   const offline = useOnlineStatus();
+  const offlineRef = useRef(offline);
+  offlineRef.current = offline;
 
   useEffect(() => {
     void fetchHealth()
@@ -185,16 +188,25 @@ export function useArrivalsFeed() {
         );
       }
 
+      if (offlineRef.current) return;
+
       const ids = payload.stops.map((stop) => stop.stopId);
       setMonitoringLoading(ids.length > 0);
       const batch = await fetchStopsMonitoring(ids);
       if (request !== latestNearbyRequest.current) return;
       setLastFetchedAt(new Date().toISOString());
-      setMonitoring((previous) => ({ ...previous, ...batch }));
+      setMonitoring((previous) =>
+        mergeMonitoringBatch(previous, batch, {
+          retainExistingOnNull: offlineRef.current,
+        }),
+      );
     } catch (error) {
       if (request === latestNearbyRequest.current) {
-        setStops([]);
-        setMonitoring({});
+        setStops((previous) => (previous.length > 0 ? previous : []));
+        setMonitoring((previous) => {
+          const hadData = Object.values(previous).some((row) => row != null);
+          return hadData ? previous : {};
+        });
       }
       throw error;
     } finally {

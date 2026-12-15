@@ -19,6 +19,7 @@ import { usePolling } from "../hooks/usePolling";
 import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
+import { directionLabelForSimStop } from "@config/nearby-sim-stops";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 
 const STOP_FOCUS_ZOOM = 16;
@@ -36,7 +37,7 @@ function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPaylo
 }
 
 export function StopView() {
-  const { travelDirectionFilter, lineFilter } = useScene();
+  const { travelDirectionFilter, lineFilter, userLocation } = useScene();
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
   const search = useSearch();
@@ -120,6 +121,17 @@ export function StopView() {
   useSceneFields({ focus });
   useSheetSnap("half");
 
+  const directionLabel = useMemo(() => {
+    if (!geo || !info) return "";
+    return directionLabelForSimStop(
+      stopId,
+      travelDirectionFilter,
+      geo,
+      { lat: info.lat, lon: info.lon },
+      userLocation ?? undefined,
+    );
+  }, [stopId, travelDirectionFilter, geo, info, userLocation]);
+
   const nearby = useMemo<NearbySimStop>(
     () => ({
       stopId,
@@ -128,9 +140,9 @@ export function StopView() {
       lon: info?.lon ?? 0,
       walkMinutes: 0,
       distanceMeters: 0,
-      directionLabel: "",
+      directionLabel,
     }),
-    [stopId, name, info],
+    [stopId, name, info, directionLabel],
   );
 
   if (notFound) {
@@ -152,7 +164,15 @@ export function StopView() {
       <header class="detail-header">
         <div class="detail-header__titles">
           <h1 class="detail-title">{name}</h1>
-          <p class="detail-meta">Stop {stopCode(stopId)}</p>
+          <p class="detail-meta">
+            {directionLabel ? (
+              <>
+                {directionLabel}
+                {" · "}
+              </>
+            ) : null}
+            Stop {stopCode(stopId)}
+          </p>
         </div>
         <SaveStopButton stopId={stopId} name={name} />
         <button

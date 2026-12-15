@@ -240,6 +240,8 @@ test("no route shows state block", async ({ page }) => {
       body: JSON.stringify({
         asOf: new Date().toISOString(),
         options: [],
+        noGoodRoute: true,
+        scheduleReliable: true,
         reason: "not_running",
         nextServiceAt: new Date(Date.now() + 2 * 24 * 3600_000).toISOString(),
         message: "No good direct SIM route to this destination",
@@ -264,8 +266,11 @@ test("no route shows state block", async ({ page }) => {
     /No direct SIM for this trip/i,
     { timeout: 8000 },
   );
-  await expect(page.locator(".state-block__detail")).toHaveText(
-    /^Next service [A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M$/,
+  await expect(page.locator(".state-block__detail")).toContainText(
+    /running on this trip right now/i,
+  );
+  await expect(page.locator(".state-block__detail")).toContainText(
+    /Next service [A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M/,
   );
 });
 

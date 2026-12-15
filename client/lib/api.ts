@@ -20,8 +20,19 @@ import type {
 import { directionShapesFromLines } from "./bus-route-bearing";
 import { ApiError } from "./api-errors";
 
-async function getJson<T>(path: string, cache?: RequestCache): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: "application/json" }, cache });
+/** Live arrivals and map bundles: fail fast instead of endless skeletons. */
+export const JSON_FETCH_TIMEOUT_MS = 15_000;
+
+async function getJson<T>(
+  path: string,
+  cache?: RequestCache,
+  timeoutMs: number = JSON_FETCH_TIMEOUT_MS,
+): Promise<T> {
+  const response = await fetch(path, {
+    headers: { Accept: "application/json" },
+    cache,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   const retryHeader = response.headers.get("Retry-After");
   const retryAfterSeconds =
     retryHeader != null && retryHeader.trim() !== "" ? Number(retryHeader) : null;
@@ -155,8 +166,13 @@ export async function fetchBusAlerts(
 
 export async function fetchGeocodeSearch(
   q: string,
+  focus?: { lat: number; lon: number },
 ): Promise<{ results: GeocodeResult[]; message?: string; error?: string }> {
   const params = new URLSearchParams({ q });
+  if (focus && Number.isFinite(focus.lat) && Number.isFinite(focus.lon)) {
+    params.set("focusLat", String(focus.lat));
+    params.set("focusLon", String(focus.lon));
+  }
   try {
     const response = await fetch(`/api/geocode?${params}`, {
       headers: { Accept: "application/json" },

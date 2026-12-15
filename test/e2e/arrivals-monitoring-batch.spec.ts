@@ -68,7 +68,7 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
   await page.goto("/");
   await expect(page.locator(".stop-card--arrivals")).toHaveCount(10);
   await expect(page.locator(".arrival-row")).toHaveCount(9);
-  await expect(page.getByText("Couldn’t load arrivals. Try again shortly.")).toHaveCount(1);
+  await expect(page.getByText("Arrivals didn’t load.")).toHaveCount(1);
   expect(batches).toBe(1);
   expect(singles).toBe(0);
 
