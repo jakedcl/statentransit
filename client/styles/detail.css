@@ -212,6 +212,7 @@
   white-space: normal;
   overflow: visible;
   text-overflow: unset;
+  text-wrap: pretty;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   color: var(--c-text-muted);
