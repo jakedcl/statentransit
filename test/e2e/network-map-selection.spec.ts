@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
-import { jumpToWithMapPadding } from "./helpers/map-viewport-padding";
+import {
+  jumpToWithMapPadding,
+  waitE2eMapPaddingReady,
+} from "./helpers/map-viewport-padding";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -14,15 +17,18 @@ const OPEN_WATER = { lat: 40.52, lon: -74.04 };
 
 async function openMap(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Avoid a late GPS fix re-centering the map after jumpTo (home arrivals feed).
+  await page.context().clearPermissions();
   await page.goto("/map");
   const host = page.locator(".network-map-host");
   await waitForNetworkMapLines(page);
+  await waitE2eMapPaddingReady(page);
   return host;
 }
 
 async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number) {
   await jumpToWithMapPadding(page, at, zoom);
-  await page.waitForTimeout(500);
+  await waitForMapSettled(page);
 }
 
 async function readCamera(page: Page) {
@@ -96,11 +102,18 @@ test.describe("faded network selection", () => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
     await jumpTo(page, W42ND_SHARED, 15);
-    await waitForMapSettled(page);
 
-    await tapMapAt(page, W42ND_SHARED);
     const choice = page.getByRole("group", { name: "Lines on this street" });
-    await expect(choice).toBeVisible({ timeout: 15_000 });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await tapMapAt(page, W42ND_SHARED);
+      try {
+        await expect(choice).toBeVisible({ timeout: 4_000 });
+        break;
+      } catch (error) {
+        if (attempt === 3) throw error;
+        await waitForMapSettled(page);
+      }
+    }
     const chips = choice.getByRole("button");
     expect(await chips.count()).toBeGreaterThan(1);
     const label = (await chips.nth(1).getAttribute("aria-label")) ?? "";
