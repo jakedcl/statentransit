@@ -247,3 +247,34 @@
   justify-content: center;
   gap: var(--s-3);
 }
+
+/* Divided lists on stop, route, and planner detail screens */
+.detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.detail-list--card {
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: var(--c-bg);
+  box-shadow: var(--elev-card);
+}
+
+.detail-list__row {
+  display: flex;
+  align-items: center;
+  min-height: var(--detail-row-min-h);
+  padding: var(--detail-row-pad-y) var(--detail-row-pad-x);
+  border-bottom: var(--detail-row-divider);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--c-text);
+  box-sizing: border-box;
+}
+
+.detail-list__row:last-child {
+  border-bottom: none;
+}

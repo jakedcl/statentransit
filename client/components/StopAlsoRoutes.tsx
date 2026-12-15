@@ -25,11 +25,11 @@ export function StopAlsoRoutes({
 
   return (
     <div class="stop-also-routes" aria-label="Also stops here">
-      <p class="stop-also-routes__label">Also stops here</p>
+      <p class="section-title">Also stops here</p>
       <ul class="stop-also-routes__list">
         {routes.map((route) => (
           <li key={route}>
-            <RoutePillLink route={route} size="also" tone="muted" />
+            <RoutePillLink route={route} size="bullet" tone="muted" />
           </li>
         ))}
       </ul>
