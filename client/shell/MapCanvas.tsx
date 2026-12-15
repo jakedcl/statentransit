@@ -1,4 +1,6 @@
+import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import { useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
@@ -283,6 +285,13 @@ export default function MapCanvas() {
   );
   const sheet = useSheet();
   const [path, navigate] = useLocation();
+  const [sheetHeaderHost, setSheetHeaderHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setSheetHeaderHost(document.querySelector<HTMLElement>(".sheet__header"));
+  }, [path, sheet.snap]);
+  /** Planner full sheet: thin map strip cannot fit the chip clear of brand + (i). */
+  const statusInSheetHeader =
+    path === "/plan" && !sheet.desktop && sheet.snap === "full";
 
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -1526,6 +1535,39 @@ export default function MapCanvas() {
     return { left: pos.left, top: pos.top };
   }, [lineChoice, dockedLineChoice, sheet.snap, sheet.height]);
 
+  const statusMessage = overlay
+    ? { text: overlay, role: "alert" as const, extraClass: "" }
+    : !mapReady
+      ? { text: "Loading map…", role: undefined, extraClass: "" }
+      : busFailures >= 2 && !scene.trip
+        ? {
+            text: "Buses aren't on the map yet.",
+            role: "status" as const,
+            extraClass: "",
+          }
+        : scene.trip &&
+            scene.showBuses &&
+            planTripVehiclesKnown &&
+            planTripBusCount === 0
+          ? {
+              text: "No buses on the way yet",
+              role: "status" as const,
+              extraClass: " map-trip-bus-empty",
+            }
+          : null;
+
+  const renderMapStatus = (inBar: boolean): ComponentChildren => {
+    if (!statusMessage) return null;
+    return (
+      <p
+        class={`map-chrome-chip shell-map__status${inBar ? " shell-map__status--in-sheet" : ""}${statusMessage.extraClass}`}
+        role={statusMessage.role}
+      >
+        {statusMessage.text}
+      </p>
+    );
+  };
+
   return (
     <div class="shell-map">
       <div
@@ -1556,21 +1598,9 @@ export default function MapCanvas() {
           }
         />
       ) : null}
-      {overlay ? (
-        <p class="state-friendly shell-map__status" role="alert">
-          {overlay}
-        </p>
-      ) : !mapReady ? (
-        <p class="state-friendly shell-map__status">Loading map…</p>
-      ) : busFailures >= 2 && !scene.trip ? (
-        <p class="state-friendly shell-map__status" role="status">
-          Buses aren't on the map yet.
-        </p>
-      ) : scene.trip && scene.showBuses && planTripVehiclesKnown && planTripBusCount === 0 ? (
-        <p class="state-friendly shell-map__status map-trip-bus-empty" role="status">
-          No buses on the way yet
-        </p>
-      ) : null}
+      {statusMessage && statusInSheetHeader && sheetHeaderHost
+        ? createPortal(renderMapStatus(true), sheetHeaderHost)
+        : renderMapStatus(false)}
     </div>
   );
 }
