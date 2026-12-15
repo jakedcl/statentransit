@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 test.describe("map-first shell", () => {
@@ -128,8 +129,11 @@ test.describe("map-first shell", () => {
       })
       .toBeLessThanOrEqual(1);
     const stripBox = (await strip.boundingBox())!;
-    const layersX = await page.locator("#layers-toggle").evaluate((el) => el.getBoundingClientRect().left);
-    expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layersX);
+    const mapLayers = page.locator(".map-controls #layers-toggle");
+    if ((await mapLayers.count()) > 0) {
+      const layersX = await mapLayers.evaluate((el) => el.getBoundingClientRect().left);
+      expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layersX);
+    }
     await strip.click({ position: { x: stripBox.width / 2, y: Math.max(4, stripBox.height / 2) } });
     await expect(sheet).toHaveAttribute("data-snap", "peek");
     await expect(strip).toHaveCount(0);
@@ -138,11 +142,12 @@ test.describe("map-first shell", () => {
     await page.locator(".sheet__handle").click();
     await page.locator(".sheet__handle").click();
     await expect(sheet).toHaveAttribute("data-snap", "full");
-    await page.locator("#layers-toggle").evaluate((btn) => btn.click());
-    await expect(page.locator("#layers-toggle")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    const layersBtn = page.locator(".where-to-row__tools").getByRole("button", {
+      name: "Map layers",
+      exact: true,
+    });
+    await layersBtn.click();
+    await expect(layersBtn).toHaveAttribute("aria-expanded", "true");
     await expect(sheet).toHaveAttribute("data-snap", "half");
   });
 
@@ -187,6 +192,24 @@ test.describe("map-first shell", () => {
     expect(Math.round(box.height)).toBe(800);
     await expect(page.locator(".sheet__handle")).toHaveCount(0);
 
+    await page.evaluate(() => {
+      const map = (
+        document.querySelector(".network-map-host") as HTMLElement & {
+          __maplibreMap?: { rotateTo(deg: number, options?: { duration?: number }): void };
+        }
+      ).__maplibreMap;
+      map?.rotateTo(40, { duration: 0 });
+    });
+    const locate = (await homeLocationButton(page).boundingBox())!;
+    const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
+    const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
+    for (const b of [zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
+    expect(locate.x).toBeLessThan(500);
+    expect(compass!.y).toBeLessThan(zoomIn!.y + 2);
+    expect(zoomIn!.y).toBeGreaterThan(compass!.y + compass!.height - 2);
+    expect(layers!.y).toBeGreaterThan(zoomIn!.y + zoomIn!.height - 2);
+
     // Moving the camera (a stop pick) keeps targets clear of the sidebar.
     await page.locator(".sheet").evaluate(() => {
       history.pushState({}, "", "/stop/200535");
@@ -203,30 +226,5 @@ test.describe("map-first shell", () => {
         { timeout: 15_000 },
       )
       .toBe(400);
-
-    await page.evaluate(() => {
-      const map = (
-        document.querySelector(".network-map-host") as HTMLElement & {
-          __maplibreMap?: { rotateTo(deg: number, options?: { duration?: number }): void };
-        }
-      ).__maplibreMap;
-      map?.rotateTo(40, { duration: 0 });
-    });
-
-    const locate = (
-      await page
-        .locator(".where-to-row__tools")
-        .getByRole("button", { name: "Location options" })
-        .boundingBox()
-    )!;
-    const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
-    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
-    const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
-    for (const b of [zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
-    expect(locate.x).toBeLessThan(500);
-    // Home location is in the sheet chrome; map column: compass, zoom pill, favorites, layers.
-    expect(compass.y).toBeLessThan(zoomIn.y + 2);
-    expect(zoomIn.y).toBeGreaterThan(compass.y + compass.height - 2);
-    expect(layers.y).toBeGreaterThan(zoomIn.y + zoomIn.height - 2);
   });
 });

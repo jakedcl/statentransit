@@ -977,6 +977,11 @@ body:has(.shell) {
   outline-offset: -3px;
 }
 
+/* Home: layers/location live in the sheet chrome at full snap, not the map gutter. */
+.shell:has(.where-to-row--home):has(.sheet--full) .map-strip-hit {
+  right: 0;
+}
+
 /* --- Sheet ---------------------------------------------------------------- */
 
 .sheet {
