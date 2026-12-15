@@ -4,6 +4,7 @@ import {
   commuteDirectionForTravelFilter,
   gtfsDirectionIdForTravelFilter,
   matchesTravelDirectionFilter,
+  travelDirectionFilterActive,
 } from "../config/travel-direction-filter.ts";
 import { gtfsSchedule } from "../src/gtfs/schedule-data.ts";
 import { isInRouteScope } from "../config/scope.ts";
@@ -15,6 +16,11 @@ const source = {
 };
 
 describe("travel direction filter", () => {
+  it("knows when the direction filter is narrowing the map", () => {
+    expect(travelDirectionFilterActive("all")).toBe(false);
+    expect(travelDirectionFilterActive("to_staten_island")).toBe(true);
+  });
+
   it("maps UI filters to semantic travel axis", () => {
     expect(gtfsDirectionIdForTravelFilter("all")).toBeNull();
     expect(gtfsDirectionIdForTravelFilter("to_manhattan")).toBe(0);

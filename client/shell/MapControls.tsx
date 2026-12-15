@@ -3,12 +3,11 @@ import type { Map as MlMap } from "maplibre-gl";
 import { useLocation } from "wouter";
 import { MapControlButton } from "../components/ui/MapControlButton";
 import { IconStar } from "../components/ui/Icons";
-import { persistShowFavoritesOnly } from "@config/map-layer-prefs";
+import { useFavoritesOnly } from "../lib/favorites-only";
 import { mapNeedsCompassControl } from "../lib/map-controls-state";
 import { useSheet } from "./BottomSheet";
 import { LayersToggleButton } from "./layers-toggle";
 import { LocateDock } from "./LocateDock";
-import { useScene } from "./scene";
 import { IconCompass, IconMinus, IconPlus } from "./shell-icons";
 
 function useNetworkMap(): MlMap | null {
@@ -44,7 +43,7 @@ function useNetworkMap(): MlMap | null {
 function MapControlColumn() {
   const [path] = useLocation();
   const onHome = path === "/";
-  const { showFavoritesOnly, setScene } = useScene();
+  const { active: showFavoritesOnly, toggle: toggleFavoritesMode } = useFavoritesOnly();
   const { desktop } = useSheet();
   const layersOnMap = !onHome || desktop;
   const locateOnMap = !onHome;
@@ -68,12 +67,6 @@ function MapControlColumn() {
       map.off("moveend", sync);
     };
   }, [map]);
-
-  const toggleFavoritesMode = useCallback(() => {
-    const next = !showFavoritesOnly;
-    persistShowFavoritesOnly(next);
-    setScene({ showFavoritesOnly: next });
-  }, [showFavoritesOnly, setScene]);
 
   const zoomIn = useCallback(() => {
     map?.zoomIn({ duration: 200 });

@@ -19,6 +19,13 @@ export function travelDirectionFilterLabel(
   return "All";
 }
 
+/** Layers direction filter is narrowing the map and Nearby lists. */
+export function travelDirectionFilterActive(
+  filter: TravelDirectionFilter,
+): boolean {
+  return filter !== "all";
+}
+
 /** GTFS `direction_id` for a filter choice, or `null` when both directions apply. */
 export function gtfsDirectionIdForTravelFilter(
   filter: TravelDirectionFilter,

@@ -1,3 +1,4 @@
+import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { RoutePill } from "./ui/RoutePill";
 import { useLineFilter } from "../lib/line-filter";
 
@@ -22,7 +23,7 @@ export function LineFilterNote() {
         {more > 0 ? <span class="line-filter-note__more">+{more}</span> : null}
       </span>
       <button type="button" class="line-filter-note__clear" onClick={clear}>
-        Show all lines
+        {MAP_FILTER_SHOW_ALL_LABEL}
       </button>
     </div>
   );

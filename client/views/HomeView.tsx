@@ -18,7 +18,8 @@ import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { type LatLon, shouldFocusHomeMap } from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
-import { LineFilterNote } from "../components/LineFilterNote";
+import { MapFilterNotes } from "../components/MapFilterNotes";
+import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
 import {
   applyDowntownHubLocation,
@@ -192,6 +193,8 @@ export function HomeView() {
           </Banner>
         ) : null}
 
+        <MapFilterNotes />
+
         {showingSkeletons ? (
           <section class="nearby-stops" aria-busy="true" aria-labelledby={NEARBY_TITLE_ID}>
             <h2 id={NEARBY_TITLE_ID} class="section-title">
@@ -278,7 +281,7 @@ export function HomeView() {
               <div class="state-block__actions">
                 {lineFilterOn ? (
                   <Button variant="secondary" onClick={clearLineFilter}>
-                    Show all lines
+                    {MAP_FILTER_SHOW_ALL_LABEL}
                   </Button>
                 ) : null}
                 {!nearestMode && !lineFilterOn ? (
@@ -300,7 +303,6 @@ export function HomeView() {
               Nearby stops
             </h2>
             {atHub ? <HubNote onUseMyLocation={requestLocation} locating={locating} /> : null}
-            <LineFilterNote />
             {beyondRange ? (
               <p class="arrivals-far-note">
                 No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}

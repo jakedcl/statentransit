@@ -661,6 +661,14 @@
   font-weight: var(--fw-strong);
 }
 
+.line-filter-note__star {
+  width: 0.9rem;
+  height: 0.9rem;
+  vertical-align: -0.15em;
+  margin-inline-end: var(--s-1);
+  color: var(--c-accent);
+}
+
 .line-filter-note__clear {
   flex-shrink: 0;
   min-height: var(--tap);
