@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
+import { LocationMenuControl } from "../shell/location-menu";
+import { LayersToggleButton } from "../shell/layers-toggle";
+import { useSheet } from "../shell/BottomSheet";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
@@ -97,6 +100,7 @@ function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; l
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
+  const { desktop } = useSheet();
   const { setFocus, setLayersOpen, setScene } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
@@ -159,7 +163,13 @@ export function HomeView() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" ref={chromeRef}>
-        <WhereToBar onLocate={requestLocation} locating={locating} />
+        <div class="where-to-row where-to-row--home">
+          <WhereToBar />
+          <div class="where-to-row__tools" aria-label="Map shortcuts">
+            <LocationMenuControl placement="chrome" />
+            {!desktop ? <LayersToggleButton /> : null}
+          </div>
+        </div>
         {geoMessage && geoPhase !== "denied" && geoPhase !== "failed" ? (
           <p class="where-to-locate-msg" role="status">
             {geoMessage}

@@ -26,11 +26,7 @@ test.describe("mobile", () => {
     const labels = await page
       .locator(".map-controls .map-controls__btn:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    expect(labels).toEqual([
-      "Center map on your location",
-      "Favorites mode",
-      "Map layers",
-    ]);
+    expect(labels).toEqual(["Favorites mode"]);
   });
 
   test("attribution (i) has no block behind it and lines up with the control column", async ({
@@ -45,7 +41,7 @@ test.describe("mobile", () => {
     expect(shadow).toBe("none");
 
     const attrib = (await page.locator(".maplibregl-ctrl-attrib").boundingBox())!;
-    const column = (await page.locator(".map-controls__btn").first().boundingBox())!;
+    const column = (await page.getByRole("button", { name: "Favorites mode" }).boundingBox())!;
     expect(Math.abs(attrib.x + attrib.width - (column.x + column.width))).toBeLessThanOrEqual(1);
   });
 });
@@ -58,12 +54,11 @@ test.describe("desktop", () => {
     const labels = await page
       .locator(".map-controls .map-controls__btn:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    expect(labels).toEqual([
-      "Center map on your location",
-      "Zoom in",
-      "Zoom out",
-      "Favorites mode",
-      "Map layers",
-    ]);
+    expect(labels).toEqual(["Zoom in", "Zoom out", "Favorites mode", "Map layers"]);
+    await expect(
+      page
+        .locator(".where-to-row__tools")
+        .getByRole("button", { name: "Location options" }),
+    ).toBeVisible();
   });
 });
