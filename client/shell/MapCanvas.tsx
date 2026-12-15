@@ -25,7 +25,11 @@ import {
 } from "../lib/bus-route-bearing";
 import { buildNetworkBusMarkerHtml } from "../lib/bus-marker-html";
 import { BUS_MARKER_POSITION_OFFSET_PX } from "../lib/bus-marker-anchor";
-import { sortBusesByMarkerZIndex, busMarkerZIndex } from "../lib/bus-marker-z-order";
+import {
+  sortBusesByMarkerZIndex,
+  busMarkerZIndex,
+  USER_LOCATION_MARKER_Z_INDEX,
+} from "../lib/bus-marker-z-order";
 import {
   busMarkerDisplayContext,
   busMarkerIsIdle,
@@ -183,6 +187,10 @@ function userDotEl(): HTMLElement {
   dot.className = "network-user-location__dot";
   el.append(halo, cone, dot);
   return el;
+}
+
+function syncUserLocationMarkerStacking(el: HTMLElement) {
+  el.style.zIndex = String(USER_LOCATION_MARKER_Z_INDEX);
 }
 
 function syncUserDotHeading(el: HTMLElement, heading: number | null) {
@@ -1210,7 +1218,9 @@ export default function MapCanvas() {
     } else {
       userMarkerRef.current.setLngLat([pos.lon, pos.lat]);
     }
-    syncUserDotHeading(userMarkerRef.current.getElement(), pos.heading);
+    const userEl = userMarkerRef.current.getElement();
+    syncUserLocationMarkerStacking(userEl);
+    syncUserDotHeading(userEl, pos.heading);
   }, [
     scene.deviceGps,
     scene.userLocation,
@@ -1227,13 +1237,15 @@ export default function MapCanvas() {
     customMarkerRef.current = null;
     if (!scene.userLocationIsCustom || !scene.userLocation) return;
     const loc = scene.userLocation;
-    customMarkerRef.current = new maplibregl.Marker({
+    const customMarker = new maplibregl.Marker({
       element: customLocationPinEl(),
       anchor: "center",
       className: "map-marker-custom-location",
     })
       .setLngLat([loc.lon, loc.lat])
       .addTo(map);
+    syncUserLocationMarkerStacking(customMarker.getElement());
+    customMarkerRef.current = customMarker;
   }, [
     scene.userLocation,
     scene.userLocationIsCustom,

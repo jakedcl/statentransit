@@ -13,7 +13,12 @@ import {
   BUS_MARKER_POSITION_OFFSET_PX,
   busMarkerScreenCenterMatchesProject,
 } from "../client/lib/bus-marker-anchor";
-import { busMarkerZIndex, sortBusesByMarkerZIndex } from "../client/lib/bus-marker-z-order";
+import {
+  BUS_MARKER_Z_INDEX_MAX,
+  USER_LOCATION_MARKER_Z_INDEX,
+  busMarkerZIndex,
+  sortBusesByMarkerZIndex,
+} from "../client/lib/bus-marker-z-order";
 import { routeMarkerLabelParts } from "../config/route-marker-label";
 import type { CompactNetworkVehicle } from "../client/lib/types";
 
@@ -86,6 +91,29 @@ describe("bus-marker label fit", () => {
 });
 
 describe("bus-marker z-order", () => {
+  it("keeps the user location dot above the highest bus marker layer", () => {
+    expect(USER_LOCATION_MARKER_Z_INDEX).toBeGreaterThan(BUS_MARKER_Z_INDEX_MAX);
+    const selected = {
+      id: "sel",
+      route: "SIM1",
+      lineRef: "SIM1",
+      lat: 40.6,
+      lon: -74.1,
+      directionId: 0 as const,
+      direction: "Midtown",
+      bearing: null,
+      occupancy: null,
+      nextStopId: null,
+    };
+    const topBus = busMarkerZIndex(selected, {
+      selectedBusId: "sel",
+      isIdle: () => false,
+      isFavoriteRoute: () => true,
+    }, 99_999);
+    expect(topBus).toBeLessThanOrEqual(BUS_MARKER_Z_INDEX_MAX);
+    expect(USER_LOCATION_MARKER_Z_INDEX).toBeGreaterThan(topBus);
+  });
+
   const v = (id: string, route: string): CompactNetworkVehicle => ({
     id,
     route,
