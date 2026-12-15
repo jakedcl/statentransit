@@ -178,16 +178,6 @@ export function LocationMenuControl({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPortalRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
-  const [mobileChrome, setMobileChrome] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches,
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 1023px)");
-    const sync = () => setMobileChrome(mq.matches);
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
   const hasStoredLocation = userLocation !== null;
   const resetMenuLabel = hasStoredLocation ? "Reset to my location" : LOCATION_USE_MY_LABEL;
 
@@ -402,7 +392,8 @@ export function LocationMenuControl({
 
   const chromeMenuPortaled =
     placement === "chrome" && (message || menuOpen) ? (
-      <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef} above={mobileChrome}>
+      // Below the button on mobile chrome so the menu stays in the sheet, not over map status chips.
+      <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef} above={false}>
         {chromeMenuBody}
       </ChromeMenuPortal>
     ) : null;

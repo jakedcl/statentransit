@@ -77,6 +77,23 @@ async function expectMenuClearOfLocationHeading(page: import("@playwright/test")
   expect(overlap, "location menu should not cover the Location is off heading").toBe(false);
 }
 
+async function expectMenuClearOfBusesStatus(page: import("@playwright/test").Page) {
+  const overlap = await page.evaluate(() => {
+    const menu = document.getElementById("location-menu");
+    const status = document.querySelector(".shell-map__status");
+    if (!menu || !status) return null;
+    const mr = menu.getBoundingClientRect();
+    const sr = status.getBoundingClientRect();
+    return !(
+      mr.bottom <= sr.top ||
+      mr.top >= sr.bottom ||
+      mr.right <= sr.left ||
+      mr.left >= sr.right
+    );
+  });
+  expect(overlap, "location menu should not cover the map buses status pill").toBe(false);
+}
+
 test.describe("location menu opens beside the home button", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
@@ -119,6 +136,39 @@ test.describe("location menu opens beside the home button", () => {
     await expectMenuItemsHitTest(page);
     await page.screenshot({
       path: `${ARTIFACT_DIR}/location-menu-mobile-full.png`,
+      fullPage: false,
+    });
+  });
+
+  test("buses status pill stays readable with menu open (mobile)", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.removeItem("statentransit.userLocation");
+    });
+    let requests = 0;
+    await page.route("**/api/vehicles", (route) => {
+      requests++;
+      return route.fulfill({
+        json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+      });
+    });
+    await mockNetworkMapApi(page);
+    await page.goto("/");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+      timeout: 20_000,
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+    const status = page.locator(".shell-map__status");
+    await expect(status).toContainText("Buses aren't on the map yet.");
+    await homeLocationButton(page).click();
+    await expect(page.locator("#location-menu")).toBeVisible();
+    await waitForMenuAlignedToButton(page);
+    await expectMenuClearOfBusesStatus(page);
+    const statusText = await status.innerText();
+    expect(statusText).toBe("Buses aren't on the map yet.");
+    mkdirSync(ARTIFACT_DIR, { recursive: true });
+    await page.screenshot({
+      path: `${ARTIFACT_DIR}/location-menu-mobile-buses-status-after.png`,
       fullPage: false,
     });
   });
