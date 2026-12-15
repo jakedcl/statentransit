@@ -281,13 +281,28 @@ body:has(.shell) {
 }
 
 .favorites-strip--empty {
+  flex-basis: auto;
+  /* Narrow viewports: span clearance to the map controls (overrides fit-content shrink). */
+  width: calc(100% - var(--tap) - var(--s-2));
+  max-width: calc(100% - var(--tap) - var(--s-2));
   pointer-events: none;
   border-radius: var(--r-md);
-  text-wrap: pretty;
+}
+
+@media (min-width: 480px) {
+  .favorites-strip--empty {
+    width: min(max-content, calc(100% - var(--tap) - var(--s-2)));
+  }
 }
 
 .favorites-strip__empty-copy {
   min-width: 0;
+}
+
+@media (max-width: 479px) {
+  .favorites-strip__empty-copy {
+    flex: 1 1 auto;
+  }
 }
 
 .favorites-strip__phrase {
