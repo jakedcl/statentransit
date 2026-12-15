@@ -119,12 +119,15 @@ test.describe("Downtown hub preset", () => {
     await page.goto("/");
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 20_000 });
 
-    await page.getByRole("button", { name: "Center map on your location" }).click();
+    await page
+      .locator(".where-to-row__tools")
+      .getByRole("button", { name: /^(Use my location|Location options)$/ })
+      .click();
     const hubItem = page.getByRole("menuitem", { name: /Downtown hub/ });
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} SIM lines to Staten Island`);
     await hubItem.click();
 
-    await expect(page.locator(".locate-dock__custom")).toHaveText("Downtown hub");
+    await expect(page.locator(".where-to-location-mode")).toHaveText("Downtown hub");
     const note = page.getByTestId("hub-note");
     await expect(note).toContainText("Downtown hub");
     await expect(note).toContainText("Broadway / Barclay St");
@@ -159,7 +162,7 @@ test.describe("Downtown hub preset", () => {
     // One tap back to GPS.
     await page.getByTestId("hub-note").getByRole("button", { name: "Use my location" }).click();
     await expect(page.getByTestId("hub-note")).toHaveCount(0);
-    await expect(page.locator(".locate-dock__custom")).toHaveCount(0);
+    await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     const back = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),
     );

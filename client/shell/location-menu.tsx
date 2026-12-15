@@ -1,0 +1,333 @@
+import { createPortal } from "preact/compat";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { isInNycServiceArea } from "@config/nyc-area";
+import { Button } from "../components/ui/Button";
+import { IconButton } from "../components/ui/IconButton";
+import { LocateButton } from "../components/ui/LocateButton";
+import { IconSearch } from "../components/ui/Icons";
+import { IconClose } from "./shell-icons";
+import { SearchField } from "../components/ui/SearchField";
+import { useLocationPickerSuggestions } from "../lib/location-picker-suggestions";
+import { suggestionDisplayLabel } from "../lib/plan-labels";
+import type { TripPlannerSuggestion } from "../lib/trip-suggestions";
+import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
+import { locateDevice } from "../lib/device-position";
+import { clearStoredUserLocation, saveCustomUserLocation } from "../lib/user-location";
+import {
+  applyDowntownHubLocation,
+  DOWNTOWN_HUB,
+  DOWNTOWN_HUB_LABEL,
+} from "../lib/downtown-hub";
+import { useScene } from "./scene";
+import { useSheetCollapsedWhile } from "./BottomSheet";
+
+const PICK_SUGGESTIONS_ID = "locate-pick-suggestions";
+export const LOCATION_MENU_ID = "location-menu";
+
+export const LOCATION_USE_MY_LABEL = "Use my location";
+export const LOCATION_OPTIONS_LABEL = "Location options";
+
+function ShellPopoverPortal({
+  children,
+  portalRef,
+}: {
+  children: ComponentChildren;
+  portalRef: { current: HTMLDivElement | null };
+}) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHost(document.querySelector<HTMLElement>(".shell"));
+  }, []);
+  if (!host) return null;
+  return createPortal(
+    <div class="location-menu-portal" ref={portalRef}>
+      {children}
+    </div>,
+    host,
+  );
+}
+
+/** Map overlay column or home sheet chrome — same menu and behavior. */
+export function LocationMenuControl({
+  placement,
+}: {
+  placement: "map" | "chrome";
+}) {
+  const { setScene, userLocation, userLocationIsCustom, userLocationAtHub, locationPick } =
+    useScene();
+  const [locating, setLocating] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [pickQuery, setPickQuery] = useState("");
+  const [pickLabel, setPickLabel] = useState<{ text: string; lat: number; lon: number } | null>(
+    null,
+  );
+  const menuRef = useRef<HTMLDivElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
+  const hasStoredLocation = userLocation !== null;
+
+  const pickSuggestions = useLocationPickerSuggestions(pickQuery, customOpen);
+  const pickPoint = locationPick ?? userLocation;
+  useSheetCollapsedWhile(customOpen);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (menuRef.current?.contains(target)) return;
+      if (portalRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    return () => document.removeEventListener("pointerdown", onPointer);
+  }, [menuOpen]);
+
+  const stopLocateRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopLocateRef.current?.(), []);
+
+  const requestGps = useCallback(() => {
+    stopLocateRef.current?.();
+    setLocating(true);
+    setMessage("Finding you…");
+    let centered = false;
+    stopLocateRef.current = locateDevice({
+      onFix: (coords) => {
+        const fix = deviceGpsFromCoords(coords);
+        if (!fix) {
+          setLocating(false);
+          setMessage("You’re outside the NYC area.");
+          return;
+        }
+        applyDeviceGpsFix(setScene, fix, {
+          updateUserLocation: true,
+          ...(centered ? {} : { focus: { lat: fix.lat, lon: fix.lon, zoom: 14 } }),
+        });
+        centered = true;
+        setLocating(false);
+        setMessage(null);
+      },
+      onFail: (failure) => {
+        setLocating(false);
+        if (failure === "denied" || failure === "unsupported") {
+          setScene({ userLocation: null, userLocationIsCustom: false, userLocationAtHub: false });
+          clearStoredUserLocation();
+          setMessage(
+            failure === "denied"
+              ? "Turn on location to center the map."
+              : "Location isn’t available in this browser.",
+          );
+          return;
+        }
+        setMessage("Couldn’t find you yet. Check your signal and try again.");
+      },
+    });
+  }, [setScene]);
+
+  const onLocateClick = useCallback(() => {
+    if (!hasStoredLocation) {
+      requestGps();
+      return;
+    }
+    setMenuOpen((open) => !open);
+  }, [hasStoredLocation, requestGps]);
+
+  const openCustomPicker = () => {
+    setMenuOpen(false);
+    const seed = userLocation ?? { lat: 40.579, lon: -74.15 };
+    setScene({ locationPick: seed, focus: { ...seed, zoom: 14 } });
+    setPickQuery("");
+    setPickLabel(null);
+    setCustomOpen(true);
+  };
+
+  const closeCustomPicker = () => {
+    setCustomOpen(false);
+    setScene({ locationPick: null });
+    setPickQuery("");
+    setPickLabel(null);
+  };
+
+  const movePick = (lat: number, lon: number, label?: string) => {
+    if (label) setPickLabel({ text: label, lat, lon });
+    setScene({
+      locationPick: { lat, lon },
+      focus: { lat, lon, zoom: 15 },
+    });
+  };
+
+  const applyPickSuggestion = (item: TripPlannerSuggestion) => {
+    const label = suggestionDisplayLabel(item);
+    setPickQuery(label);
+    movePick(item.lat, item.lon, label);
+  };
+
+  const confirmCustom = () => {
+    if (!pickPoint || !isInNycServiceArea(pickPoint.lat, pickPoint.lon)) {
+      setMessage("Pick a spot in the NYC area.");
+      return;
+    }
+    const labelStillFits =
+      pickLabel !== null && pickLabel.lat === pickPoint.lat && pickLabel.lon === pickPoint.lon;
+    saveCustomUserLocation(
+      pickPoint.lat,
+      pickPoint.lon,
+      labelStillFits ? pickLabel.text : undefined,
+    );
+    setScene({
+      userLocation: { lat: pickPoint.lat, lon: pickPoint.lon },
+      userLocationIsCustom: true,
+      userLocationAtHub: false,
+      locationPick: null,
+      focus: { lat: pickPoint.lat, lon: pickPoint.lon, zoom: 14 },
+    });
+    setCustomOpen(false);
+    setMessage(null);
+  };
+
+  const resetToGps = () => {
+    setMenuOpen(false);
+    requestGps();
+  };
+
+  const goToHub = () => {
+    setMenuOpen(false);
+    applyDowntownHubLocation(setScene);
+    setMessage(null);
+  };
+
+  const idleLabel = hasStoredLocation ? LOCATION_OPTIONS_LABEL : LOCATION_USE_MY_LABEL;
+
+  const popovers = (
+    <>
+      {placement === "map" && message ? (
+        <p class="locate-dock__status" role="status">
+          {message}
+        </p>
+      ) : null}
+      {placement === "chrome" && message ? (
+        <p class="where-to-locate-msg" role="status">
+          {message}
+        </p>
+      ) : null}
+      {customOpen ? (
+        <div class="locate-custom" role="dialog" aria-label="Set custom location">
+          <div class="locate-custom__head">
+            <h2 class="locate-custom__title">Custom location</h2>
+            <IconButton label="Close" onClick={closeCustomPicker}>
+              <IconClose />
+            </IconButton>
+          </div>
+          <SearchField
+            id="locate-pick-search"
+            value={pickQuery}
+            placeholder="Address or bus stop"
+            icon={<IconSearch />}
+            listbox={{
+              id: PICK_SUGGESTIONS_ID,
+              expanded: pickSuggestions.length > 0,
+            }}
+            onInput={setPickQuery}
+          />
+          <ul
+            id={PICK_SUGGESTIONS_ID}
+            class="locate-custom__suggestions"
+            role="listbox"
+            aria-label="Location suggestions"
+            hidden={!pickSuggestions.length}
+          >
+            {pickSuggestions.map((item, index) => (
+              <li
+                key={
+                  item.kind === "stop"
+                    ? `stop-${item.stopId}`
+                    : `addr-${item.lat}-${item.lon}-${index}`
+                }
+                class="locate-custom__suggestion"
+                role="option"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => applyPickSuggestion(item)}
+              >
+                {suggestionDisplayLabel(item)}
+              </li>
+            ))}
+          </ul>
+          <p class="locate-custom__hint">Tap the map or drag the pin, then confirm.</p>
+          <div class="locate-custom__actions">
+            <Button variant="secondary" onClick={closeCustomPicker}>
+              Cancel
+            </Button>
+            <Button onClick={confirmCustom}>Use this spot</Button>
+          </div>
+        </div>
+      ) : null}
+      {menuOpen ? (
+        <div id={LOCATION_MENU_ID} class="locate-menu" role="menu">
+          <button type="button" class="locate-menu__item" role="menuitem" onClick={resetToGps}>
+            Reset to my location
+          </button>
+          <button
+            type="button"
+            class="locate-menu__item locate-menu__item--hub"
+            role="menuitem"
+            aria-current={userLocationAtHub ? "true" : undefined}
+            onClick={goToHub}
+          >
+            {DOWNTOWN_HUB_LABEL}
+            <span class="locate-menu__sub">
+              {DOWNTOWN_HUB.routes.length} SIM lines to Staten Island
+            </span>
+          </button>
+          <button
+            type="button"
+            class="locate-menu__item"
+            role="menuitem"
+            onClick={openCustomPicker}
+          >
+            Set custom location
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const floated =
+    placement === "chrome" && (menuOpen || customOpen || message) ? (
+      <ShellPopoverPortal portalRef={portalRef}>{popovers}</ShellPopoverPortal>
+    ) : (
+      popovers
+    );
+
+  return (
+    <div
+      class={`locate-dock locate-dock--${placement}`}
+      data-locate-dock
+      data-testid={placement === "chrome" ? "home-location-control" : undefined}
+      ref={menuRef}
+    >
+      <span class="locate-dock__btn">
+        <LocateButton
+          surface="map"
+          label={idleLabel}
+          locating={locating}
+          menu={hasStoredLocation}
+          expanded={menuOpen}
+          controls={hasStoredLocation ? LOCATION_MENU_ID : undefined}
+          onClick={onLocateClick}
+        />
+      </span>
+      {userLocationIsCustom && placement === "map" ? (
+        <p class="locate-dock__custom" role="status">
+          {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
+        </p>
+      ) : null}
+      {userLocationIsCustom && placement === "chrome" ? (
+        <p class="where-to-location-mode" role="status">
+          {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
+        </p>
+      ) : null}
+      {floated}
+    </div>
+  );
+}

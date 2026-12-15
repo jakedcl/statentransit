@@ -102,28 +102,36 @@ test.describe("layers panel", () => {
     await expect(page.locator(".bus-marker")).toHaveCount(1);
   });
 
-  test("the locate button sits at the top of the column, clear of the layers button and the sheet", async ({
+  test("home location and layers stay in the sheet chrome and clear of overlap", async ({
     page,
   }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "statentransit.userLocation",
+        JSON.stringify({
+          lat: 40.6149,
+          lon: -74.1345,
+          at: new Date().toISOString(),
+          source: "gps",
+        }),
+      );
+    });
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
-    const locate = page.getByRole("button", { name: "Center map on your location" });
-    const layers = page.locator("#layers-toggle");
+    const tools = page.locator(".where-to-row__tools");
+    const locate = tools.getByRole("button", { name: "Location options" });
+    const layers = tools.getByRole("button", { name: "Map layers" });
     const sheet = page.locator(".sheet");
-    for (const snap of ["half", "peek"]) {
+    for (const snap of ["half", "full"] as const) {
+      if (snap === "full") {
+        await page.getByRole("button", { name: /Resize panel/ }).click();
+      }
       await expect(sheet).toHaveAttribute("data-snap", snap);
-      await expect.poll(async () => {
-        const l = (await locate.boundingBox())!;
-        const s = (await sheet.boundingBox())!;
-        return l.y + l.height <= s.y + 0.5;
-      }).toBe(true);
       const lb = (await layers.boundingBox())!;
       const l = (await locate.boundingBox())!;
-      expect(lb.y).toBeGreaterThan(l.y + l.height);
-      await page.locator(".sheet__handle").click();
-      if (snap === "half") await page.locator(".sheet__handle").click();
+      expect(l.x + l.width).toBeLessThanOrEqual(lb.x + 0.5);
     }
   });
 });

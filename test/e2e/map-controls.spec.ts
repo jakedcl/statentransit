@@ -70,22 +70,44 @@ test.describe("map controls column", () => {
       .toBe(0);
   });
 
-  test("only the layers button stays above a full sheet (favorites and locate hide)", async ({
+  test("home sheet chrome keeps location and layers beside search at every snap", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "statentransit.userLocation",
+        JSON.stringify({
+          lat: 40.6149,
+          lon: -74.1345,
+          at: new Date().toISOString(),
+          source: "gps",
+        }),
+      );
+    });
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
     const sheet = page.locator(".sheet");
     const favorites = page.getByRole("button", { name: "Favorites mode", exact: true });
+    const location = page.getByTestId("home-location-control").getByRole("button", {
+      name: "Location options",
+    });
+    const layers = page.locator(".where-to-row__tools").getByRole("button", {
+      name: "Map layers",
+      exact: true,
+    });
+
+    await expect(location).toBeVisible();
+    await expect(layers).toBeVisible();
     await expect(favorites).toBeVisible();
 
     await page.getByRole("button", { name: /Resize panel/ }).click();
     await expect(sheet).toHaveAttribute("data-snap", "full");
-    await expect(page.getByRole("button", { name: "Map layers", exact: true })).toBeVisible();
+    await expect(location).toBeVisible();
+    await expect(layers).toBeVisible();
     await expect(favorites).toBeHidden();
-    await expect(page.getByRole("button", { name: "Center map on your location" })).toBeHidden();
+    await expect(page.locator(".map-controls #layers-toggle")).toHaveCount(0);
   });
 });

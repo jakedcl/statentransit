@@ -35,7 +35,11 @@ test.describe("map-first shell", () => {
     await expect(page.locator(".nav-pill")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Staten Transit home" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Center map on your location" })).toBeVisible();
+    await expect(
+      page.locator(".where-to-row__tools").getByRole("button", {
+        name: /^(Use my location|Location options)$/,
+      }),
+    ).toBeVisible();
     await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
   });
 
@@ -209,15 +213,20 @@ test.describe("map-first shell", () => {
       map?.rotateTo(40, { duration: 0 });
     });
 
-    const locate = (await page.getByRole("button", { name: "Center map on your location" }).boundingBox())!;
+    const locate = (
+      await page
+        .locator(".where-to-row__tools")
+        .getByRole("button", { name: "Location options" })
+        .boundingBox()
+    )!;
     const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
     const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
     const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
-    for (const b of [locate, zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
-    // One column down the top-right: locate, compass, zoom pill, then favorites and layers.
-    expect(compass.y).toBeGreaterThan(locate.y + locate.height - 2);
+    for (const b of [zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
+    expect(locate.x).toBeLessThan(500);
+    // Home location is in the sheet chrome; map column: compass, zoom pill, favorites, layers.
+    expect(compass.y).toBeLessThan(zoomIn.y + 2);
     expect(zoomIn.y).toBeGreaterThan(compass.y + compass.height - 2);
     expect(layers.y).toBeGreaterThan(zoomIn.y + zoomIn.height - 2);
-    expect(locate.y).toBeLessThan(100);
   });
 });

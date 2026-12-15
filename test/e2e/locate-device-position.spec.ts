@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { homeLocationButton } from "./helpers/home-location";
 import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const SI = { lat: 40.6149, lon: -74.1345 };
@@ -72,7 +73,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
       precise: { ms: 0, hang: true },
     });
     await openMap(page);
-    await page.getByRole("button", { name: "Center map on your location" }).click();
+    await homeLocationButton(page).click();
     await expect
       .poll(async () => Math.abs((await mapCenter(page)).lat - SI.lat), { timeout: 8_000 })
       .toBeLessThan(0.01);
@@ -92,7 +93,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
       precise: { ms: 1_500, fix: { lat: SI.lat + 0.003, lon: SI.lon + 0.003 } },
     });
     await openMap(page);
-    await page.getByRole("button", { name: "Center map on your location" }).click();
+    await homeLocationButton(page).click();
     await expect
       .poll(async () => Math.abs((await mapCenter(page)).lat - SI.lat), { timeout: 8_000 })
       .toBeLessThan(0.005);
@@ -114,7 +115,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
     }, SI);
     await scriptDevice(page, { quick: { ms: 50, error: 3 }, precise: { ms: 50, error: 3 } });
     await openMap(page);
-    await page.getByRole("button", { name: "Center map on your location" }).click();
+    await homeLocationButton(page).click();
     await page.getByRole("menuitem", { name: "Reset to my location" }).click();
     await expect(page.getByText(/Couldn’t find you yet/)).toBeVisible({ timeout: 8_000 });
     await expect(page.getByText(/Turn on location/)).toHaveCount(0);
@@ -125,7 +126,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
   test("permission denied still says to turn location on", async ({ page }) => {
     await scriptDevice(page, { quick: { ms: 50, error: 1 }, precise: { ms: 50, error: 1 } });
     await openMap(page);
-    await page.getByRole("button", { name: "Center map on your location" }).click();
+    await homeLocationButton(page).click();
     await expect(page.getByText("Turn on location to center the map.")).toBeVisible({
       timeout: 8_000,
     });
