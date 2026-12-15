@@ -1,4 +1,4 @@
-import { FAVORITES_MODE_EMPTY_LINES } from "@config/favorite-routes-messages";
+import { favoritesModeEmptyLinesDisplayParts } from "@config/favorite-routes-messages";
 import { sortSimRouteShortNames } from "@config/scope";
 import { useRouteFavorites } from "../lib/favorites";
 import { useScene } from "../shell/scene";
@@ -15,10 +15,14 @@ export function FavoritesModeStrip() {
   if (!showFavoritesOnly) return null;
 
   if (favorites.length === 0) {
+    const { lead, nowrap } = favoritesModeEmptyLinesDisplayParts();
     return (
       <p class="favorites-strip favorites-strip--empty" role="status">
         <IconStar filled class="favorites-strip__star" />
-        {FAVORITES_MODE_EMPTY_LINES}
+        <span class="favorites-strip__empty-copy">
+          {lead}
+          <span class="favorites-strip__phrase">{nowrap}</span>
+        </span>
       </p>
     );
   }

@@ -117,6 +117,7 @@
 .stop-view .detail-title {
   white-space: normal;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .detail-title--badge {

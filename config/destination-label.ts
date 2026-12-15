@@ -134,6 +134,10 @@ export function mtaLabelForWrappedDisplay(label: string): string {
     .replace(
       new RegExp(`(\\d)\\s+(${STREET_TYPE_WORD})\\b`, "gi"),
       `$1${nbsp}$2`,
+    )
+    .replace(
+      new RegExp(`\\b([A-Za-z]+)\\s+(${STREET_TYPE_WORD})\\b(?=\\s*(?:/|$))`, "gi"),
+      `$1${nbsp}$2`,
     );
 }
 

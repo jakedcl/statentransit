@@ -7,7 +7,7 @@ import { StopCard } from "../components/StopCard";
 import { StateBlock } from "../components/ui/StateBlock";
 import { fetchGtfsGeoBundle, fetchStopInfo, fetchStopMonitoring } from "../lib/api";
 import type { GtfsGeoBundle } from "../lib/types";
-import { stopCode, titleCaseMtaLabel } from "../lib/mta-label";
+import { mtaLabelForWrappedDisplay, stopCode, titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   NearbySimStop,
   ServiceAlert,
@@ -164,7 +164,7 @@ export function StopView() {
       <header class="detail-header">
         <div class="detail-header__titles">
           <h1 id="stop-view-title" class="detail-title">
-            {name}
+            {mtaLabelForWrappedDisplay(name)}
           </h1>
           <p class="detail-meta">
             {directionLabel ? (

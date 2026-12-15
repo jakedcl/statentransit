@@ -283,6 +283,15 @@ body:has(.shell) {
 .favorites-strip--empty {
   pointer-events: none;
   border-radius: var(--r-md);
+  text-wrap: pretty;
+}
+
+.favorites-strip__empty-copy {
+  min-width: 0;
+}
+
+.favorites-strip__phrase {
+  white-space: nowrap;
 }
 
 .favorites-strip__star {

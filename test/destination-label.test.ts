@@ -19,6 +19,12 @@ describe("mtaLabelForWrappedDisplay", () => {
   it("glues directional numbered streets", () => {
     expect(mtaLabelForWrappedDisplay("W 15 St")).toBe(`W${nbsp}15${nbsp}St`);
   });
+
+  it("keeps a named street suffix with the preceding word", () => {
+    expect(mtaLabelForWrappedDisplay("Broadway / West Houston St")).toBe(
+      `Broadway / West Houston${nbsp}St`,
+    );
+  });
 });
 
 describe("sameCanonicalHeadsign", () => {
