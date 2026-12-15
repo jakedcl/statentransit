@@ -623,26 +623,27 @@ body:has(.shell) {
 }
 
 .layers-panel .layers-panel__close {
-  width: var(--tap-dense);
-  height: var(--tap-dense);
-  min-width: var(--tap-dense);
-  min-height: var(--tap-dense);
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 .layers-panel .layers-switch {
-  min-height: var(--tap-dense);
+  min-height: var(--tap);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
 }
 
+/* One row keeps 44px taps without adding a second direction row to the card. */
 .layers-panel .layers-direction {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s-1);
 }
 
 .layers-panel .layers-direction__pill {
-  min-height: 28px;
+  min-height: var(--tap);
   padding: 0 var(--s-1);
   font-size: 10px;
   line-height: 1.1;
@@ -679,12 +680,7 @@ body:has(.shell) {
   }
 
   .layers-panel .layers-direction__pill {
-    min-height: 26px;
     font-size: 9px;
-  }
-
-  .layers-panel .layers-switch {
-    min-height: 30px;
   }
 }
 
@@ -1251,7 +1247,7 @@ body:has(.shell) {
 }
 
 .layers-panel .layers-panel__clear {
-  min-height: var(--tap-dense);
+  min-height: var(--tap);
   margin: -6px 0;
   font-size: 11px;
 }
@@ -1383,7 +1379,7 @@ body:has(.shell) {
 
 .line-choice--multi .line-choice__routes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr));
   gap: 6px var(--s-1);
   justify-items: center;
   /* Room for the selected ring (5px) inside the scroll box. */
@@ -1392,9 +1388,10 @@ body:has(.shell) {
 }
 
 .line-choice--multi .layers-line {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 .line-choice--multi .route-pill--chip .route-pill__label.layers-line__label {
@@ -1428,7 +1425,7 @@ body:has(.shell) {
   border-radius: var(--r-pill);
   background: var(--c-accent);
   color: #fff;
-  min-height: var(--tap-dense);
+  min-height: var(--tap);
 }
 
 .line-choice__text-btn:focus-visible {
@@ -1446,8 +1443,10 @@ body:has(.shell) {
 }
 
 .line-choice--layers .line-choice__close {
-  width: var(--tap-dense);
-  height: var(--tap-dense);
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 @media (min-width: 1024px) {

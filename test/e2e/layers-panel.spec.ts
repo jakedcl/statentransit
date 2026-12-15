@@ -29,6 +29,12 @@ test.describe("layers panel", () => {
     await expect(panel).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
+    for (const label of ["All", "To Manhattan", "To Staten Island", "Inactive lines"]) {
+      const pill = panel.getByRole("button", { name: label, exact: true });
+      const box = (await pill.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+
     // A legend tap opens the line filter in the Layers card's place.
     await panel.getByRole("button", { name: /^Filter lines, all lines shown/ }).click();
     const picker = page.getByRole("group", { name: "Filter lines" });
@@ -37,7 +43,7 @@ test.describe("layers panel", () => {
     const sim22 = picker.getByRole("button", { name: "SIM22", exact: true });
     const sim8 = picker.getByRole("button", { name: "SIM8", exact: true });
     const box = (await sim22.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
 
     await sim22.click();
     await sim8.click();
