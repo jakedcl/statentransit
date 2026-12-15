@@ -20,8 +20,19 @@ import type {
 import { directionShapesFromLines } from "./bus-route-bearing";
 import { ApiError } from "./api-errors";
 
-async function getJson<T>(path: string, cache?: RequestCache): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: "application/json" }, cache });
+/** Live arrivals and map bundles: fail fast instead of endless skeletons. */
+export const JSON_FETCH_TIMEOUT_MS = 15_000;
+
+async function getJson<T>(
+  path: string,
+  cache?: RequestCache,
+  timeoutMs: number = JSON_FETCH_TIMEOUT_MS,
+): Promise<T> {
+  const response = await fetch(path, {
+    headers: { Accept: "application/json" },
+    cache,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   const retryHeader = response.headers.get("Retry-After");
   const retryAfterSeconds =
     retryHeader != null && retryHeader.trim() !== "" ? Number(retryHeader) : null;

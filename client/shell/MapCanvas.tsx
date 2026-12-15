@@ -443,7 +443,7 @@ export default function MapCanvas() {
         ).__lastNetworkMapData = data;
       })
       .catch(() => {
-        if (!cancelled) setLoadError("Couldn’t load route shapes. Try again in a moment.");
+        if (!cancelled) setLoadError("Map lines didn’t load. Retry.");
       });
     return () => {
       cancelled = true;

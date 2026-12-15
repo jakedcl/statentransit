@@ -179,7 +179,7 @@ function NearbyStopCard({
 
   return (
     <section
-      class={`stop-card stop-card--arrivals${deferred ? " stop-card--deferred" : ""}${detail ? " stop-card--detail" : ""}`}
+      class={`stop-card stop-card--arrivals${deferred ? " stop-card--deferred" : ""}${detail ? " stop-card--detail" : ""}${asOf ? " stop-card--stale" : ""}`}
       aria-busy={loading}
     >
       {detail ? null : (
@@ -225,7 +225,7 @@ function NearbyStopCard({
       ) : null}
 
       {error && !data ? (
-        <p class="state-block__msg">Couldn’t load arrivals. Try again shortly.</p>
+        <p class="state-block__msg">Arrivals didn’t load.</p>
       ) : null}
 
       {data && arrivals.length === 0 && !loading ? (
