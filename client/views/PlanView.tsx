@@ -240,7 +240,9 @@ export function PlanView() {
           ? formatNextService(payload.nextServiceAt)
           : null;
       setNextService(nextLine);
-      setNoRouteReason(payload.noGoodRoute ? payload.reason : undefined);
+      setNoRouteReason(
+        !nextOptions.length && payload.reason ? payload.reason : undefined,
+      );
       setNearestDestStop(payload.nearestDestinationStop ?? null);
       setOptions(nextOptions);
       setSelected(nextOptions[0] ?? null);
