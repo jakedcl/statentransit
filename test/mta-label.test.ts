@@ -60,6 +60,12 @@ describe("stop name normalization", () => {
     expect(titleCaseMtaLabel("Gowanus Exp./6 Av (N.B.)")).toBe(
       "Gowanus Expressway / 6 Av (Northbound)",
     );
+    expect(titleCaseMtaLabel("Gowanus Exp./6 Av(northbound)")).toBe(
+      "Gowanus Expressway / 6 Av (Northbound)",
+    );
+    expect(titleCaseMtaLabel("gowanus py/6 av(NB)")).toBe(
+      "Gowanus Expressway / 6 Av (Northbound)",
+    );
   });
 });
 
