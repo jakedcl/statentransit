@@ -456,7 +456,7 @@ export function PlanView() {
       </span>
       <ul
         id={SUGGESTIONS_ID}
-        class="plan-suggestions"
+        class="plan-suggestions detail-list detail-list--card"
         role="listbox"
         aria-label={suggestionField === "start" ? "From suggestions" : "To suggestions"}
         hidden={!suggestions.length}
@@ -465,7 +465,7 @@ export function PlanView() {
           <li
             id={optionId(index)}
             key={item.kind === "stop" ? `stop-${item.stopId}` : `addr-${item.lat}-${item.lon}-${index}`}
-            class="plan-suggestion"
+            class="plan-suggestion detail-list__row"
             role="option"
             aria-selected={index === activeIndex}
             onMouseDown={(event) => event.preventDefault()}
@@ -483,10 +483,7 @@ export function PlanView() {
       ) : null}
 
       {phase === "idle" && !lookup && !endQuery.trim() && !suggestions.length ? (
-        <p class="plan-hint">
-          Where are you headed? Enter an address, a landmark, or a stop name or number.
-          This planner finds direct SIM express routes.
-        </p>
+        <p class="plan-hint">Enter an address, landmark, or stop.</p>
       ) : null}
 
       {phase === "no-route" ? (

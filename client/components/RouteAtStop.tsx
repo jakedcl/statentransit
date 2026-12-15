@@ -14,7 +14,7 @@ import { formatDistanceImperial } from "@config/distance-format";
 import { leaveInMinutes, leaveNowLabel, tooFarToCatch } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
-import { RoutePill } from "./ui/RoutePill";
+import { RoutePillLink } from "./ui/RoutePill";
 import { MAX_ARRIVALS_PER_ROUTE } from "../lib/stop-card-arrivals";
 import { ArrivalTime } from "./ui/ArrivalTime";
 
@@ -46,7 +46,7 @@ export function RouteAtStop({
   const showLeave = leaveLabel != null;
 
   const destination = shortHeadsign(next.destinationName);
-  const mainLabel = [
+  const toggleLabel = [
     `${route} to ${destination}`,
     showLeave
       ? leaveLabel
@@ -62,17 +62,9 @@ export function RouteAtStop({
 
   return (
     <article class={`route-at-stop${nextScheduled ? " route-at-stop--scheduled" : ""}`}>
-      <button
-        type="button"
-        class="route-at-stop-main"
-        onClick={() => setDetailsOpen((v) => !v)}
-        aria-expanded={detailsOpen}
-        aria-label={mainLabel}
-      >
+      <div class="route-at-stop-main">
         <div class="route-at-stop-head">
-          <span aria-hidden="true">
-            <RoutePill route={route} size="bullet" />
-          </span>
+          <RoutePillLink route={route} size="bullet" />
           {showLeave ? (
             <p class="hero-leave" aria-live="polite">
               {leaveLabel}
@@ -87,41 +79,49 @@ export function RouteAtStop({
             </div>
           )}
         </div>
-        <p class="route-dest">{shortHeadsign(next.destinationName)}</p>
-        {showLeave && next.minutesAway != null ? (
-          <p class="hero-bus-sub">
-            {next.minutesAway > 0 ? "Bus in " : "Bus "}
-            <strong>{formatMinutesWithUnit(next.minutesAway)}</strong>
-            {walkDistanceMeters != null ? (
-              <> · {formatDistanceImperial(walkDistanceMeters)}</>
-            ) : null}
-          </p>
-        ) : null}
-        <div class="route-occ-row">
-          <OccupancyMeter occupancy={next.occupancy} />
-          <CrowdingBadge occupancy={next.occupancy} compact />
-        </div>
-        {more.length ? (
-          <ul class="route-at-stop-upcoming" aria-label="More buses on this line">
-            {more.map((arrival, index) => (
-              <li class="then-line" key={arrivalKey(arrival, index)}>
-                then{" "}
-                {arrival.trackingState === "scheduled" ? (
-                  <strong>Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}</strong>
-                ) : (
-                  <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
-                )}
-                <span class="route-at-stop-upcoming__dest">
-                  {" "}
-                  · {shortHeadsign(arrival.destinationName)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="then-hint tap-hint">Tap for schedule &amp; tracking details</p>
-        )}
-      </button>
+        <button
+          type="button"
+          class="route-at-stop-toggle"
+          onClick={() => setDetailsOpen((v) => !v)}
+          aria-expanded={detailsOpen}
+          aria-label={toggleLabel}
+        >
+          <p class="route-dest">{destination}</p>
+          {showLeave && next.minutesAway != null ? (
+            <p class="hero-bus-sub">
+              {next.minutesAway > 0 ? "Bus in " : "Bus "}
+              <strong>{formatMinutesWithUnit(next.minutesAway)}</strong>
+              {walkDistanceMeters != null ? (
+                <> · {formatDistanceImperial(walkDistanceMeters)}</>
+              ) : null}
+            </p>
+          ) : null}
+          <div class="route-occ-row">
+            <OccupancyMeter occupancy={next.occupancy} />
+            <CrowdingBadge occupancy={next.occupancy} compact />
+          </div>
+          {more.length ? (
+            <ul class="route-at-stop-upcoming" aria-label="More buses on this line">
+              {more.map((arrival, index) => (
+                <li class="then-line" key={arrivalKey(arrival, index)}>
+                  then{" "}
+                  {arrival.trackingState === "scheduled" ? (
+                    <strong>Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}</strong>
+                  ) : (
+                    <strong>{formatMinutesWithUnit(arrival.minutesAway)}</strong>
+                  )}
+                  <span class="route-at-stop-upcoming__dest">
+                    {" "}
+                    · {shortHeadsign(arrival.destinationName)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="then-hint tap-hint">Tap for schedule &amp; tracking details</p>
+          )}
+        </button>
+      </div>
 
       {detailsOpen ? (
         <div class="route-at-stop-details">

@@ -207,10 +207,11 @@
 }
 
 .route-direction__terminal {
+  width: 100%;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   color: var(--c-text-muted);
@@ -260,11 +261,12 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: var(--tap);
-  padding: var(--s-1) 0;
+  min-height: var(--detail-row-min-h);
+  padding: var(--detail-row-pad-y) 0;
   color: var(--c-text);
   font-weight: var(--fw-regular);
   text-decoration: none;
+  box-sizing: border-box;
 }
 
 .route-timeline__link::before {

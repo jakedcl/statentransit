@@ -27,7 +27,7 @@
   --c-surface-base: var(--c-bg);
   --c-surface-raised: var(--c-surface);
 
-  /* Typography */
+  /* Typography — scale */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fs-1: 15px;
   --lh-1: 20px;
@@ -42,13 +42,28 @@
   --fs-section: 12px;
   --lh-section: 16px;
   --fs-caption: 12px;
+  --lh-caption: 16px;
   --fs-num: 32px;
   --lh-num: 32px;
   --fw-regular: 400;
   --fw-strong: 600;
   --fw-num: 700;
+  --text-body: var(--fs-1);
+  --text-body-line: var(--lh-1);
+  --text-small: var(--fs-2);
+  --text-small-line: var(--lh-2);
+  --text-title: var(--fs-title);
+  --text-title-line: var(--lh-title);
+  --text-headline: var(--fs-headline);
+  --text-headline-line: var(--lh-headline);
+  --text-section: var(--fs-section);
+  --text-section-line: var(--lh-section);
+  --text-caption: var(--fs-caption);
+  --text-caption-line: var(--lh-caption);
+  --text-number: var(--fs-num);
+  --text-number-line: var(--lh-num);
 
-  /* Spacing */
+  /* Spacing — 4px rhythm */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -56,6 +71,18 @@
   --s-5: 20px;
   --s-6: 24px;
   --s-8: 32px;
+  --space-2xs: var(--s-1);
+  --space-xs: var(--s-2);
+  --space-sm: var(--s-3);
+  --space-md: var(--s-4);
+  --space-lg: var(--s-5);
+  --space-xl: var(--s-6);
+  --space-2xl: var(--s-8);
+  --space-stack-tight: var(--s-2);
+  --space-stack: var(--s-3);
+  --space-stack-loose: var(--s-4);
+  --space-inset: var(--s-4);
+  --space-inset-compact: var(--s-3);
 
   /* Radii */
   --r-xs: 6px;
@@ -64,22 +91,28 @@
   --r-lg: 16px;
   --r-xl: 20px;
   --r-pill: 999px;
-  --r-sheet-top: 16px;
+  --r-sheet-top: var(--r-lg);
   --r-control: var(--r-md);
+  --r-card: var(--r-md);
+  --r-panel: var(--r-md);
+  --r-popover: var(--r-md);
 
-  /* Elevation */
+  /* Elevation — quiet surfaces */
   --elev-0: none;
-  --elev-1: 0 1px 3px rgba(11, 31, 61, 0.08);
-  --elev-2: 0 2px 8px rgba(11, 31, 61, 0.12);
-  --elev-3: 0 4px 16px rgba(11, 31, 61, 0.18);
-  --elev-sheet: 0 -4px 20px rgba(11, 31, 61, 0.18);
-  --elev-chrome: 0 6px 16px rgba(11, 31, 61, 0.08);
+  --elev-1: 0 1px 2px rgba(11, 31, 61, 0.06);
+  --elev-2: 0 1px 3px rgba(11, 31, 61, 0.08);
+  --elev-3: 0 2px 8px rgba(11, 31, 61, 0.1);
+  --elev-sheet: 0 -2px 12px rgba(11, 31, 61, 0.1);
+  --elev-chrome: 0 4px 12px rgba(11, 31, 61, 0.06);
+  --elev-card: var(--elev-2);
+  --elev-overlay: var(--elev-3);
+  --elev-focus: 0 0 0 2px var(--c-accent);
 
   /* Legacy shadow names → elevation */
-  --shadow-1: var(--elev-2);
-  --shadow-2: var(--elev-3);
+  --shadow-1: var(--elev-card);
+  --shadow-2: var(--elev-overlay);
   --shadow-soft: var(--elev-1);
-  --shadow: var(--elev-3);
+  --shadow: var(--elev-overlay);
 
   /* Motion */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -101,6 +134,12 @@
   --c-dark-accent: #4d8dff;
   --c-dark-accent-press: #3a7aef;
   --c-dark-scrim: rgba(0, 0, 0, 0.55);
+
+  /* Detail sheet rows (stop, route, planner lists) */
+  --detail-row-min-h: var(--tap);
+  --detail-row-pad-y: var(--s-2);
+  --detail-row-pad-x: var(--s-4);
+  --detail-row-divider: 1px solid var(--c-line);
 
   /* Layout */
   --tap: 44px;

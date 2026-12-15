@@ -37,9 +37,8 @@
   gap: var(--s-2);
 }
 
-.map-stop-route > .route-bullet {
+.map-stop-route > .route-bullet-link {
   align-self: flex-start;
-  text-decoration: none;
 }
 
 .map-stop-arrival-list {
@@ -88,7 +87,7 @@
 
 .map-page__map .maplibregl-ctrl-group {
   border: none;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
 }
 
 .map-page__map .maplibregl-ctrl-group button {

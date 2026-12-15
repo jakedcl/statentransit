@@ -198,15 +198,18 @@ function NearbyStopCard({
             </a>
           </h2>
           <p class="stop-card__meta">
-            {stop.directionLabel}
+            <span class="stop-card__direction">{stop.directionLabel}</span>
             {distanceMeters != null ? (
-              <> · {formatDistanceImperial(distanceMeters)}</>
+              <span class="stop-card__distance">
+                {" · "}
+                {formatDistanceImperial(distanceMeters)}
+              </span>
             ) : null}
           </p>
         </div>
         <button
           type="button"
-          class="icon-btn stop-card__refresh"
+          class="icon-btn icon-btn--quiet stop-card__refresh"
           onClick={refresh}
           disabled={loading}
           aria-label="Refresh arrivals"

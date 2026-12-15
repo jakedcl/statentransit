@@ -179,7 +179,7 @@ export function StopView() {
         <SaveStopButton stopId={stopId} name={name} />
         <button
           type="button"
-          class="icon-btn"
+          class="icon-btn icon-btn--quiet"
           onClick={refresh}
           disabled={loading}
           aria-label="Refresh arrivals"
