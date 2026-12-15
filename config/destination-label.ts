@@ -116,6 +116,27 @@ export function titleCaseMtaLabel(raw: string | null | undefined): string {
 /** Rider-facing stop or place name (normalization + title case). */
 export const formatMtaDisplayName = titleCaseMtaLabel;
 
+const STREET_TYPE_WORD =
+  "Av|Ave|St|Blvd|Rd|Dr|Ln|Pl|Ct|Sq|Expy|Pkwy|Ter|FDR|Tpke";
+
+/**
+ * Non-breaking spaces so wrapped MTA labels do not leave a short street-type word
+ * alone on the next line (for example "6" / "Av").
+ */
+export function mtaLabelForWrappedDisplay(label: string): string {
+  if (!label) return "";
+  const nbsp = "\u00A0";
+  return label
+    .replace(
+      new RegExp(`\\b([NSEW])\\s+(\\d+)\\s+(${STREET_TYPE_WORD})\\b`, "gi"),
+      `$1${nbsp}$2${nbsp}$3`,
+    )
+    .replace(
+      new RegExp(`(\\d)\\s+(${STREET_TYPE_WORD})\\b`, "gi"),
+      `$1${nbsp}$2`,
+    );
+}
+
 /** Readable headsign: MIDTOWN via … 6 AV → Midtown via 6 Av */
 export function canonicalHeadsign(raw: string | null | undefined): string {
   if (!raw?.trim()) return "";

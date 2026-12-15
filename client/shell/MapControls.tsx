@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { MapControlButton } from "../components/ui/MapControlButton";
 import { IconStar } from "../components/ui/Icons";
 import { useFavoritesOnly } from "../lib/favorites-only";
-import { mapNeedsCompassControl } from "../lib/map-controls-state";
+import { layersOnMapColumn, mapNeedsCompassControl } from "../lib/map-controls-state";
 import { useSheet } from "./BottomSheet";
 import { LayersToggleButton } from "./layers-toggle";
 import { LocateDock } from "./LocateDock";
@@ -42,11 +42,10 @@ function useNetworkMap(): MlMap | null {
 
 function MapControlColumn() {
   const [path] = useLocation();
-  const onHome = path === "/";
   const { active: showFavoritesOnly, toggle: toggleFavoritesMode } = useFavoritesOnly();
-  const { desktop } = useSheet();
-  const layersOnMap = !onHome || desktop;
-  const locateOnMap = !onHome;
+  const { desktop, snap } = useSheet();
+  const layersOnMap = layersOnMapColumn(path, desktop, snap);
+  const locateOnMap = path !== "/";
   const map = useNetworkMap();
   const [bearing, setBearing] = useState(0);
   const [pitch, setPitch] = useState(0);

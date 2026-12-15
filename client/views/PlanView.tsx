@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ResultCard, ResultCardSkeleton } from "../components/plan/ResultCard";
-import { useSheetSnap } from "../shell/BottomSheet";
+import { useSheet, useSheetSnap } from "../shell/BottomSheet";
+import { LayersToggleButton } from "../shell/layers-toggle";
+import { useSheetHeaderTools } from "../shell/SheetHeaderTools";
+import { layersOnMapColumn } from "../lib/map-controls-state";
 import { useSceneFields, type SceneTrip } from "../shell/scene";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
@@ -365,6 +368,14 @@ export function PlanView() {
     selectedBusId: null,
   });
   useSheetSnap(mappedTrip ? "half" : "full");
+
+  const { desktop, snap } = useSheet();
+  const layersInHeader = !layersOnMapColumn("/plan", desktop, snap);
+  const headerLayers = useMemo(
+    () => (layersInHeader ? <LayersToggleButton /> : null),
+    [layersInHeader],
+  );
+  useSheetHeaderTools(headerLayers);
 
   const noRouteDetail = phase === "no-route"
     ? tripPlanNoRouteDetail(noRouteReason, nearestDestStop, nextService)

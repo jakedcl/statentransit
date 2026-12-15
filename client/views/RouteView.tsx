@@ -14,7 +14,7 @@ import { useCommuteDirection } from "../hooks/useCommuteDirection";
 import { fetchBusAlerts, fetchRouteLayout } from "../lib/api";
 import { useRouteVehicles } from "../hooks/useRouteVehicles";
 import { defaultDirectionId } from "../lib/route-timeline";
-import { titleCaseMtaLabel } from "../lib/mta-label";
+import { mtaLabelForWrappedDisplay, titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   RouteLayoutDirection,
   RouteLayoutPayload,
@@ -230,7 +230,9 @@ export function RouteView() {
 
 function terminalName(direction: RouteLayoutDirection): string {
   const last = direction.stops[direction.stops.length - 1];
-  return last ? titleCaseMtaLabel(last.name) : "";
+  return last
+    ? mtaLabelForWrappedDisplay(titleCaseMtaLabel(last.name))
+    : "";
 }
 
 /** "To Manhattan / To Staten Island", each with the last stop underneath. */
