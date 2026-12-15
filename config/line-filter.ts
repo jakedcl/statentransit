@@ -1,7 +1,7 @@
 import { sortSimRouteShortNames } from "./scope.ts";
 
 /**
- * Rider-picked SIM lines (Layers → tap the lines legend). An empty list means
+ * Rider-picked SIM lines (Layers → tap a line chip). An empty list means
  * "no filter": every line shows, exactly as before the filter existed.
  *
  * The filter hides other lines from the map (lines, stops, buses) and from the

@@ -80,8 +80,6 @@ export type SceneState = {
    * and the Nearby list. Write it through `useLineFilter` so it is persisted.
    */
   lineFilter: string[];
-  /** The line filter picker is open (it replaces the Layers card while open). */
-  linePickerOpen: boolean;
   /** Route short names on the network map, set by MapCanvas once it loads (feeds the Layers panel). */
   networkRoutes: string[];
   /**
@@ -121,7 +119,6 @@ export const EMPTY_SCENE: SceneState = {
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
   lineFilter: [],
-  linePickerOpen: false,
   networkRoutes: [],
   activeRoutes: null,
   networkVehicles: null,
@@ -193,8 +190,7 @@ export function SceneProvider({ children }: { children: ComponentChildren }) {
       setSelectedBusId: (selectedBusId) => setScene({ selectedBusId }),
       setTrip: (trip) => setScene({ trip }),
       setFocus: (focus) => setScene({ focus }),
-      setLayersOpen: (layersOpen) =>
-        setScene(layersOpen ? { layersOpen } : { layersOpen, linePickerOpen: false }),
+      setLayersOpen: (layersOpen) => setScene({ layersOpen }),
       setShowBuses: (showBuses) => setScene({ showBuses }),
       setTravelDirectionFilter: (travelDirectionFilter) =>
         setScene({ travelDirectionFilter }),
