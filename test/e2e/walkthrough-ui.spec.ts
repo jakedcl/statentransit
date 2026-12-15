@@ -41,7 +41,7 @@ test.describe("walkthrough UI fixes", () => {
 
     await page.goto("/stop/200400");
     await expect(page.getByLabel("Also stops here")).toBeVisible();
-    const pill = page.locator(".stop-also-routes__pill").first();
+    const pill = page.locator(".stop-also-routes .route-bullet-link").first();
     await expect(pill).toBeVisible();
     await page.screenshot({
       path: "/opt/cursor/artifacts/stop-card-also-routes-390x844.png",

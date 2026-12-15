@@ -68,7 +68,7 @@
   background: var(--c-accent);
   color: var(--c-on-accent);
   border-radius: 50%;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
 }
 
 .icon-btn {
@@ -85,16 +85,29 @@
   cursor: pointer;
 }
 
+.icon-btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-text-muted);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+
+.icon-btn--quiet:disabled {
+  opacity: 0.45;
+}
+
 .search-field {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  min-height: 48px;
+  min-height: var(--field-h);
   padding: 0 var(--s-3);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-1);
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-card);
 }
 
 .search-field:focus-within,
@@ -233,4 +246,35 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--s-3);
+}
+
+/* Divided lists on stop, route, and planner detail screens */
+.detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.detail-list--card {
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: var(--c-bg);
+  box-shadow: var(--elev-card);
+}
+
+.detail-list__row {
+  display: flex;
+  align-items: center;
+  min-height: var(--detail-row-min-h);
+  padding: var(--detail-row-pad-y) var(--detail-row-pad-x);
+  border-bottom: var(--detail-row-divider);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--c-text);
+  box-sizing: border-box;
+}
+
+.detail-list__row:last-child {
+  border-bottom: none;
 }

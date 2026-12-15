@@ -87,6 +87,8 @@ function stripQuotes(s: string): string {
 export function normalizeMtaRawLabel(raw: string): string {
   let s = stripQuotes(raw);
   s = s.replace(/\.(?=non-public\b)/gi, " ");
+  // Unstick "(N.B.)" / "(northbound)" from the street token so phrase fixes and title-case apply.
+  s = s.replace(/(\S)\(/g, "$1 (");
   for (const [pattern, replacement] of RAW_PHRASE_REPLACEMENTS) {
     s = s.replace(pattern, replacement);
   }

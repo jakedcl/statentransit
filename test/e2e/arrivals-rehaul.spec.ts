@@ -92,7 +92,9 @@ test("shows three upcoming buses per route on a 390px nearby card", async ({ pag
     }),
   );
   await page.goto("/");
-  const group = page.locator(".stop-route-group", { has: page.locator(".route-bullet", { hasText: "3C" }) });
+  const group = page.locator(".stop-route-group", {
+    has: page.locator(".route-bullet-link", { hasText: "3C" }),
+  });
   await expect(group.locator(".stop-route-group__row")).toHaveCount(3);
   await expect(group.locator(".arrival-time__number")).toHaveCount(3);
   await expect(group.locator(".stop-route-group__dest")).toHaveCount(1);

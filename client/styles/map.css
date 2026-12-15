@@ -37,9 +37,8 @@
   gap: var(--s-2);
 }
 
-.map-stop-route > .route-bullet {
+.map-stop-route > .route-bullet-link {
   align-self: flex-start;
-  text-decoration: none;
 }
 
 .map-stop-arrival-list {
@@ -88,7 +87,7 @@
 
 .map-page__map .maplibregl-ctrl-group {
   border: none;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
 }
 
 .map-page__map .maplibregl-ctrl-group button {
@@ -121,7 +120,8 @@
 
 .maplibregl-marker.map-marker-user-location,
 .maplibregl-marker.map-marker-custom-location {
-  z-index: 480;
+  /* Above bus markers (see USER_LOCATION_MARKER_Z_INDEX in bus-marker-z-order.ts). */
+  z-index: 5000000;
   pointer-events: none;
 }
 
@@ -165,6 +165,7 @@
   background: #0a84ff;
   border: 2px solid #fff;
   box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.95),
     0 0 0 0.5px rgba(10, 132, 255, 0.35),
     0 1px 4px rgba(0, 0, 0, 0.28);
   box-sizing: border-box;

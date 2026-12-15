@@ -7,6 +7,12 @@ export type BusMarkerZOrderInput = {
   isFavoriteRoute: (route: string) => boolean;
 };
 
+/** Highest bus marker z-index (selected band + large feed index). User dot sits above this. */
+export const BUS_MARKER_Z_INDEX_MAX = 4 * 1_000_000 + 99_999;
+
+/** MapLibre marker z-index for the live GPS / saved custom location pins. */
+export const USER_LOCATION_MARKER_Z_INDEX = BUS_MARKER_Z_INDEX_MAX + 1;
+
 /** Higher z-index draws on top. Feed index breaks ties (later poll rows above). */
 export function busMarkerZIndex(
   vehicle: CompactNetworkVehicle,

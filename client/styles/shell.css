@@ -175,7 +175,7 @@ body:has(.shell) {
 
 .shell .maplibregl-ctrl-group {
   border-radius: var(--r-pill);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
   overflow: hidden;
   background: var(--c-bg);
 }
@@ -235,7 +235,7 @@ body:has(.shell) {
   border: none;
   border-radius: var(--r-pill);
   background: var(--c-bg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
 }
 
 .floating-bar__brand {
@@ -268,7 +268,7 @@ body:has(.shell) {
   padding: 4px 8px;
   border-radius: var(--r-pill);
   background: var(--c-bg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
   font-size: var(--fs-2);
   color: var(--c-text-muted);
 }
@@ -338,7 +338,7 @@ body:has(.shell) {
   border-radius: 50%;
   background: var(--c-bg);
   color: var(--c-text);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
   cursor: pointer;
 }
 
@@ -400,7 +400,7 @@ body:has(.shell) {
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--r-pill);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
 }
 
 @media (min-width: 1024px) {
@@ -457,7 +457,7 @@ body:has(.shell) {
   border-radius: var(--r-pill);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
@@ -470,7 +470,7 @@ body:has(.shell) {
   border-radius: var(--r-pill);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
   font-size: var(--fs-1);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
@@ -485,7 +485,7 @@ body:has(.shell) {
   border-radius: var(--r-md);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
 }
 
 .locate-menu__item {
@@ -525,7 +525,7 @@ body:has(.shell) {
   border-radius: var(--r-md);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
 }
 
 .locate-custom__head {
@@ -617,12 +617,12 @@ body:has(.shell) {
   overflow: hidden;
   overscroll-behavior: none;
   display: grid;
-  gap: 3px;
-  padding: 6px var(--s-3) var(--s-2);
-  border-radius: var(--r-md);
+  gap: var(--space-2xs);
+  padding: var(--space-xs) var(--space-sm) var(--space-xs);
+  border-radius: var(--r-panel);
   border: 1px solid var(--c-line);
   background: var(--c-bg);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
 }
 
 .layers-panel:focus {
@@ -925,7 +925,7 @@ body:has(.shell) {
   height: 20px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
   transition: transform var(--dur-fast);
 }
 
@@ -955,7 +955,7 @@ body:has(.shell) {
   border: 2px solid var(--c-line);
   font-family: inherit;
   cursor: pointer;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
   flex-shrink: 0;
 }
 
@@ -972,7 +972,7 @@ body:has(.shell) {
   box-shadow:
     0 0 0 3px var(--c-bg),
     0 0 0 5px var(--route-color, var(--c-text)),
-    var(--shadow-2);
+    var(--elev-overlay);
 }
 
 /* --- Map strip hit area ---------------------------------------------------- */
@@ -1147,7 +1147,7 @@ body:has(.shell) {
     max-height: none;
     border-radius: 0;
     transition: none;
-    box-shadow: var(--shadow-2);
+    box-shadow: var(--elev-overlay);
     touch-action: auto;
     user-select: auto;
     -webkit-user-select: auto;
@@ -1258,7 +1258,7 @@ body:has(.shell) {
   .sheet .plan-map-host {
     height: 280px;
     border-radius: var(--r-md);
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--elev-card);
   }
 }
 
@@ -1328,7 +1328,7 @@ body:has(.shell) {
   padding: var(--s-3);
   border-radius: var(--r-md);
   background: var(--c-bg);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
   border: 1px solid var(--c-line);
 }
 

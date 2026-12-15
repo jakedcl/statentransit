@@ -6,13 +6,12 @@ import {
 import { routePageHref } from "../../lib/route-hrefs";
 import { routePillColors, type RoutePillTone } from "../../lib/route-pill-style";
 
-export type RoutePillSize = "badge" | "header" | "bullet" | "also" | "chip";
+export type RoutePillSize = "badge" | "header" | "bullet" | "chip";
 
 const SIZE_LEGACY: Record<RoutePillSize, string> = {
   badge: "route-badge",
   header: "route-badge route-badge--route-header",
   bullet: "route-bullet route-bullet--express",
-  also: "stop-also-routes__pill",
   chip: "layers-line",
 };
 
@@ -146,19 +145,28 @@ export function RoutePillLink({
   "aria-label"?: string;
 }) {
   const text = pillLabel(route, markerLabel);
-  const bulletLarge = size === "bullet" ? " route-bullet--lg" : "";
   const resolvedTone: RoutePillTone = running ? tone : "muted";
-  const classes = inlinePillClass(
-    size,
-    resolvedTone,
-    text,
-    `${className ?? ""}${bulletLarge}`,
-  );
+  const classes = inlinePillClass(size, resolvedTone, text, className);
   const style = pillStyle(route, resolvedTone);
   const pageHref = href ?? routePageHref(route);
   const a11y =
     ariaLabel ??
     `Route ${route}${running ? "" : ", not running now"}`;
+
+  if (size === "bullet") {
+    return (
+      <a
+        id={id}
+        href={pageHref}
+        class={`route-bullet-link${className ? ` ${className}` : ""}`}
+        aria-label={a11y}
+      >
+        <span class={classes} style={style} data-route={route}>
+          {text}
+        </span>
+      </a>
+    );
+  }
 
   if (size === "badge") {
     return (
