@@ -33,6 +33,10 @@ test.describe("layers panel", () => {
       const pill = panel.getByRole("button", { name: label, exact: true });
       const box = (await pill.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      const wrapped = await pill.evaluate(
+        (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+      );
+      expect(wrapped).toBe(false);
     }
 
     // A legend tap opens the line filter in the Layers card's place.

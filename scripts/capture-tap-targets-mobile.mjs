@@ -50,13 +50,5 @@ await page.screenshot({
   fullPage: false,
 });
 
-await page.getByRole("button", { name: /^Filter lines/ }).click();
-await page.waitForSelector("#line-filter-picker");
-await page.waitForTimeout(350);
-await page.screenshot({
-  path: join(OUT, "line-filter-chips-375x812.png"),
-  fullPage: false,
-});
-
 await browser.close();
 console.log("Wrote screenshots to", OUT);

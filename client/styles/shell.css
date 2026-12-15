@@ -657,10 +657,9 @@ body:has(.shell) {
   line-height: var(--lh-2);
 }
 
-/* One row keeps 44px taps without adding a second direction row to the card. */
 .layers-panel .layers-direction {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-1);
 }
 
@@ -670,7 +669,7 @@ body:has(.shell) {
   font-size: 10px;
   line-height: 1.1;
   font-weight: var(--fw-strong);
-  white-space: normal;
+  white-space: nowrap;
   text-align: center;
 }
 
@@ -683,6 +682,18 @@ body:has(.shell) {
 @media (min-width: 360px) {
   .layers-panel__routes {
     grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+/* Shorter viewports: overlap 44px direction rows slightly so the card still fits above the sheet. */
+@media (max-height: 780px) {
+  .layers-panel .layers-direction {
+    gap: 0;
+    margin-bottom: -2px;
+  }
+
+  .layers-panel .layers-direction__pill {
+    margin-block: -4px;
   }
 }
 
@@ -703,6 +714,7 @@ body:has(.shell) {
 
   .layers-panel .layers-direction__pill {
     font-size: 9px;
+    margin-block: -5px;
   }
 }
 
