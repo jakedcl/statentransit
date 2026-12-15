@@ -35,6 +35,32 @@ describe("shortHeadsign", () => {
       "Midtown via 6 Av",
     );
   });
+
+  it("expands abbreviated SIM headsigns", () => {
+    expect(shortHeadsign("ELTNGVLLE TRANS CTR via HYLAN via RICH")).toBe(
+      "Eltingville Transit Center via Richmond",
+    );
+    expect(shortHeadsign("PT RCHMND via NARROWS RD N via WATCHOGUE")).toBe(
+      "Port Richmond via Watchogue",
+    );
+  });
+});
+
+describe("stop name normalization", () => {
+  it("drops internal notes and expands expressway labels", () => {
+    expect(titleCaseMtaLabel("hugh carey tunnel/west st.non-public")).toBe(
+      "Hugh Carey Tunnel / West St",
+    );
+    expect(titleCaseMtaLabel("slosson av/si ep en eb")).toBe(
+      "Slosson Av / SI Expressway Entrance Eastbound",
+    );
+    expect(titleCaseMtaLabel("B.B.T./Andes Road (N.B.)")).toBe(
+      "Brooklyn-Battery Tunnel / Andes Road (Northbound)",
+    );
+    expect(titleCaseMtaLabel("Gowanus Exp./6 Av (N.B.)")).toBe(
+      "Gowanus Expressway / 6 Av (Northbound)",
+    );
+  });
 });
 
 describe("sectionHeadingForDest", () => {
