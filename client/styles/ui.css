@@ -1,5 +1,20 @@
 /* Design-system primitives */
 
+/* Floating map chrome: brand pill, status chip, shared with shell.css map controls. */
+.map-chrome-chip {
+  display: inline-block;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  box-shadow: var(--elev-card);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+  text-align: left;
+}
+
 .route-badge-link {
   display: inline-flex;
   align-items: center;
