@@ -71,9 +71,10 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
       .getByRole("button", { name: /^(Use my location|Location options)$/ }),
   ).toBeVisible();
 
+  const panel = page.getByRole("group", { name: "Map layers" });
   await page.getByRole("button", { name: "Map layers" }).click();
-  await page.getByRole("button", { name: /^Filter lines/ }).click();
-  const chip = page.getByRole("group", { name: "Filter lines" }).locator(".layers-line").first();
+  await expect(panel).toBeVisible();
+  const chip = panel.locator(".layers-line").first();
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("aria-pressed", "false");
   await chip.click();

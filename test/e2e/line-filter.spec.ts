@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { openLayersPanel } from "./helpers/layers-panel";
 
 const NOW = () => new Date().toISOString();
 
@@ -84,11 +85,7 @@ async function setup(page: Page, vehicles: { id: string; route: string }[] = [])
 }
 
 async function openPicker(page: Page) {
-  await page.getByRole("button", { name: "Map layers", exact: true }).click();
-  await page.getByRole("button", { name: /^Filter lines/ }).click();
-  const picker = page.getByRole("group", { name: "Filter lines" });
-  await expect(picker).toBeVisible();
-  return picker;
+  return openLayersPanel(page);
 }
 
 test.describe("line filter (mobile)", () => {
@@ -100,9 +97,8 @@ test.describe("line filter (mobile)", () => {
     const cards = page.locator(".nearby-stops .stop-card");
     await expect(cards).toHaveCount(2, { timeout: 20_000 });
 
-    const picker = await openPicker(page);
-    await picker.getByRole("button", { name: "SIM33", exact: true }).click();
-    await picker.getByRole("button", { name: "Done" }).click();
+    const panel = await openPicker(page);
+    await panel.getByRole("button", { name: "SIM33", exact: true }).click();
     await page.keyboard.press("Escape");
 
     await expect(cards).toHaveCount(1);
@@ -130,14 +126,13 @@ test.describe("line filter (mobile)", () => {
     await setup(page);
     await page.goto("/");
     await expect(page.locator(".nearby-stops .stop-card")).toHaveCount(2, { timeout: 20_000 });
-    const picker = await openPicker(page);
-    await picker.getByRole("button", { name: "SIM33", exact: true }).click();
-    await picker.getByRole("button", { name: "SIM3C", exact: true }).click();
+    const panel = await openPicker(page);
+    await panel.getByRole("button", { name: "SIM33", exact: true }).click();
+    await panel.getByRole("button", { name: "SIM3C", exact: true }).click();
     await expect(page.locator(".network-map-host")).toHaveAttribute(
       "data-line-filter",
       "SIM3C,SIM33",
     );
-    await picker.getByRole("button", { name: "Done" }).click();
     await page.keyboard.press("Escape");
     const list = page.locator(".nearby-stops");
     await expect(list.locator(".stop-card")).toHaveCount(2);
@@ -145,7 +140,7 @@ test.describe("line filter (mobile)", () => {
     await expect(list).not.toContainText("SIM34");
   });
 
-  test("the picker fits above the sheet and the sheet stays put", async ({ page }) => {
+  test("the layers panel fits above the sheet and the sheet stays put", async ({ page }) => {
     await setup(page);
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
@@ -153,13 +148,13 @@ test.describe("line filter (mobile)", () => {
     });
     const sheet = page.locator(".sheet");
     const snap = await sheet.getAttribute("data-snap");
-    const picker = await openPicker(page);
-    const p = (await picker.boundingBox())!;
+    const panel = await openPicker(page);
+    const p = (await panel.boundingBox())!;
     const s = (await sheet.boundingBox())!;
     expect(p.y).toBeGreaterThanOrEqual(0);
     expect(p.y + p.height).toBeLessThanOrEqual(s.y + 0.5);
-    // Every chip is reachable without scrolling the picker.
-    const last = picker.locator(".layers-line").last();
+    // Every chip is reachable without scrolling the panel.
+    const last = panel.locator(".layers-line").last();
     const l = (await last.boundingBox())!;
     expect(l.y + l.height).toBeLessThanOrEqual(p.y + p.height);
     await expect(sheet).toHaveAttribute("data-snap", snap ?? "half");
@@ -172,11 +167,11 @@ test.describe("line filter (mobile)", () => {
     ]);
     await page.goto("/");
     await expect(page.locator(".bus-marker")).toHaveCount(2, { timeout: 20_000 });
-    const picker = await openPicker(page);
-    await picker.getByRole("button", { name: "SIM22", exact: true }).click();
+    const panel = await openPicker(page);
+    await panel.getByRole("button", { name: "SIM22", exact: true }).click();
     await expect(page.locator(".bus-marker")).toHaveCount(1);
     await expect(page.locator('.bus-marker-disc[title="SIM8"]')).toHaveCount(0);
-    await picker.getByRole("button", { name: "Show all" }).click();
+    await panel.getByRole("button", { name: "Show all lines" }).click();
     await expect(page.locator(".bus-marker")).toHaveCount(2);
   });
 });

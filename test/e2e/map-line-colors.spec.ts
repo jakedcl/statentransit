@@ -72,11 +72,10 @@ async function openLayers(page: Page) {
   return { host, panel: page.getByRole("group", { name: "Map layers" }) };
 }
 
-/** The line filter picker (tap the Layers legend); its chips carry the same color states. */
-async function openLinePicker(page: Page) {
-  const { host } = await openLayers(page);
-  await page.getByRole("button", { name: /^Filter lines/ }).click();
-  return { host, panel: page.getByRole("group", { name: "Filter lines" }) };
+/** Layers panel with inline line chips (same color states as the old nested picker). */
+async function openLineChipPanel(page: Page) {
+  const { host, panel } = await openLayers(page);
+  return { host, panel };
 }
 
 test.describe("line colors by service", () => {
@@ -87,7 +86,7 @@ test.describe("line colors by service", () => {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
       status: "none-running",
     });
-    const { host, panel } = await openLinePicker(page);
+    const { host, panel } = await openLineChipPanel(page);
     await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8");
     const idle = panel.getByRole("button", { name: "SIM1", exact: true });
     const live = panel.getByRole("button", { name: "SIM22", exact: true });
@@ -103,7 +102,7 @@ test.describe("line colors by service", () => {
 
   test("with both feeds unknown, nothing is grey", async ({ page }) => {
     await mockFeeds(page, { vehicles: "fail", status: "fail" });
-    const { panel } = await openLinePicker(page);
+    const { panel } = await openLineChipPanel(page);
     await expect(panel.getByRole("button", { name: "SIM1", exact: true })).toBeVisible();
     await expect(panel.locator(".layers-line--idle")).toHaveCount(0);
   });

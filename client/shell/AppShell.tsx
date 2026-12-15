@@ -5,7 +5,7 @@ import { useLocation, useSearch } from "wouter";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { FavoritesModeStrip } from "../components/FavoritesModeStrip";
 import { IconButton } from "../components/ui/IconButton";
-import { LayersPanel, LineFilterPicker } from "../views/LayersPanel";
+import { LayersPanel } from "../views/LayersPanel";
 import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
 import { MapControls } from "./MapControls";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
@@ -187,7 +187,6 @@ function Shell({ children }: { children: ComponentChildren }) {
       <MapControls />
       <LayersPanelBackdrop />
       <LayersPanel />
-      <LineFilterPicker />
       <SceneUrlSync />
       <SheetOpenOnNavigate />
     </div>
