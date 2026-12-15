@@ -26,7 +26,6 @@ import {
   DOWNTOWN_HUB_LABEL,
   DOWNTOWN_HUB_NEAR_STOP,
 } from "../lib/downtown-hub";
-import { SITE_BRAND } from "@config/site-share";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -167,11 +166,6 @@ export function HomeView() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" ref={chromeRef}>
-        {!desktop ? (
-          <div class="home-sheet-brand-row">
-            <span class="floating-bar__brand home-sheet-brand">{SITE_BRAND}</span>
-          </div>
-        ) : null}
         <div class="where-to-row where-to-row--home">
           <WhereToBar />
           <div class="where-to-row__tools" aria-label="Map shortcuts">

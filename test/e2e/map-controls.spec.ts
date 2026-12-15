@@ -11,30 +11,51 @@ test.describe("map controls column", () => {
   test("brand title is a pill over the map on home, same as on other pages", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    const brand = page.locator(".home-sheet-brand");
+    await expect(page.locator(".home-sheet-brand")).toHaveCount(0);
+    const brand = page.locator(".floating-bar > .floating-bar__brand");
     await expect(brand).toBeVisible();
     const style = await brand.evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { bg: cs.backgroundColor, shadow: cs.boxShadow, radius: parseFloat(cs.borderTopLeftRadius) };
+      const map = document.querySelector(".network-map-host")?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return {
+        bg: cs.backgroundColor,
+        shadow: cs.boxShadow,
+        radius: parseFloat(cs.borderTopLeftRadius),
+        onMap: Boolean(map && box.bottom <= map.bottom + 1 && box.top >= map.top - 1),
+      };
     });
-    expect(style.bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(style.onMap).toBe(true);
     expect(style.shadow).not.toBe("none");
     expect(style.radius).toBeGreaterThan(10);
-
-    await expect(page.locator(".floating-bar .floating-bar__brand")).toBeHidden();
-    const sheetBrand = page.locator(".home-sheet-brand");
-    await expect(sheetBrand).toBeVisible();
-    const mapBox = await page.locator(".network-map-host").boundingBox();
-    const sheetBrandBox = await sheetBrand.boundingBox();
-    expect(mapBox).not.toBeNull();
-    expect(sheetBrandBox).not.toBeNull();
-    expect(sheetBrandBox!.y).toBeGreaterThanOrEqual(mapBox!.y + mapBox!.height * 0.4);
 
     await page.goto("/plan");
     const home = page.locator(".floating-bar__home");
     await expect(home).toBeVisible();
     const homeBg = await home.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(homeBg).toBe(style.bg);
+    expect(homeBg).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("location-off home keeps actions in the sheet viewport", async ({ page, context }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await context.clearPermissions();
+    await page.addInitScript(() => {
+      localStorage.removeItem("statentransit.userLocation");
+      const error = { code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError;
+      navigator.geolocation.getCurrentPosition = (_ok, no) => {
+        no?.(error);
+      };
+      navigator.geolocation.watchPosition = (_ok, no) => {
+        no?.(error);
+        return 0;
+      };
+    });
+    await page.goto("/");
+    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    const actions = page.locator(".state-block");
+    await expect(actions.getByRole("button", { name: "Use my location" })).toBeInViewport();
+    await expect(actions.getByRole("button", { name: "Downtown hub" })).toBeInViewport();
+    await expect(actions.getByRole("button", { name: "All lines" })).toBeInViewport();
   });
 
   test("zoom pill visible on desktop, hidden on mobile", async ({ page }) => {

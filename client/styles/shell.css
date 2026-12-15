@@ -288,10 +288,17 @@ body:has(.shell) {
   user-select: none;
 }
 
-/* Home mobile: brand lives in the sheet chrome, not over the map. */
+/* Home mobile: halo pill on the map — readable, but labels and lines show through. */
 @media (max-width: 1023px) {
   .shell:has(.where-to-row--home) .floating-bar > .floating-bar__brand {
-    display: none;
+    background: transparent;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--c-bg) 92%, transparent),
+      0 1px 3px rgba(11, 31, 61, 0.08);
+    text-shadow:
+      0 0 2px var(--c-bg),
+      0 0 6px var(--c-bg),
+      0 1px 2px rgba(11, 31, 61, 0.2);
   }
 }
 
