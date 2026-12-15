@@ -53,31 +53,42 @@ body:has(.shell) {
   transition: bottom var(--dur-sheet) var(--ease-standard);
 }
 
-/* Full sheet: center the chip in the map strip, clear of brand and map controls. */
-.shell:has(.sheet--full) .shell-map__status {
-  left: var(--map-status-strip-left);
-  right: var(--map-status-strip-right);
-  bottom: auto;
-  top: var(--map-chrome-inset-top);
-  display: flex;
+/* Planner mobile full sheet: status chip spans sheet header row 2 (map strip too tight). */
+.sheet__header:has(.shell-map__status--in-sheet) {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  min-height: var(--tap);
-  max-width: none;
-  text-align: center;
-  transition: none;
+  column-gap: var(--s-2);
+  row-gap: var(--s-2);
 }
 
-.shell:has(.sheet--full) .shell-map__status.map-chrome-chip {
-  padding: var(--s-1) var(--s-2);
-  font-size: 11px;
-  line-height: 13px;
+.sheet__header:has(.shell-map__status--in-sheet) .sheet__back {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.sheet__header:has(.shell-map__status--in-sheet) .sheet-home-btn {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.sheet__header:has(.shell-map__status--in-sheet) .sheet__header-tools {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.sheet__header .shell-map__status--in-sheet {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: static;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  text-align: left;
   white-space: nowrap;
-}
-
-/* Home full sheet: map shortcuts live in the sheet chrome, not the right column. */
-.shell:has(.sheet--full):has(.where-to-row--home) .shell-map__status {
-  right: var(--pad-x-right);
+  pointer-events: none;
+  transition: none;
 }
 
 .shell:has(.sheet--dragging) .shell-map__status {
