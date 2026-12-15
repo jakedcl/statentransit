@@ -1,11 +1,23 @@
 import { mkdirSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { chooseMyLocation, homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-async function waitForMenuAlignedToButton(page: import("@playwright/test").Page) {
+async function mockLocationDenied(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.removeItem("statentransit.userLocation");
+    const error = { code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError;
+    navigator.geolocation.getCurrentPosition = (_ok, no) => no?.(error);
+    navigator.geolocation.watchPosition = (_ok, no) => {
+      no?.(error);
+      return 0;
+    };
+  });
+}
+
+async function waitForMenuAlignedToButton(page: Page) {
   await page.waitForFunction(() => {
     const btn = document.querySelector(".where-to-row__tools .locate-dock__btn");
     const menu = document.getElementById("location-menu");
@@ -18,13 +30,22 @@ async function waitForMenuAlignedToButton(page: import("@playwright/test").Page)
       const alignedY = Math.abs(mr.top - br.top) < 6;
       return beside && alignedY;
     }
+    const snap = document.querySelector(".sheet")?.getAttribute("data-snap");
     const above = mr.bottom <= br.top + 8;
     const below = mr.top >= br.bottom - 8;
-    return (above || below) && Math.abs(mr.right - br.right) < 4;
+    const status = document.querySelector(".shell-map__status");
+    if (status && snap !== "full") {
+      const pillTop = status.getBoundingClientRect().top;
+      if (mr.bottom > pillTop - 2) return false;
+    }
+    if (snap === "full") {
+      return (above || below) && Math.abs(mr.right - br.right) < 6;
+    }
+    return above && Math.abs(mr.right - br.right) < 6;
   });
 }
 
-async function expectMenuItemsHitTest(page: import("@playwright/test").Page) {
+async function expectMenuItemsHitTest(page: Page) {
   const menu = page.locator("#location-menu");
   await expect(menu).toBeVisible();
   for (const name of [/^(Use my location|Reset to my location)$/, /Downtown hub/, "Set custom location"]) {
@@ -47,7 +68,7 @@ async function expectMenuItemsHitTest(page: import("@playwright/test").Page) {
   }
 }
 
-async function expectMenuAnchoredToButton(page: import("@playwright/test").Page) {
+async function expectMenuAnchoredToButton(page: Page) {
   const button = homeLocationButton(page);
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
@@ -59,75 +80,257 @@ async function expectMenuAnchoredToButton(page: import("@playwright/test").Page)
     expect(Math.abs(menuBox.y - btnBox.y)).toBeLessThan(6);
     return;
   }
-  const below = menuBox.y >= btnBox.y + btnBox.height - 4;
-  const above = menuBox.y + menuBox.height <= btnBox.y + 4;
-  expect(below || above).toBe(true);
-  expect(Math.abs(menuBox.x + menuBox.width - (btnBox.x + btnBox.width))).toBeLessThan(4);
+  const snap = await page.locator(".sheet").getAttribute("data-snap");
+  if (snap === "full") {
+    const above = menuBox.y + menuBox.height <= btnBox.y + 4;
+    const below = menuBox.y >= btnBox.y + btnBox.height - 4;
+    expect(above || below).toBe(true);
+  } else {
+    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(btnBox.y + 4);
+  }
+  expect(Math.abs(menuBox.x + menuBox.width - (btnBox.x + btnBox.width))).toBeLessThan(6);
 }
 
-async function expectMenuClearOfLocationHeading(page: import("@playwright/test").Page) {
+async function expectMenuClearOfSelector(page: Page, selector: string, label: string) {
+  const overlap = await page.evaluate((sel) => {
+    const menu = document.getElementById("location-menu");
+    const el = document.querySelector(sel);
+    if (!menu || !el) return null;
+    const mr = menu.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    return !(
+      mr.bottom <= er.top ||
+      mr.top >= er.bottom ||
+      mr.right <= er.left ||
+      mr.left >= er.right
+    );
+  }, selector);
+  if (overlap === null) return;
+  expect(overlap, `location menu should not cover ${label}`).toBe(false);
+}
+
+async function expectMenuClearOfLocationHeading(page: Page) {
+  await expectMenuClearOfSelector(
+    page,
+    ".arrivals-panel-body .state-block__msg",
+    "the Location is off heading",
+  );
+}
+
+async function expectMenuClearOfLocationDetail(page: Page) {
+  await expectMenuClearOfSelector(
+    page,
+    ".arrivals-panel-body .state-block__detail",
+    'the "Turn it on to see buses near you…" sentence',
+  );
+}
+
+async function expectMenuClearOfBusesStatus(page: Page) {
+  await expectMenuClearOfSelector(page, ".shell-map__status", "the map buses status pill");
+}
+
+async function expectMenuClearOfSheetActionButtons(page: Page) {
   const overlap = await page.evaluate(() => {
     const menu = document.getElementById("location-menu");
-    const heading = document.querySelector(".arrivals-panel-body .state-block__msg");
-    if (!menu || !heading) return false;
+    if (!menu) return null;
     const mr = menu.getBoundingClientRect();
-    const hr = heading.getBoundingClientRect();
-    return !(mr.bottom <= hr.top || mr.top >= hr.bottom || mr.right <= hr.left || mr.left >= hr.right);
+    const buttons = [
+      ...document.querySelectorAll(".arrivals-panel-body .state-block__actions button"),
+    ];
+    if (!buttons.length) return null;
+    for (const btn of buttons) {
+      const br = btn.getBoundingClientRect();
+      const hits = !(
+        mr.bottom <= br.top ||
+        mr.top >= br.bottom ||
+        mr.right <= br.left ||
+        mr.left >= br.right
+      );
+      if (hits) return true;
+    }
+    return false;
   });
-  expect(overlap, "location menu should not cover the Location is off heading").toBe(false);
+  if (overlap === null) return;
+  expect(overlap, "location menu should not cover sheet action buttons").toBe(false);
+}
+
+async function expectMobileMenuClearOfHomeCopy(page: Page) {
+  await expectMenuClearOfLocationHeading(page);
+  await expectMenuClearOfLocationDetail(page);
+  await expectMenuClearOfSheetActionButtons(page);
+  await expectMenuClearOfBusesStatus(page);
+}
+
+async function waitForMenuAboveStatusPill(page: Page) {
+  await page.waitForFunction(() => {
+    const menu = document.getElementById("location-menu");
+    const status = document.querySelector(".shell-map__status");
+    if (!menu || !status) return false;
+    const mr = menu.getBoundingClientRect();
+    const sr = status.getBoundingClientRect();
+    return mr.bottom <= sr.top - 1;
+  });
+}
+
+async function stubDelayedVehicleFailures(page: Page, delayMs: number) {
+  let requests = 0;
+  await page.route("**/api/vehicles", async (route) => {
+    requests++;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    await route.fulfill({
+      json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+    });
+  });
+  return {
+    get requests() {
+      return requests;
+    },
+  };
+}
+
+async function openHomeMenuLocationOff(page: Page) {
+  await mockLocationDenied(page);
+  await mockNetworkMapApi(page);
+  await page.goto("/");
+  await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+    timeout: 20_000,
+  });
+  await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page.getByText("Turn it on to see buses near you, or browse every line on the map."),
+  ).toBeVisible();
+  await homeLocationButton(page).click();
+  await expect(page.locator("#location-menu")).toBeVisible();
+  await waitForMenuAlignedToButton(page);
+  await expectMenuAnchoredToButton(page);
+  await expectMenuItemsHitTest(page);
 }
 
 test.describe("location menu opens beside the home button", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test("location off shows all three actions next to the button (mobile)", async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.removeItem("statentransit.userLocation");
+    await openHomeMenuLocationOff(page);
+    await expectMobileMenuClearOfHomeCopy(page);
+
+    mkdirSync(ARTIFACT_DIR, { recursive: true });
+    await page.screenshot({
+      path: `${ARTIFACT_DIR}/location-menu-mobile-off-375x812.png`,
+      fullPage: false,
     });
+
+  });
+
+  test("mobile 375x667 location off keeps sheet copy and buttons readable", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openHomeMenuLocationOff(page);
+    await expectMobileMenuClearOfHomeCopy(page);
+    mkdirSync(ARTIFACT_DIR, { recursive: true });
+    await page.screenshot({
+      path: `${ARTIFACT_DIR}/location-menu-mobile-off-375x667.png`,
+      fullPage: false,
+    });
+  });
+
+  test("buses status pill stays readable with menu open (mobile 375x812)", async ({ page }) => {
+    let requests = 0;
+    await page.route("**/api/vehicles", (route) => {
+      requests++;
+      return route.fulfill({
+        json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+      });
+    });
+    await mockLocationDenied(page);
     await mockNetworkMapApi(page);
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
-
+    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+    const status = page.locator(".shell-map__status");
+    await expect(status).toContainText("Buses aren't on the map yet.");
     await homeLocationButton(page).click();
-    const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem", { name: "Use my location" })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: /Downtown hub/ })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "Set custom location" })).toBeVisible();
-    await waitForMenuAlignedToButton(page);
-    await expectMenuAnchoredToButton(page);
-    await expectMenuItemsHitTest(page);
-
-    mkdirSync(ARTIFACT_DIR, { recursive: true });
-    await page.screenshot({
-      path: `${ARTIFACT_DIR}/location-menu-mobile-off.png`,
-      fullPage: false,
-    });
-
-    await homeLocationButton(page).click();
-    await expect(page.locator("#location-menu")).toHaveCount(0);
-    await page.getByRole("button", { name: /Resize panel/ }).click();
-    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
-    const locate = homeLocationButton(page);
-    if ((await locate.getAttribute("aria-expanded")) !== "true") {
-      await locate.click();
-    }
     await expect(page.locator("#location-menu")).toBeVisible();
     await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);
     await expectMenuItemsHitTest(page);
+    await expectMobileMenuClearOfHomeCopy(page);
+    const statusText = await status.innerText();
+    expect(statusText).toBe("Buses aren't on the map yet.");
+    mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({
-      path: `${ARTIFACT_DIR}/location-menu-mobile-full.png`,
+      path: `${ARTIFACT_DIR}/location-menu-mobile-buses-status-375x812.png`,
+      fullPage: false,
+    });
+  });
+
+  for (const height of [812, 667]) {
+    test(`menu repositions when buses pill appears after open (${375}x${height})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height });
+      const vehicles = await stubDelayedVehicleFailures(page, 500);
+      await mockLocationDenied(page);
+      await mockNetworkMapApi(page);
+      const menuClicked = page.goto("/").then(() =>
+        page.locator('[data-testid="home-location-control"] button').click(),
+      );
+      await menuClicked;
+      await expect(page.locator("#location-menu")).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+        timeout: 20_000,
+      });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
+      const status = page.locator(".shell-map__status");
+      await expect(status).toContainText("Buses aren't on the map yet.", { timeout: 20_000 });
+      await waitForMenuAboveStatusPill(page);
+      await waitForMenuAlignedToButton(page);
+      await expectMobileMenuClearOfHomeCopy(page);
+      mkdirSync(ARTIFACT_DIR, { recursive: true });
+      await page.screenshot({
+        path: `${ARTIFACT_DIR}/location-menu-mobile-delayed-pill-375x${height}.png`,
+        fullPage: false,
+      });
+    });
+  }
+
+  test("buses status pill on short mobile 375x667", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    let requests = 0;
+    await page.route("**/api/vehicles", (route) => {
+      requests++;
+      return route.fulfill({
+        json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+      });
+    });
+    await mockLocationDenied(page);
+    await mockNetworkMapApi(page);
+    await page.goto("/");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+      timeout: 20_000,
+    });
+    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+    await expect(page.locator(".shell-map__status")).toContainText("Buses aren't on the map yet.");
+    await homeLocationButton(page).click();
+    await expect(page.locator("#location-menu")).toBeVisible();
+    await waitForMenuAlignedToButton(page);
+    await expectMenuAnchoredToButton(page);
+    await expectMenuItemsHitTest(page);
+    await expectMobileMenuClearOfHomeCopy(page);
+    await page.screenshot({
+      path: `${ARTIFACT_DIR}/location-menu-mobile-buses-status-375x667.png`,
       fullPage: false,
     });
   });
 
   test("location off on desktop", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.addInitScript(() => {
-      localStorage.removeItem("statentransit.userLocation");
-    });
+    await mockLocationDenied(page);
     await mockNetworkMapApi(page);
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {

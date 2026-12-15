@@ -36,14 +36,37 @@ function useOverlayPortalHost() {
   return host;
 }
 
-type MenuAnchorMode = "default" | "chrome-desktop";
+type MenuAnchorMode = "default" | "chrome-desktop" | "chrome-mobile";
 
-function anchorMenuStyle(anchor: HTMLElement, preferAbove: boolean, mode: MenuAnchorMode = "default") {
+function anchorMenuStyle(
+  anchor: HTMLElement,
+  preferAbove: boolean,
+  mode: MenuAnchorMode = "default",
+  menuRoot: HTMLElement | null = null,
+) {
   const rect = anchor.getBoundingClientRect();
   const gap = 4;
   if (mode === "chrome-desktop") {
     // Drop to the right of the button so the wide menu sits over the map, not the sidebar copy.
     return `top:${rect.top}px;left:${rect.right + gap}px;right:auto;transform:none`;
+  }
+  if (mode === "chrome-mobile") {
+    const right = window.innerWidth - rect.right;
+    const menuEl = menuRoot?.querySelector("#location-menu") as HTMLElement | null;
+    const measured =
+      menuEl?.getBoundingClientRect().height ?? menuEl?.offsetHeight ?? menuRoot?.offsetHeight ?? 0;
+    const menuHeight = measured > 0 ? measured : 190;
+    const status = document.querySelector(".shell-map__status");
+    const maxBottom = status
+      ? Math.min(rect.top - gap, status.getBoundingClientRect().top - gap)
+      : rect.top - gap;
+    const insetTop = 8;
+    let menuTop = maxBottom - menuHeight;
+    if (menuTop < insetTop) menuTop = insetTop;
+    if (menuTop + menuHeight > maxBottom) {
+      menuTop = Math.max(insetTop, maxBottom - menuHeight);
+    }
+    return `top:${menuTop}px;right:${right}px;left:auto;transform:none`;
   }
   const right = window.innerWidth - rect.right;
   const estMenuPx = 190;
@@ -59,12 +82,10 @@ function ChromeMenuPortal({
   children,
   anchorRef,
   portalRef,
-  above,
 }: {
   children: ComponentChildren;
   anchorRef: { current: HTMLElement | null };
   portalRef: { current: HTMLDivElement | null };
-  above: boolean;
 }) {
   const host = useOverlayPortalHost();
   const [style, setStyle] = useState<string | null>(null);
@@ -74,28 +95,68 @@ function ChromeMenuPortal({
       const anchor = anchorRef.current;
       if (!anchor) return;
       const desktop = window.matchMedia("(min-width: 1024px)").matches;
-      const mode: MenuAnchorMode = desktop ? "chrome-desktop" : "default";
-      setStyle(anchorMenuStyle(anchor, above, mode));
+      if (desktop) {
+        setStyle(anchorMenuStyle(anchor, true, "chrome-desktop"));
+        return;
+      }
+      setStyle(anchorMenuStyle(anchor, true, "chrome-mobile", portalRef.current));
     };
     place();
     requestAnimationFrame(place);
-  }, [anchorRef, above]);
+  }, [anchorRef, portalRef]);
 
   useLayoutEffect(() => {
-    sync();
+    const shell = document.querySelector(".shell");
+    let observedStatus: Element | null = null;
+    let ro: ResizeObserver | null = null;
+
+    const ensureStatusObserved = () => {
+      if (!ro) return;
+      const status = document.querySelector(".shell-map__status");
+      if (status === observedStatus) return;
+      if (observedStatus) ro.unobserve(observedStatus);
+      observedStatus = status;
+      if (status) ro.observe(status);
+    };
+
+    const relayout = () => {
+      ensureStatusObserved();
+      sync();
+    };
+
+    ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(relayout) : null;
+    relayout();
     const sheet = document.querySelector(".sheet");
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
     if (sheet && ro) ro.observe(sheet);
     const anchor = anchorRef.current;
     if (anchor && ro) ro.observe(anchor);
-    window.addEventListener("resize", sync);
-    window.addEventListener("scroll", sync, true);
+    const portal = portalRef.current;
+    if (portal && ro) ro.observe(portal);
+    ensureStatusObserved();
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            relayout();
+          })
+        : null;
+    if (shell && mo) {
+      mo.observe(shell, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+
+    window.addEventListener("resize", relayout);
+    window.addEventListener("scroll", relayout, true);
     return () => {
+      mo?.disconnect();
       ro?.disconnect();
-      window.removeEventListener("resize", sync);
-      window.removeEventListener("scroll", sync, true);
+      window.removeEventListener("resize", relayout);
+      window.removeEventListener("scroll", relayout, true);
     };
-  }, [sync, children, anchorRef]);
+  }, [sync, children, anchorRef, portalRef]);
 
   if (!host || !style) return null;
   return createPortal(
@@ -178,16 +239,6 @@ export function LocationMenuControl({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPortalRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
-  const [mobileChrome, setMobileChrome] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches,
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 1023px)");
-    const sync = () => setMobileChrome(mq.matches);
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
   const hasStoredLocation = userLocation !== null;
   const resetMenuLabel = hasStoredLocation ? "Reset to my location" : LOCATION_USE_MY_LABEL;
 
@@ -402,7 +453,7 @@ export function LocationMenuControl({
 
   const chromeMenuPortaled =
     placement === "chrome" && (message || menuOpen) ? (
-      <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef} above={mobileChrome}>
+      <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef}>
         {chromeMenuBody}
       </ChromeMenuPortal>
     ) : null;
