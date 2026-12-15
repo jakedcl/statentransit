@@ -9,27 +9,31 @@ export function WhereToBar({
   onLocate?: () => void;
   locating?: boolean;
 }) {
+  const link = (
+    <a
+      id="where-to"
+      class="where-to-bar"
+      href="/plan?to=1"
+      aria-label="Plan a trip, choose destination"
+    >
+      <span class="search-field" aria-hidden="true">
+        <span class="search-field__icon">
+          <IconSearch />
+        </span>
+        <span class="search-field__body">
+          <span class="search-field__label">To</span>
+          <span class="where-to-bar__prompt">Where to?</span>
+        </span>
+      </span>
+    </a>
+  );
+
+  if (!onLocate) return link;
+
   return (
     <div class="where-to-row">
-      <a
-        id="where-to"
-        class="where-to-bar"
-        href="/plan?to=1"
-        aria-label="Plan a trip, choose destination"
-      >
-        <span class="search-field" aria-hidden="true">
-          <span class="search-field__icon">
-            <IconSearch />
-          </span>
-          <span class="search-field__body">
-            <span class="search-field__label">To</span>
-            <span class="where-to-bar__prompt">Where to?</span>
-          </span>
-        </span>
-      </a>
-      {onLocate ? (
-        <LocateButton onClick={onLocate} locating={locating} />
-      ) : null}
+      {link}
+      <LocateButton onClick={onLocate} locating={locating} />
     </div>
   );
 }

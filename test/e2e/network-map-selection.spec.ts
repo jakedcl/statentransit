@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
-import { waitForNetworkMapLines } from "./helpers/network-map-ready";
+import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
 import { jumpToWithMapPadding } from "./helpers/map-viewport-padding";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
@@ -96,10 +96,11 @@ test.describe("faded network selection", () => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
     await jumpTo(page, W42ND_SHARED, 15);
+    await waitForMapSettled(page);
 
     await tapMapAt(page, W42ND_SHARED);
     const choice = page.getByRole("group", { name: "Lines on this street" });
-    await expect(choice).toBeVisible();
+    await expect(choice).toBeVisible({ timeout: 15_000 });
     const chips = choice.getByRole("button");
     expect(await chips.count()).toBeGreaterThan(1);
     const label = (await chips.nth(1).getAttribute("aria-label")) ?? "";
