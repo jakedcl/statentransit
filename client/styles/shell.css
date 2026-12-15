@@ -471,6 +471,7 @@ body:has(.shell) {
 /* --- Locate dock ---------------------------------------------------------- */
 
 .locate-dock {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -482,22 +483,79 @@ body:has(.shell) {
   align-items: center;
 }
 
-/* Home sheet button; menu/picker floats like the map column (does not block map taps). */
-.location-menu-portal {
+@media (min-width: 1024px) {
+  .locate-dock--chrome {
+    align-items: flex-end;
+  }
+
+  .locate-dock--chrome .where-to-location-mode {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: 0;
+    margin: 0;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+.locate-dock__float {
   position: absolute;
   z-index: 35;
-  right: var(--pad-x-right);
-  top: calc(var(--map-chrome-inset-top) + var(--tap) + var(--map-control-gap));
+  top: calc(100% + var(--s-1));
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--map-control-gap);
-  max-width: calc(100% - var(--pad-x) - var(--pad-x-right));
+  max-width: min(18rem, calc(100vw - var(--pad-x) - var(--pad-x-right)));
+}
+
+.locate-dock__float--anchored {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--map-control-gap);
+  max-width: min(22rem, calc(100vw - var(--pad-x) - var(--pad-x-right)));
+}
+
+.locate-dock__float--anchored .where-to-locate-msg {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--elev-card);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* Home custom pick on mobile: leave the lower map clear for tap-to-set. */
+.locate-dock__float--pick-mobile {
+  position: absolute;
+  z-index: 35;
+  top: calc(var(--map-chrome-inset-top) + var(--tap) + var(--map-control-gap));
+  right: var(--pad-x-right);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--map-control-gap);
+  max-width: min(18rem, calc(100vw - var(--pad-x) - var(--pad-x-right)));
   pointer-events: none;
 }
 
-.location-menu-portal > * {
+.locate-dock__float--pick-mobile > * {
   pointer-events: auto;
+}
+
+.locate-dock__float--pick-mobile .locate-custom {
+  max-height: min(46vh, 18.5rem);
+  overflow: auto;
 }
 
 .locate-dock__btn {
@@ -533,7 +591,7 @@ body:has(.shell) {
 .locate-menu {
   display: flex;
   flex-direction: column;
-  min-width: 11.5rem;
+  min-width: 14.75rem;
   padding: var(--s-1);
   border-radius: var(--r-md);
   background: var(--c-bg);
@@ -566,6 +624,7 @@ body:has(.shell) {
   font-weight: var(--fw-regular);
   font-size: 12px;
   color: var(--c-text-muted);
+  white-space: nowrap;
 }
 
 .locate-menu__item[aria-current="true"] {

@@ -38,7 +38,7 @@ test.describe("map-first shell", () => {
     await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
     await expect(
       page.locator(".where-to-row__tools").getByRole("button", {
-        name: /^(Use my location|Location options)$/,
+        name: "Location options",
       }),
     ).toBeVisible();
     await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);

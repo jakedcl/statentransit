@@ -36,7 +36,7 @@ test("arrivals location denied offers location, map peek and search", async ({ p
     page.locator(".state-block").getByRole("button", { name: "Use my location" }),
   ).toBeVisible();
   await expect(
-    page.locator(".where-to-row__tools").getByRole("button", { name: "Use my location" }),
+    page.locator(".where-to-row__tools").getByRole("button", { name: "Location options" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the map" })).toHaveCount(0);
   await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");

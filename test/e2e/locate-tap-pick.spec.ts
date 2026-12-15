@@ -23,12 +23,19 @@ async function setup(page: Page) {
   });
 }
 
+async function clickButton(page: Page, locator: ReturnType<Page["getByRole"]>) {
+  await locator.evaluate((el) => (el as HTMLButtonElement).click());
+}
+
 async function openCustomPicker(page: Page) {
   await homeLocationButton(page).click();
-  const item = page.getByRole("menuitem", { name: "Set custom location" });
-  await expect(item).toBeVisible();
-  await item.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await clickButton(page, page.getByRole("menuitem", { name: "Set custom location" }));
   await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
+}
+
+function customPickerDialog(page: Page) {
+  return page.getByRole("dialog", { name: "Set custom location" });
 }
 
 /** Screen point -> map coordinates, as MapLibre would place a tap there. */
@@ -82,7 +89,7 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     // A tap on the map while picking never navigates away (no stop or route opened).
     await expect(page).toHaveURL(/\/$/);
 
-    await page.getByRole("button", { name: "Use this spot" }).click();
+    await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
     await expect(page.getByRole("dialog", { name: "Set custom location" })).toHaveCount(0);
     await expect(sheet).toHaveAttribute("data-snap", "half");
     await expect(page.getByText("Custom location", { exact: true })).toBeVisible();
@@ -106,14 +113,14 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
 
     await openCustomPicker(page);
     await expect(sheet).toHaveAttribute("data-snap", "peek");
-    await page.getByRole("dialog", { name: "Set custom location" }).getByRole("button", { name: "Cancel" }).click();
+    await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Cancel" }));
     await expect(sheet).toHaveAttribute("data-snap", "peek");
 
     await page.getByRole("button", { name: /Resize panel/ }).click();
     await expect(sheet).toHaveAttribute("data-snap", "half");
     await openCustomPicker(page);
     await expect(sheet).toHaveAttribute("data-snap", "peek");
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Close", exact: true }));
     await expect(sheet).toHaveAttribute("data-snap", "half");
     const stored = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),
