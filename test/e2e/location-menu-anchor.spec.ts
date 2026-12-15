@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { homeLocationButton } from "./helpers/home-location";
+import { chooseMyLocation, homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
@@ -14,7 +14,7 @@ async function waitForMenuAlignedToButton(page: import("@playwright/test").Page)
     const mr = menu.getBoundingClientRect();
     const above = mr.bottom <= br.top + 8;
     const below = mr.top >= br.bottom - 8;
-    return (above || below) && Math.abs(mr.right - br.right) < 56;
+    return (above || below) && Math.abs(mr.right - br.right) < 4;
   });
 }
 
@@ -50,7 +50,7 @@ async function expectMenuAnchoredToButton(page: import("@playwright/test").Page)
   const below = menuBox.y >= btnBox.y + btnBox.height - 4;
   const above = menuBox.y + menuBox.height <= btnBox.y + 4;
   expect(below || above).toBe(true);
-  expect(Math.abs(menuBox.x + menuBox.width - (btnBox.x + btnBox.width))).toBeLessThan(48);
+  expect(Math.abs(menuBox.x + menuBox.width - (btnBox.x + btnBox.width))).toBeLessThan(4);
 }
 
 test.describe("location menu opens beside the home button", () => {
@@ -110,10 +110,40 @@ test.describe("location menu opens beside the home button", () => {
       timeout: 20_000,
     });
     await homeLocationButton(page).click();
+    await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({
       path: `${ARTIFACT_DIR}/location-menu-desktop-off.png`,
+      fullPage: false,
+    });
+  });
+
+  test("desktop denied GPS shows a full-width locate message", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => {
+      localStorage.removeItem("statentransit.userLocation");
+      const error = { code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError;
+      navigator.geolocation.getCurrentPosition = (_ok, no) => no?.(error);
+      navigator.geolocation.watchPosition = (_ok, no) => {
+        no?.(error);
+        return 0;
+      };
+    });
+    await mockNetworkMapApi(page);
+    await page.goto("/");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+      timeout: 20_000,
+    });
+    await chooseMyLocation(page);
+    const msg = page.getByText("Turn on location to center the map.");
+    await expect(msg).toBeVisible();
+    const box = (await msg.boundingBox())!;
+    expect(box.width).toBeGreaterThan(200);
+    await expect(msg).toHaveCSS("white-space", "nowrap");
+    mkdirSync(ARTIFACT_DIR, { recursive: true });
+    await page.screenshot({
+      path: `${ARTIFACT_DIR}/location-menu-desktop-denied.png`,
       fullPage: false,
     });
   });
@@ -140,6 +170,8 @@ test.describe("location menu opens beside the home button", () => {
 
     await homeLocationButton(page).click();
     await expect(page.getByRole("menuitem", { name: "Reset to my location" })).toBeVisible();
+    await expect(page.locator(".locate-menu__sub")).toHaveCSS("white-space", "nowrap");
+    await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);
 
     mkdirSync(ARTIFACT_DIR, { recursive: true });

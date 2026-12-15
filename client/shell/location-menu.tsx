@@ -391,33 +391,26 @@ export function LocationMenuControl({
   );
 
   const chromeMenuPortaled =
-    placement === "chrome" && mobileChrome && (message || menuOpen) ? (
+    placement === "chrome" && (message || menuOpen) ? (
       <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef} above={mobileChrome}>
         {chromeMenuBody}
       </ChromeMenuPortal>
     ) : null;
 
-  const inlineChromeMenu = placement === "chrome" && !mobileChrome && (message || menuOpen);
   const inlineMapFloat =
     placement === "map" && (message || menuOpen || (customOpen && placement === "map"));
 
-  const dockPopovers =
-    inlineChromeMenu || inlineMapFloat ? (
-      <div class="locate-dock__float">
-        {placement === "map" && message ? (
-          <p class="locate-dock__status" role="status">
-            {message}
-          </p>
-        ) : null}
-        {inlineChromeMenu && message ? (
-          <p class="where-to-locate-msg" role="status">
-            {message}
-          </p>
-        ) : null}
-        {placement === "map" ? customPicker : null}
-        {inlineChromeMenu || placement === "map" ? menuBlock : null}
-      </div>
-    ) : null;
+  const dockPopovers = inlineMapFloat ? (
+    <div class="locate-dock__float">
+      {message ? (
+        <p class="locate-dock__status" role="status">
+          {message}
+        </p>
+      ) : null}
+      {customPicker}
+      {menuBlock}
+    </div>
+  ) : null;
 
   const chromeCustomFloated =
     placement === "chrome" && customOpen ? (
