@@ -8,7 +8,12 @@ export type StopSuggestion = {
 };
 
 /** Lower is better: exact stop number, then name/word starts, then any containment. */
-function matchRank(stopId: string, name: string, q: string, tokens: string[]): number {
+export function stopSuggestionTextRank(
+  stopId: string,
+  name: string,
+  q: string,
+  tokens: string[],
+): number {
   if (stopId === q) return 0;
   if (name.startsWith(q)) return 1;
   const words = name.split(/[^a-z0-9]+/);
@@ -34,7 +39,7 @@ export function autocompleteStops(
       name: stop.name,
       lat: stop.lat,
       lon: stop.lon,
-      rank: matchRank(stopId, name, q, tokens),
+      rank: stopSuggestionTextRank(stopId, name, q, tokens),
     });
   }
   return hits

@@ -17,14 +17,18 @@ import {
   fetchStopSuggestions,
   fetchTripPlan,
 } from "../lib/api";
+import { geocodeFocusForPlanner } from "@config/planner-suggestions";
+import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
+import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDisplayLabel } from "../lib/plan-labels";
 import {
   mergeTripSuggestions,
+  type PlannerSuggestionContext,
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
 import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
 import { dedupeTripPlanOptions } from "@config/trip-plan-display-dedupe";
-import type { TripPlanOption } from "../lib/types";
+import type { NearestScopedStop, TripPlanOption } from "../lib/types";
 import {
   isCustomUserLocation,
   readUserLocation,
@@ -70,6 +74,11 @@ export function PlanView() {
   const [selected, setSelected] = useState<TripPlanOption | null>(null);
   const [lastPlanAt, setLastPlanAt] = useState<string | null>(null);
   const [nextService, setNextService] = useState<string | null>(null);
+  const [noRouteReason, setNoRouteReason] = useState<
+    "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined
+  >(undefined);
+  const [nearestDestStop, setNearestDestStop] = useState<NearestScopedStop | null>(null);
+  const [suggestionsPending, setSuggestionsPending] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const locationRequest = useRef(0);
   const planRequest = useRef(0);
@@ -143,23 +152,50 @@ export function PlanView() {
     };
   }, [locateStart]);
 
+  const suggestionContext = useMemo<PlannerSuggestionContext>(() => {
+    const field = lookup?.field;
+    if (!field) return {};
+    const origin =
+      field === "end" && isReady(start)
+        ? { lat: start.lat, lon: start.lon }
+        : field === "start" && isReady(end)
+          ? { lat: end.lat, lon: end.lon }
+          : null;
+    return { field, origin };
+  }, [lookup?.field, start.lat, start.lon, end.lat, end.lon]);
+
   useEffect(() => {
-    if (!lookup) return;
+    if (!lookup) {
+      setSuggestionsPending(false);
+      return;
+    }
     let cancelled = false;
+    setSuggestionsPending(true);
     const timer = window.setTimeout(async () => {
+      const focus = geocodeFocusForPlanner(suggestionContext);
       const [stops, geo] = await Promise.all([
         fetchStopSuggestions(lookup.query),
-        fetchGeocodeSearch(lookup.query),
+        fetchGeocodeSearch(lookup.query, focus),
       ]);
       if (!cancelled) {
-        setResponse({ lookup, items: mergeTripSuggestions(lookup.query, stops, geo.results, 8) });
+        setResponse({
+          lookup,
+          items: mergeTripSuggestions(
+            lookup.query,
+            stops,
+            geo.results,
+            8,
+            suggestionContext,
+          ),
+        });
+        setSuggestionsPending(false);
       }
     }, 250);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [lookup]);
+  }, [lookup, suggestionContext]);
 
   const currentResponse = response?.lookup === lookup ? response : null;
   const suggestions = currentResponse?.items ?? [];
@@ -179,6 +215,8 @@ export function PlanView() {
     setOptions([]);
     setSelected(null);
     setNextService(null);
+    setNoRouteReason(undefined);
+    setNearestDestStop(null);
     if (!isReady(from) || !isReady(to)) {
       setPhase("idle");
       return;
@@ -194,14 +232,16 @@ export function PlanView() {
       setLastPlanAt(new Date().toISOString());
       const reliable = payload.scheduleReliable !== false;
       setScheduleReliable(reliable);
-      setNextService(
+      const nextLine =
         !nextOptions.length &&
         reliable &&
         payload.reason === "not_running" &&
         payload.nextServiceAt
           ? formatNextService(payload.nextServiceAt)
-          : null,
-      );
+          : null;
+      setNextService(nextLine);
+      setNoRouteReason(payload.noGoodRoute ? payload.reason : undefined);
+      setNearestDestStop(payload.nearestDestinationStop ?? null);
       setOptions(nextOptions);
       setSelected(nextOptions[0] ?? null);
       setPhase(nextOptions.length ? "results" : "no-route");
@@ -324,6 +364,22 @@ export function PlanView() {
   });
   useSheetSnap(mappedTrip ? "half" : "full");
 
+  const noRouteDetail = phase === "no-route"
+    ? tripPlanNoRouteDetail(noRouteReason, nearestDestStop, nextService)
+    : null;
+
+  const applyNearestDestinationStop = () => {
+    if (!nearestDestStop || !isReady(start)) return;
+    const label = titleCaseMtaLabel(nearestDestStop.stopName);
+    setEnd({
+      label,
+      lat: nearestDestStop.lat,
+      lon: nearestDestStop.lon,
+    });
+    setEndQuery(label);
+    document.getElementById("trip-end")?.focus();
+  };
+
   return (
     <section class="plan-page plan-panel" aria-label="Trip planner">
       {offline ? (
@@ -418,7 +474,13 @@ export function PlanView() {
         ))}
       </ul>
 
-      {phase === "idle" && !endQuery.trim() && !suggestions.length ? (
+      {lookup && !suggestionsPending && !suggestions.length ? (
+        <p class="plan-hint" role="status">
+          No matches
+        </p>
+      ) : null}
+
+      {phase === "idle" && !lookup && !endQuery.trim() && !suggestions.length ? (
         <p class="plan-hint">
           Where are you headed? Enter an address, a landmark, or a stop name or number.
           This planner finds direct SIM express routes.
@@ -428,17 +490,33 @@ export function PlanView() {
       {phase === "no-route" ? (
         <StateBlock
           message="No direct SIM for this trip."
-          detail={nextService}
+          detail={noRouteDetail}
           action={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setPhase("idle");
-                document.getElementById("trip-start")?.focus();
-              }}
-            >
-              Change start
-            </Button>
+            <div class="state-block__actions">
+              <Button
+                onClick={() => {
+                  setPhase("idle");
+                  document.getElementById("trip-end")?.focus();
+                }}
+              >
+                Change destination
+              </Button>
+              {nearestDestStop && isReady(start) && noRouteReason === "no_stops_nearby" ? (
+                <Button variant="secondary" onClick={applyNearestDestinationStop}>
+                  Try nearest SIM stop
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setPhase("idle");
+                    document.getElementById("trip-start")?.focus();
+                  }}
+                >
+                  Change start
+                </Button>
+              )}
+            </div>
           }
         />
       ) : null}
