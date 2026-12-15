@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { haversineMeters } from "../config/geo";
 import {
+  directionLabelForSimStop,
   findNearbySimStops,
   scopedSimStopIds,
 } from "../config/nearby-sim-stops";
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
+
+describe("directionLabelForSimStop", () => {
+  it("matches nearby card copy for paired Victory Blvd stops", () => {
+    const stop = gtfsSchedule.stops?.["200537"];
+    expect(stop).toBeTruthy();
+    expect(
+      directionLabelForSimStop("200537", "all", gtfsSchedule, stop!),
+    ).toBe("To Manhattan");
+    const { stops } = findNearbySimStops(gtfsSchedule, stop!.lat, stop!.lon);
+    const row = stops.find((s) => s.stopId === "200537");
+    expect(row?.directionLabel).toBe("To Manhattan");
+  });
+});
 
 describe("scopedSimStopIds", () => {
   it("includes every stop where riders can board on SIM express routes", () => {

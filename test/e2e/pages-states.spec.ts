@@ -59,6 +59,41 @@ test.describe("stop and route views", () => {
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   });
 
+  test("stop view shows travel direction in the header", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockGtfsGeoApi(page);
+    await page.route("**/api/stops/200537", (route) =>
+      route.fulfill({
+        json: {
+          id: "200537",
+          code: "200537",
+          name: "VICTORY BLVD/MANOR RD",
+          lat: 40.6142,
+          lon: -74.1335,
+          direction: null,
+          routes: [],
+        },
+      }),
+    );
+    await page.route("**/api/stops/200537/monitoring", (route) =>
+      route.fulfill({
+        json: {
+          stopCode: "200537",
+          responseTimestamp: new Date().toISOString(),
+          fetchedAt: new Date().toISOString(),
+          arrivals: [],
+          alerts: [],
+        },
+      }),
+    );
+    await page.route("**/api/routes/status*", (route) =>
+      route.fulfill({ json: { routes: [] } }),
+    );
+    await page.goto("/stop/200537");
+    await expect(page.locator(".stop-view .detail-meta")).toContainText("To Manhattan");
+    await expect(page.locator(".stop-view .detail-meta")).toContainText("Stop 200537");
+  });
+
   test("route view shows the bus under its stop and meets tap size", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.route("**/api/routes/SIM33C/vehicles", (route) =>

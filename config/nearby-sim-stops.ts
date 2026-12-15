@@ -45,6 +45,33 @@ type NearbyStopsBundle = Pick<
 /** Optional line filter (`lineFilterPredicate`): only stops boardable on an allowed route. */
 export type NearbyRouteAllowed = ((route: string) => boolean) | undefined;
 
+/** Direction copy for a stop card or stop page (same semantic rules as Nearby). */
+export function directionLabelForSimStop(
+  stopId: string,
+  filter: TravelDirectionFilter,
+  bundle: NearbyStopsBundle,
+  stop: { lat: number; lon: number },
+  /**
+   * Commute leg used only when semantic direction is ambiguous.
+   * Pass a `CommuteDirection`, a GPS point (inferred commute), or omit to infer from the stop.
+   */
+  commuteFallback?: CommuteDirection | { lat: number; lon: number },
+): string {
+  const commute =
+    commuteFallback === undefined
+      ? commuteFromPosition(stop.lat, stop.lon)
+      : typeof commuteFallback === "string"
+        ? commuteFallback
+        : commuteFromPosition(commuteFallback.lat, commuteFallback.lon);
+  return nearbyStopDirectionLabel(
+    stopId,
+    filter,
+    bundle,
+    isInRouteScope,
+    commuteDirectionLabel(commute),
+  );
+}
+
 export function scopedSimStopIds(
   bundle: NearbyStopsBundle,
   commute?: CommuteDirection,
@@ -158,7 +185,6 @@ export function findNearbyForTravelFilter(
 
   const maxMeters = arrivalsNearSearchMaxMeters(nearMiles);
   const eligible = scopedSimStopIds(bundle, undefined, routeAllowed);
-  const fallbackLabel = commuteDirectionLabel(commute);
   const catalog = bundle.stops ?? {};
   const results: NearbySimStopRow[] = [];
   for (const stopId of eligible) {
@@ -179,13 +205,10 @@ export function findNearbyForTravelFilter(
       lon: stop.lon,
       walkMinutes: walkMinutesForDistance(distanceMeters),
       distanceMeters,
-      directionLabel: nearbyStopDirectionLabel(
-        stopId,
-        filter,
-        bundle,
-        isInRouteScope,
-        fallbackLabel,
-      ),
+      directionLabel: directionLabelForSimStop(stopId, filter, bundle, stop, {
+        lat,
+        lon,
+      }),
     });
   }
   results.sort((a, b) => a.distanceMeters - b.distanceMeters);
@@ -218,13 +241,10 @@ export function findNearbyForTravelFilter(
         lon: stop.lon,
         walkMinutes: walkMinutesForDistance(distanceMeters),
         distanceMeters,
-        directionLabel: nearbyStopDirectionLabel(
-          stopId,
-          filter,
-          bundle,
-          isInRouteScope,
-          fallbackLabel,
-        ),
+        directionLabel: directionLabelForSimStop(stopId, filter, bundle, stop, {
+          lat,
+          lon,
+        }),
       };
     })
     .filter((row): row is NearbySimStopRow => row != null)
@@ -254,7 +274,6 @@ function collectSimStops(
   filter: TravelDirectionFilter = "all",
   routeAllowed?: NearbyRouteAllowed,
 ): NearbySimStopRow[] {
-  const fallbackLabel = commuteDirectionLabel(commute);
   const eligibleIds = scopedSimStopIds(bundle, commute, routeAllowed);
   const catalog = bundle.stops ?? {};
   const results: NearbySimStopRow[] = [];
@@ -272,13 +291,7 @@ function collectSimStops(
       lon: stop.lon,
       walkMinutes: walkMinutesForDistance(distanceMeters),
       distanceMeters,
-      directionLabel: nearbyStopDirectionLabel(
-        stopId,
-        filter,
-        bundle,
-        isInRouteScope,
-        fallbackLabel,
-      ),
+      directionLabel: directionLabelForSimStop(stopId, filter, bundle, stop, commute),
     });
   }
 
