@@ -153,11 +153,8 @@ test.describe("faded network selection", () => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
     await page.getByRole("button", { name: "Map layers" }).click();
-    await page.getByRole("button", { name: /^Filter lines/ }).click();
-    await page
-      .getByRole("group", { name: "Filter lines" })
-      .getByRole("button", { name: "SIM8", exact: true })
-      .click();
+    const panel = page.getByRole("group", { name: "Map layers" });
+    await panel.getByRole("button", { name: "SIM8", exact: true }).click();
     await expect(host).toHaveAttribute("data-line-filter", "SIM8");
     const routesDrawn = () =>
       page.evaluate(() => {

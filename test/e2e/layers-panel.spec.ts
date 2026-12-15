@@ -29,15 +29,11 @@ test.describe("layers panel", () => {
     await expect(panel).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-    // A legend tap opens the line filter in the Layers card's place.
-    await panel.getByRole("button", { name: /^Filter lines, all lines shown/ }).click();
-    const picker = page.getByRole("group", { name: "Filter lines" });
-    await expect(picker).toBeVisible();
-    await expect(panel).toHaveCount(0);
-    const sim22 = picker.getByRole("button", { name: "SIM22", exact: true });
-    const sim8 = picker.getByRole("button", { name: "SIM8", exact: true });
+    const sim22 = panel.getByRole("button", { name: "SIM22", exact: true });
+    const sim8 = panel.getByRole("button", { name: "SIM8", exact: true });
     const box = (await sim22.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(28);
+    expect(Math.abs(box.width - box.height)).toBeLessThan(0.6);
 
     await sim22.click();
     await sim8.click();
@@ -47,13 +43,7 @@ test.describe("layers panel", () => {
     await expect(host).toHaveAttribute("data-line-filter", "SIM22");
     await expect(page).toHaveURL(/\/$/);
 
-    // Escape steps back to the Layers card, which now says what is filtered.
-    await page.keyboard.press("Escape");
-    await expect(picker).toHaveCount(0);
-    await expect(panel).toBeVisible();
-    await expect(
-      panel.getByRole("button", { name: /^Filter lines, sim22 only shown/ }),
-    ).toBeFocused();
+    await expect(panel.getByRole("button", { name: "Show all lines" })).toBeVisible();
     await panel.getByRole("button", { name: "Show all lines" }).click();
     await expect(host).toHaveAttribute("data-line-filter", "");
     await expect(page).toHaveURL(/\/$/);
@@ -76,17 +66,13 @@ test.describe("layers panel", () => {
     await expect(page).toHaveURL(/\/stop\/200535$/);
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
     await page.locator("#layers-toggle").click();
-    await panel.getByRole("button", { name: /^Filter lines/ }).click();
-    const picker = page.getByRole("group", { name: "Filter lines" });
-    await picker.getByRole("button", { name: "SIM22", exact: true }).click();
-    await picker.getByRole("button", { name: "Done" }).click();
+    await panel.getByRole("button", { name: "SIM22", exact: true }).click();
     await expect(page).toHaveURL(/\/stop\/200535$/);
     // The backdrop closes everything.
     await page
       .getByRole("button", { name: "Close map layers" })
       .click({ position: { x: 12, y: 12 } });
     await expect(panel).toHaveCount(0);
-    await expect(picker).toHaveCount(0);
   });
 
   test("Show Live Buses hides and restores the bus markers", async ({ page }) => {
