@@ -1,4 +1,3 @@
-import { FAVORITES_MODE_EMPTY_LINES } from "@config/favorite-routes-messages";
 import { sortSimRouteShortNames } from "@config/scope";
 import { useRouteFavorites } from "../lib/favorites";
 import { useScene } from "../shell/scene";
@@ -18,7 +17,10 @@ export function FavoritesModeStrip() {
     return (
       <p class="favorites-strip favorites-strip--empty" role="status">
         <IconStar filled class="favorites-strip__star" />
-        {FAVORITES_MODE_EMPTY_LINES}
+        <span class="favorites-strip__empty-copy">
+          No favorite lines yet · tap the star on a{" "}
+          <span class="favorites-strip__phrase">route page</span>
+        </span>
       </p>
     );
   }
