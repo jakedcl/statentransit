@@ -699,7 +699,7 @@ body:has(.shell) {
 
 @media (max-height: 620px) {
   .layers-panel {
-    gap: 2px;
+    gap: 0;
     padding: 4px var(--s-2) var(--s-1);
   }
 
@@ -712,9 +712,21 @@ body:has(.shell) {
     gap: 2px;
   }
 
+  .layers-panel .layers-direction {
+    margin-bottom: -6px;
+  }
+
   .layers-panel .layers-direction__pill {
     font-size: 9px;
-    margin-block: -5px;
+    margin-block: -8px;
+  }
+
+  .layers-panel .layers-direction__pill:nth-child(n + 4) {
+    margin-top: -14px;
+  }
+
+  .layers-panel .layers-panel__lines {
+    gap: 0;
   }
 }
 
