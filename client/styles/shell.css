@@ -281,12 +281,29 @@ body:has(.shell) {
 }
 
 .favorites-strip--empty {
+  flex-basis: auto;
+  /* Use full clearance up to the map control column (overrides fit-content shrink). */
+  width: calc(100% - var(--tap) - var(--s-2));
+  max-width: calc(100% - var(--tap) - var(--s-2));
+  container-type: inline-size;
   pointer-events: none;
   border-radius: var(--r-md);
-  text-wrap: pretty;
+}
+
+@container (min-width: 22.5rem) {
+  .favorites-strip--empty .favorites-strip__empty-copy {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 480px) {
+  .favorites-strip--empty {
+    width: min(max-content, calc(100% - var(--tap) - var(--s-2)));
+  }
 }
 
 .favorites-strip__empty-copy {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
