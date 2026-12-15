@@ -188,3 +188,43 @@ test.describe("Downtown hub preset", () => {
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
   });
 });
+
+test.describe("Downtown hub note layout", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  async function seedHub(page: Page) {
+    await page.addInitScript((hub) => {
+      localStorage.setItem(
+        "statentransit.userLocation",
+        JSON.stringify({
+          lat: hub.lat,
+          lon: hub.lon,
+          at: new Date().toISOString(),
+          source: "hub",
+        }),
+      );
+    }, DOWNTOWN_HUB);
+    await mockMonitoring(page);
+    await page.goto("/");
+    await expect(page.getByTestId("hub-note")).toBeVisible({ timeout: 20_000 });
+  }
+
+  test("desktop: near-stop name stays readable above Use my location", async ({ page }) => {
+    await seedHub(page);
+    const note = page.getByTestId("hub-note");
+    await expect(note).toContainText("Broadway / Barclay St");
+
+    const text = note.locator(".hub-note__text");
+    const action = note.getByRole("button", { name: "Use my location" });
+    const textBox = await text.boundingBox();
+    const actionBox = await action.boundingBox();
+    expect(textBox).not.toBeNull();
+    expect(actionBox).not.toBeNull();
+    expect(actionBox!.y).toBeGreaterThanOrEqual(textBox!.y + textBox!.height - 2);
+
+    const barclay = text.getByText(/Barclay St/);
+    const barclayBox = await barclay.boundingBox();
+    expect(barclayBox).not.toBeNull();
+    expect(barclayBox!.x + barclayBox!.width).toBeLessThanOrEqual(textBox!.x + textBox!.width + 1);
+  });
+});
