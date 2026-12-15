@@ -12,6 +12,12 @@ async function waitForMenuAlignedToButton(page: import("@playwright/test").Page)
     if (!btn || !menu) return false;
     const br = btn.getBoundingClientRect();
     const mr = menu.getBoundingClientRect();
+    const desktop = window.matchMedia("(min-width: 1024px)").matches;
+    if (desktop) {
+      const beside = Math.abs(mr.left - (br.right + 4)) < 6;
+      const alignedY = Math.abs(mr.top - br.top) < 6;
+      return beside && alignedY;
+    }
     const above = mr.bottom <= br.top + 8;
     const below = mr.top >= br.bottom - 8;
     return (above || below) && Math.abs(mr.right - br.right) < 4;
@@ -47,10 +53,28 @@ async function expectMenuAnchoredToButton(page: import("@playwright/test").Page)
   await expect(menu).toBeVisible();
   const btnBox = (await button.boundingBox())!;
   const menuBox = (await menu.boundingBox())!;
+  const desktop = await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches);
+  if (desktop) {
+    expect(Math.abs(menuBox.x - (btnBox.x + btnBox.width + 4))).toBeLessThan(6);
+    expect(Math.abs(menuBox.y - btnBox.y)).toBeLessThan(6);
+    return;
+  }
   const below = menuBox.y >= btnBox.y + btnBox.height - 4;
   const above = menuBox.y + menuBox.height <= btnBox.y + 4;
   expect(below || above).toBe(true);
   expect(Math.abs(menuBox.x + menuBox.width - (btnBox.x + btnBox.width))).toBeLessThan(4);
+}
+
+async function expectMenuClearOfLocationHeading(page: import("@playwright/test").Page) {
+  const overlap = await page.evaluate(() => {
+    const menu = document.getElementById("location-menu");
+    const heading = document.querySelector(".arrivals-panel-body .state-block__msg");
+    if (!menu || !heading) return false;
+    const mr = menu.getBoundingClientRect();
+    const hr = heading.getBoundingClientRect();
+    return !(mr.bottom <= hr.top || mr.top >= hr.bottom || mr.right <= hr.left || mr.left >= hr.right);
+  });
+  expect(overlap, "location menu should not cover the Location is off heading").toBe(false);
 }
 
 test.describe("location menu opens beside the home button", () => {
@@ -112,6 +136,7 @@ test.describe("location menu opens beside the home button", () => {
     await homeLocationButton(page).click();
     await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);
+    await expectMenuClearOfLocationHeading(page);
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({
       path: `${ARTIFACT_DIR}/location-menu-desktop-off.png`,

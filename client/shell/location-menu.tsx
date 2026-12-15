@@ -36,15 +36,22 @@ function useOverlayPortalHost() {
   return host;
 }
 
-function anchorMenuStyle(anchor: HTMLElement, preferAbove: boolean) {
+type MenuAnchorMode = "default" | "chrome-desktop";
+
+function anchorMenuStyle(anchor: HTMLElement, preferAbove: boolean, mode: MenuAnchorMode = "default") {
   const rect = anchor.getBoundingClientRect();
+  const gap = 4;
+  if (mode === "chrome-desktop") {
+    // Drop to the right of the button so the wide menu sits over the map, not the sidebar copy.
+    return `top:${rect.top}px;left:${rect.right + gap}px;right:auto;transform:none`;
+  }
   const right = window.innerWidth - rect.right;
   const estMenuPx = 190;
   const openAbove = preferAbove && rect.top >= estMenuPx + 8;
   if (openAbove) {
-    return `top:${rect.top}px;right:${right}px;transform:translateY(calc(-100% - 4px))`;
+    return `top:${rect.top}px;right:${right}px;transform:translateY(calc(-100% - ${gap}px))`;
   }
-  return `top:${rect.bottom + 4}px;right:${right}px`;
+  return `top:${rect.bottom + gap}px;right:${right}px`;
 }
 
 /** Escape sheet overflow on mobile; anchor to the locate button. */
@@ -66,7 +73,9 @@ function ChromeMenuPortal({
     const place = () => {
       const anchor = anchorRef.current;
       if (!anchor) return;
-      setStyle(anchorMenuStyle(anchor, above));
+      const desktop = window.matchMedia("(min-width: 1024px)").matches;
+      const mode: MenuAnchorMode = desktop ? "chrome-desktop" : "default";
+      setStyle(anchorMenuStyle(anchor, above, mode));
     };
     place();
     requestAnimationFrame(place);
@@ -119,7 +128,8 @@ function ChromeCustomPortal({
       setStyle("");
       return;
     }
-    setStyle(anchorMenuStyle(anchor, false));
+    const desktop = window.matchMedia("(min-width: 1024px)").matches;
+    setStyle(anchorMenuStyle(anchor, false, desktop ? "chrome-desktop" : "default"));
   }, [anchorRef]);
 
   useLayoutEffect(() => {
