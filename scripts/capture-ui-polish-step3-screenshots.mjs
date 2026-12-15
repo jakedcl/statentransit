@@ -10,9 +10,9 @@ import { join } from "node:path";
 
 const baseUrl = process.argv[2]?.replace(/\/$/, "");
 const label = process.argv[3];
-if (!baseUrl || !label || !/^(before|after)$/.test(label)) {
+if (!baseUrl || !label) {
   console.error(
-    "Usage: node scripts/capture-ui-polish-step3-screenshots.mjs <baseUrl> before|after",
+    "Usage: node scripts/capture-ui-polish-step3-screenshots.mjs <baseUrl> <label>",
   );
   process.exit(1);
 }
@@ -47,48 +47,82 @@ async function wireMocks(page) {
   await page.route("**/api/alerts*", (route) => route.fulfill({ json: { alerts: [] } }));
 }
 
-async function shot(page, name) {
-  const path = join(OUT, `${label}-${name}-375x812.png`);
+async function shot(page, name, size = "375x812") {
+  const path = join(OUT, `${label}-${name}-${size}.png`);
   await page.screenshot({ path, fullPage: false });
   console.log(path);
 }
 
+function failVehiclesRoute() {
+  return (route) => {
+    return route.fulfill({
+      json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+    });
+  };
+}
+
+async function waitMapStatus(page) {
+  await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 30_000 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForSelector(".shell-map__status", { timeout: 15_000 });
+  await page.waitForTimeout(500);
+}
+
 const browser = await chromium.launch();
-const page = await browser.newPage({
+
+const mobile = await browser.newPage({
   viewport: { width: 375, height: 812 },
   isMobile: true,
   hasTouch: true,
 });
+await wireMocks(mobile);
+await mobile.route("**/api/vehicles", failVehiclesRoute());
 
-await wireMocks(page);
+await mobile.goto(`${baseUrl}/plan?to=1`);
+await mobile.waitForSelector("#trip-end", { timeout: 30_000 });
+await waitMapStatus(mobile);
+await shot(mobile, "planner-status");
 
-let vehicleRequests = 0;
-await page.route("**/api/vehicles", (route) => {
-  vehicleRequests += 1;
-  return route.fulfill({
-    json:
-      vehicleRequests < 2
-        ? { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" }
-        : { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
-  });
-});
-
-await page.goto(`${baseUrl}/map`);
-await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 30_000 });
-await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-await page.waitForSelector(".shell-map__status", { timeout: 15_000 });
-await page.waitForTimeout(500);
-await shot(page, "map-status");
-
-await page.unroute("**/api/vehicles");
-await page.route("**/api/vehicles", (route) =>
-  route.fulfill({ json: { asOf: NOW(), vehicles: [] } }),
+await mobile.goto(`${baseUrl}/stop/200537`);
+await mobile.route("**/api/stops/200537", (route) =>
+  route.fulfill({
+    json: {
+      id: "200537",
+      code: "200537",
+      name: "VICTORY BLVD/MANOR RD",
+      lat: 40.6142,
+      lon: -74.1335,
+      direction: null,
+      routes: [{ id: "1", shortName: "SIM3C", longName: "", color: null, textColor: null }],
+    },
+  }),
 );
+await mobile.route("**/api/stops/200537/monitoring", (route) =>
+  route.fulfill({
+    json: {
+      stopCode: "200537",
+      responseTimestamp: NOW(),
+      fetchedAt: NOW(),
+      arrivals: [],
+      alerts: [],
+    },
+  }),
+);
+await mobile.waitForSelector(".stop-view .detail-title", { timeout: 30_000 });
+await waitMapStatus(mobile);
+await shot(mobile, "stop-status");
 
-await page.goto(`${baseUrl}/`);
-await page.waitForSelector("[data-map-controls]", { timeout: 15_000 });
-await page.waitForTimeout(400);
-await shot(page, "map-controls-home");
+await mobile.close();
+
+const desktop = await browser.newPage({
+  viewport: { width: 1280, height: 800 },
+});
+await wireMocks(desktop);
+await desktop.route("**/api/vehicles", failVehiclesRoute());
+await desktop.goto(`${baseUrl}/`);
+await desktop.waitForSelector(".network-map-host[data-map-init]", { timeout: 30_000 });
+await waitMapStatus(desktop);
+await shot(desktop, "desktop-home-status", "1280x800");
 
 await browser.close();
 console.log(`Wrote ${label} screenshots to ${OUT}`);

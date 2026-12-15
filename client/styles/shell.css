@@ -47,10 +47,21 @@ body:has(.shell) {
   right: auto;
   bottom: calc(var(--sheet-h) + var(--s-2));
   top: auto;
-  z-index: 2;
-  max-width: min(18rem, calc(100% - var(--pad-x) - var(--pad-x-right)));
+  z-index: 8;
+  max-width: min(18rem, calc(100% - var(--pad-x) - var(--pad-x-right) - var(--tap) - var(--s-2)));
   pointer-events: none;
   transition: bottom var(--dur-sheet) var(--ease-standard);
+}
+
+/* Full sheet: only a thin map strip — keep the chip in that gutter, not over labels. */
+.shell:has(.sheet--full) .shell-map__status {
+  left: auto;
+  right: var(--pad-x-right);
+  bottom: auto;
+  top: var(--map-chrome-inset-top);
+  max-width: min(11rem, calc(100% - var(--pad-x) - var(--pad-x-right)));
+  text-align: right;
+  transition: none;
 }
 
 .shell:has(.sheet--dragging) .shell-map__status {
@@ -1168,6 +1179,16 @@ body:has(.shell) {
   .floating-bar {
     left: calc(var(--panel-w) + var(--s-4));
     right: var(--s-4);
+  }
+
+  .shell-map__status {
+    left: calc(var(--panel-w) + var(--s-4));
+    right: auto;
+    bottom: var(--s-4);
+    top: auto;
+    max-width: min(18rem, calc(100% - var(--panel-w) - 2 * var(--s-4) - var(--tap)));
+    text-align: left;
+    transition: none;
   }
 
   /* Desktop: attribution sits bottom-right of the map area. */
