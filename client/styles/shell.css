@@ -679,11 +679,14 @@ body:has(.shell) {
 }
 
 @media (max-width: 1023px) {
-  /* Pin between sheet and map controls so scrim stays tappable; height = gap between those edges. */
+  /* Bottom-anchored card sized to content (not stretched to the map controls). */
   .layers-panel {
-    top: calc(env(safe-area-inset-top, 0px) + var(--tap));
-    bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
-    max-height: none;
+    top: auto;
+    height: max-content;
+    max-height: calc(
+      100svh - var(--sheet-h) - env(safe-area-inset-top, 0px) - var(--s-2) -
+        env(safe-area-inset-bottom, 0px)
+    );
     align-content: start;
   }
 }
@@ -793,8 +796,6 @@ body:has(.shell) {
 @media (max-height: 620px) {
   .layers-panel {
     --legend-chip-font: 0.65rem;
-    top: calc(env(safe-area-inset-top, 0px) + var(--tap-dense));
-    bottom: calc(var(--sheet-h) + env(safe-area-inset-bottom, 0px));
     gap: 2px;
     padding: 2px var(--s-2) 0;
   }

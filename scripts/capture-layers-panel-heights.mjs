@@ -54,13 +54,17 @@ for (const height of heights) {
     const pills = [...document.querySelectorAll(".layers-direction__pill")].map((el) =>
       el.getBoundingClientRect().height,
     );
+    const panelEl = document.getElementById("layers-panel");
+    const panelBox = panelEl?.getBoundingClientRect();
     return {
+      panelTop: panelBox ? Math.round(panelBox.top) : null,
+      panelHeight: panelBox ? Math.round(panelBox.height) : null,
       close: box(".layers-panel__close"),
       showLiveBuses: box(".layers-switch"),
       directionPills: pills,
       legend: box(".layers-panel__legend"),
-      panelClientHeight: document.getElementById("layers-panel")?.clientHeight ?? null,
-      panelScrollHeight: document.getElementById("layers-panel")?.scrollHeight ?? null,
+      panelClientHeight: panelEl?.clientHeight ?? null,
+      panelScrollHeight: panelEl?.scrollHeight ?? null,
     };
   });
   console.log(`375x${height}`, JSON.stringify(measurements));
