@@ -121,7 +121,7 @@ test.describe("Downtown hub preset", () => {
 
     await page
       .locator(".where-to-row__tools")
-      .getByRole("button", { name: /^(Use my location|Location options)$/ })
+      .getByRole("button", { name: "Location options" })
       .click();
     const hubItem = page.getByRole("menuitem", { name: /Downtown hub/ });
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} SIM lines to Staten Island`);

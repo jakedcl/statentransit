@@ -68,7 +68,7 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
   await expect(
     page
       .locator(".where-to-row__tools")
-      .getByRole("button", { name: /^(Use my location|Location options)$/ }),
+      .getByRole("button", { name: "Location options" }),
   ).toBeVisible();
 
   const panel = page.getByRole("group", { name: "Map layers" });

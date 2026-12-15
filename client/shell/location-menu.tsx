@@ -1,5 +1,5 @@
 import { createPortal } from "preact/compat";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { isInNycServiceArea } from "@config/nyc-area";
 import { Button } from "../components/ui/Button";
@@ -28,20 +28,53 @@ export const LOCATION_MENU_ID = "location-menu";
 export const LOCATION_USE_MY_LABEL = "Use my location";
 export const LOCATION_OPTIONS_LABEL = "Location options";
 
-function ShellPopoverPortal({
+function ChromeCustomPortal({
   children,
-  portalRef,
+  anchorRef,
 }: {
   children: ComponentChildren;
-  portalRef: { current: HTMLDivElement | null };
+  anchorRef: { current: HTMLElement | null };
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const [style, setStyle] = useState<string | null>(null);
+
   useEffect(() => {
     setHost(document.querySelector<HTMLElement>(".shell"));
   }, []);
+
+  const sync = useCallback(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+    if (mobile) {
+      setStyle("");
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    setStyle(`top:${rect.bottom + 4}px;right:${window.innerWidth - rect.right}px`);
+  }, [anchorRef]);
+
+  useLayoutEffect(() => {
+    sync();
+    window.addEventListener("resize", sync);
+    window.addEventListener("scroll", sync, true);
+    return () => {
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("scroll", sync, true);
+    };
+  }, [sync, children]);
+
   if (!host) return null;
+  const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+  if (mobile) {
+    return createPortal(
+      <div class="locate-dock__float locate-dock__float--pick-mobile">{children}</div>,
+      host,
+    );
+  }
+  if (!style) return null;
   return createPortal(
-    <div class="location-menu-portal" ref={portalRef}>
+    <div class="locate-dock__float locate-dock__float--anchored" style={style}>
       {children}
     </div>,
     host,
@@ -65,8 +98,9 @@ export function LocationMenuControl({
     null,
   );
   const menuRef = useRef<HTMLDivElement>(null);
-  const portalRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLSpanElement>(null);
   const hasStoredLocation = userLocation !== null;
+  const resetMenuLabel = hasStoredLocation ? "Reset to my location" : LOCATION_USE_MY_LABEL;
 
   const pickSuggestions = useLocationPickerSuggestions(pickQuery, customOpen);
   const pickPoint = locationPick ?? userLocation;
@@ -77,7 +111,6 @@ export function LocationMenuControl({
     const onPointer = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (menuRef.current?.contains(target)) return;
-      if (portalRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
     document.addEventListener("pointerdown", onPointer);
@@ -126,12 +159,8 @@ export function LocationMenuControl({
   }, [setScene]);
 
   const onLocateClick = useCallback(() => {
-    if (!hasStoredLocation) {
-      requestGps();
-      return;
-    }
     setMenuOpen((open) => !open);
-  }, [hasStoredLocation, requestGps]);
+  }, []);
 
   const openCustomPicker = () => {
     setMenuOpen(false);
@@ -197,107 +226,101 @@ export function LocationMenuControl({
     setMessage(null);
   };
 
-  const idleLabel = hasStoredLocation ? LOCATION_OPTIONS_LABEL : LOCATION_USE_MY_LABEL;
+  const customPicker = customOpen ? (
+    <div class="locate-custom" role="dialog" aria-label="Set custom location">
+      <div class="locate-custom__head">
+        <h2 class="locate-custom__title">Custom location</h2>
+        <IconButton label="Close" onClick={closeCustomPicker}>
+          <IconClose />
+        </IconButton>
+      </div>
+      <SearchField
+        id="locate-pick-search"
+        value={pickQuery}
+        placeholder="Address or bus stop"
+        icon={<IconSearch />}
+        listbox={{
+          id: PICK_SUGGESTIONS_ID,
+          expanded: pickSuggestions.length > 0,
+        }}
+        onInput={setPickQuery}
+      />
+      <ul
+        id={PICK_SUGGESTIONS_ID}
+        class="locate-custom__suggestions"
+        role="listbox"
+        aria-label="Location suggestions"
+        hidden={!pickSuggestions.length}
+      >
+        {pickSuggestions.map((item, index) => (
+          <li
+            key={
+              item.kind === "stop"
+                ? `stop-${item.stopId}`
+                : `addr-${item.lat}-${item.lon}-${index}`
+            }
+            class="locate-custom__suggestion"
+            role="option"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => applyPickSuggestion(item)}
+          >
+            {suggestionDisplayLabel(item)}
+          </li>
+        ))}
+      </ul>
+      <p class="locate-custom__hint">Tap the map or drag the pin, then confirm.</p>
+      <div class="locate-custom__actions">
+        <Button variant="secondary" onClick={closeCustomPicker}>
+          Cancel
+        </Button>
+        <Button onClick={confirmCustom}>Use this spot</Button>
+      </div>
+    </div>
+  ) : null;
 
-  const popovers = (
-    <>
-      {placement === "map" && message ? (
-        <p class="locate-dock__status" role="status">
-          {message}
-        </p>
-      ) : null}
-      {placement === "chrome" && message ? (
-        <p class="where-to-locate-msg" role="status">
-          {message}
-        </p>
-      ) : null}
-      {customOpen ? (
-        <div class="locate-custom" role="dialog" aria-label="Set custom location">
-          <div class="locate-custom__head">
-            <h2 class="locate-custom__title">Custom location</h2>
-            <IconButton label="Close" onClick={closeCustomPicker}>
-              <IconClose />
-            </IconButton>
-          </div>
-          <SearchField
-            id="locate-pick-search"
-            value={pickQuery}
-            placeholder="Address or bus stop"
-            icon={<IconSearch />}
-            listbox={{
-              id: PICK_SUGGESTIONS_ID,
-              expanded: pickSuggestions.length > 0,
-            }}
-            onInput={setPickQuery}
-          />
-          <ul
-            id={PICK_SUGGESTIONS_ID}
-            class="locate-custom__suggestions"
-            role="listbox"
-            aria-label="Location suggestions"
-            hidden={!pickSuggestions.length}
-          >
-            {pickSuggestions.map((item, index) => (
-              <li
-                key={
-                  item.kind === "stop"
-                    ? `stop-${item.stopId}`
-                    : `addr-${item.lat}-${item.lon}-${index}`
-                }
-                class="locate-custom__suggestion"
-                role="option"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyPickSuggestion(item)}
-              >
-                {suggestionDisplayLabel(item)}
-              </li>
-            ))}
-          </ul>
-          <p class="locate-custom__hint">Tap the map or drag the pin, then confirm.</p>
-          <div class="locate-custom__actions">
-            <Button variant="secondary" onClick={closeCustomPicker}>
-              Cancel
-            </Button>
-            <Button onClick={confirmCustom}>Use this spot</Button>
-          </div>
-        </div>
-      ) : null}
-      {menuOpen ? (
-        <div id={LOCATION_MENU_ID} class="locate-menu" role="menu">
-          <button type="button" class="locate-menu__item" role="menuitem" onClick={resetToGps}>
-            Reset to my location
-          </button>
-          <button
-            type="button"
-            class="locate-menu__item locate-menu__item--hub"
-            role="menuitem"
-            aria-current={userLocationAtHub ? "true" : undefined}
-            onClick={goToHub}
-          >
-            {DOWNTOWN_HUB_LABEL}
-            <span class="locate-menu__sub">
-              {DOWNTOWN_HUB.routes.length} SIM lines to Staten Island
-            </span>
-          </button>
-          <button
-            type="button"
-            class="locate-menu__item"
-            role="menuitem"
-            onClick={openCustomPicker}
-          >
-            Set custom location
-          </button>
-        </div>
-      ) : null}
-    </>
-  );
+  const menuBlock = menuOpen ? (
+    <div id={LOCATION_MENU_ID} class="locate-menu" role="menu">
+      <button type="button" class="locate-menu__item" role="menuitem" onClick={resetToGps}>
+        {resetMenuLabel}
+      </button>
+      <button
+        type="button"
+        class="locate-menu__item locate-menu__item--hub"
+        role="menuitem"
+        aria-current={userLocationAtHub ? "true" : undefined}
+        onClick={goToHub}
+      >
+        {DOWNTOWN_HUB_LABEL}
+        <span class="locate-menu__sub">{DOWNTOWN_HUB.routes.length} SIM lines to Staten Island</span>
+      </button>
+      <button type="button" class="locate-menu__item" role="menuitem" onClick={openCustomPicker}>
+        Set custom location
+      </button>
+    </div>
+  ) : null;
 
-  const floated =
-    placement === "chrome" && (menuOpen || customOpen || message) ? (
-      <ShellPopoverPortal portalRef={portalRef}>{popovers}</ShellPopoverPortal>
-    ) : (
-      popovers
-    );
+  const dockPopovers =
+    message || menuOpen || (customOpen && placement === "map") ? (
+      <div class="locate-dock__float">
+        {placement === "map" && message ? (
+          <p class="locate-dock__status" role="status">
+            {message}
+          </p>
+        ) : null}
+        {placement === "chrome" && message ? (
+          <p class="where-to-locate-msg" role="status">
+            {message}
+          </p>
+        ) : null}
+        {placement === "map" ? customPicker : null}
+        {menuBlock}
+      </div>
+    ) : null;
+
+  const chromeCustomFloated =
+    placement === "chrome" && customOpen ? (
+      <ChromeCustomPortal anchorRef={anchorRef}>{customPicker}</ChromeCustomPortal>
+    ) : null;
 
   return (
     <div
@@ -306,14 +329,14 @@ export function LocationMenuControl({
       data-testid={placement === "chrome" ? "home-location-control" : undefined}
       ref={menuRef}
     >
-      <span class="locate-dock__btn">
+      <span class="locate-dock__btn" ref={anchorRef}>
         <LocateButton
           surface="map"
-          label={idleLabel}
+          label={LOCATION_OPTIONS_LABEL}
           locating={locating}
-          menu={hasStoredLocation}
+          menu
           expanded={menuOpen}
-          controls={hasStoredLocation ? LOCATION_MENU_ID : undefined}
+          controls={LOCATION_MENU_ID}
           onClick={onLocateClick}
         />
       </span>
@@ -327,7 +350,8 @@ export function LocationMenuControl({
           {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
         </p>
       ) : null}
-      {floated}
+      {dockPopovers}
+      {chromeCustomFloated}
     </div>
   );
 }
