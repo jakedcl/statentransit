@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+test.describe("travel direction filter (mobile)", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test("persisted direction shows a home note and clears to all", async ({ page }) => {
+    await mockNetworkMapApi(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "statentransit.userLocation",
+        JSON.stringify({ lat: 40.6149, lon: -74.1345, at: new Date().toISOString() }),
+      );
+      localStorage.setItem("statentransit.travelDirectionFilter", "to_staten_island");
+    });
+    await mockGtfsGeoNearbyStops(
+      page,
+      [{ stopId: "200535", name: "Victory Blvd / Mountainview Av", lat: 40.615, lon: -74.135 }],
+      "to_city",
+      { "200535": ["SIM3C"] },
+    );
+    await page.route("**/api/stops/monitoring?*", (r) =>
+      r.fulfill({
+        json: {
+          "200535": {
+            stopCode: "200535",
+            responseTimestamp: new Date().toISOString(),
+            fetchedAt: new Date().toISOString(),
+            arrivals: [],
+            alerts: [],
+          },
+        },
+      }),
+    );
+
+    await page.goto("/");
+    const note = page.getByTestId("travel-direction-filter-note");
+    await expect(note).toBeVisible({ timeout: 20_000 });
+    await expect(note).toContainText("To Staten Island");
+
+    await note.getByRole("button", { name: "Show all lines" }).click();
+    await expect(note).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"))).toBe(
+      "all",
+    );
+  });
+});

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { Map as MlMap } from "maplibre-gl";
 import { MapControlButton } from "../components/ui/MapControlButton";
 import { IconStar } from "../components/ui/Icons";
-import { persistShowFavoritesOnly } from "@config/map-layer-prefs";
+import { useFavoritesOnly } from "../lib/favorites-only";
 import { mapNeedsCompassControl } from "../lib/map-controls-state";
 import {
   LAYERS_PANEL_ID,
@@ -44,7 +44,8 @@ function useNetworkMap(): MlMap | null {
 }
 
 function MapControlColumn() {
-  const { layersOpen, setLayersOpen, lineFilter, showFavoritesOnly, setScene } = useScene();
+  const { layersOpen, setLayersOpen, lineFilter } = useScene();
+  const { active: showFavoritesOnly, toggle: toggleFavoritesMode } = useFavoritesOnly();
   const { snap, setSnap } = useSheet();
   const map = useNetworkMap();
   const [bearing, setBearing] = useState(0);
@@ -71,12 +72,6 @@ function MapControlColumn() {
     if (!layersOpen && snap === "full") setSnap("half");
     setLayersOpen(!layersOpen);
   }, [layersOpen, setLayersOpen, snap, setSnap]);
-
-  const toggleFavoritesMode = useCallback(() => {
-    const next = !showFavoritesOnly;
-    persistShowFavoritesOnly(next);
-    setScene({ showFavoritesOnly: next });
-  }, [showFavoritesOnly, setScene]);
 
   const zoomIn = useCallback(() => {
     map?.zoomIn({ duration: 200 });
