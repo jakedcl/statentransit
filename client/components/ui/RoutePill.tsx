@@ -6,13 +6,12 @@ import {
 import { routePageHref } from "../../lib/route-hrefs";
 import { routePillColors, type RoutePillTone } from "../../lib/route-pill-style";
 
-export type RoutePillSize = "badge" | "header" | "bullet" | "also" | "chip";
+export type RoutePillSize = "badge" | "header" | "bullet" | "chip";
 
 const SIZE_LEGACY: Record<RoutePillSize, string> = {
   badge: "route-badge",
   header: "route-badge route-badge--route-header",
   bullet: "route-bullet route-bullet--express",
-  also: "stop-also-routes__pill",
   chip: "layers-line",
 };
 
