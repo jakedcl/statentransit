@@ -1,4 +1,4 @@
-import { occupancyLevel } from "../lib/occupancy";
+import { occupancyLevel, shouldShowOccupancy } from "../lib/occupancy";
 import type { StopArrival } from "../lib/types";
 
 export function OccupancyMeter({
@@ -8,6 +8,8 @@ export function OccupancyMeter({
   occupancy: StopArrival["occupancy"];
   compact?: boolean;
 }) {
+  if (!shouldShowOccupancy(occupancy)) return null;
+
   const { level, label } = occupancyLevel(occupancy);
   if (level === "unknown") {
     return (

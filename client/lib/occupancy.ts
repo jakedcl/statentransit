@@ -2,7 +2,10 @@ import type { StopArrival } from "./types";
 
 export type OccupancyLevel = "lots" | "some" | "packed" | "unknown";
 
-/** Shown when the MTA feed omits occupancy for this bus or arrival. */
+/**
+ * Legacy label when occupancy is present but cannot be classified. The UI hides
+ * occupancy entirely when the feed omits passenger data ({@link hasOccupancyData} is false).
+ */
 export const PASSENGER_INFO_UNAVAILABLE = "Passenger info unavailable";
 
 export function hasOccupancyData(o: StopArrival["occupancy"] | undefined | null): boolean {
@@ -16,6 +19,21 @@ export function hasOccupancyData(o: StopArrival["occupancy"] | undefined | null)
     return true;
   }
   return false;
+}
+
+/** Occupancy row label for UI; null when the feed omitted passenger data. */
+export function occupancyDisplayLabel(
+  o: StopArrival["occupancy"] | undefined | null,
+): string | null {
+  if (!hasOccupancyData(o)) return null;
+  return occupancyLevel(o ?? null).label;
+}
+
+/** Whether any occupancy UI (meter, label) should render for this arrival/bus. */
+export function shouldShowOccupancy(
+  o: StopArrival["occupancy"] | undefined | null,
+): boolean {
+  return hasOccupancyData(o);
 }
 
 export function occupancyLevel(
