@@ -678,6 +678,16 @@ body:has(.shell) {
   box-shadow: var(--elev-overlay);
 }
 
+@media (max-width: 1023px) {
+  /* Pin between sheet and map controls so scrim stays tappable; height = gap between those edges. */
+  .layers-panel {
+    top: calc(env(safe-area-inset-top, 0px) + var(--tap));
+    bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
+    max-height: none;
+    align-content: start;
+  }
+}
+
 .layers-panel:focus {
   outline: none;
 }
@@ -726,6 +736,10 @@ body:has(.shell) {
   text-align: center;
 }
 
+.layers-panel .layers-direction__pill--toggle {
+  grid-column: 1 / -1;
+}
+
 .layers-panel__routes {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -765,39 +779,38 @@ body:has(.shell) {
   }
 }
 
-/* Shorter viewports: tighten legend size and padding — no negative margins (rows must not overlap). */
 @media (max-height: 740px) {
   .layers-panel {
+    gap: 3px;
+  }
+
+  .layers-panel .layers-direction {
+    gap: 3px;
+  }
+}
+
+/* Shortest phones: match main — hide SIM subhead and use 12-column legend; keep 44px taps. */
+@media (max-height: 620px) {
+  .layers-panel {
+    --legend-chip-font: 0.65rem;
+    top: calc(env(safe-area-inset-top, 0px) + var(--tap-dense));
+    bottom: calc(var(--sheet-h) + env(safe-area-inset-bottom, 0px));
     gap: 2px;
-    padding: 4px var(--s-3) var(--s-2);
-    --legend-chip-max: 36px;
+    padding: 2px var(--s-2) 0;
+  }
+
+  .layers-panel .layers-direction {
+    margin-top: var(--s-1);
+    row-gap: var(--s-1);
+    column-gap: 3px;
   }
 
   .layers-panel .layers-panel__subhead {
     display: none;
   }
-}
-
-@media (max-height: 620px) {
-  .layers-panel {
-    gap: 0;
-    padding: 2px var(--s-2) var(--s-1);
-    --legend-chip-max: 28px;
-    --legend-chip-font: 10px;
-  }
 
   .layers-panel__routes {
-    grid-template-columns: repeat(15, minmax(0, 1fr));
-    gap: 2px;
-  }
-
-  .layers-panel .layers-line {
-    width: 100%;
-    max-width: var(--legend-chip-max);
-    border-width: 1px;
-  }
-
-  .layers-panel .layers-direction {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 2px;
   }
 
@@ -805,19 +818,8 @@ body:has(.shell) {
     font-size: 9px;
   }
 
-  .layers-panel .layers-line.layers-line__label {
-    letter-spacing: -0.08em;
-  }
-
-  .layers-panel .layers-line.bus-marker-code--tight,
-  .layers-panel .layers-line.bus-marker-code--mini,
-  .layers-panel .route-pill.route-pill--chip.layers-line.bus-marker-code--double {
-    font-size: 9.5px;
-    letter-spacing: -0.09em;
-  }
-
   .layers-panel .layers-panel__lines {
-    gap: 0;
+    gap: var(--s-1);
   }
 }
 
@@ -1343,6 +1345,7 @@ body:has(.shell) {
 
 .layers-panel__legend {
   width: 100%;
+  min-height: var(--tap);
   margin: 0;
   padding: 0;
   border: 0;

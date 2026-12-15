@@ -45,6 +45,25 @@ for (const height of heights) {
   await page.getByRole("button", { name: "Map layers" }).click();
   await page.waitForSelector("#layers-panel");
   await page.waitForTimeout(350);
+  const panel = page.locator("#layers-panel");
+  const measurements = await panel.evaluate(() => {
+    const box = (sel) => {
+      const el = document.querySelector(sel);
+      return el ? el.getBoundingClientRect().height : null;
+    };
+    const pills = [...document.querySelectorAll(".layers-direction__pill")].map((el) =>
+      el.getBoundingClientRect().height,
+    );
+    return {
+      close: box(".layers-panel__close"),
+      showLiveBuses: box(".layers-switch"),
+      directionPills: pills,
+      legend: box(".layers-panel__legend"),
+      panelClientHeight: document.getElementById("layers-panel")?.clientHeight ?? null,
+      panelScrollHeight: document.getElementById("layers-panel")?.scrollHeight ?? null,
+    };
+  });
+  console.log(`375x${height}`, JSON.stringify(measurements));
   await page.screenshot({
     path: join(OUT, `layers-panel-375x${height}.png`),
     fullPage: false,
