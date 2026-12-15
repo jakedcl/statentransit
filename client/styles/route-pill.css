@@ -82,12 +82,6 @@
   font-weight: 900;
 }
 
-.route-pill--also.route-pill__label {
-  font-size: 0.9rem;
-  font-weight: 900;
-  text-shadow: none;
-}
-
 .route-pill--chip.layers-line {
   border-width: 2px;
 }

@@ -64,7 +64,8 @@ const geo = {
     SIM33: { "0": ["200535"] },
   },
   routeDirectionBoardStops: {
-    SIM3C: { "0": ["200535", "805154"] },
+    SIM3C: { "0": ["200537", "200535", "805154"] },
+    SIM3: { "0": ["200537"] },
     SIM33: { "0": ["200535"] },
   },
   routeDirectionAlightStops: {
@@ -138,7 +139,10 @@ async function wireMocks(page) {
         stopCode: "200537",
         responseTimestamp: NOW(),
         fetchedAt: NOW(),
-        arrivals: [arrival("SIM3C", 7, "MIDTOWN VIA N GANNON AV")],
+        arrivals: [
+          arrival("SIM3C", 7, "MIDTOWN VIA N GANNON AV"),
+          arrival("SIM33", 22, "MIDTOWN VIA CHURCH ST"),
+        ],
         alerts: [],
       },
     }),
@@ -224,6 +228,11 @@ await page.waitForSelector(".layers-panel", { state: "detached" });
 
 await page.goto(`${baseUrl}/stop/200537`);
 await page.waitForSelector(".stop-view .detail-title", { timeout: 15_000 });
+await page.waitForSelector(".stop-also-routes", { timeout: 15_000 });
+await page.evaluate(() => {
+  const also = document.querySelector(".stop-also-routes");
+  also?.scrollIntoView({ block: "end" });
+});
 await page.waitForTimeout(300);
 await shot(page, "stop");
 

@@ -135,6 +135,12 @@
   --c-dark-accent-press: #3a7aef;
   --c-dark-scrim: rgba(0, 0, 0, 0.55);
 
+  /* Detail sheet rows (stop, route, planner lists) */
+  --detail-row-min-h: var(--tap);
+  --detail-row-pad-y: var(--s-2);
+  --detail-row-pad-x: var(--s-4);
+  --detail-row-divider: 1px solid var(--c-line);
+
   /* Layout */
   --tap: 44px;
   --tap-dense: 36px;
