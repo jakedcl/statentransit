@@ -53,15 +53,31 @@ body:has(.shell) {
   transition: bottom var(--dur-sheet) var(--ease-standard);
 }
 
-/* Full sheet: only a thin map strip — keep the chip in that gutter, not over labels. */
+/* Full sheet: center the chip in the map strip, clear of brand and map controls. */
 .shell:has(.sheet--full) .shell-map__status {
-  left: auto;
-  right: var(--pad-x-right);
+  left: var(--map-status-strip-left);
+  right: var(--map-status-strip-right);
   bottom: auto;
   top: var(--map-chrome-inset-top);
-  max-width: min(11rem, calc(100% - var(--pad-x) - var(--pad-x-right)));
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  max-width: none;
+  text-align: center;
   transition: none;
+}
+
+.shell:has(.sheet--full) .shell-map__status.map-chrome-chip {
+  padding: var(--s-1) var(--s-2);
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+}
+
+/* Home full sheet: map shortcuts live in the sheet chrome, not the right column. */
+.shell:has(.sheet--full):has(.where-to-row--home) .shell-map__status {
+  right: var(--pad-x-right);
 }
 
 .shell:has(.sheet--dragging) .shell-map__status {

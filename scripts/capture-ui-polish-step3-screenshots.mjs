@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * UI polish step 3: map status chip + floating map controls (375×812).
+ * UI polish step 3: map status placement (planner full sheet + desktop).
  * Usage: npm run build && npx wrangler dev --local --port 4173 &
- *   node scripts/capture-ui-polish-step3-screenshots.mjs http://127.0.0.1:4173 before|after
+ *   node scripts/capture-ui-polish-step3-screenshots.mjs http://127.0.0.1:4173 <label>
  */
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -45,20 +45,17 @@ async function wireMocks(page) {
   );
   await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({ json: {} }));
   await page.route("**/api/alerts*", (route) => route.fulfill({ json: { alerts: [] } }));
+  await page.route("**/api/vehicles", (route) =>
+    route.fulfill({
+      json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
+    }),
+  );
 }
 
-async function shot(page, name, size = "375x812") {
+async function shot(page, name, size) {
   const path = join(OUT, `${label}-${name}-${size}.png`);
   await page.screenshot({ path, fullPage: false });
   console.log(path);
-}
-
-function failVehiclesRoute() {
-  return (route) => {
-    return route.fulfill({
-      json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
-    });
-  };
 }
 
 async function waitMapStatus(page) {
@@ -68,59 +65,29 @@ async function waitMapStatus(page) {
   await page.waitForTimeout(500);
 }
 
-const browser = await chromium.launch();
+async function plannerShots(page, heights) {
+  for (const h of heights) {
+    await page.setViewportSize({ width: 375, height: h });
+    await page.goto(`${baseUrl}/plan?to=1`);
+    await page.waitForSelector("#trip-end", { timeout: 30_000 });
+    await waitMapStatus(page);
+    await shot(page, "planner-status", `${375}x${h}`);
+  }
+}
 
+const browser = await chromium.launch();
 const mobile = await browser.newPage({
   viewport: { width: 375, height: 812 },
   isMobile: true,
   hasTouch: true,
 });
 await wireMocks(mobile);
-await mobile.route("**/api/vehicles", failVehiclesRoute());
-
-await mobile.goto(`${baseUrl}/plan?to=1`);
-await mobile.waitForSelector("#trip-end", { timeout: 30_000 });
-await waitMapStatus(mobile);
-await shot(mobile, "planner-status");
-
-await mobile.goto(`${baseUrl}/stop/200537`);
-await mobile.route("**/api/stops/200537", (route) =>
-  route.fulfill({
-    json: {
-      id: "200537",
-      code: "200537",
-      name: "VICTORY BLVD/MANOR RD",
-      lat: 40.6142,
-      lon: -74.1335,
-      direction: null,
-      routes: [{ id: "1", shortName: "SIM3C", longName: "", color: null, textColor: null }],
-    },
-  }),
-);
-await mobile.route("**/api/stops/200537/monitoring", (route) =>
-  route.fulfill({
-    json: {
-      stopCode: "200537",
-      responseTimestamp: NOW(),
-      fetchedAt: NOW(),
-      arrivals: [],
-      alerts: [],
-    },
-  }),
-);
-await mobile.waitForSelector(".stop-view .detail-title", { timeout: 30_000 });
-await waitMapStatus(mobile);
-await shot(mobile, "stop-status");
-
+await plannerShots(mobile, [812, 667]);
 await mobile.close();
 
-const desktop = await browser.newPage({
-  viewport: { width: 1280, height: 800 },
-});
+const desktop = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await wireMocks(desktop);
-await desktop.route("**/api/vehicles", failVehiclesRoute());
 await desktop.goto(`${baseUrl}/`);
-await desktop.waitForSelector(".network-map-host[data-map-init]", { timeout: 30_000 });
 await waitMapStatus(desktop);
 await shot(desktop, "desktop-home-status", "1280x800");
 

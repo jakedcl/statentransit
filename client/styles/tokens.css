@@ -147,6 +147,9 @@
   --map-control-gap: var(--s-1);
   --map-control-icon: 18px;
   --map-chrome-inset-top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
+  /* Full-height sheet: thin map strip between brand pill (left) and map controls (right). */
+  --map-status-strip-left: calc(var(--pad-x) + 10.5rem);
+  --map-status-strip-right: calc(var(--pad-x-right) + var(--tap) + var(--s-2));
   --field-h: 48px;
   --header-h: 60px;
   --strip-h: 184px;
