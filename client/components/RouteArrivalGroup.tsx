@@ -23,7 +23,7 @@ export function RouteArrivalGroup({
     variant === "map" ? "map-stop-route" : "stop-route-group";
 
   return (
-    <section class={sectionClass} aria-label={route}>
+    <section class={sectionClass} aria-label={`${route} arrivals`}>
       <RoutePillLink route={route} size="bullet" />
       <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
         {arrivals.map((arrival, index) => {

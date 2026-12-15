@@ -160,10 +160,12 @@ export function StopView() {
   }
 
   return (
-    <section class="detail-page stop-view" aria-label={name}>
+    <section class="detail-page stop-view" aria-labelledby="stop-view-title">
       <header class="detail-header">
         <div class="detail-header__titles">
-          <h1 class="detail-title">{name}</h1>
+          <h1 id="stop-view-title" class="detail-title">
+            {name}
+          </h1>
           <p class="detail-meta">
             {directionLabel ? (
               <>

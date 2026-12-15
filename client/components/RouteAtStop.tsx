@@ -14,7 +14,7 @@ import { formatDistanceImperial } from "@config/distance-format";
 import { leaveInMinutes, leaveNowLabel, tooFarToCatch } from "@config/walking";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
-import { RoutePillLink } from "./ui/RoutePill";
+import { RoutePill } from "./ui/RoutePill";
 import { MAX_ARRIVALS_PER_ROUTE } from "../lib/stop-card-arrivals";
 import { ArrivalTime } from "./ui/ArrivalTime";
 
@@ -45,6 +45,21 @@ export function RouteAtStop({
   const leaveLabel = missed ? "Too far to catch" : leaveNowLabel(leaveIn);
   const showLeave = leaveLabel != null;
 
+  const destination = shortHeadsign(next.destinationName);
+  const mainLabel = [
+    `${route} to ${destination}`,
+    showLeave
+      ? leaveLabel
+      : nextScheduled
+        ? `scheduled ${formatScheduledAt(next.aimedArrivalTime)}`
+        : next.minutesAway === 0
+          ? "now"
+          : next.minutesAway != null
+            ? `${next.minutesAway} ${next.minutesAway === 1 ? "minute" : "minutes"}`
+            : "time unavailable",
+    detailsOpen ? "collapse details" : "expand details",
+  ].join(", ");
+
   return (
     <article class={`route-at-stop${nextScheduled ? " route-at-stop--scheduled" : ""}`}>
       <button
@@ -52,9 +67,12 @@ export function RouteAtStop({
         class="route-at-stop-main"
         onClick={() => setDetailsOpen((v) => !v)}
         aria-expanded={detailsOpen}
+        aria-label={mainLabel}
       >
         <div class="route-at-stop-head">
-          <RoutePillLink route={route} size="bullet" />
+          <span aria-hidden="true">
+            <RoutePill route={route} size="bullet" />
+          </span>
           {showLeave ? (
             <p class="hero-leave" aria-live="polite">
               {leaveLabel}

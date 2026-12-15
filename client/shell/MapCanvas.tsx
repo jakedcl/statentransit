@@ -1533,6 +1533,7 @@ export default function MapCanvas() {
         ref={hostRef}
         role="application"
         aria-label="SIM express network map"
+        tabIndex={-1}
       />
       {lineChoice ? (
         <LinePicker

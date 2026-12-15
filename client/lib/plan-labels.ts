@@ -36,3 +36,4 @@ export function suggestionDisplayLabel(item: TripPlannerSuggestion): string {
   if (item.kind === "stop") return titleCaseMtaLabel(item.name);
   return shortPlaceLabel(item.label);
 }
+
