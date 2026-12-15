@@ -3,6 +3,7 @@ import {
   SERVICE_WINDOW_MINUTES,
   sortNearbyStopsByService,
   stopHasServiceWithinMinutes,
+  stopNextServiceLabel,
 } from "../client/lib/nearby-stop-service";
 import type { NearbySimStop, StopMonitoringPayload } from "../client/lib/types";
 
@@ -80,6 +81,17 @@ describe("sortNearbyStopsByService", () => {
         (s) => s.stopId,
       ),
     ).toEqual(["a", "b"]);
+  });
+});
+
+describe("stopNextServiceLabel", () => {
+  it("shows minutes when a bus is within the soon window", () => {
+    expect(stopNextServiceLabel(monitoring(12), now)).toBe("12 min");
+  });
+
+  it("shows clock time when the next bus is outside the soon window", () => {
+    const payload = monitoring(SERVICE_WINDOW_MINUTES + 8);
+    expect(stopNextServiceLabel(payload, now)).toBe("11:08 AM");
   });
 });
 

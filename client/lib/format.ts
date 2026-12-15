@@ -148,8 +148,13 @@ export function formatNextService(iso: string, now: Date = new Date()): string {
   return `Next service ${weekday} ${time}`;
 }
 
+/** Clock time portion of {@link formatNextService} (e.g. "3:13 PM", "Fri 3:13 PM"). */
+export function formatNextServiceDetail(iso: string, now: Date = new Date()): string {
+  return formatNextService(iso, now).replace(/^Next service\s+/, "");
+}
+
 /** Arrivals list line: reuses {@link formatNextService} phrasing for the time portion. */
 export function formatNextBusAt(iso: string, now: Date = new Date()): string {
-  const detail = formatNextService(iso, now).replace(/^Next service\s+/, "");
+  const detail = formatNextServiceDetail(iso, now);
   return detail ? `Next bus ${detail}` : "";
 }

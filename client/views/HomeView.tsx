@@ -8,8 +8,7 @@ import { formatNyTime } from "../lib/format";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { IconStar } from "../components/ui/Icons";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
-import { stopNextServiceIso } from "../lib/nearby-stop-service";
-import { formatMinutesWithUnit } from "../lib/format";
+import { stopNextServiceLabel } from "../lib/nearby-stop-service";
 import { stopPageHref } from "../lib/route-hrefs";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
@@ -27,19 +26,6 @@ import {
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
 const NEARBY_TITLE_ID = "nearby-stops-title";
-
-/** "5 min" for the soonest bus we already have times for, else null. */
-function savedNextLabel(
-  payload: StopMonitoringPayload | null | undefined,
-): string | null {
-  const iso = stopNextServiceIso(payload);
-  if (!iso) return null;
-  const minutes = Math.max(
-    0,
-    Math.round((Date.parse(iso) - Date.now()) / 60_000),
-  );
-  return formatMinutesWithUnit(minutes);
-}
 
 /**
  * Saved stops under "Where to?". Name only unless the stop is also a nearby card,
@@ -60,7 +46,7 @@ function SavedStops({
       <h2 class="saved-stops__title">Saved</h2>
       <ul class="saved-stops__list">
         {shown.map((stop) => {
-          const next = savedNextLabel(monitoring[stop.stopId]);
+          const next = stopNextServiceLabel(monitoring[stop.stopId]);
           return (
             <li key={stop.stopId}>
               <a class="saved-stop" href={stopPageHref(stop.stopId)}>
