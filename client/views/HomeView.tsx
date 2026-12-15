@@ -4,7 +4,7 @@ import { WhereToBar } from "../components/WhereToBar";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
-import { formatNyTime } from "../lib/format";
+import { formatMtaDisplayName, formatNyTime } from "../lib/format";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { IconStar } from "../components/ui/Icons";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
@@ -67,7 +67,7 @@ function SavedStops({
                 <span class="saved-stop__icon" aria-hidden="true">
                   <IconStar filled />
                 </span>
-                <span class="saved-stop__name">{stop.name}</span>
+                <span class="saved-stop__name">{formatMtaDisplayName(stop.name)}</span>
                 {next ? <span class="saved-stop__next">{next}</span> : null}
               </a>
             </li>

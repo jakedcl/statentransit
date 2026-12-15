@@ -1,6 +1,6 @@
 import type { SchedulePunctuality, StopArrival } from "./types";
 import { hasOccupancyData, PASSENGER_INFO_UNAVAILABLE } from "./occupancy";
-import { titleCaseMtaLabel } from "./mta-label";
+import { formatMtaDisplayName, titleCaseMtaLabel } from "./mta-label";
 
 export function formatMinutes(min: number | null): string {
   if (min === null) return "—";
@@ -134,7 +134,7 @@ export function vehicleProximityLabel(v: {
   return "—";
 }
 
-export { titleCaseMtaLabel };
+export { formatMtaDisplayName, titleCaseMtaLabel };
 
 /** "Next service 5:40 AM" today, or "Next service Fri 5:40 AM" on another New York day. */
 export function formatNextService(iso: string, now: Date = new Date()): string {
