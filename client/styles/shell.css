@@ -483,13 +483,6 @@ body:has(.shell) {
   align-items: center;
 }
 
-@media (max-width: 1023px) {
-  .locate-dock--chrome .locate-dock__float {
-    top: auto;
-    bottom: calc(100% + var(--s-1));
-  }
-}
-
 .locate-dock__float {
   position: absolute;
   z-index: 35;
@@ -504,17 +497,12 @@ body:has(.shell) {
 
 .locate-dock__float--anchored {
   position: fixed;
-  z-index: 35;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--map-control-gap);
   max-width: min(18rem, calc(100vw - var(--pad-x) - var(--pad-x-right)));
-  pointer-events: none;
-}
-
-.locate-dock__float--anchored > * {
-  pointer-events: auto;
 }
 
 /* Home custom pick on mobile: leave the lower map clear for tap-to-set. */

@@ -28,6 +28,79 @@ export const LOCATION_MENU_ID = "location-menu";
 export const LOCATION_USE_MY_LABEL = "Use my location";
 export const LOCATION_OPTIONS_LABEL = "Location options";
 
+function useOverlayPortalHost() {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHost(document.body);
+  }, []);
+  return host;
+}
+
+function anchorMenuStyle(anchor: HTMLElement, preferAbove: boolean) {
+  const rect = anchor.getBoundingClientRect();
+  const right = window.innerWidth - rect.right;
+  const estMenuPx = 190;
+  const openAbove = preferAbove && rect.top >= estMenuPx + 8;
+  if (openAbove) {
+    return `top:${rect.top}px;right:${right}px;transform:translateY(calc(-100% - 4px))`;
+  }
+  return `top:${rect.bottom + 4}px;right:${right}px`;
+}
+
+/** Escape sheet overflow on mobile; anchor to the locate button. */
+function ChromeMenuPortal({
+  children,
+  anchorRef,
+  portalRef,
+  above,
+}: {
+  children: ComponentChildren;
+  anchorRef: { current: HTMLElement | null };
+  portalRef: { current: HTMLDivElement | null };
+  above: boolean;
+}) {
+  const host = useOverlayPortalHost();
+  const [style, setStyle] = useState<string | null>(null);
+
+  const sync = useCallback(() => {
+    const place = () => {
+      const anchor = anchorRef.current;
+      if (!anchor) return;
+      setStyle(anchorMenuStyle(anchor, above));
+    };
+    place();
+    requestAnimationFrame(place);
+  }, [anchorRef, above]);
+
+  useLayoutEffect(() => {
+    sync();
+    const sheet = document.querySelector(".sheet");
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    if (sheet && ro) ro.observe(sheet);
+    const anchor = anchorRef.current;
+    if (anchor && ro) ro.observe(anchor);
+    window.addEventListener("resize", sync);
+    window.addEventListener("scroll", sync, true);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", sync);
+      window.removeEventListener("scroll", sync, true);
+    };
+  }, [sync, children, anchorRef]);
+
+  if (!host || !style) return null;
+  return createPortal(
+    <div
+      class="locate-dock__float locate-dock__float--anchored"
+      ref={portalRef}
+      style={style}
+    >
+      {children}
+    </div>,
+    host,
+  );
+}
+
 function ChromeCustomPortal({
   children,
   anchorRef,
@@ -35,12 +108,8 @@ function ChromeCustomPortal({
   children: ComponentChildren;
   anchorRef: { current: HTMLElement | null };
 }) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
+  const host = useOverlayPortalHost();
   const [style, setStyle] = useState<string | null>(null);
-
-  useEffect(() => {
-    setHost(document.querySelector<HTMLElement>(".shell"));
-  }, []);
 
   const sync = useCallback(() => {
     const anchor = anchorRef.current;
@@ -50,8 +119,7 @@ function ChromeCustomPortal({
       setStyle("");
       return;
     }
-    const rect = anchor.getBoundingClientRect();
-    setStyle(`top:${rect.bottom + 4}px;right:${window.innerWidth - rect.right}px`);
+    setStyle(anchorMenuStyle(anchor, false));
   }, [anchorRef]);
 
   useLayoutEffect(() => {
@@ -98,7 +166,18 @@ export function LocationMenuControl({
     null,
   );
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuPortalRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const [mobileChrome, setMobileChrome] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setMobileChrome(mq.matches);
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const hasStoredLocation = userLocation !== null;
   const resetMenuLabel = hasStoredLocation ? "Reset to my location" : LOCATION_USE_MY_LABEL;
 
@@ -111,6 +190,7 @@ export function LocationMenuControl({
     const onPointer = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (menuRef.current?.contains(target)) return;
+      if (menuPortalRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
     document.addEventListener("pointerdown", onPointer);
@@ -299,21 +379,43 @@ export function LocationMenuControl({
     </div>
   ) : null;
 
+  const chromeMenuBody = (
+    <>
+      {message ? (
+        <p class="where-to-locate-msg" role="status">
+          {message}
+        </p>
+      ) : null}
+      {menuBlock}
+    </>
+  );
+
+  const chromeMenuPortaled =
+    placement === "chrome" && mobileChrome && (message || menuOpen) ? (
+      <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef} above={mobileChrome}>
+        {chromeMenuBody}
+      </ChromeMenuPortal>
+    ) : null;
+
+  const inlineChromeMenu = placement === "chrome" && !mobileChrome && (message || menuOpen);
+  const inlineMapFloat =
+    placement === "map" && (message || menuOpen || (customOpen && placement === "map"));
+
   const dockPopovers =
-    message || menuOpen || (customOpen && placement === "map") ? (
+    inlineChromeMenu || inlineMapFloat ? (
       <div class="locate-dock__float">
         {placement === "map" && message ? (
           <p class="locate-dock__status" role="status">
             {message}
           </p>
         ) : null}
-        {placement === "chrome" && message ? (
+        {inlineChromeMenu && message ? (
           <p class="where-to-locate-msg" role="status">
             {message}
           </p>
         ) : null}
         {placement === "map" ? customPicker : null}
-        {menuBlock}
+        {inlineChromeMenu || placement === "map" ? menuBlock : null}
       </div>
     ) : null;
 
@@ -351,6 +453,7 @@ export function LocationMenuControl({
         </p>
       ) : null}
       {dockPopovers}
+      {chromeMenuPortaled}
       {chromeCustomFloated}
     </div>
   );

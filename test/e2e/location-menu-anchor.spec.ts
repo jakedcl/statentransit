@@ -5,6 +5,42 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
+async function waitForMenuAlignedToButton(page: import("@playwright/test").Page) {
+  await page.waitForFunction(() => {
+    const btn = document.querySelector(".where-to-row__tools .locate-dock__btn");
+    const menu = document.getElementById("location-menu");
+    if (!btn || !menu) return false;
+    const br = btn.getBoundingClientRect();
+    const mr = menu.getBoundingClientRect();
+    const above = mr.bottom <= br.top + 8;
+    const below = mr.top >= br.bottom - 8;
+    return (above || below) && Math.abs(mr.right - br.right) < 56;
+  });
+}
+
+async function expectMenuItemsHitTest(page: import("@playwright/test").Page) {
+  const menu = page.locator("#location-menu");
+  await expect(menu).toBeVisible();
+  for (const name of [/^(Use my location|Reset to my location)$/, /Downtown hub/, "Set custom location"]) {
+    const item = menu.getByRole("menuitem", { name });
+    await expect(item).toBeVisible();
+    const box = (await item.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const probe = await page.evaluate(
+      ([px, py]) => {
+        const hit = document.elementFromPoint(px, py);
+        return {
+          text: hit?.closest<HTMLElement>("[role=menuitem]")?.innerText ?? "",
+          hit: hit?.tagName ?? "none",
+        };
+      },
+      [x, y],
+    );
+    expect(probe.text.length, `elementFromPoint missed ${String(name)}`).toBeGreaterThan(0);
+  }
+}
+
 async function expectMenuAnchoredToButton(page: import("@playwright/test").Page) {
   const button = homeLocationButton(page);
   const menu = page.getByRole("menu");
@@ -35,7 +71,9 @@ test.describe("location menu opens beside the home button", () => {
     await expect(menu.getByRole("menuitem", { name: "Use my location" })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: /Downtown hub/ })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Set custom location" })).toBeVisible();
+    await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);
+    await expectMenuItemsHitTest(page);
 
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({
@@ -43,10 +81,18 @@ test.describe("location menu opens beside the home button", () => {
       fullPage: false,
     });
 
+    await homeLocationButton(page).click();
+    await expect(page.locator("#location-menu")).toHaveCount(0);
     await page.getByRole("button", { name: /Resize panel/ }).click();
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
-    await homeLocationButton(page).click();
+    const locate = homeLocationButton(page);
+    if ((await locate.getAttribute("aria-expanded")) !== "true") {
+      await locate.click();
+    }
+    await expect(page.locator("#location-menu")).toBeVisible();
+    await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);
+    await expectMenuItemsHitTest(page);
     await page.screenshot({
       path: `${ARTIFACT_DIR}/location-menu-mobile-full.png`,
       fullPage: false,
