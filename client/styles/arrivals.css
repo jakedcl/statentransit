@@ -475,6 +475,10 @@
   line-height: var(--lh-1);
 }
 
+.stop-route-group__row.arrival-row--dest-continued {
+  min-height: 1.75rem;
+}
+
 /* "Nearby stops" heading over the stop cards (same look as the Saved title). */
 .nearby-stops {
   display: flex;

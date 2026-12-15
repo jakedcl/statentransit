@@ -1,4 +1,5 @@
 import { arrivalIdentityKey } from "@config/arrival-identity";
+import { sameCanonicalHeadsign } from "@config/destination-label";
 import { formatNyTime, formatScheduledAt } from "../lib/format";
 import type { StopArrival } from "../lib/types";
 import { shortHeadsign } from "../lib/mta-label";
@@ -27,6 +28,13 @@ export function RouteArrivalGroup({
       <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
         {arrivals.map((arrival, index) => {
           const destination = shortHeadsign(arrival.destinationName);
+          const previous = index > 0 ? arrivals[index - 1] : undefined;
+          const showDestination =
+            !previous ||
+            !sameCanonicalHeadsign(
+              arrival.destinationName,
+              previous.destinationName,
+            );
           const scheduled = arrival.trackingState === "scheduled";
           const key = arrivalIdentityKey(arrival) || String(index);
           return (
@@ -34,7 +42,7 @@ export function RouteArrivalGroup({
               class={
                 variant === "map"
                   ? `map-stop-arrival${scheduled ? " map-stop-arrival--scheduled" : ""}`
-                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}`
+                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}${showDestination ? "" : " arrival-row--dest-continued"}`
               }
               key={key}
             >
@@ -45,16 +53,18 @@ export function RouteArrivalGroup({
                     : "stop-route-group__info"
                 }
               >
-                <div
-                  class={
-                    variant === "map"
-                      ? "map-stop-arrival__destination"
-                      : "arrival-row__dest stop-route-group__dest"
-                  }
-                  title={destination}
-                >
-                  {destination}
-                </div>
+                {showDestination ? (
+                  <div
+                    class={
+                      variant === "map"
+                        ? "map-stop-arrival__destination"
+                        : "arrival-row__dest stop-route-group__dest"
+                    }
+                    title={destination}
+                  >
+                    {destination}
+                  </div>
+                ) : null}
               </div>
               {scheduled ? (
                 <span class="arrival-scheduled">

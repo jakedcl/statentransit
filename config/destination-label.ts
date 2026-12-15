@@ -124,3 +124,13 @@ export function canonicalHeadsign(raw: string | null | undefined): string {
   const tail = titleCaseMtaLabel(parts[parts.length - 1]);
   return `${head} via ${tail}`;
 }
+
+/** Whether two raw MTA headsigns render identically (for collapsing repeated rows). */
+export function sameCanonicalHeadsign(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const left = canonicalHeadsign(a);
+  const right = canonicalHeadsign(b);
+  return Boolean(left && right && left === right);
+}
