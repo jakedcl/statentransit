@@ -8,32 +8,19 @@ test.describe("map controls column", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("brand title is a pill over the map on home, same as on other pages", async ({ page }) => {
+  test("map chrome has no Staten Transit wordmark pill", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await expect(page.locator(".home-sheet-brand")).toHaveCount(0);
-    const brand = page.locator(".floating-bar > .floating-bar__brand");
-    await expect(brand).toBeVisible();
-    const style = await brand.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      const map = document.querySelector(".network-map-host")?.getBoundingClientRect();
-      const box = el.getBoundingClientRect();
-      return {
-        bg: cs.backgroundColor,
-        shadow: cs.boxShadow,
-        radius: parseFloat(cs.borderTopLeftRadius),
-        onMap: Boolean(map && box.bottom <= map.bottom + 1 && box.top >= map.top - 1),
-      };
-    });
-    expect(style.onMap).toBe(true);
-    expect(style.shadow).not.toBe("none");
-    expect(style.radius).toBeGreaterThan(10);
-
-    await page.goto("/plan");
-    const home = page.locator(".floating-bar__home");
-    await expect(home).toBeVisible();
-    const homeBg = await home.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(homeBg).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(page.locator(".floating-bar__brand")).toHaveCount(0);
+    await expect(page.locator(".floating-bar__home")).toHaveCount(0);
+    await expect(page.locator(".home-map-brand")).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/route/SIM1");
+    await expect(page.locator(".floating-bar__brand")).toHaveCount(0);
+    await expect(page.locator(".floating-bar__home")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go home" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Favorites mode", exact: true })).toBeVisible();
   });
 
   test("location-off home keeps actions in the sheet viewport", async ({ page, context }) => {

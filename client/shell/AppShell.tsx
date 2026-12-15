@@ -77,25 +77,10 @@ function SheetOpenOnNavigate() {
   return null;
 }
 
-/** Brand bar pinned to the top of the map (map controls live in MapControls). */
+/** Favorites strip over the map when favorites mode is on (map controls live in MapControls). */
 function FloatingBar() {
-  const [path, navigate] = useLocation();
-  const goHome = useCallback(() => navigate("/", { replace: true }), [navigate]);
-
   return (
     <header class="floating-bar">
-      {path === "/" ? (
-        <span class="floating-bar__brand">Staten Transit</span>
-      ) : (
-        <button
-          type="button"
-          class="floating-bar__home"
-          onClick={goHome}
-          aria-label="Staten Transit home"
-        >
-          Staten Transit
-        </button>
-      )}
       <FavoritesModeStrip />
     </header>
   );
