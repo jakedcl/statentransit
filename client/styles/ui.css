@@ -85,6 +85,19 @@
   cursor: pointer;
 }
 
+.icon-btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-text-muted);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+
+.icon-btn--quiet:disabled {
+  opacity: 0.45;
+}
+
 .search-field {
   display: flex;
   align-items: center;

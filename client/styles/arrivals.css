@@ -184,7 +184,14 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--s-3);
-  margin-bottom: var(--s-3);
+  margin-bottom: var(--s-2);
+}
+
+.stop-card__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
 }
 
 .stop-card__title {
@@ -201,10 +208,25 @@
 }
 
 .stop-card__meta {
-  margin: var(--s-1) 0 0;
+  margin: 0;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   color: var(--c-text-muted);
+}
+
+.stop-card__direction {
+  font-weight: var(--fw-strong);
+  color: var(--c-text);
+}
+
+.stop-card__distance {
+  font-weight: var(--fw-regular);
+  color: var(--c-text-muted);
+}
+
+.stop-card--arrivals .stop-card__rows,
+.stop-card--arrivals .stop-card__next-bus {
+  margin-top: var(--s-2);
 }
 
 .stop-card__rows {
