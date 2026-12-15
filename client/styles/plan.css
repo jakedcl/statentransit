@@ -49,7 +49,7 @@
 .plan-fields-card .search-field--focused {
   border: none;
   padding-right: calc(var(--tap) * 0.55 + var(--s-2));
-  box-shadow: 0 0 0 2px var(--c-accent);
+  box-shadow: var(--elev-focus);
 }
 
 .plan-field-from {
@@ -97,10 +97,10 @@
   margin: 0;
   padding: 0;
   border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-card);
   overflow: hidden;
   background: var(--c-bg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
 }
 
 .plan-suggestion {
@@ -170,11 +170,11 @@
 .plan-result,
 .plan-result-skeleton {
   margin: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-card);
   overflow: hidden;
   border: 1px solid var(--c-line);
   background: var(--c-bg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--elev-card);
 }
 
 button.plan-result {
@@ -197,7 +197,7 @@ button.plan-result {
 
 .plan-result--selected {
   border: 2px solid var(--c-accent);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--elev-overlay);
 }
 
 .plan-result__hit {
