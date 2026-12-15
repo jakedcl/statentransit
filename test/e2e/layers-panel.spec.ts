@@ -112,6 +112,39 @@ test.describe("layers panel", () => {
     await expect(page.locator(".bus-marker")).toHaveCount(1);
   });
 
+  test("direction rows do not overlap at common mobile heights", async ({ page }) => {
+    await mockNetworkMapApi(page);
+    await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+    await page.route("**/api/vehicles", (route) =>
+      route.fulfill({ json: { vehicles: [], routes: [] } }),
+    );
+    for (const height of [812, 740, 667, 567]) {
+      await page.setViewportSize({ width: 375, height });
+      await page.goto("/");
+      await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+        timeout: 20_000,
+      });
+      await page.locator("#layers-toggle").click();
+      const pills = page.locator(".layers-direction__pill");
+      await expect(pills).toHaveCount(4);
+      const rects = await pills.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+        }),
+      );
+      const row1Bottom = Math.max(rects[0].bottom, rects[1].bottom, rects[2].bottom);
+      expect(rects[3].top).toBeGreaterThanOrEqual(row1Bottom - 0.5);
+      const switchBox = (await page.getByRole("switch", { name: "Show Live Buses" }).boundingBox())!;
+      expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(rects[0].top + 0.5);
+      const linesTop = (
+        await page.locator(".layers-panel__lines").boundingBox()
+      )!;
+      expect(rects[3].bottom).toBeLessThanOrEqual(linesTop.y + 0.5);
+      await page.getByRole("button", { name: "Close layers" }).click();
+    }
+  });
+
   test("home location and layers stay in the sheet chrome and clear of overlap", async ({
     page,
   }) => {

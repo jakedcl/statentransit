@@ -685,51 +685,6 @@ body:has(.shell) {
   }
 }
 
-/* Shorter viewports: overlap 44px direction rows slightly so the card still fits above the sheet. */
-@media (max-height: 780px) {
-  .layers-panel .layers-direction {
-    gap: 0;
-    margin-bottom: -2px;
-  }
-
-  .layers-panel .layers-direction__pill {
-    margin-block: -4px;
-  }
-}
-
-@media (max-height: 620px) {
-  .layers-panel {
-    gap: 0;
-    padding: 4px var(--s-2) var(--s-1);
-  }
-
-  .layers-panel .layers-panel__subhead {
-    display: none;
-  }
-
-  .layers-panel__routes {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 2px;
-  }
-
-  .layers-panel .layers-direction {
-    margin-bottom: -6px;
-  }
-
-  .layers-panel .layers-direction__pill {
-    font-size: 9px;
-    margin-block: -8px;
-  }
-
-  .layers-panel .layers-direction__pill:nth-child(n + 4) {
-    margin-top: -14px;
-  }
-
-  .layers-panel .layers-panel__lines {
-    gap: 0;
-  }
-}
-
 .layers-panel .layers-line-chip {
   min-width: 0;
 }
@@ -757,10 +712,59 @@ body:has(.shell) {
   }
 }
 
-/* Phones in a short viewport: 12 narrow columns, so smaller labels (the panel must fit). */
-@media (max-height: 620px) and (max-width: 479px) {
+/* Shorter viewports: tighten legend size and padding — no negative margins (rows must not overlap). */
+@media (max-height: 740px) {
   .layers-panel {
-    --legend-chip-font: 0.65rem;
+    gap: 2px;
+    padding: 4px var(--s-3) var(--s-2);
+    --legend-chip-max: 36px;
+  }
+
+  .layers-panel .layers-panel__subhead {
+    display: none;
+  }
+}
+
+@media (max-height: 620px) {
+  .layers-panel {
+    gap: 0;
+    padding: 2px var(--s-2) var(--s-1);
+    --legend-chip-max: 28px;
+    --legend-chip-font: 10px;
+  }
+
+  .layers-panel__routes {
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .layers-panel .layers-line {
+    width: 100%;
+    max-width: var(--legend-chip-max);
+    border-width: 1px;
+  }
+
+  .layers-panel .layers-direction {
+    gap: 2px;
+  }
+
+  .layers-panel .layers-direction__pill {
+    font-size: 9px;
+  }
+
+  .layers-panel .layers-line.layers-line__label {
+    letter-spacing: -0.08em;
+  }
+
+  .layers-panel .layers-line.bus-marker-code--tight,
+  .layers-panel .layers-line.bus-marker-code--mini,
+  .layers-panel .route-pill.route-pill--chip.layers-line.bus-marker-code--double {
+    font-size: 9.5px;
+    letter-spacing: -0.09em;
+  }
+
+  .layers-panel .layers-panel__lines {
+    gap: 0;
   }
 }
 
