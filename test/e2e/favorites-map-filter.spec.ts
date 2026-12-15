@@ -189,7 +189,9 @@ test.describe("favorites mode on the map", () => {
     });
     await page.goto("/");
     await page.getByRole("button", { name: "Favorites mode", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText(FAVORITES_MODE_EMPTY_LINES);
+    await expect(page.locator(".favorites-strip--empty")).toContainText(
+      FAVORITES_MODE_EMPTY_LINES,
+    );
     await expect(page.locator(".bus-marker")).toHaveCount(4);
     await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
   });
