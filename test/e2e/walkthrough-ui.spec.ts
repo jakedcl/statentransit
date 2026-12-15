@@ -113,7 +113,7 @@ test.describe("walkthrough UI fixes", () => {
 
     await page.goto("/route/SIM1");
     await expect(page.locator(".route-badge--route-header")).toBeVisible();
-    await expect(page.locator(".floating-bar__home")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go home" })).toBeVisible();
     await expect(page.locator(".sheet-route-tools")).toContainText("1 live");
     await page.screenshot({
       path: "/opt/cursor/artifacts/route-view-header-390x844.png",
@@ -144,7 +144,7 @@ test.describe("walkthrough UI fixes", () => {
       }),
     );
     await page.goto("/stop/200400");
-    await page.locator(".floating-bar__home").click();
+    await page.getByRole("button", { name: "Go home" }).click();
     await expect(page).toHaveURL("/");
     await expect(page.locator("#where-to")).toBeVisible();
   });

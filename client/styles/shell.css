@@ -257,47 +257,11 @@ body:has(.shell) {
   pointer-events: auto;
 }
 
-.floating-bar__brand,
-.floating-bar__home {
-  flex-shrink: 0;
-  max-width: 42%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-strong);
-  color: var(--c-text);
+.floating-bar:empty {
+  display: none;
 }
 
-/* Same pill as the home button so the title reads over map labels on every page. */
-.floating-bar__brand,
-.floating-bar__home {
-  min-height: var(--tap);
-  padding: 0 var(--s-2);
-  margin-left: var(--s-1);
-  border: none;
-  border-radius: var(--r-pill);
-  background: var(--c-bg);
-  box-shadow: var(--elev-card);
-}
-
-.floating-bar__brand {
-  display: inline-flex;
-  align-items: center;
-  pointer-events: none;
-  user-select: none;
-}
-
-.floating-bar__home {
-  cursor: pointer;
-}
-
-.floating-bar__home:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
-}
-
-/* Favorites mode: favorite lines with their live state, under the brand. */
+/* Favorites mode: favorite lines with their live state. */
 .favorites-strip {
   flex-basis: 100%;
   display: flex;
