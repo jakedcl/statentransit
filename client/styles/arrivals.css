@@ -103,6 +103,10 @@
   text-decoration: none;
 }
 
+.where-to-bar .search-field {
+  width: 100%;
+}
+
 
 .where-to-locate-msg {
   margin: 0;

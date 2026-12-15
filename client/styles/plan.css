@@ -28,10 +28,10 @@
   box-shadow: var(--elev-0);
   background: var(--c-surface-muted);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr;
   grid-template-areas:
-    "from locate"
-    "to to";
+    "from"
+    "to";
   align-items: center;
   gap: var(--s-1);
 }
@@ -58,7 +58,7 @@
 }
 
 .plan-field-from .search-field {
-  padding-right: var(--s-2);
+  padding-right: calc(var(--tap) * 0.55 + var(--s-2));
 }
 
 .plan-field-to {
@@ -67,9 +67,10 @@
 }
 
 .plan-locate-slot {
-  grid-area: locate;
-  align-self: center;
-  margin-right: var(--s-2);
+  position: absolute;
+  right: calc(var(--plan-inset-pad) + var(--s-2));
+  top: calc(var(--plan-inset-pad) + var(--field-h) / 2);
+  transform: translateY(-50%);
   z-index: 2;
 }
 
