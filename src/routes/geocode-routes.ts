@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { isInNycServiceArea } from "../../config/nyc-area";
 import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
 import { autocompleteStops } from "../../config/stop-autocomplete";
 import {
@@ -15,9 +16,23 @@ import type { AppEnv } from "./api";
 type GeoCtx = Context<AppEnv>;
 const MAX_GEOCODE_QUERY_LENGTH = 120;
 
-async function resolveGeocodeResults(query: string) {
+function parseGeocodeFocus(c: GeoCtx): { lat: number; lon: number } | undefined {
+  const latRaw = c.req.query("focusLat");
+  const lonRaw = c.req.query("focusLon");
+  if (latRaw === undefined && lonRaw === undefined) return undefined;
+  const lat = Number(latRaw);
+  const lon = Number(lonRaw);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
+  if (!isInNycServiceArea(lat, lon)) return undefined;
+  return { lat, lon };
+}
+
+async function resolveGeocodeResults(
+  query: string,
+  focus?: { lat: number; lon: number },
+) {
   try {
-    const results = await fetchGeosearch(query);
+    const results = await fetchGeosearch(query, focus);
     if (results.length) return results;
   } catch {
     /* fallback */
@@ -65,12 +80,13 @@ async function geocodeSearchHandler(c: GeoCtx) {
     return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
   }
 
-  const cacheRequest = new Request(geocodeCacheKey(q));
+  const focus = parseGeocodeFocus(c);
+  const cacheRequest = new Request(geocodeCacheKey(q, focus));
   try {
     const response = await cachedFetch(
       cacheRequest,
       async () => {
-        const results = await resolveGeocodeResults(q);
+        const results = await resolveGeocodeResults(q, focus);
         return new Response(JSON.stringify({ results }), {
           headers: {
             "Content-Type": "application/json; charset=utf-8",

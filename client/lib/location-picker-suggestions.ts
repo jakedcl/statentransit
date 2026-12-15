@@ -3,10 +3,15 @@ import { fetchGeocodeSearch, fetchStopSuggestions } from "./api";
 import {
   mergeTripSuggestions,
   type TripPlannerSuggestion,
+  type PlannerSuggestionContext,
 } from "./trip-suggestions";
 
 /** Debounced stop + address suggestions for location pickers and trip fields. */
-export function useLocationPickerSuggestions(query: string, enabled: boolean) {
+export function useLocationPickerSuggestions(
+  query: string,
+  enabled: boolean,
+  context?: PlannerSuggestionContext,
+) {
   const [items, setItems] = useState<TripPlannerSuggestion[]>([]);
   const trimmed = query.trim();
 
@@ -22,14 +27,14 @@ export function useLocationPickerSuggestions(query: string, enabled: boolean) {
         fetchGeocodeSearch(trimmed),
       ]);
       if (!cancelled) {
-        setItems(mergeTripSuggestions(trimmed, stops, geo.results, 8));
+        setItems(mergeTripSuggestions(trimmed, stops, geo.results, 8, context));
       }
     }, 250);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [enabled, trimmed]);
+  }, [enabled, trimmed, context?.field, context?.origin?.lat, context?.origin?.lon]);
 
   return items;
 }

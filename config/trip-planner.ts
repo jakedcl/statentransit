@@ -294,6 +294,8 @@ export function pickBoardStopsForMonitoring(
 export type NearestScopedStop = {
   stopId: string;
   stopName: string;
+  lat: number;
+  lon: number;
   distanceMeters: number;
   walkMinutes: number;
   routes: string[];
@@ -338,6 +340,8 @@ export function findNearestScopedStopToPoint(
       best = {
         stopId,
         stopName: stop.name,
+        lat: stop.lat,
+        lon: stop.lon,
         distanceMeters,
         walkMinutes: walkMinutesForDistance(distanceMeters),
         routes: sortSimRouteShortNames([...routes]),

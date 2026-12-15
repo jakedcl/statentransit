@@ -71,6 +71,30 @@ describe("mergeTripSuggestions", () => {
     },
   );
 
+  it("ranks Manhattan Wall St ahead of Staten Island stops when starting on Staten Island", () => {
+    const origin = { lat: 40.6135, lon: -74.1215 };
+    const merged = mergeTripSuggestions(
+      "wall st",
+      [
+        { stopId: "1", name: "MAPLE PKWY / WALLOON ST", lat: 40.613, lon: -74.122 },
+        { stopId: "2", name: "RICHMOND TERR / WALL ST", lat: 40.614, lon: -74.12 },
+        { stopId: "3", name: "WATER ST / WALL ST", lat: 40.707, lon: -74.009 },
+      ],
+      [
+        {
+          label: "80 Wall Street, Staten Island, NY",
+          lat: 40.612,
+          lon: -74.125,
+          source: "geosearch",
+        },
+      ],
+      6,
+      { field: "end", origin },
+    );
+    expect(suggestionPrimaryLabel(merged[0])).toMatch(/Water St \/ Wall St/i);
+    expect(merged.map(suggestionPrimaryLabel).join("|")).toMatch(/Walloon|Richmond/i);
+  });
+
   it("uses the same label across sources and caps distinct results at six", () => {
     const stops = Array.from({ length: 9 }, (_, i) => ({
       stopId: String(i), name: `Stop ${i}`, lat: 40.6 + i * 0.01, lon: -74.1,
