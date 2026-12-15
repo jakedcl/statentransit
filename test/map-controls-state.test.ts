@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mapNeedsCompassControl } from "../client/lib/map-controls-state";
+import {
+  layersOnMapColumn,
+  mapNeedsCompassControl,
+} from "../client/lib/map-controls-state";
 
 describe("mapNeedsCompassControl", () => {
   it("hides at north and zero pitch", () => {
@@ -11,5 +14,24 @@ describe("mapNeedsCompassControl", () => {
     expect(mapNeedsCompassControl(12, 0)).toBe(true);
     expect(mapNeedsCompassControl(-3, 0)).toBe(true);
     expect(mapNeedsCompassControl(0, 8)).toBe(true);
+  });
+});
+
+describe("layersOnMapColumn", () => {
+  it("keeps layers on the map column for planner half sheet on mobile", () => {
+    expect(layersOnMapColumn("/plan", false, "half")).toBe(true);
+  });
+
+  it("moves layers off the map column for planner full sheet on mobile", () => {
+    expect(layersOnMapColumn("/plan", false, "full")).toBe(false);
+  });
+
+  it("keeps home layers in sheet chrome on mobile", () => {
+    expect(layersOnMapColumn("/", false, "full")).toBe(false);
+  });
+
+  it("always uses the map column on desktop", () => {
+    expect(layersOnMapColumn("/", true, "full")).toBe(true);
+    expect(layersOnMapColumn("/plan", true, "full")).toBe(true);
   });
 });
