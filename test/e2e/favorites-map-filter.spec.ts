@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { FAVORITES_MODE_EMPTY_LINES } from "../../config/favorite-routes-messages.ts";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const IDLE_LINE = "#b4bac4";
@@ -188,7 +189,7 @@ test.describe("favorites mode on the map", () => {
     });
     await page.goto("/");
     await page.getByRole("button", { name: "Favorites mode", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "No favorite lines yet" })).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(FAVORITES_MODE_EMPTY_LINES);
     await expect(page.locator(".bus-marker")).toHaveCount(4);
     await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
   });

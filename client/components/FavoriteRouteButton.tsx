@@ -1,7 +1,7 @@
 import { IconStar } from "./ui/Icons";
 import { useRouteFavorites } from "../lib/favorites";
 
-/** Star toggle for favoriting a SIM route (route header or long-press elsewhere). */
+/** Star toggle on the route page header for favoriting a SIM route. */
 export function FavoriteRouteButton({ route }: { route: string }) {
   const { isFavorite, toggle } = useRouteFavorites();
   const saved = isFavorite(route);
