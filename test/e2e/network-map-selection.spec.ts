@@ -27,6 +27,9 @@ async function openMap(page: Page) {
 }
 
 async function jumpTo(page: Page, at: { lat: number; lon: number }, zoom: number) {
+  // Let post-layout home network refits finish before moving the camera for a line tap.
+  await page.waitForTimeout(700);
+  await waitForMapSettled(page);
   await jumpToWithMapPadding(page, at, zoom);
   await waitForMapSettled(page);
 }

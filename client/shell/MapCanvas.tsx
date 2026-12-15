@@ -312,8 +312,29 @@ export default function MapCanvas() {
   const lastFitRouteRef = useRef<string | null>(null);
   const lastBusFocusRef = useRef<string | null>(null);
   const postLayoutRouteFitRef = useRef<string | null>(null);
-  const lastHomeFitBottomRef = useRef<number | null>(null);
+  const lastHomeFitPadRef = useRef<{ top: number; bottom: number } | null>(null);
   const lastRouteFitKeyRef = useRef<string | null>(null);
+
+  const homePadNeedsNetworkRefit = useCallback(
+    (pad: Required<import("maplibre-gl").PaddingOptions>): boolean => {
+      if (!mapPaddingReady(pad)) return false;
+      const prev = lastHomeFitPadRef.current;
+      if (!prev) return true;
+      if (prev.bottom < 350 && pad.bottom >= 350) return true;
+      if (Math.abs(pad.bottom - prev.bottom) >= 32) return true;
+      if (Math.abs(pad.top - prev.top) >= 16) return true;
+      return false;
+    },
+    [],
+  );
+
+  const applyHomeNetworkRefit = useCallback(
+    (camera: NonNullable<typeof cameraRef.current>, pad: Required<import("maplibre-gl").PaddingOptions>) => {
+      camera.fitNetwork({ margin: 12, maxZoom: 13 });
+      lastHomeFitPadRef.current = { top: pad.top, bottom: pad.bottom };
+    },
+    [],
+  );
 
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
   const [linesData, setLinesData] = useState<NetworkMapLinesPayload | null>(null);
@@ -697,20 +718,6 @@ export default function MapCanvas() {
   const pickRef = useRef({ pickStopByKey, clearOrHome, pickRoutes, pickBus });
   pickRef.current = { pickStopByKey, clearOrHome, pickRoutes, pickBus };
 
-  const refitHomeForSheetPadding = useCallback(
-    (camera: NonNullable<typeof cameraRef.current>, pad: Required<import("maplibre-gl").PaddingOptions>) => {
-      const prevBottom = lastHomeFitBottomRef.current;
-      if (prevBottom !== null && Math.abs(pad.bottom - prevBottom) < 32) return;
-      if (prevBottom !== null) {
-        camera.easeTo({ paddingOnly: true, duration: 0 });
-      } else {
-        camera.fitNetwork({ margin: 12, maxZoom: 13 });
-      }
-      lastHomeFitBottomRef.current = pad.bottom;
-    },
-    [],
-  );
-
   // Test and tooling hooks (kept from the old network map page).
   useEffect(() => {
     const w = window as unknown as {
@@ -836,8 +843,8 @@ export default function MapCanvas() {
           readNetworkMapUrlZoom() === null
         ) {
           const pad = readMapPadding(host);
-          if (!mapPaddingReady(pad)) return;
-          refitHomeForSheetPadding(camera, pad);
+          if (!homePadNeedsNetworkRefit(pad)) return;
+          applyHomeNetworkRefit(camera, pad);
           return;
         }
         if (s.selectedRoute && currentPath.startsWith("/route")) {
@@ -863,7 +870,7 @@ export default function MapCanvas() {
       cancelAnimationFrame(refitFrame);
       observeMapViewport(host, sync)();
     };
-  }, [mapReady, linesData, refitHomeForSheetPadding]);
+  }, [mapReady, linesData, applyHomeNetworkRefit, homePadNeedsNetworkRefit]);
 
   useEffect(() => {
     viewReadyRef.current = viewReady;
@@ -907,7 +914,9 @@ export default function MapCanvas() {
       }
       const hostEl = hostRef.current;
       if (!hostEl || !mapPaddingReady(readMapPadding(hostEl))) return;
-      refitHomeForSheetPadding(camera, readMapPadding(hostEl));
+      const pad = readMapPadding(hostEl);
+      if (!homePadNeedsNetworkRefit(pad)) return;
+      applyHomeNetworkRefit(camera, pad);
     };
     refit();
     const t1 = window.setTimeout(refit, 50);
@@ -919,7 +928,7 @@ export default function MapCanvas() {
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, [viewReady, mapReady, path, scene.selectedRoute, refitHomeForSheetPadding]);
+  }, [viewReady, mapReady, path, scene.selectedRoute, applyHomeNetworkRefit, homePadNeedsNetworkRefit]);
 
   useEffect(() => {
     if (sceneRef.current.trip) tripRef.current?.refit();
@@ -997,9 +1006,8 @@ export default function MapCanvas() {
         mode = "saved";
       } else {
         const pad = readMapPadding(host);
-        if (mapPaddingReady(pad)) {
-          camera.fitNetwork({ margin: 12, maxZoom: 13 });
-          lastHomeFitBottomRef.current = pad.bottom;
+        if (homePadNeedsNetworkRefit(pad)) {
+          applyHomeNetworkRefit(camera, pad);
         }
         if (urlZoom !== null) map.setZoom(urlZoom);
         mode = urlZoom !== null ? "url" : "fit";
