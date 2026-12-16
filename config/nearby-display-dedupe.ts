@@ -1,5 +1,6 @@
 import {
-  arrivalIdentityKey,
+  dedupeArrivals,
+  preferLiveOverScheduled,
   type ArrivalIdentityLike,
 } from "./arrival-identity.ts";
 import { isInRouteScope, sortSimRouteShortNames } from "./scope.ts";
@@ -38,65 +39,64 @@ export function routeSetAtStop(
 }
 
 /**
- * When several nearby stops serve the exact same route set on the same direction,
- * keep only the closest. Stops with a different route set, or an extra route, remain.
+ * For each route boarding at a nearby stop on this direction, the closest stop
+ * (by distance) owns every arrival row for that route at every stop.
  */
-export function dedupeNearbyStopsByRouteSet<T extends NearbyStopLike>(
+export function routeOwnerStopIds<T extends NearbyStopLike>(
   stops: T[],
   directionId: 0 | 1,
   routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
-): T[] {
-  const byDistance = [...stops].sort(
-    (a, b) => a.distanceMeters - b.distanceMeters,
-  );
-  const kept: T[] = [];
-  const keptSets: string[][] = [];
-
-  for (const stop of byDistance) {
-    const routes = routeSetAtStop(stop.stopId, directionId, routeDirectionStops);
-    const key = routeSetKey(routes);
-    if (keptSets.some((existing) => routeSetKey(existing) === key)) continue;
-    kept.push(stop);
-    keptSets.push(routes);
-  }
-
-  return kept;
-}
-
-export type StopArrivalLike = ArrivalIdentityLike & {
-  trackingState?: string;
-};
-
-/** Closest nearby stop wins each arrival identity (trip, else vehicle, else weak key). */
-export function arrivalOwnerStopIds<T extends NearbyStopLike>(
-  stops: T[],
-  monitoring: Partial<Record<string, { arrivals: StopArrivalLike[] } | null>>,
 ): Map<string, string> {
   const owners = new Map<string, string>();
   const ordered = [...stops].sort(
     (a, b) => a.distanceMeters - b.distanceMeters,
   );
   for (const stop of ordered) {
-    const payload = monitoring[stop.stopId];
-    if (!payload?.arrivals) continue;
-    for (const a of payload.arrivals) {
-      const key = arrivalIdentityKey(a);
-      if (owners.has(key)) continue;
-      owners.set(key, stop.stopId);
+    for (const route of routeSetAtStop(
+      stop.stopId,
+      directionId,
+      routeDirectionStops,
+    )) {
+      if (!owners.has(route)) owners.set(route, stop.stopId);
     }
   }
   return owners;
 }
 
-export function filterArrivalsForOwners<T extends StopArrivalLike>(
+export function stopHasOwnedRoutes(
+  stopId: string,
+  directionId: 0 | 1,
+  routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
+  owners: ReadonlyMap<string, string>,
+): boolean {
+  return routeSetAtStop(stopId, directionId, routeDirectionStops).some(
+    (route) => owners.get(route) === stopId,
+  );
+}
+
+export type StopArrivalLike = ArrivalIdentityLike & {
+  trackingState?: string;
+};
+
+export function filterArrivalsForRouteOwners<T extends StopArrivalLike>(
   arrivals: T[],
   stopId: string,
   owners: ReadonlyMap<string, string>,
 ): T[] {
-  return arrivals.filter((a) => {
-    const owner = owners.get(arrivalIdentityKey(a));
-    return owner === undefined || owner === stopId;
-  });
+  return arrivals.filter((a) => owners.get(a.routeShortName) === stopId);
+}
+
+function ownedRoutesAtStop(
+  stopId: string,
+  directionId: 0 | 1,
+  routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
+  owners: ReadonlyMap<string, string>,
+): Set<string> {
+  return new Set(
+    routeSetAtStop(stopId, directionId, routeDirectionStops).filter(
+      (route) => owners.get(route) === stopId,
+    ),
+  );
 }
 
 export function filterMonitoringForDisplay<
@@ -108,20 +108,42 @@ export function filterMonitoringForDisplay<
   directionId: 0 | 1,
   routeDirectionStops: RouteDirectionStops | StopRouteServiceSource,
 ): { stops: T[]; monitoring: Partial<Record<string, M | null>> } {
-  const dedupedStops = dedupeNearbyStopsByRouteSet(
-    stops,
-    directionId,
-    routeDirectionStops,
+  const owners = routeOwnerStopIds(stops, directionId, routeDirectionStops);
+  const visibleStops = stops.filter((stop) =>
+    stopHasOwnedRoutes(stop.stopId, directionId, routeDirectionStops, owners),
   );
-  const owners = arrivalOwnerStopIds(dedupedStops, monitoring);
   const next: Partial<Record<string, M | null>> = { ...monitoring };
-  for (const stop of dedupedStops) {
-    const row = monitoring[stop.stopId];
-    if (!row) continue;
-    next[stop.stopId] = {
-      ...row,
-      arrivals: filterArrivalsForOwners(row.arrivals, stop.stopId, owners),
-    } as M;
+  for (const stop of visibleStops) {
+    const owned = ownedRoutesAtStop(
+      stop.stopId,
+      directionId,
+      routeDirectionStops,
+      owners,
+    );
+    if (!owned.size) continue;
+
+    const collected: StopArrivalLike[] = [];
+    for (const src of stops) {
+      const row = monitoring[src.stopId];
+      if (!row?.arrivals) continue;
+      for (const arrival of row.arrivals) {
+        if (owned.has(arrival.routeShortName)) collected.push(arrival);
+      }
+    }
+    const merged = dedupeArrivals(collected, {
+      onDuplicate: preferLiveOverScheduled,
+    });
+    const base = monitoring[stop.stopId];
+    if (base) {
+      next[stop.stopId] = { ...base, arrivals: merged } as M;
+    } else if (merged.length > 0) {
+      const template = stops
+        .map((s) => monitoring[s.stopId])
+        .find((row) => row != null);
+      if (template) {
+        next[stop.stopId] = { ...template, arrivals: merged } as M;
+      }
+    }
   }
-  return { stops: dedupedStops, monitoring: next };
+  return { stops: visibleStops, monitoring: next };
 }

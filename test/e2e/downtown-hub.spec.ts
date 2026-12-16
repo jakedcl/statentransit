@@ -125,7 +125,11 @@ test.describe("Downtown hub preset", () => {
       .click();
     const hubItem = page.getByRole("menuitem", { name: /Downtown hub/ });
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} SIM lines to Staten Island`);
+    const monitoringAfterHub = page.waitForResponse(
+      (r) => r.url().includes("/api/stops/monitoring") && r.ok(),
+    );
     await hubItem.click();
+    await monitoringAfterHub;
 
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     const note = page.getByTestId("hub-note");
@@ -150,8 +154,29 @@ test.describe("Downtown hub preset", () => {
       .evaluateAll((links) =>
         links.map((a) => decodeURIComponent((a as HTMLAnchorElement).pathname.split("/").pop()!)),
       );
-    const minutes = ids.map(minutesFor);
-    expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
+    await expect
+      .poll(
+        async () => {
+          const minutes = await page.locator(".stop-card--arrivals").evaluateAll((cards) =>
+            cards.map((card) => {
+              const nums = [...card.querySelectorAll(".arrival-time__number")]
+                .map((el) => Number(el.textContent?.trim()))
+                .filter((n) => Number.isFinite(n));
+              return nums.length ? Math.min(...nums) : Number.POSITIVE_INFINITY;
+            }),
+          );
+          if (minutes.length < 3) return false;
+          let last = Number.NEGATIVE_INFINITY;
+          for (const m of minutes) {
+            if (!Number.isFinite(m)) return last !== Number.NEGATIVE_INFINITY;
+            if (m < last) return false;
+            last = m;
+          }
+          return true;
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true);
     const byDistance = requested[requested.length - 1];
     expect(ids).not.toEqual(byDistance.slice(0, ids.length));
 
