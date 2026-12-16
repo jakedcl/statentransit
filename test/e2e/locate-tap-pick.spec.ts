@@ -92,7 +92,11 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
     await expect(page.getByRole("dialog", { name: "Set custom location" })).toHaveCount(0);
     await expect(sheet).toHaveAttribute("data-snap", "half");
-    await expect(page.getByText("Custom location", { exact: true })).toBeVisible();
+    const note = page.getByTestId("hub-note");
+    await expect(note).toBeVisible();
+    await expect(note).toContainText("Custom location");
+    await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
+    await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
 
     const stored = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),

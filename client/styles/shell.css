@@ -475,18 +475,6 @@ body:has(.shell) {
   .locate-dock--chrome {
     align-items: flex-end;
   }
-
-  .locate-dock--chrome .where-to-location-mode {
-    position: absolute;
-    top: calc(100% + 2px);
-    right: 0;
-    margin: 0;
-    max-width: 9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    pointer-events: none;
-  }
 }
 
 .locate-dock__float {
@@ -558,19 +546,6 @@ body:has(.shell) {
   border: 1px solid var(--c-line);
   box-shadow: var(--elev-card);
   font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-strong);
-  color: var(--c-text-muted);
-}
-
-.locate-dock__custom {
-  margin: 0;
-  padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-pill);
-  background: var(--c-bg);
-  border: 1px solid var(--c-line);
-  box-shadow: var(--elev-card);
-  font-size: var(--fs-1);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
   color: var(--c-text-muted);

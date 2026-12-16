@@ -87,15 +87,6 @@
   gap: var(--s-2);
 }
 
-.where-to-location-mode {
-  margin: var(--s-1) 0 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-strong);
-  color: var(--c-text-muted);
-  text-align: right;
-}
-
 .where-to-bar {
   display: block;
   flex: 1;

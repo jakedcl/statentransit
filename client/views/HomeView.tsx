@@ -14,18 +14,21 @@ import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 import { stopNextServiceLabel } from "../lib/nearby-stop-service";
 import { stopPageHref } from "../lib/route-hrefs";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
-import type { StopMonitoringPayload } from "../lib/types";
+import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
+import type { CommuteDirection } from "@config/favorites";
+import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { type LatLon, shouldFocusHomeMap } from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
+import { applyDowntownHubLocation, DOWNTOWN_HUB_LABEL } from "../lib/downtown-hub";
 import {
-  applyDowntownHubLocation,
-  DOWNTOWN_HUB_LABEL,
-  DOWNTOWN_HUB_NEAR_STOP,
-} from "../lib/downtown-hub";
+  nearbyLocationNoteNearPlace,
+  nearbyLocationNoteSubline,
+  nearbyLocationNoteTitle,
+} from "../lib/nearby-location-note";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -81,13 +84,31 @@ function SavedStops({
   );
 }
 
-/** At the Downtown hub: say where Nearby is looking, and offer the way back to GPS. */
-function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; locating: boolean }) {
+/** Custom pin or hub preset: where Nearby is looking, and the way back to GPS. */
+function NearbyLocationNote({
+  atHub,
+  travelDirectionFilter,
+  commute,
+  stops,
+  onUseMyLocation,
+  locating,
+}: {
+  atHub: boolean;
+  travelDirectionFilter: TravelDirectionFilter;
+  commute: CommuteDirection | null;
+  stops: NearbySimStop[];
+  onUseMyLocation: () => void;
+  locating: boolean;
+}) {
+  const title = nearbyLocationNoteTitle(atHub);
+  const nearPlace = nearbyLocationNoteNearPlace(atHub, stops);
+  const sub = nearbyLocationNoteSubline(atHub, travelDirectionFilter, commute);
   return (
     <div class="hub-note" data-testid="hub-note">
       <p class="hub-note__text">
-        <strong>{DOWNTOWN_HUB_LABEL}</strong> · near {DOWNTOWN_HUB_NEAR_STOP}
-        <span class="hub-note__sub">To Staten Island · soonest first</span>
+        <strong>{title}</strong>
+        {nearPlace ? <> · near {nearPlace}</> : null}
+        <span class="hub-note__sub">{sub}</span>
       </p>
       <button
         type="button"
@@ -104,7 +125,8 @@ function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; l
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
   const { desktop } = useSheet();
-  const { setFocus, setLayersOpen, setScene } = useScene();
+  const { setFocus, setLayersOpen, setScene, userLocationIsCustom, travelDirectionFilter } =
+    useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
   const {
@@ -305,7 +327,16 @@ export function HomeView() {
             <h2 id={NEARBY_TITLE_ID} class="section-title">
               Nearby stops
             </h2>
-            {atHub ? <HubNote onUseMyLocation={requestLocation} locating={locating} /> : null}
+            {userLocationIsCustom ? (
+              <NearbyLocationNote
+                atHub={atHub}
+                travelDirectionFilter={travelDirectionFilter}
+                commute={commute}
+                stops={stops}
+                onUseMyLocation={requestLocation}
+                locating={locating}
+              />
+            ) : null}
             {beyondRange ? (
               <p class="arrivals-far-note">
                 No SIM stops within {ARRIVALS_NEAR_MILES} mi. Nearest{" "}
