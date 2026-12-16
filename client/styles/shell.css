@@ -104,8 +104,9 @@ body:has(.shell) {
 .map-filter-bar {
   position: absolute;
   z-index: 12;
-  left: var(--pad-x);
-  right: calc(var(--pad-x-right) + var(--tap) + var(--s-2));
+  left: var(--s-3);
+  right: auto;
+  width: calc(100% - var(--s-3) - var(--pad-x-right) - var(--tap-dense) - var(--s-2));
   bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
   top: auto;
   max-width: none;
@@ -152,10 +153,21 @@ body:has(.shell) {
   min-width: 0;
 }
 
-.map-filter-bar__row--toggles .map-filter-toggle {
-  flex: 1 1 0;
-  min-width: 0;
+.map-filter-bar__row--toggles {
   justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.map-filter-bar__row--toggles .map-filter-toggle {
+  flex: 0 0 auto;
+  min-width: auto;
+  justify-content: space-between;
+}
+
+.map-filter-bar__row--toggles .map-filter-toggle__label {
+  overflow: visible;
+  text-overflow: clip;
+  flex-shrink: 0;
 }
 
 .map-filter-toggle {
@@ -254,6 +266,35 @@ body:has(.shell) {
   background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
   color: var(--c-text);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+.map-filter-bar__panel--single {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s-2);
+  width: max-content;
+  max-width: 100%;
+}
+
+.map-filter-bar__panel--single .map-filter-bar__row--directions {
+  flex: 0 0 auto;
+  min-width: auto;
+  gap: var(--s-2);
+}
+
+.map-filter-bar__panel--single .map-filter-pill,
+.map-filter-bar__panel--single .map-filter-toggle {
+  flex: 0 0 auto;
+  min-width: auto;
+  flex-shrink: 0;
+}
+
+.map-filter-bar__panel--single .map-filter-toggle__label {
+  overflow: visible;
+  text-overflow: clip;
+  flex-shrink: 0;
 }
 
 .shell:has(.map-filter-bar) .shell-map__status {
@@ -1291,13 +1332,23 @@ body:has(.shell) {
     right: var(--s-4);
   }
 
+  .shell {
+    --map-filter-bar-h: 44px;
+  }
+
   .map-filter-bar {
     left: calc(var(--panel-w) + var(--s-4));
     right: auto;
     bottom: var(--s-4);
-    width: min(26rem, calc(100% - var(--panel-w) - 2 * var(--s-4) - var(--tap) - var(--s-6)));
-    max-width: none;
+    width: max-content;
+    max-width: calc(
+      100vw - var(--panel-w) - 2 * var(--s-4) - var(--tap) - 12rem
+    );
     transition: none;
+  }
+
+  .map-filter-bar__panel--single {
+    max-width: 100%;
   }
 
   .shell:has(.map-filter-bar) .map-filter-bar {

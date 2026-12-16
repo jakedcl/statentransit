@@ -132,10 +132,12 @@ function mobileBottomMapInset(mapHost: HTMLElement, map: ScreenRect): number {
       bottom = Math.max(bottom, map.bottom - r.top);
     }
   }
-  for (const el of mapHost.querySelectorAll(ATTRIBUTION_SELECTORS)) {
-    const r = el.getBoundingClientRect();
-    if (r.top >= map.bottom || r.bottom <= map.top) continue;
-    bottom = Math.max(bottom, map.bottom - r.top);
+  const filterBar = shell.querySelector("#map-filter-bar");
+  if (filterBar instanceof HTMLElement && filterBar.offsetParent !== null) {
+    const r = filterBar.getBoundingClientRect();
+    if (r.top < map.bottom && r.bottom > map.top) {
+      bottom = Math.max(bottom, map.bottom - r.top);
+    }
   }
   if (bottom > 0) return Math.round(bottom);
 

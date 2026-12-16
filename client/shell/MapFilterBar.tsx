@@ -35,6 +35,32 @@ function MapFilterSwitch({
   );
 }
 
+function DirectionPills({
+  travelDirectionFilter,
+  tapPill,
+}: {
+  travelDirectionFilter: ReturnType<typeof useTravelDirectionFilter>["filter"];
+  tapPill: ReturnType<typeof useTravelDirectionFilter>["tapPill"];
+}) {
+  return (
+    <>
+      {MAP_DIRECTION_PILL_FILTERS.map((filter) => (
+        <button
+          key={filter}
+          type="button"
+          class={`map-filter-pill${
+            travelDirectionFilter === filter ? " map-filter-pill--active" : ""
+          }`}
+          aria-pressed={travelDirectionFilter === filter}
+          onClick={() => tapPill(filter)}
+        >
+          {travelDirectionFilterLabel(filter)}
+        </button>
+      ))}
+    </>
+  );
+}
+
 /**
  * Primary map filters live on the map chrome so the layers card can focus on SIM line chips.
  */
@@ -45,6 +71,25 @@ export function MapFilterBar() {
 
   if (!desktop && snap === "full") return null;
 
+  const hideBuses = (
+    <MapFilterSwitch
+      label="Hide buses"
+      checked={!showBuses}
+      onToggle={() => setScene({ showBuses: !showBuses })}
+    />
+  );
+  const showInactive = (
+    <MapFilterSwitch
+      label="Show inactive lines"
+      checked={showInactiveLines}
+      onToggle={() => {
+        const next = !showInactiveLines;
+        persistShowInactiveLines(next);
+        setScene({ showInactiveLines: next });
+      }}
+    />
+  );
+
   return (
     <nav
       id={MAP_FILTER_BAR_ID}
@@ -52,43 +97,29 @@ export function MapFilterBar() {
       aria-label="Map filters"
       data-testid="map-filter-bar"
     >
-      <div class="map-filter-bar__panel">
-        <div
-          class="map-filter-bar__row map-filter-bar__row--directions"
-          role="group"
-          aria-label="Travel direction"
-        >
-          {MAP_DIRECTION_PILL_FILTERS.map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              class={`map-filter-pill${
-                travelDirectionFilter === filter ? " map-filter-pill--active" : ""
-              }`}
-              aria-pressed={travelDirectionFilter === filter}
-              onClick={() => tapPill(filter)}
-            >
-              {travelDirectionFilterLabel(filter)}
-            </button>
-          ))}
+      {desktop ? (
+        <div class="map-filter-bar__panel map-filter-bar__panel--single">
+          {hideBuses}
+          <div class="map-filter-bar__row map-filter-bar__row--directions" role="group" aria-label="Travel direction">
+            <DirectionPills travelDirectionFilter={travelDirectionFilter} tapPill={tapPill} />
+          </div>
+          {showInactive}
         </div>
-        <div class="map-filter-bar__row map-filter-bar__row--toggles">
-          <MapFilterSwitch
-            label="Hide buses"
-            checked={!showBuses}
-            onToggle={() => setScene({ showBuses: !showBuses })}
-          />
-          <MapFilterSwitch
-            label="Show inactive lines"
-            checked={showInactiveLines}
-            onToggle={() => {
-              const next = !showInactiveLines;
-              persistShowInactiveLines(next);
-              setScene({ showInactiveLines: next });
-            }}
-          />
+      ) : (
+        <div class="map-filter-bar__panel">
+          <div
+            class="map-filter-bar__row map-filter-bar__row--directions"
+            role="group"
+            aria-label="Travel direction"
+          >
+            <DirectionPills travelDirectionFilter={travelDirectionFilter} tapPill={tapPill} />
+          </div>
+          <div class="map-filter-bar__row map-filter-bar__row--toggles">
+            {hideBuses}
+            {showInactive}
+          </div>
         </div>
-      </div>
+      )}
     </nav>
   );
 }

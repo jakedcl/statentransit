@@ -59,6 +59,16 @@ test.describe("map filter bar", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
       expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
     }
+    const inactiveLabel = page
+      .getByTestId("map-filter-bar")
+      .getByRole("switch", { name: "Show inactive lines" })
+      .locator(".map-filter-toggle__label");
+    await expect(inactiveLabel).toHaveText("Show inactive lines");
+    const notTruncated = await inactiveLabel.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1 && el.textContent === "Show inactive lines",
+    );
+    expect(notTruncated).toBe(true);
+    expect(barBox.width).toBeGreaterThanOrEqual(375 - 12 - 16 - 36 - 8 - 2);
   });
 
   test("direction pills are mutually exclusive and clear to all", async ({ page }) => {
@@ -166,11 +176,22 @@ test.describe("map filter bar layout desktop", () => {
     await page.route("**/api/vehicles", (r) => r.fulfill({ json: VEHICLES }));
     await page.goto("/");
     await expect(page.getByTestId("map-filter-bar")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".map-filter-bar__panel--single")).toBeVisible();
+    const bar = page.getByTestId("map-filter-bar");
+    const inactiveLabel = bar
+      .getByRole("switch", { name: "Show inactive lines" })
+      .locator(".map-filter-toggle__label");
+    await expect(inactiveLabel).toHaveText("Show inactive lines");
+    expect(
+      await inactiveLabel.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth + 1 && el.textContent === "Show inactive lines",
+      ),
+    ).toBe(true);
     await expectNoOverlap(
       page,
       "#map-filter-bar",
-      ".maplibregl-ctrl-bottom-right",
-      "attribution column",
+      ".maplibregl-ctrl-attrib-button",
+      "attribution control",
     );
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({ path: `${ARTIFACT_DIR}/map-filter-bar-desktop-1280x800.png` });
