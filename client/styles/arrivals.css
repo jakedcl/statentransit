@@ -562,14 +562,8 @@
   text-wrap: pretty;
 }
 
-.hub-note__near {
-  display: inline-block;
-  max-width: 100%;
-  text-wrap: pretty;
-}
-
 .hub-note__near-place {
-  white-space: nowrap;
+  text-wrap: pretty;
 }
 
 .hub-note__sub {

@@ -109,10 +109,10 @@ function NearbyLocationNote({
       <p class="hub-note__text">
         <strong>{title}</strong>
         {nearPlace ? (
-          <span class="hub-note__near">
-            {" · near "}
+          <>
+            {"\u00a0·\u00a0near "}
             <span class="hub-note__near-place">{nearPlace}</span>
-          </span>
+          </>
         ) : null}
         <span class="hub-note__sub">{sub}</span>
       </p>
