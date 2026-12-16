@@ -4,7 +4,9 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Inactive lines pill persists and idle lines stay pickable in the layers panel", async ({ page }) => {
+test("Show inactive lines toggle persists and idle lines stay pickable in layers", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockNetworkMapApi(page);
   await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
@@ -29,26 +31,28 @@ test("Inactive lines pill persists and idle lines stay pickable in the layers pa
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
     timeout: 20_000,
   });
-  await page.getByRole("button", { name: "Map layers" }).click();
-  const panel = page.getByRole("group", { name: "Map layers" });
-  const inactivePill = panel.getByRole("button", { name: "Inactive lines", exact: true });
-  await expect(inactivePill).toHaveAttribute("aria-pressed", "false");
+  const inactiveToggle = page.getByRole("switch", { name: "Show inactive lines" });
+  await expect(inactiveToggle).toHaveAttribute("aria-checked", "false");
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
     path: `${ARTIFACT_DIR}/layers-show-inactive-lines-toggle.png`,
     fullPage: false,
   });
 
-  // The legend shows idle lines grey; chips stay pickable in the layers panel.
+  await page.getByRole("button", { name: "Map layers" }).click();
+  const panel = page.getByRole("group", { name: "Map layers" });
+  await expect(panel.getByRole("switch", { name: "Show inactive lines" })).toHaveCount(0);
+
   const idle = panel.getByRole("button", { name: "SIM1", exact: true });
   await expect(idle).toHaveClass(/layers-line--idle/);
   await idle.click();
   await expect(idle).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Show all lines" }).click();
   await expect(idle).toHaveAttribute("aria-pressed", "false");
+  await panel.getByRole("button", { name: "Close layers" }).click();
 
-  await inactivePill.click();
-  await expect(inactivePill).toHaveAttribute("aria-pressed", "true");
+  await inactiveToggle.click();
+  await expect(inactiveToggle).toHaveAttribute("aria-checked", "true");
   await expect(
     page.evaluate(() => localStorage.getItem("statentransit.showInactiveLines")),
   ).resolves.toBe("true");

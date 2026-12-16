@@ -90,6 +90,7 @@ export function paddingFromObstacles(
 const SHELL_OBSTACLE_SELECTORS = [
   ".floating-bar",
   "#layers-panel",
+  "#map-filter-bar",
   "[data-map-controls]",
 ].join(",");
 
@@ -301,6 +302,7 @@ const VIEWPORT_OBSERVE_SELECTORS = [
   ".shell .floating-bar",
   ".shell .map-controls",
   "#layers-panel",
+  "#map-filter-bar",
 ].join(",");
 
 function paddingEqual(

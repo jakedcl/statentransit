@@ -75,14 +75,13 @@ test.describe("layers panel", () => {
     await expect(panel).toHaveCount(0);
   });
 
-  test("Show Live Buses hides and restores the bus markers", async ({ page }) => {
+  test("Hide buses toggle hides and restores the bus markers", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".bus-marker")).toHaveCount(1, { timeout: 20_000 });
-    await page.locator("#layers-toggle").click();
-    const toggle = page.getByRole("switch", { name: "Show Live Buses" });
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await toggle.click();
+    const toggle = page.getByRole("switch", { name: "Hide buses" });
     await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
     await expect(page.locator(".bus-marker")).toHaveCount(0);
     await toggle.click();
     await expect(page.locator(".bus-marker")).toHaveCount(1);

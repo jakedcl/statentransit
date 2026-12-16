@@ -95,6 +95,178 @@ body:has(.shell) {
   transition: none;
 }
 
+/* --- Map filter bar (live buses, direction, inactive lines) ---------------- */
+
+.shell {
+  --map-filter-bar-h: 40px;
+}
+
+.map-filter-bar {
+  position: absolute;
+  z-index: 12;
+  left: var(--pad-x);
+  right: calc(var(--pad-x-right) + var(--tap) + var(--s-2));
+  bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
+  top: auto;
+  max-width: none;
+  pointer-events: none;
+  transition: bottom var(--dur-sheet) var(--ease-standard);
+}
+
+.shell:has(.sheet--dragging) .map-filter-bar {
+  transition: none;
+}
+
+.shell:has(.sheet--full) .map-filter-bar {
+  display: none;
+}
+
+.map-filter-bar__scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  pointer-events: auto;
+  padding: 4px 6px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--c-line) 65%, transparent);
+  background: color-mix(in srgb, var(--c-bg) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--elev-card);
+}
+
+.map-filter-bar__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.map-filter-bar__directions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s-1);
+  flex: 0 0 auto;
+}
+
+.map-filter-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 32px;
+  padding: 0 var(--s-2) 0 var(--s-3);
+  border: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--c-surface) 92%, transparent);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.1;
+  font-weight: var(--fw-strong);
+  color: var(--c-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (min-width: 390px) {
+  .map-filter-toggle {
+    font-size: var(--fs-2);
+    line-height: var(--lh-2);
+  }
+}
+
+.map-filter-toggle__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 38px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: #b9c4d8;
+  transition: background var(--dur-fast);
+}
+
+.map-filter-toggle__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--elev-card);
+  transition: transform var(--dur-fast);
+}
+
+.map-filter-toggle[aria-checked="true"] .map-filter-toggle__track {
+  background: var(--c-accent);
+}
+
+.map-filter-toggle[aria-checked="true"] .map-filter-toggle__thumb {
+  transform: translateX(16px);
+}
+
+.map-filter-toggle:focus-visible,
+.map-filter-pill:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.map-filter-pill {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.1;
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (min-width: 390px) {
+  .map-filter-pill {
+    font-size: var(--fs-2);
+    line-height: var(--lh-2);
+  }
+}
+
+.map-filter-pill--active {
+  border-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
+  color: var(--c-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
+}
+
+.map-filter-pill--muted {
+  background: color-mix(in srgb, var(--c-surface-muted) 90%, transparent);
+}
+
+.map-filter-pill--toggle[aria-pressed="true"] {
+  color: var(--c-text);
+}
+
+.shell:has(.map-filter-bar) .shell-map__status {
+  bottom: calc(
+    var(--sheet-h) + var(--s-2) + var(--map-filter-bar-h) + var(--s-2) +
+      env(safe-area-inset-bottom, 0px)
+  );
+}
+
+.shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
+.shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-left {
+  margin-bottom: calc(
+    var(--sheet-h) + var(--s-2) + var(--map-filter-bar-h) + env(safe-area-inset-bottom, 0px)
+  );
+}
+
 .shell .maplibregl-ctrl-bottom-right,
 .shell .maplibregl-ctrl-bottom-left {
   margin-bottom: var(--sheet-h);
@@ -1254,6 +1426,49 @@ body:has(.shell) {
   .floating-bar {
     left: calc(var(--panel-w) + var(--s-4));
     right: var(--s-4);
+  }
+
+  .map-filter-bar {
+    left: calc(var(--panel-w) + var(--s-4));
+    right: calc(var(--s-4) + var(--tap) + var(--s-3));
+    bottom: var(--s-4);
+    width: fit-content;
+    max-width: calc(100% - var(--panel-w) - 2 * var(--s-4) - var(--tap) - var(--s-3));
+    transition: none;
+  }
+
+  .shell:has(.map-filter-bar) .map-filter-bar {
+    display: block;
+  }
+
+  .shell:has(.sheet--full) .map-filter-bar {
+    display: block;
+  }
+
+  .map-filter-bar__scroll {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .map-filter-pill {
+    min-height: var(--tap-dense);
+    font-size: var(--fs-1);
+    line-height: var(--lh-1);
+  }
+
+  .map-filter-toggle {
+    min-height: var(--tap-dense);
+    font-size: var(--fs-1);
+    line-height: var(--lh-1);
+  }
+
+  .shell:has(.map-filter-bar) .shell-map__status {
+    bottom: calc(var(--s-4) + var(--map-filter-bar-h) + var(--s-2));
+  }
+
+  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
+  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-left {
+    margin-bottom: 0;
   }
 
   .shell-map__status {

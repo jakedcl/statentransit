@@ -3,21 +3,9 @@ import { legendRouteOrder } from "@config/route-palette";
 import { LineChip } from "../components/LinePicker";
 import { routeDisplayContext } from "../lib/route-line-display";
 import { useLineFilter } from "../lib/line-filter";
-import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
-import {
-  travelDirectionFilterLabel,
-  type TravelDirectionFilter,
-} from "@config/travel-direction-filter";
-import { useTravelDirectionFilter } from "../lib/travel-direction-layer";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
-
-const TRAVEL_DIRECTION_FILTERS: TravelDirectionFilter[] = [
-  "all",
-  "to_manhattan",
-  "to_staten_island",
-];
 
 export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
@@ -32,7 +20,7 @@ export function lineFilterSummary(filter: readonly string[]): string {
 
 /**
  * Map layers: a compact card floating over the map (not a route). It only edits the
- * scene (bus visibility, direction, line filter), so it never navigates and closing it
+ * shared line filter only, so it never navigates and closing it
  * leaves the current view exactly as it was. Each SIM line chip toggles the shared line
  * filter in place (no second picker).
  */
@@ -42,13 +30,9 @@ export function LayersPanel() {
     setLayersOpen,
     networkRoutes,
     activeRoutes,
-    showBuses,
     showInactiveLines,
     showFavoritesOnly,
-    setScene,
   } = useScene();
-  const { filter: travelDirectionFilter, set: setTravelDirectionFilter } =
-    useTravelDirectionFilter();
   const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
   const { filter, active: filterActive, toggle, clear: clearFilter } = useLineFilter();
   const panelRef = useRef<HTMLElement>(null);
@@ -101,63 +85,6 @@ export function LayersPanel() {
           }}
         >
           <IconClose />
-        </button>
-      </div>
-
-      <button
-        type="button"
-        class="layers-switch"
-        role="switch"
-        aria-checked={showBuses}
-        onClick={() => setScene({ showBuses: !showBuses })}
-      >
-        <span>Show Live Buses</span>
-        <span class="layers-switch__track" aria-hidden="true">
-          <span class="layers-switch__thumb" />
-        </span>
-      </button>
-
-      <div
-        class="layers-direction"
-        role="group"
-        aria-label="Travel direction"
-      >
-        {TRAVEL_DIRECTION_FILTERS.map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            class={`layers-direction__pill${
-              travelDirectionFilter === filter
-                ? " layers-direction__pill--active"
-                : ""
-            }`}
-            aria-pressed={travelDirectionFilter === filter}
-            onClick={() => setTravelDirectionFilter(filter)}
-          >
-            {travelDirectionFilterLabel(filter)}
-          </button>
-        ))}
-        <button
-          type="button"
-          class={`layers-direction__pill layers-direction__pill--toggle${
-            showInactiveLines
-              ? " layers-direction__pill--active"
-              : " layers-direction__pill--inactive-off"
-          }`}
-          aria-pressed={showInactiveLines}
-          aria-label="Inactive lines"
-          title={
-            showInactiveLines
-              ? "Idle lines show their own faded route colors"
-              : "Idle lines are grey on the map; turn on to show faded route colors"
-          }
-          onClick={() => {
-            const next = !showInactiveLines;
-            persistShowInactiveLines(next);
-            setScene({ showInactiveLines: next });
-          }}
-        >
-          Inactive lines
         </button>
       </div>
 

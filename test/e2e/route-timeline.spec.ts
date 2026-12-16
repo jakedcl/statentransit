@@ -136,7 +136,8 @@ test.describe("route timeline", () => {
     await expect(selected).toHaveCount(1);
     await expect(selected).toContainText("1560");
     await expect(selected).toBeInViewport();
-    await expect(page.getByRole("button", { name: /To Staten Island/ })).toHaveAttribute(
+    const group = page.getByRole("group", { name: "Route direction" });
+    await expect(group.getByRole("button", { name: /To Staten Island/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
