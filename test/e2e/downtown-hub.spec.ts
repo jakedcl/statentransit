@@ -127,7 +127,7 @@ test.describe("Downtown hub preset", () => {
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} SIM lines to Staten Island`);
     await hubItem.click();
 
-    await expect(page.locator(".where-to-location-mode")).toHaveText("Downtown hub");
+    await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     const note = page.getByTestId("hub-note");
     await expect(note).toContainText("Downtown hub");
     await expect(note).toContainText("Broadway / Barclay St");
@@ -159,14 +159,18 @@ test.describe("Downtown hub preset", () => {
     await page.reload();
     await expect(page.getByTestId("hub-note")).toBeVisible({ timeout: 20_000 });
 
-    // One tap back to GPS.
+    // One tap back to GPS (Nearby hides while locating; wait for storage to update).
     await page.getByTestId("hub-note").getByRole("button", { name: "Use my location" }).click();
-    await expect(page.getByTestId("hub-note")).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const back = await page.evaluate(() =>
+          JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),
+        );
+        return back?.source ?? null;
+      })
+      .toBe("gps");
+    await expect(page.getByTestId("hub-note")).toHaveCount(0, { timeout: 20_000 });
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
-    const back = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),
-    );
-    expect(back).toMatchObject({ source: "gps" });
   });
 
   test("offered when location is off", async ({ page, context }) => {
