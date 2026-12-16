@@ -144,6 +144,19 @@
   /* Layout */
   --tap: 44px;
   --tap-dense: 36px;
+
+  /* Route pills (RoutePill / RouteBadge — single source for badge sizing) */
+  --route-pill-badge-h: 30px;
+  --route-pill-badge-font: 1rem;
+  --route-pill-header-h: 42px;
+  --route-pill-header-min-w: 5.25rem;
+  --route-pill-header-font: 1.18rem;
+  --route-pill-bullet-h: 32px;
+  --route-pill-bullet-min-w: 42px;
+  --route-pill-bullet-font-min: 0.74rem;
+  --route-pill-bullet-font-max: 0.86rem;
+  --route-pill-chip-font: 1.02rem;
+  --legend-chip-font: 0.86rem;
   --map-control-gap: var(--s-1);
   --map-control-icon: 18px;
   --map-chrome-inset-top: calc(env(safe-area-inset-top, 0px) + var(--s-2));

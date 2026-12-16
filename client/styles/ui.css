@@ -32,19 +32,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  height: var(--route-pill-badge-h);
   padding: 0 var(--s-2);
   border-radius: var(--r-sm);
   white-space: nowrap;
 }
 
 .route-badge--route-header {
-  height: 36px;
-  min-width: 4.75rem;
+  height: var(--route-pill-header-h);
+  min-width: var(--route-pill-header-min-w);
   justify-content: center;
   padding: 0 var(--s-4);
   border-radius: var(--r-md);
-  font-size: var(--fs-1);
+  font-size: var(--route-pill-header-font);
   line-height: var(--lh-1);
 }
 
@@ -261,6 +261,21 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--s-3);
+}
+
+/* Location-off empty state: four actions in a balanced 2×2 (odd count centers the last pill). */
+.state-block__actions--location-off {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 22.5rem;
+}
+
+.state-block__actions--location-off > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - var(--s-3) / 2);
+  max-width: 100%;
 }
 
 /* Divided lists on stop, route, and planner detail screens */

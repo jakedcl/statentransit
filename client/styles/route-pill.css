@@ -35,12 +35,12 @@
 }
 
 .route-pill--badge.route-pill__label {
-  font-size: 0.92rem;
+  font-size: var(--route-pill-badge-font);
   font-weight: 900;
 }
 
 .route-pill--header.route-pill__label {
-  font-size: 1.12rem;
+  font-size: var(--route-pill-header-font);
   font-weight: 900;
   letter-spacing: -0.03em;
 }
@@ -68,17 +68,21 @@
 
 .route-bullet-link .route-pill.route-bullet.route-pill__label {
   pointer-events: none;
-  min-width: var(--route-pill-bullet-min-w, 36px);
+  min-width: var(--route-pill-bullet-min-w);
   width: max-content;
-  height: var(--route-pill-bullet-h, 28px);
-  min-height: var(--route-pill-bullet-h, 28px);
+  height: var(--route-pill-bullet-h);
+  min-height: var(--route-pill-bullet-h);
   padding: 0 var(--s-2);
   box-shadow: var(--elev-1);
   letter-spacing: -0.04em;
 }
 
 .route-pill--bullet.route-pill__label {
-  font-size: clamp(0.68rem, 3.2vw, 0.78rem);
+  font-size: clamp(
+    var(--route-pill-bullet-font-min),
+    3.2vw,
+    var(--route-pill-bullet-font-max)
+  );
   font-weight: 900;
 }
 
@@ -93,7 +97,7 @@
 
 .route-pill--chip .route-pill__label.layers-line__label {
   display: block;
-  font-size: 0.98rem;
+  font-size: var(--route-pill-chip-font);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;

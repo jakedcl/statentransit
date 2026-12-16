@@ -240,7 +240,7 @@ export function HomeView() {
                   : "Browse every line on the map, or search for a stop above."
             }
             action={
-              <div class="state-block__actions">
+              <div class="state-block__actions state-block__actions--location-off">
                 {geoPhase === "denied" || geoPhase === "failed" ? (
                   <Button variant="primary" onClick={requestLocation}>
                     {geoPhase === "failed" ? "Try again" : "Use my location"}
@@ -249,6 +249,9 @@ export function HomeView() {
                 <Button variant="secondary" onClick={() => applyDowntownHubLocation(setScene)}>
                   {DOWNTOWN_HUB_LABEL}
                 </Button>
+                <a href="/plan" class="ui-btn ui-btn--secondary">
+                  Plan a trip
+                </a>
                 <Button variant="secondary" onClick={() => setLayersOpen(true)}>
                   All lines
                 </Button>

@@ -43,6 +43,7 @@ test.describe("map controls column", () => {
     await expect(actions.getByRole("button", { name: "Use my location" })).toBeInViewport();
     await expect(actions.getByRole("button", { name: "Downtown hub" })).toBeInViewport();
     await expect(actions.getByRole("button", { name: "All lines" })).toBeInViewport();
+    await expect(actions.getByRole("link", { name: "Plan a trip", exact: true })).toBeInViewport();
   });
 
   test("zoom pill visible on desktop, hidden on mobile", async ({ page }) => {
