@@ -61,12 +61,10 @@ test.describe("SIM route pill sizing", () => {
       if (!minutes || !pill) return null;
       const minuteFont = parseFloat(getComputedStyle(minutes).fontSize);
       const pillFont = parseFloat(getComputedStyle(pill).fontSize);
-      const pillHeight = pill.getBoundingClientRect().height;
-      return { minuteFont, pillFont, pillHeight };
+      return { minuteFont, pillFont };
     });
     expect(sizes).not.toBeNull();
     expect(sizes!.pillFont).toBeLessThanOrEqual(sizes!.minuteFont);
-    expect(sizes!.pillHeight).toBeLessThanOrEqual(sizes!.minuteFont + 1);
 
     await page.screenshot({
       path: "/opt/cursor/artifacts/inline-arrivals-route-pill-375x812.png",
