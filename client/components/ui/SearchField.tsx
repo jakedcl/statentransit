@@ -28,7 +28,7 @@ export function SearchField({
   focused?: boolean;
   onInput?: (value: string) => void;
   onFocus?: () => void;
-  onBlur?: () => void;
+  onBlur?: (e: FocusEvent) => void;
   listbox?: { id: string; expanded: boolean; activeOptionId?: string };
   onIconClick?: () => void;
   iconLabel?: string;

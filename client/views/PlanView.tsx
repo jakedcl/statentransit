@@ -14,6 +14,7 @@ import { SearchField } from "../components/ui/SearchField";
 import { StateBlock } from "../components/ui/StateBlock";
 import { formatNextService, formatNyTime } from "../lib/format";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { useSearchListboxDismiss } from "../hooks/useSearchListboxDismiss";
 import {
   fetchGeocodeSearch,
   fetchHealth,
@@ -302,10 +303,15 @@ export function PlanView() {
     setActiveIndex(-1);
   };
 
-  const onFieldBlur = () => {
+  const dismissSuggestions = () => {
     closeSuggestions();
     setActiveField(null);
   };
+
+  const { surfaceRootRef, onInputBlur } = useSearchListboxDismiss(dismissSuggestions, {
+    inputIds: ["trip-start", "trip-end"],
+    listboxId: SUGGESTIONS_ID,
+  });
 
   const onFieldKeyDown = (
     field: TripField,
@@ -412,6 +418,7 @@ export function PlanView() {
         </div>
       ) : null}
 
+      <div class="plan-search-surface" ref={surfaceRootRef}>
       <div class="plan-fields-bar">
         <div class="plan-fields-card">
           <div class="plan-field-from">
@@ -426,7 +433,7 @@ export function PlanView() {
               listbox={listboxFor("start")}
               onInput={(value) => onFieldInput("start", value)}
               onFocus={() => setActiveField("start")}
-              onBlur={onFieldBlur}
+              onBlur={onInputBlur("trip-start")}
               onKeyDown={(e) => onFieldKeyDown("start", e)}
             />
           </div>
@@ -441,7 +448,7 @@ export function PlanView() {
             listbox={listboxFor("end")}
             onInput={(value) => onFieldInput("end", value)}
             onFocus={() => setActiveField("end")}
-            onBlur={onFieldBlur}
+            onBlur={onInputBlur("trip-end")}
             onKeyDown={(e) => onFieldKeyDown("end", e)}
           />
           </div>
@@ -492,6 +499,7 @@ export function PlanView() {
           No matches
         </p>
       ) : null}
+      </div>
 
       {phase === "idle" && !lookup && !endQuery.trim() && !suggestions.length ? (
         <p class="plan-hint">Enter an address, landmark, or stop.</p>
