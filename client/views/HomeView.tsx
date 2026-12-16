@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
 import { LocationMenuControl } from "../shell/location-menu";
@@ -21,6 +21,7 @@ import { useScene } from "../shell/scene";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
+import { useFavoritesOnly } from "../lib/favorites-only";
 import {
   applyDowntownHubLocation,
   DOWNTOWN_HUB_LABEL,
@@ -103,10 +104,11 @@ function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; l
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
-  const { desktop } = useSheet();
+  const { desktop, setScrollAtHalf } = useSheet();
   const { setFocus, setLayersOpen, setScene } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
+  const { active: favoritesOnly } = useFavoritesOnly();
   const {
     fixtureMode,
     scheduleReliable,
@@ -149,6 +151,18 @@ export function HomeView() {
     geoPhase === "locating" ||
     (geoPhase === "ready" && nearbyLoading && stops.length === 0);
   const showingStops = geoPhase === "ready" && !showingSkeletons && stops.length > 0;
+
+  const locationOffState = useMemo(
+    () =>
+      geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable",
+    [geoPhase],
+  );
+
+  useLayoutEffect(() => {
+    if (!locationOffState || desktop || !favoritesOnly) return;
+    setScrollAtHalf(true);
+    return () => setScrollAtHalf(false);
+  }, [locationOffState, desktop, favoritesOnly, setScrollAtHalf]);
 
   const chromeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -223,8 +237,9 @@ export function HomeView() {
           </section>
         ) : null}
 
-        {geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable" ? (
+        {locationOffState ? (
           <StateBlock
+            class="state-block--location-off"
             message={
               geoPhase === "denied"
                 ? "Location is off."
@@ -240,7 +255,7 @@ export function HomeView() {
                   : "Browse every line on the map, or search for a stop above."
             }
             action={
-              <div class="state-block__actions">
+              <div class="state-block__actions state-block__actions--location-off">
                 {geoPhase === "denied" || geoPhase === "failed" ? (
                   <Button variant="primary" onClick={requestLocation}>
                     {geoPhase === "failed" ? "Try again" : "Use my location"}
@@ -249,6 +264,9 @@ export function HomeView() {
                 <Button variant="secondary" onClick={() => applyDowntownHubLocation(setScene)}>
                   {DOWNTOWN_HUB_LABEL}
                 </Button>
+                <a href="/plan" class="ui-btn ui-btn--secondary">
+                  Plan a trip
+                </a>
                 <Button variant="secondary" onClick={() => setLayersOpen(true)}>
                   All lines
                 </Button>
