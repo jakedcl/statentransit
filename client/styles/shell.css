@@ -817,8 +817,8 @@ body:has(.shell) {
 /* Legend chips are circles: as wide as their grid cell, capped at --legend-chip-max, never
    taller than wide. (A fixed height with a stretching cell made ovals on wide panels.) */
 .layers-panel {
-  --legend-chip-max: 40px;
-  --legend-chip-font: 0.8rem;
+  --legend-chip-max: 42px;
+  --legend-chip-font: var(--route-pill-chip-font);
 }
 
 .layers-panel .layers-line {
@@ -833,14 +833,14 @@ body:has(.shell) {
 
 @media (min-width: 480px) {
   .layers-panel {
-    --legend-chip-font: 0.95rem;
+    --legend-chip-font: min(1.06rem, calc(var(--route-pill-font-cap) * 0.5));
   }
 }
 
 /* Phones in a short viewport: 12 narrow columns, so smaller labels (the panel must fit). */
 @media (max-height: 620px) and (max-width: 479px) {
   .layers-panel {
-    --legend-chip-font: 0.65rem;
+    --legend-chip-font: min(0.82rem, calc(var(--route-pill-font-cap) * 0.38));
   }
 }
 

@@ -53,10 +53,15 @@ test("scheduled times that are not today say which day", async ({ page }) => {
   );
   await page.goto("/");
 
-  const rows = page.locator(".arrival-scheduled");
-  await expect(rows.first()).toBeVisible({ timeout: 15_000 });
-  const texts = await rows.allInnerTexts();
-  // Exactly one day ahead is "Tomorrow …"; three days ahead names the weekday.
-  expect(texts[0]).toMatch(/^Scheduled Tomorrow \d{1,2}:\d{2} [AP]M$/);
-  expect(texts[1]).toMatch(/^Scheduled (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}:\d{2} [AP]M$/);
+  const scheduled = page.locator(".stop-card--arrivals .arrival-scheduled");
+  await expect(scheduled).toBeVisible({ timeout: 15_000 });
+  await expect(scheduled).toHaveCount(1);
+  const text = await scheduled.innerText();
+  // Same headsign: tomorrow and the later weekday share one inline line.
+  expect(text).toMatch(
+    /^Scheduled Tomorrow \d{1,2}:\d{2} [AP]M, (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}:\d{2} [AP]M$/,
+  );
+  await expect(
+    page.locator(".stop-card--arrivals").getByRole("img", { name: "Now" }),
+  ).toBeVisible();
 });

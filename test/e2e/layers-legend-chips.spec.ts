@@ -4,10 +4,10 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 // The legend chips are circles at every width: a stretching grid cell with a fixed chip
 // height used to turn them into ovals on wide panels, with tiny labels.
 const SIZES = [
-  { width: 375, height: 812, minFont: 12, maxFont: 12.5 },
-  { width: 375, height: 567, minFont: 9.5, maxFont: 10 },
-  { width: 621, height: 952, minFont: 14, maxFont: 14.5 },
-  { width: 1280, height: 800, minFont: 14, maxFont: 14.5 },
+  { width: 375, height: 812, minFont: 12, maxFont: 13.5 },
+  { width: 375, height: 567, minFont: 9.5, maxFont: 11 },
+  { width: 621, height: 952, minFont: 14, maxFont: 16.5 },
+  { width: 1280, height: 800, minFont: 14, maxFont: 16.5 },
 ];
 
 for (const { width, height, minFont, maxFont } of SIZES) {

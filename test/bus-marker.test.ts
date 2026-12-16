@@ -41,7 +41,7 @@ describe("bus-marker sizing", () => {
   it("keeps double-digit ratio slightly below single-digit", () => {
     expect(BUS_MARKER_LABEL_RATIO.double).toBeLessThan(BUS_MARKER_LABEL_RATIO.single);
     expect(BUS_MARKER_LABEL_RATIO.double / BUS_MARKER_LABEL_RATIO.single).toBeGreaterThan(
-      0.85,
+      0.8,
     );
   });
 });

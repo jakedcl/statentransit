@@ -45,6 +45,18 @@
   --lh-caption: 16px;
   --fs-num: 32px;
   --lh-num: 32px;
+  /* Arrival minutes (caps SIM route pill label size everywhere). */
+  --arrival-time-number-font: var(--fs-num);
+  --arrival-time-number-line: var(--lh-num);
+  --route-pill-font-cap: var(--arrival-time-number-font);
+  --route-pill-bullet-font: min(1.125rem, calc(var(--route-pill-font-cap) * 0.68));
+  --route-pill-bullet-h: min(2rem, calc(var(--route-pill-font-cap) * 0.875));
+  --route-pill-bullet-min-w: max(2.25rem, calc(var(--route-pill-bullet-h) * 1.28));
+  --route-pill-badge-font: min(1.0625rem, calc(var(--route-pill-font-cap) * 0.5));
+  --route-pill-badge-h: min(1.875rem, calc(var(--route-pill-font-cap) * 0.72));
+  --route-pill-header-font: min(1.25rem, calc(var(--route-pill-font-cap) * 0.56));
+  --route-pill-header-h: min(2.375rem, calc(var(--route-pill-font-cap) * 0.84));
+  --route-pill-chip-font: min(1rem, calc(var(--route-pill-font-cap) * 0.46));
   --fw-regular: 400;
   --fw-strong: 600;
   --fw-num: 700;
@@ -176,6 +188,13 @@
   --radius-md: var(--r-md);
   --radius-lg: var(--r-lg);
   --radius-xl: var(--r-xl);
+}
+
+@media (max-width: 420px) {
+  :root {
+    --arrival-time-number-font: 28px;
+    --arrival-time-number-line: 28px;
+  }
 }
 
 @media (min-width: 1024px) {

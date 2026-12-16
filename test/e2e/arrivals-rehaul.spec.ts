@@ -95,8 +95,8 @@ test("shows three upcoming buses per route on a 390px nearby card", async ({ pag
   const group = page.locator(".stop-route-group", {
     has: page.locator(".route-bullet-link", { hasText: "3C" }),
   });
-  await expect(group.locator(".stop-route-group__row")).toHaveCount(3);
-  await expect(group.locator(".arrival-time__number")).toHaveCount(3);
+  await expect(group.locator(".stop-route-group__row")).toHaveCount(1);
+  await expect(group.getByRole("img", { name: "4 minutes, 9 minutes, 14 minutes" })).toBeVisible();
   await expect(group.locator(".stop-route-group__dest")).toHaveCount(1);
   const card = page.locator(".stop-card--arrivals").first();
   const box = await card.boundingBox();
@@ -161,7 +161,7 @@ test("shows three upcoming buses per route when two lines serve one stop", async
   await page.goto("/");
   const card = page.locator(".stop-card--arrivals").first();
   await expect(card.locator(".stop-route-group")).toHaveCount(2);
-  await expect(card.locator(".stop-route-group__row")).toHaveCount(6);
+  await expect(card.locator(".stop-route-group__row")).toHaveCount(2);
 });
 
 test("offers a primary retry for arrivals errors and a secondary planner link when empty", async ({ page }) => {
