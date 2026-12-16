@@ -43,6 +43,36 @@ test.describe("map controls column", () => {
     await expect(actions.getByRole("button", { name: "Use my location" })).toBeInViewport();
     await expect(actions.getByRole("button", { name: "Downtown hub" })).toBeInViewport();
     await expect(actions.getByRole("button", { name: "All lines" })).toBeInViewport();
+    await expect(actions.getByRole("link", { name: "Plan a trip", exact: true })).toBeInViewport();
+  });
+
+  test("location-off with favorites mode scrolls to all four actions", async ({ page, context }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await context.clearPermissions();
+    await page.addInitScript(() => {
+      localStorage.removeItem("statentransit.userLocation");
+      localStorage.setItem("statentransit.showFavoritesOnly", "true");
+      localStorage.setItem("st.favoriteRoutes", JSON.stringify(["SIM8", "SIM1"]));
+      const error = { code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError;
+      navigator.geolocation.getCurrentPosition = (_ok, no) => no?.(error);
+      navigator.geolocation.watchPosition = (_ok, no) => {
+        no?.(error);
+        return 0;
+      };
+    });
+    await page.goto("/");
+    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("favorites-only-filter-note")).toBeVisible();
+    await expect(page.locator(".sheet__content.sheet__content--scroll")).toBeVisible();
+    const plan = page.locator(".state-block").getByRole("link", {
+      name: "Plan a trip",
+      exact: true,
+    });
+    await plan.scrollIntoViewIfNeeded();
+    await expect(plan).toBeInViewport();
+    await expect(
+      page.locator(".state-block").getByRole("button", { name: "All lines" }),
+    ).toBeInViewport();
   });
 
   test("zoom pill visible on desktop, hidden on mobile", async ({ page }) => {

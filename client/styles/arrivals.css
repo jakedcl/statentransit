@@ -559,6 +559,17 @@
   font-size: var(--fs-2);
   line-height: 1.35;
   color: var(--c-text);
+  text-wrap: pretty;
+}
+
+.hub-note__near {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: pretty;
+}
+
+.hub-note__near-place {
+  white-space: nowrap;
 }
 
 .hub-note__sub {

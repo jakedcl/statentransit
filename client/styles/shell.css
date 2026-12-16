@@ -751,10 +751,14 @@ body:has(.shell) {
 .layers-panel__routes {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 2px;
+  gap: var(--s-1);
 }
 
-@media (min-width: 360px) {
+@media (max-height: 700px) and (max-width: 1023px) {
+  .layers-panel {
+    --legend-chip-max: 32px;
+  }
+
   .layers-panel__routes {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
@@ -770,8 +774,12 @@ body:has(.shell) {
     display: none;
   }
 
+  .layers-panel {
+    --legend-chip-max: 30px;
+  }
+
   .layers-panel__routes {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 2px;
   }
 
@@ -789,13 +797,7 @@ body:has(.shell) {
   min-width: 0;
 }
 
-/* Legend chips are circles: as wide as their grid cell, capped at --legend-chip-max, never
-   taller than wide. (A fixed height with a stretching cell made ovals on wide panels.) */
-.layers-panel {
-  --legend-chip-max: 40px;
-  --legend-chip-font: 0.8rem;
-}
-
+/* Legend chips: circle size from tokens (--legend-chip-max / --legend-chip-font). */
 .layers-panel .layers-line {
   width: min(100%, var(--legend-chip-max));
   aspect-ratio: 1;
@@ -806,16 +808,10 @@ body:has(.shell) {
   justify-self: center;
 }
 
-@media (min-width: 480px) {
-  .layers-panel {
-    --legend-chip-font: 0.95rem;
-  }
-}
-
-/* Phones in a short viewport: 12 narrow columns, so smaller labels (the panel must fit). */
+/* Short mobile viewports: slightly smaller chips so the 12-column grid still fits. */
 @media (max-height: 620px) and (max-width: 479px) {
   .layers-panel {
-    --legend-chip-font: 0.65rem;
+    --legend-chip-max: 34px;
   }
 }
 
@@ -1123,21 +1119,32 @@ body:has(.shell) {
 }
 
 .sheet-home-btn {
+  min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0 var(--s-3);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-bg);
-  color: var(--c-text-muted);
-  font-size: var(--fs-2);
+  padding: 0 var(--s-2);
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-accent);
+  font-family: var(--font);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
   font-weight: var(--fw-strong);
   cursor: pointer;
   flex-shrink: 0;
+  text-decoration: none;
+}
+
+.sheet-home-btn:hover {
+  color: var(--c-accent-press);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .sheet-home-btn:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
+  text-decoration: none;
 }
 
 .sheet__header-tools {
@@ -1284,7 +1291,6 @@ body:has(.shell) {
 
   .layers-panel {
     --legend-chip-max: var(--tap);
-    --legend-chip-font: 0.95rem;
   }
 
   /* Old pages laid themselves out as panel + map columns; they are the panel now. */
@@ -1496,7 +1502,7 @@ body:has(.shell) {
 
 .line-choice--multi .line-choice__routes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr));
   gap: 6px var(--s-1);
   justify-items: center;
   /* Room for the selected ring (5px) inside the scroll box. */
@@ -1505,17 +1511,17 @@ body:has(.shell) {
 }
 
 .line-choice--multi .layers-line {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
 }
 
 .line-choice--multi .route-pill--chip .route-pill__label.layers-line__label {
-  font-size: 0.7rem;
+  font-size: var(--legend-chip-font);
 }
 
 .line-choice--multi .route-pill--chip .route-pill__label.bus-marker-code--tight {
-  font-size: 0.62rem;
+  font-size: 0.88em;
 }
 
 .line-choice__head .line-choice__title {
