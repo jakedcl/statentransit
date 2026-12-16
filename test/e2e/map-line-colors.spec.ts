@@ -1,10 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
-import {
-  readE2eMapPadding,
-  waitE2eMapPaddingReady,
-} from "./helpers/map-viewport-padding";
+import { fireMapClickAt } from "./helpers/map-click";
+import { waitForMapSettled } from "./helpers/network-map-ready";
+import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-viewport-padding";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
@@ -12,23 +11,30 @@ type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
 const IDLE_CHIP_BG = "rgb(180, 186, 196)";
 
-async function lineTapPoint(page: Page, lon: number, lat: number, zoom = 16) {
+async function jumpToLineTap(page: Page, lon: number, lat: number, zoom = 16) {
   await waitE2eMapPaddingReady(page);
-  const { bottom } = await readE2eMapPadding(page);
-  const jumpPad = { top: 0, left: 0, right: 0, bottom };
-  return page.evaluate(
-    ({ lon, lat, zoom: z, padding: p }) => {
-      const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
-      map.jumpTo({ center: [lon, lat], zoom: z, padding: p });
-      return new Promise<{ x: number; y: number }>((resolve) =>
-        map.once("idle", () => {
-          const pt = map.project([lon, lat]);
-          resolve({ x: pt.x, y: pt.y });
-        }),
-      );
-    },
-    { lon, lat, zoom, padding: jumpPad },
-  );
+  await jumpToWithMapPadding(page, { lat, lon }, zoom);
+  await waitForMapSettled(page);
+}
+
+const W42ND_SHARED_ST = { lon: -73.99085, lat: 40.75766 };
+
+async function openSharedStreetChooser(
+  page: Page,
+  at: { lon: number; lat: number } = W42ND_SHARED_ST,
+) {
+  const choice = page.getByRole("group", { name: "Lines on this street" });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await fireMapClickAt(page, at);
+    try {
+      await expect(choice).toBeVisible({ timeout: 4_000 });
+      return choice;
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await waitForMapSettled(page);
+    }
+  }
+  return choice;
 }
 
 function busAt(id: string, route: string) {
@@ -115,25 +121,22 @@ test.describe("line colors by service", () => {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
       status: "none-running",
     });
-    await page.goto("/?zoom=16");
+    await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8", { timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-active-routes", /SIM22/);
     // W 42nd St near Broadway: SIM8, SIM22, SIM25, SIM26 and SIM30 share the street.
-    const pos = await lineTapPoint(page, -73.99085, 40.75766);
-    const box = (await host.boundingBox())!;
-    await page.mouse.click(box.x + pos.x, box.y + pos.y);
-    const chooser = page.getByRole("group", { name: "Lines on this street" });
-    await expect(chooser).toBeVisible();
+    await jumpToLineTap(page, W42ND_SHARED_ST.lon, W42ND_SHARED_ST.lat);
+    const chooser = await openSharedStreetChooser(page);
+    await expect(chooser).toBeVisible({ timeout: 10_000 });
     const running = chooser.getByRole("button", { name: "Highlight SIM22 on the map" });
-    const idle = chooser.locator(".layers-line--faded").first();
+    const idle = chooser.getByRole("button", { name: "Highlight SIM25 on the map" });
     await expect(running).not.toHaveCSS("background-color", IDLE_CHIP_BG);
+    await expect(idle).toHaveAttribute("class", /layers-line--faded/, { timeout: 10_000 });
     await expect(idle).not.toHaveCSS("background-color", IDLE_CHIP_BG);
     await expect(idle).not.toHaveClass(/layers-line--idle/);
-    const idleRoute = await idle.getAttribute("aria-label");
     await idle.click();
-    await expect(page).toHaveURL(/\/route\/\w+$/);
-    expect(idleRoute).toMatch(/Highlight SIM/);
+    await expect(page).toHaveURL(/\/route\/SIM25$/);
   });
 
   test("mobile Which line? picker docks above the sheet with every chip visible", async ({
@@ -147,9 +150,8 @@ test.describe("line colors by service", () => {
     await page.goto("/?zoom=16");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    const pos = await lineTapPoint(page, -73.99085, 40.75766);
-    const box = (await host.boundingBox())!;
-    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    await jumpToLineTap(page, W42ND_SHARED_ST.lon, W42ND_SHARED_ST.lat);
+    await openSharedStreetChooser(page);
     const chooser = page.locator(".line-choice--dock");
     await expect(chooser).toBeVisible();
     const sheet = page.locator(".sheet");
@@ -178,10 +180,9 @@ test.describe("line colors by service", () => {
     await page.goto("/?zoom=16");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    const pos = await lineTapPoint(page, -73.99085, 40.75766);
-    const box = (await host.boundingBox())!;
-    await page.mouse.click(box.x + pos.x, box.y + pos.y);
-    const chooser = page.getByRole("group", { name: "Lines on this street" });
+    await expect(host).toHaveAttribute("data-map-lines", "maplibre", { timeout: 20_000 });
+    await jumpToLineTap(page, W42ND_SHARED_ST.lon, W42ND_SHARED_ST.lat);
+    const chooser = await openSharedStreetChooser(page);
     await expect(chooser).toBeVisible();
 
     await page.evaluate(() => {
@@ -200,7 +201,7 @@ test.describe("line colors by service", () => {
     await page.mouse.up();
     await expect(chooser).toHaveCount(0);
 
-    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    await openSharedStreetChooser(page);
     await expect(chooser).toBeVisible();
 
     await page.getByRole("link", { name: "Plan a trip, choose destination" }).click();

@@ -37,12 +37,9 @@ test("PR proof: MTA overlap dedupe with Inactive lines pill on", async ({ page }
   await page.goto("/map");
   await waitForNetworkMapLines(page);
 
-  await page.getByRole("button", { name: "Map layers" }).click();
-  const panel = page.getByRole("group", { name: "Map layers" });
-  const pill = panel.getByRole("button", { name: "Inactive lines", exact: true });
-  if ((await pill.getAttribute("aria-pressed")) !== "true") await pill.click();
-  await expect(pill).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Close layers" }).click();
+  const toggle = page.getByRole("switch", { name: "Show inactive lines" });
+  if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
 
   const padding = await readE2eMapPadding(page);
 

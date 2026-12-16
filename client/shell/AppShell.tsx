@@ -8,6 +8,7 @@ import { IconButton } from "../components/ui/IconButton";
 import { LayersPanel } from "../views/LayersPanel";
 import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
 import { MapControls } from "./MapControls";
+import { MapFilterBar } from "./MapFilterBar";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
@@ -169,6 +170,7 @@ function Shell({ children }: { children: ComponentChildren }) {
       </BottomSheet>
       <FloatingBar />
       <MapStripHit />
+      <MapFilterBar />
       <MapControls />
       <LayersPanelBackdrop />
       <LayersPanel />

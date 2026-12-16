@@ -90,6 +90,7 @@ export function paddingFromObstacles(
 const SHELL_OBSTACLE_SELECTORS = [
   ".floating-bar",
   "#layers-panel",
+  "#map-filter-bar",
   "[data-map-controls]",
 ].join(",");
 
@@ -131,10 +132,12 @@ function mobileBottomMapInset(mapHost: HTMLElement, map: ScreenRect): number {
       bottom = Math.max(bottom, map.bottom - r.top);
     }
   }
-  for (const el of mapHost.querySelectorAll(ATTRIBUTION_SELECTORS)) {
-    const r = el.getBoundingClientRect();
-    if (r.top >= map.bottom || r.bottom <= map.top) continue;
-    bottom = Math.max(bottom, map.bottom - r.top);
+  const filterBar = shell.querySelector("#map-filter-bar");
+  if (filterBar instanceof HTMLElement && filterBar.offsetParent !== null) {
+    const r = filterBar.getBoundingClientRect();
+    if (r.top < map.bottom && r.bottom > map.top) {
+      bottom = Math.max(bottom, map.bottom - r.top);
+    }
   }
   if (bottom > 0) return Math.round(bottom);
 
@@ -301,6 +304,7 @@ const VIEWPORT_OBSERVE_SELECTORS = [
   ".shell .floating-bar",
   ".shell .map-controls",
   "#layers-panel",
+  "#map-filter-bar",
 ].join(",");
 
 function paddingEqual(

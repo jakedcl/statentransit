@@ -52,15 +52,11 @@ async function setupMap(page: Page, pillOn: boolean) {
     }
   }
 
-  await page.getByRole("button", { name: "Map layers" }).click();
-  const panel = page.getByRole("group", { name: "Map layers" });
-  const pill = panel.getByRole("button", { name: "Inactive lines", exact: true });
-  const pressed = await pill.getAttribute("aria-pressed");
-  if (pillOn && pressed !== "true") await pill.click();
-  if (!pillOn && pressed === "true") await pill.click();
-  await expect(pill).toHaveAttribute("aria-pressed", pillOn ? "true" : "false");
-  await page.getByRole("button", { name: "Close layers" }).click();
-  await expect(panel).toHaveCount(0);
+  const toggle = page.getByRole("switch", { name: "Show inactive lines" });
+  const checked = await toggle.getAttribute("aria-checked");
+  if (pillOn && checked !== "true") await toggle.click();
+  if (!pillOn && checked === "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", pillOn ? "true" : "false");
 }
 
 async function shot(

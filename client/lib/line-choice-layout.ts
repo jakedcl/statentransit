@@ -1,3 +1,6 @@
+/** Space reserved under the map for the floating filter bar (see `--map-filter-bar-h`). */
+export const MAP_FILTER_BAR_LAYOUT_PX = 76;
+
 /** Desktop popover: keep the anchor inside the visible map strip above the sheet. */
 export function anchoredLineChoicePosition(
   x: number,
@@ -8,7 +11,7 @@ export function anchoredLineChoicePosition(
 ): { left: number; top: number } {
   const sidePad = 130;
   const topPad = 56;
-  const bottomPad = sheetHeightPx + 96;
+  const bottomPad = sheetHeightPx + MAP_FILTER_BAR_LAYOUT_PX + 96;
   const maxLeft = Math.max(sidePad, hostWidth - sidePad);
   const maxTop = Math.max(topPad, hostHeight - bottomPad);
   return {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
+import { fireMapClickAt } from "./helpers/map-click";
 import {
   jumpToWithMapPadding,
   waitE2eMapPaddingReady,
@@ -43,13 +44,7 @@ async function readCamera(page: Page) {
 }
 
 async function tapMapAt(page: Page, at: { lat: number; lon: number }) {
-  const pt = await page.evaluate(({ lat, lon }) => {
-    const host = document.querySelector(".network-map-host") as MapHost;
-    const p = host.__maplibreMap!.project([lon, lat]);
-    const box = host.getBoundingClientRect();
-    return { x: box.left + p.x, y: box.top + p.y };
-  }, at);
-  await page.mouse.click(pt.x, pt.y);
+  await fireMapClickAt(page, at);
 }
 
 test.describe("faded network selection", () => {

@@ -109,10 +109,10 @@ test.describe("labels and keyboard order", () => {
     await expect(page.getByRole("region", { name: "SIM3C arrivals" })).toBeVisible();
   });
 
-  test("layers travel direction group and plan result name", async ({ page }) => {
+  test("map filter bar travel direction group and plan result name", async ({ page }) => {
     await mockNetworkMapApi(page);
     await page.goto("/");
-    await page.getByRole("button", { name: "Map layers", exact: true }).click();
+    await expect(page.getByTestId("map-filter-bar")).toBeVisible();
     await expect(page.getByRole("group", { name: "Travel direction" })).toBeVisible();
 
     await page.context().setGeolocation({ latitude: 40.741, longitude: -73.9897 });
