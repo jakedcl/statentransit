@@ -226,8 +226,7 @@ export function LocationMenuControl({
 }: {
   placement: "map" | "chrome";
 }) {
-  const { setScene, userLocation, userLocationIsCustom, userLocationAtHub, locationPick } =
-    useScene();
+  const { setScene, userLocation, userLocationAtHub, locationPick } = useScene();
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -496,16 +495,6 @@ export function LocationMenuControl({
           onClick={onLocateClick}
         />
       </span>
-      {userLocationIsCustom && placement === "map" ? (
-        <p class="locate-dock__custom" role="status">
-          {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
-        </p>
-      ) : null}
-      {userLocationIsCustom && placement === "chrome" ? (
-        <p class="where-to-location-mode" role="status">
-          {userLocationAtHub ? DOWNTOWN_HUB_LABEL : "Custom location"}
-        </p>
-      ) : null}
       {dockPopovers}
       {chromeMenuPortaled}
       {chromeCustomFloated}

@@ -35,6 +35,12 @@ test("arrivals location denied offers location, map peek and search", async ({ p
   await expect(
     page.locator(".state-block").getByRole("button", { name: "Use my location" }),
   ).toBeVisible();
+  const state = page.locator(".state-block");
+  await expect(state.getByRole("link", { name: "Plan a trip", exact: true })).toBeVisible();
+  await state.getByRole("link", { name: "Plan a trip", exact: true }).click();
+  await expect(page).toHaveURL(/\/plan/);
+  await page.goto("/");
+  await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
   await expect(
     page.locator(".where-to-row__tools").getByRole("button", { name: "Location options" }),
   ).toBeVisible();

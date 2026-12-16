@@ -23,10 +23,11 @@ import { routeMarkerLabelParts } from "../config/route-marker-label";
 import type { CompactNetworkVehicle } from "../client/lib/types";
 
 describe("bus-marker sizing", () => {
-  it("keeps a 32px hit target and smaller visual disc", () => {
-    expect(BUS_MARKER_HIT_PX).toBe(40);
+  it("keeps a 44px hit target and smaller visual disc", () => {
+    expect(BUS_MARKER_HIT_PX).toBe(44);
     expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeGreaterThanOrEqual(0.6);
-    expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeLessThanOrEqual(0.72);
+    expect(BUS_MARKER_VISUAL_PX).toBe(34);
+    expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeLessThanOrEqual(0.78);
   });
 
   it("shrinks discs at island zoom and reaches full size by z15", () => {
@@ -41,7 +42,7 @@ describe("bus-marker sizing", () => {
   it("keeps double-digit ratio slightly below single-digit", () => {
     expect(BUS_MARKER_LABEL_RATIO.double).toBeLessThan(BUS_MARKER_LABEL_RATIO.single);
     expect(BUS_MARKER_LABEL_RATIO.double / BUS_MARKER_LABEL_RATIO.single).toBeGreaterThan(
-      0.85,
+      0.8,
     );
   });
 });

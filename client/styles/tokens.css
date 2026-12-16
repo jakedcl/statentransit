@@ -45,6 +45,10 @@
   --lh-caption: 16px;
   --fs-num: 32px;
   --lh-num: 32px;
+  /* Arrival minutes (caps SIM route pill label size everywhere). */
+  --arrival-time-number-font: var(--fs-num);
+  --arrival-time-number-line: var(--lh-num);
+  --route-pill-font-cap: var(--arrival-time-number-font);
   --fw-regular: 400;
   --fw-strong: 600;
   --fw-num: 700;
@@ -144,6 +148,20 @@
   /* Layout */
   --tap: 44px;
   --tap-dense: 36px;
+
+  /* Route pills (RoutePill / RouteBadge — single source for badge sizing) */
+  --route-pill-badge-h: 30px;
+  --route-pill-badge-font: min(1rem, calc(var(--route-pill-font-cap) * 0.5));
+  --route-pill-header-h: 42px;
+  --route-pill-header-min-w: 5.25rem;
+  --route-pill-header-font: min(1.18rem, calc(var(--route-pill-font-cap) * 0.56));
+  --route-pill-bullet-h: 37px;
+  --route-pill-bullet-min-w: 48px;
+  --route-pill-bullet-pad-x: var(--s-3);
+  --route-pill-bullet-font: min(1.125rem, calc(var(--route-pill-font-cap) * 0.68));
+  --route-pill-chip-font: 14px;
+  --legend-chip-max: 38px;
+  --legend-chip-font: var(--route-pill-chip-font);
   --map-control-gap: var(--s-1);
   --map-control-icon: 18px;
   --map-chrome-inset-top: calc(env(safe-area-inset-top, 0px) + var(--s-2));
@@ -178,9 +196,18 @@
   --radius-xl: var(--r-xl);
 }
 
+@media (max-width: 420px) {
+  :root {
+    --arrival-time-number-font: 28px;
+    --arrival-time-number-line: 28px;
+  }
+}
+
 @media (min-width: 1024px) {
   :root {
     --header-h: 64px;
+    --route-pill-chip-font: 15px;
+    --legend-chip-font: var(--route-pill-chip-font);
   }
 }
 
