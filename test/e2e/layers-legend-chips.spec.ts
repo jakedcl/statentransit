@@ -1,16 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
-// The legend chips are circles at every width: a stretching grid cell with a fixed chip
-// height used to turn them into ovals on wide panels, with tiny labels.
 const SIZES = [
-  { width: 375, height: 812, minFont: 12, maxFont: 13.5 },
-  { width: 375, height: 567, minFont: 9.5, maxFont: 11 },
-  { width: 621, height: 952, minFont: 14, maxFont: 16.5 },
-  { width: 1280, height: 800, minFont: 14, maxFont: 16.5 },
-];
+  { width: 375, height: 812, minFont: 14, maxFont: 14.5, minChip: 36 },
+  { width: 375, height: 567, minFont: 12, maxFont: 14, minChip: 26 },
+  { width: 621, height: 952, minFont: 14, maxFont: 14.5, minChip: 36 },
+  { width: 1280, height: 800, minFont: 15, maxFont: 15.5, minChip: 44 },
+] as const;
 
-for (const { width, height, minFont, maxFont } of SIZES) {
+for (const { width, height, minFont, maxFont, minChip } of SIZES) {
   test(`legend chips are round with readable labels at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await mockNetworkMapApi(page);
@@ -31,10 +29,10 @@ for (const { width, height, minFont, maxFont } of SIZES) {
     expect(metrics.length).toBeGreaterThanOrEqual(10);
     for (const m of metrics) {
       expect(Math.abs(m.w - m.h)).toBeLessThan(0.6);
+      expect(Math.min(m.w, m.h)).toBeGreaterThanOrEqual(minChip - 0.6);
       expect(m.font).toBeGreaterThanOrEqual(minFont);
       expect(m.font).toBeLessThanOrEqual(maxFont);
     }
-    // A three-character label (33C) must sit inside its circle.
     const overflow = await chips.evaluateAll((els) =>
       els.filter((el) => {
         const label = el.querySelector(".route-pill__label") ?? el;

@@ -43,6 +43,10 @@ test.describe("walkthrough UI fixes", () => {
     await expect(page.getByLabel("Also stops here")).toBeVisible();
     const pill = page.locator(".stop-also-routes .route-bullet-link").first();
     await expect(pill).toBeVisible();
+    const alsoPill = page.locator(".stop-also-routes .route-bullet-link .route-bullet").first();
+    await expect(alsoPill).toBeVisible();
+    const alsoBox = await alsoPill.boundingBox();
+    expect(alsoBox?.height ?? 0).toBeGreaterThanOrEqual(35);
     await page.screenshot({
       path: "/opt/cursor/artifacts/stop-card-also-routes-390x844.png",
       fullPage: false,
@@ -113,7 +117,18 @@ test.describe("walkthrough UI fixes", () => {
 
     await page.goto("/route/SIM1");
     await expect(page.locator(".route-badge--route-header")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Go home" })).toBeVisible();
+    const homeBtn = page.getByRole("button", { name: "Go home" });
+    await expect(homeBtn).toBeVisible();
+    const homeChrome = await homeBtn.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { borderWidth: s.borderWidth, backgroundColor: s.backgroundColor };
+    });
+    expect(homeChrome.borderWidth).toBe("0px");
+    expect(homeChrome.backgroundColor).toMatch(/rgba?\(0,\s*0,\s*0,\s*0\)|transparent/);
+    const headerPill = page.locator(".route-badge--route-header").first();
+    await expect(headerPill).toBeVisible();
+    const headerBox = await headerPill.boundingBox();
+    expect(headerBox?.height ?? 0).toBeGreaterThanOrEqual(40);
     await expect(page.locator(".sheet-route-tools")).toContainText("1 live");
     await page.screenshot({
       path: "/opt/cursor/artifacts/route-view-header-390x844.png",

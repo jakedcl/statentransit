@@ -40,12 +40,12 @@
 
 .route-badge--route-header {
   height: var(--route-pill-header-h);
-  min-width: 4.75rem;
+  min-width: var(--route-pill-header-min-w);
   justify-content: center;
   padding: 0 var(--s-4);
   border-radius: var(--r-md);
   font-size: var(--route-pill-header-font);
-  line-height: 1.1;
+  line-height: var(--lh-1);
 }
 
 .ui-btn {
@@ -261,6 +261,35 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--s-3);
+}
+
+/* Location-off empty state: four actions in a balanced 2×2 (odd count centers the last pill). */
+.state-block__actions--location-off {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 22.5rem;
+}
+
+.state-block__actions--location-off > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - var(--s-3) / 2);
+  max-width: 100%;
+}
+
+/* Home location-off: less vertical padding so four actions fit in a half sheet. */
+.state-block--location-off {
+  gap: var(--s-2);
+  padding: var(--s-3) 0 var(--s-1);
+}
+
+.state-block--location-off .state-block__actions--location-off {
+  gap: var(--s-2);
+}
+
+.state-block--location-off .state-block__detail {
+  max-width: 20rem;
 }
 
 /* Divided lists on stop, route, and planner detail screens */

@@ -2,51 +2,86 @@ import { sameCanonicalHeadsign } from "@config/destination-label";
 import type { StopArrival } from "./types";
 import { formatMinutes, formatNyTime, formatScheduledAt } from "./format";
 
-export type ArrivalHeadsignGroup = {
+export type ArrivalHeadsignRow = {
   destinationName: string;
   scheduled: boolean;
+  /** False when a live row for the same headsign is shown above (dest-continued). */
+  showDestination: boolean;
   arrivals: StopArrival[];
 };
 
-/** One row per headsign (live or scheduled), preserving API order within each group. */
-export function groupArrivalsByHeadsign(
+/**
+ * Per headsign: one live row (all live buses inline) and optionally one scheduled row below
+ * (all scheduled times inline), even when arrivals interleave in API order.
+ */
+export function groupArrivalRowsByHeadsign(
   arrivals: StopArrival[],
-): ArrivalHeadsignGroup[] {
-  const groups: ArrivalHeadsignGroup[] = [];
+): ArrivalHeadsignRow[] {
+  const byHeadsign: Array<{
+    destinationName: string;
+    arrivals: StopArrival[];
+  }> = [];
+
   for (const arrival of arrivals) {
-    const scheduled = arrival.trackingState === "scheduled";
-    const last = groups[groups.length - 1];
+    const last = byHeadsign[byHeadsign.length - 1];
     if (
       last &&
-      last.scheduled === scheduled &&
       sameCanonicalHeadsign(arrival.destinationName, last.destinationName)
     ) {
       last.arrivals.push(arrival);
     } else {
-      groups.push({
+      byHeadsign.push({
         destinationName: arrival.destinationName,
-        scheduled,
         arrivals: [arrival],
       });
     }
   }
-  return groups;
+
+  const rows: ArrivalHeadsignRow[] = [];
+  for (const group of byHeadsign) {
+    const live = group.arrivals.filter((a) => a.trackingState !== "scheduled");
+    const scheduled = group.arrivals.filter(
+      (a) => a.trackingState === "scheduled",
+    );
+
+    if (live.length > 0) {
+      rows.push({
+        destinationName: group.destinationName,
+        scheduled: false,
+        showDestination: true,
+        arrivals: live,
+      });
+    }
+    if (scheduled.length > 0) {
+      rows.push({
+        destinationName: group.destinationName,
+        scheduled: true,
+        showDestination: live.length === 0,
+        arrivals: scheduled,
+      });
+    }
+  }
+  return rows;
 }
 
-export function formatInlineLiveMinutes(
-  minutesList: Array<number | null>,
-): { text: string; ariaLabel: string } {
-  const parts = minutesList.map(formatMinutes);
-  const hasUnit = minutesList.some((m) => m !== null && m > 0);
+export function formatInlineLiveMinutes(minutesList: Array<number | null>): {
+  text: string;
+  ariaLabel: string;
+  hasUnit: boolean;
+} {
+  const known = minutesList.filter((m): m is number => m !== null);
+  const displayList = known.length > 0 ? known : minutesList;
+  const parts = displayList.map(formatMinutes);
+  const hasUnit = displayList.some((m) => m !== null && m > 0);
   const text = hasUnit ? `${parts.join(", ")} min` : parts.join(", ");
-  const ariaLabel = minutesList
+  const ariaLabel = displayList
     .map((m) => {
       if (m === null) return "Time unavailable";
       if (m <= 0) return "Now";
       return `${m} ${m === 1 ? "minute" : "minutes"}`;
     })
     .join(", ");
-  return { text, ariaLabel };
+  return { text, ariaLabel, hasUnit };
 }
 
 type ClockParts = { body: string; meridiem: string | null };
@@ -57,22 +92,36 @@ function parseNyClock(clock: string): ClockParts {
   return { body: match[1], meridiem: match[2].toUpperCase() };
 }
 
+/** Non-breaking space before meridiem so `5:21` never splits from `PM`. */
+function clockNoBreak(clock: string): string {
+  return clock.replace(/\s+(AM|PM)$/i, "\u00a0$1");
+}
+
 const SCHEDULED_DAY_PREFIX =
   /^(Tomorrow|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
 
-/** Inline scheduled times for one headsign row, e.g. `Scheduled 4:44, 4:54 PM`. */
 export function formatInlineScheduledTimes(
   isos: Array<string | null>,
   now: Date = new Date(),
-): { text: string; ariaLabel: string } {
+): { timesText: string; ariaLabel: string; timeSegments: string[] } {
   const fullLabels = isos.map((iso) => formatScheduledAt(iso, now));
   const ariaLabel = `Scheduled ${fullLabels.join(", ")}`;
 
   if (fullLabels.length === 1) {
-    return { text: ariaLabel, ariaLabel };
+    const segment = fullLabels[0].replace(/^Scheduled\s+/i, "");
+    return {
+      timesText: clockNoBreak(segment),
+      ariaLabel,
+      timeSegments: [clockNoBreak(segment)],
+    };
   }
   if (fullLabels.some((label) => SCHEDULED_DAY_PREFIX.test(label))) {
-    return { text: ariaLabel, ariaLabel };
+    const segments = fullLabels.map((label) => clockNoBreak(label));
+    return {
+      timesText: segments.join(", "),
+      ariaLabel,
+      timeSegments: segments,
+    };
   }
 
   const clocks = isos.map((iso) => formatNyTime(iso));
@@ -81,14 +130,17 @@ export function formatInlineScheduledTimes(
     parsed.map((p) => p.meridiem).filter((m): m is string => m != null),
   );
 
+  let timesText: string;
+  let timeSegments: string[];
+
   if (meridiems.size === 1) {
     const meridiem = [...meridiems][0];
-    const bodies = parsed.map((p) => p.body);
-    return {
-      text: `Scheduled ${bodies.join(", ")} ${meridiem}`,
-      ariaLabel,
-    };
+    timeSegments = parsed.map((p) => clockNoBreak(`${p.body}\u00a0${meridiem}`));
+    timesText = `${parsed.map((p) => p.body).join(", ")}\u00a0${meridiem}`;
+  } else {
+    timeSegments = clocks.map(clockNoBreak);
+    timesText = timeSegments.join(", ");
   }
 
-  return { text: `Scheduled ${clocks.join(", ")}`, ariaLabel };
+  return { timesText, ariaLabel, timeSegments };
 }

@@ -72,7 +72,7 @@
   width: max-content;
   height: var(--route-pill-bullet-h);
   min-height: var(--route-pill-bullet-h);
-  padding: 0 var(--s-2);
+  padding: 0 var(--route-pill-bullet-pad-x);
   box-shadow: var(--elev-1);
   letter-spacing: -0.04em;
 }
@@ -87,7 +87,7 @@
 }
 
 .layers-panel .route-pill--chip .route-pill__label.layers-line__label {
-  font-size: var(--legend-chip-font, var(--route-pill-chip-font));
+  font-size: var(--legend-chip-font);
   letter-spacing: -0.05em;
 }
 
@@ -104,27 +104,18 @@
 }
 
 .route-pill--chip .route-pill__label.bus-marker-code--double {
-  font-size: min(0.92rem, calc(var(--route-pill-chip-font) * 0.92));
+  font-size: 0.93em;
   letter-spacing: -0.05em;
 }
 
 .route-pill--chip .route-pill__label.bus-marker-code--tight {
-  font-size: min(0.88rem, calc(var(--route-pill-chip-font) * 0.88));
+  font-size: 0.88em;
   letter-spacing: -0.06em;
 }
 
 .route-pill--chip .route-pill__label.bus-marker-code--mini {
-  font-size: min(0.8rem, calc(var(--route-pill-chip-font) * 0.8));
+  font-size: 0.8em;
   letter-spacing: -0.07em;
-}
-
-/* Line-choice chip typography (44px target from shell.css) */
-.line-choice--dock .route-pill--chip .route-pill__label.layers-line__label {
-  font-size: 0.7rem;
-}
-
-.line-choice--dock .route-pill--chip .route-pill__label.bus-marker-code--tight {
-  font-size: 0.62rem;
 }
 
 .route-pill--muted.route-pill__label,

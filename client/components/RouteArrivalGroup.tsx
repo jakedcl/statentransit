@@ -1,5 +1,5 @@
 import { arrivalIdentityKey } from "@config/arrival-identity";
-import { groupArrivalsByHeadsign } from "../lib/arrival-list-display";
+import { groupArrivalRowsByHeadsign } from "../lib/arrival-list-display";
 import { formatNyTime } from "../lib/format";
 import type { StopArrival } from "../lib/types";
 import { shortHeadsign } from "../lib/mta-label";
@@ -29,17 +29,20 @@ export function RouteArrivalGroup({
     <section class={sectionClass} aria-label={`${route} arrivals`}>
       <RoutePillLink route={route} size="bullet" />
       <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
-        {groupArrivalsByHeadsign(arrivals).map((group, index) => {
-          const destination = shortHeadsign(group.destinationName);
-          const scheduled = group.scheduled;
+        {groupArrivalRowsByHeadsign(arrivals).map((row, index) => {
+          const destination = shortHeadsign(row.destinationName);
+          const scheduled = row.scheduled;
           const key =
-            arrivalIdentityKey(group.arrivals[0]) || `${scheduled}-${index}`;
+            arrivalIdentityKey(row.arrivals[0]) ||
+            `${scheduled ? "s" : "l"}-${index}`;
+          const destContinued =
+            variant !== "map" && scheduled && !row.showDestination;
           return (
             <li
               class={
                 variant === "map"
                   ? `map-stop-arrival${scheduled ? " map-stop-arrival--scheduled" : ""}`
-                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}`
+                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}${destContinued ? " arrival-row--dest-continued" : ""}`
               }
               key={key}
             >
@@ -50,24 +53,26 @@ export function RouteArrivalGroup({
                     : "stop-route-group__info"
                 }
               >
-                <div
-                  class={
-                    variant === "map"
-                      ? "map-stop-arrival__destination"
-                      : "arrival-row__dest stop-route-group__dest"
-                  }
-                  title={destination}
-                >
-                  {destination}
-                </div>
+                {row.showDestination ? (
+                  <div
+                    class={
+                      variant === "map"
+                        ? "map-stop-arrival__destination"
+                        : "arrival-row__dest stop-route-group__dest"
+                    }
+                    title={destination}
+                  >
+                    {destination}
+                  </div>
+                ) : null}
               </div>
               {scheduled ? (
                 <ScheduledTimesInline
-                  aimedTimes={group.arrivals.map((a) => a.aimedArrivalTime)}
+                  aimedTimes={row.arrivals.map((a) => a.aimedArrivalTime)}
                 />
               ) : (
                 <ArrivalTimesInline
-                  minutesList={group.arrivals.map((a) => a.minutesAway)}
+                  minutesList={row.arrivals.map((a) => a.minutesAway)}
                 />
               )}
               {variant === "compact" && asOf && index === 0 ? (

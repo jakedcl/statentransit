@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatInlineLiveMinutes,
   formatInlineScheduledTimes,
-  groupArrivalsByHeadsign,
+  groupArrivalRowsByHeadsign,
 } from "../client/lib/arrival-list-display";
 import type { StopArrival } from "../client/lib/types";
 
@@ -45,24 +45,40 @@ function scheduled(
   };
 }
 
-describe("groupArrivalsByHeadsign", () => {
-  it("merges same headsign live rows", () => {
-    const groups = groupArrivalsByHeadsign([
+describe("groupArrivalRowsByHeadsign", () => {
+  it("merges all live buses for the same headsign", () => {
+    const rows = groupArrivalRowsByHeadsign([
       live(8),
       live(24, "MIDTOWN", "v2"),
       live(5, "SOHO"),
     ]);
-    expect(groups).toHaveLength(2);
-    expect(groups[0].arrivals).toHaveLength(2);
-    expect(groups[1].destinationName).toBe("SOHO");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].arrivals).toHaveLength(2);
+    expect(rows[1].destinationName).toBe("SOHO");
   });
 
-  it("does not merge different tracking states", () => {
-    const groups = groupArrivalsByHeadsign([
+  it("splits live and scheduled into separate rows", () => {
+    const rows = groupArrivalRowsByHeadsign([
       live(8),
       scheduled("2026-12-16T21:44:00.000Z"),
     ]);
-    expect(groups).toHaveLength(2);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].scheduled).toBe(false);
+    expect(rows[1].scheduled).toBe(true);
+    expect(rows[1].showDestination).toBe(false);
+  });
+
+  it("combines interleaved live and scheduled for one headsign", () => {
+    const rows = groupArrivalRowsByHeadsign([
+      live(16),
+      scheduled("2026-12-16T21:44:00.000Z"),
+      live(32, "MIDTOWN", "v2"),
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].scheduled).toBe(false);
+    expect(rows[0].arrivals.map((a) => a.minutesAway)).toEqual([16, 32]);
+    expect(rows[1].scheduled).toBe(true);
+    expect(rows[1].showDestination).toBe(false);
   });
 });
 
@@ -71,6 +87,15 @@ describe("formatInlineLiveMinutes", () => {
     expect(formatInlineLiveMinutes([8, 24, 33])).toEqual({
       text: "8, 24, 33 min",
       ariaLabel: "8 minutes, 24 minutes, 33 minutes",
+      hasUnit: true,
+    });
+  });
+
+  it("filters null minutes when some values are known", () => {
+    expect(formatInlineLiveMinutes([16, null, 32])).toEqual({
+      text: "16, 32 min",
+      ariaLabel: "16 minutes, 32 minutes",
+      hasUnit: true,
     });
   });
 
@@ -78,6 +103,7 @@ describe("formatInlineLiveMinutes", () => {
     expect(formatInlineLiveMinutes([0, 10, 24])).toEqual({
       text: "Now, 10, 24 min",
       ariaLabel: "Now, 10 minutes, 24 minutes",
+      hasUnit: true,
     });
   });
 
@@ -85,6 +111,15 @@ describe("formatInlineLiveMinutes", () => {
     expect(formatInlineLiveMinutes([0])).toEqual({
       text: "Now",
       ariaLabel: "Now",
+      hasUnit: false,
+    });
+  });
+
+  it("falls back to em dash when every minute is null", () => {
+    expect(formatInlineLiveMinutes([null, null])).toEqual({
+      text: "—, —",
+      ariaLabel: "Time unavailable, Time unavailable",
+      hasUnit: false,
     });
   });
 });
@@ -93,18 +128,18 @@ describe("formatInlineScheduledTimes", () => {
   const nyAfternoon = new Date("2026-12-16T17:00:00.000-05:00");
 
   it("collapses shared PM on the same day", () => {
-    const { text } = formatInlineScheduledTimes(
+    const { timesText } = formatInlineScheduledTimes(
       ["2026-12-16T16:44:00.000-05:00", "2026-12-16T16:54:00.000-05:00"],
       nyAfternoon,
     );
-    expect(text).toMatch(/^Scheduled 4:44, 4:54 PM$/);
+    expect(timesText.replace(/\u00a0/g, " ")).toMatch(/^4:44, 4:54 PM$/);
   });
 
   it("keeps full labels across meridiems", () => {
-    const { text } = formatInlineScheduledTimes(
+    const { timesText } = formatInlineScheduledTimes(
       ["2026-12-16T11:44:00.000-05:00", "2026-12-16T16:54:00.000-05:00"],
       nyAfternoon,
     );
-    expect(text).toBe("Scheduled 11:44 AM, 4:54 PM");
+    expect(timesText.replace(/\u00a0/g, " ")).toBe("11:44 AM, 4:54 PM");
   });
 });

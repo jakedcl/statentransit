@@ -74,6 +74,41 @@ test.describe("SIM route pill sizing", () => {
     });
   });
 
+  test("omits unknown minutes from inline live lists", async ({ page }) => {
+    await page.addInitScript((loc) => {
+      localStorage.setItem(
+        "statentransit.userLocation",
+        JSON.stringify({ ...loc, at: new Date().toISOString(), source: "gps" }),
+      );
+    }, SI);
+    await mockNetworkMapApi(page);
+    await mockGtfsGeoNearbyStops(
+      page,
+      [{ stopId: "200535", name: "Broadway / Vesey St", lat: 40.71, lon: -74.01 }],
+      "to_city",
+      { "200535": "SIM34" },
+    );
+    await page.route("**/api/stops/monitoring?*", (route) =>
+      route.fulfill({
+        json: {
+          "200535": {
+            arrivals: [
+              { routeShortName: "SIM34", directionId: 0, destinationName: "MIDTOWN", minutesAway: 3, trackingState: "live", vehicleRef: "a" },
+              { routeShortName: "SIM34", directionId: 0, destinationName: "MIDTOWN", minutesAway: null, trackingState: "untracked", vehicleRef: "b" },
+              { routeShortName: "SIM34", directionId: 0, destinationName: "MIDTOWN", minutesAway: 58, trackingState: "live", vehicleRef: "c" },
+            ],
+            alerts: [],
+          },
+        },
+      }),
+    );
+    await page.goto("/");
+    await expect(
+      page.getByRole("img", { name: "3 minutes, 58 minutes" }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".stop-card--arrivals")).not.toContainText("—");
+  });
+
   test("desktop layout at 1280x800", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockNetworkMapApi(page);

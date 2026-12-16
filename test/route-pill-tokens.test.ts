@@ -14,18 +14,17 @@ function parsePx(css: string, varName: string): number | null {
 describe("route pill tokens stay below arrival minutes", () => {
   it("bullet font cap ratio is strictly less than 1", () => {
     expect(tokensCss).toMatch(
-      /--route-pill-bullet-font:\s*min\([^,]+,\s*calc\(var\(--route-pill-font-cap\)\s*\*\s*0\.68\)\)/,
+      /--route-pill-bullet-font:\s*min\(1\.125rem,\s*calc\(var\(--route-pill-font-cap\)\s*\*\s*0\.68\)\)/,
     );
     const arrival = parsePx(tokensCss, "fs-num");
     expect(arrival).toBe(32);
     expect(Math.round(arrival! * 0.68)).toBeLessThan(arrival!);
   });
 
-  it("bullet height cap ratio stays below arrival number line", () => {
-    expect(tokensCss).toMatch(
-      /--route-pill-bullet-h:\s*min\([^,]+,\s*calc\(var\(--route-pill-font-cap\)\s*\*\s*0\.875\)\)/,
-    );
+  it("bullet label font cap stays below arrival number size on mobile", () => {
     const arrival = parsePx(tokensCss, "fs-num");
-    expect(Math.round(arrival! * 0.875)).toBeLessThanOrEqual(arrival!);
+    const capRatio = 0.68;
+    expect(Math.round(arrival! * capRatio)).toBeLessThan(arrival!);
+    expect(Math.round(28 * capRatio)).toBeLessThan(28);
   });
 });

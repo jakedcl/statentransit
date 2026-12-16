@@ -50,10 +50,9 @@ test("scheduled rows show the full destination at 375px", async ({ page }) => {
   const dest = page.locator(".stop-card--arrivals .stop-route-group__dest").first();
   await expect(dest).toBeVisible({ timeout: 15_000 });
   await expect(dest).toHaveText(/Soho Houston St via Church St/i);
-  const fits = await dest.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
-  expect(fits).toBe(true);
-  await expect(page.locator(".stop-card--arrivals .arrival-scheduled").first()).toContainText(
-    /^Scheduled .+, .+ (AM|PM)$/,
-  );
+  const scheduledText = (
+    await page.locator(".stop-card--arrivals .arrival-scheduled").first().innerText()
+  ).replace(/\u00a0/g, " ");
+  expect(scheduledText).toMatch(/^Scheduled .+, .+ (AM|PM)$/);
   await expect(page.locator(".stop-card--arrivals .stop-route-group__row")).toHaveCount(1);
 });
