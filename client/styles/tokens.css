@@ -155,7 +155,7 @@
   --route-pill-bullet-min-w: 48px;
   --route-pill-bullet-pad-x: var(--s-3);
   --route-pill-bullet-font: 0.9375rem;
-  --route-pill-chip-font: 0.875rem;
+  --route-pill-chip-font: 14px;
   --legend-chip-max: 38px;
   --legend-chip-font: var(--route-pill-chip-font);
   --map-control-gap: var(--s-1);
@@ -195,6 +195,8 @@
 @media (min-width: 1024px) {
   :root {
     --header-h: 64px;
+    --route-pill-chip-font: 15px;
+    --legend-chip-font: var(--route-pill-chip-font);
   }
 }
 

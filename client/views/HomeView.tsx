@@ -21,6 +21,7 @@ import { useScene } from "../shell/scene";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
+import { useFavoritesOnly } from "../lib/favorites-only";
 import {
   applyDowntownHubLocation,
   DOWNTOWN_HUB_LABEL,
@@ -107,6 +108,7 @@ export function HomeView() {
   const { setFocus, setLayersOpen, setScene } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
+  const { active: favoritesOnly } = useFavoritesOnly();
   const {
     fixtureMode,
     scheduleReliable,
@@ -157,10 +159,10 @@ export function HomeView() {
   );
 
   useLayoutEffect(() => {
-    if (!locationOffState || desktop) return;
+    if (!locationOffState || desktop || !favoritesOnly) return;
     setScrollAtHalf(true);
     return () => setScrollAtHalf(false);
-  }, [locationOffState, desktop, setScrollAtHalf]);
+  }, [locationOffState, desktop, favoritesOnly, setScrollAtHalf]);
 
   const chromeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

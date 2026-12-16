@@ -207,7 +207,7 @@
 /* Sizing: --bus-marker-hit, --bus-marker-visual, --bus-marker-zoom-scale from config/bus-marker.ts */
 .network-map-host {
   --bus-marker-hit: 44px;
-  --bus-marker-visual: 30px;
+  --bus-marker-visual: 34px;
   --bus-marker-zoom-scale: 1;
   --bus-marker-label-ratio-single: 0.48;
   --bus-marker-label-ratio-double: 0.42;

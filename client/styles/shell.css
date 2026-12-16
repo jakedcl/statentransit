@@ -776,10 +776,14 @@ body:has(.shell) {
 .layers-panel__routes {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 2px;
+  gap: var(--s-1);
 }
 
-@media (min-width: 360px) {
+@media (max-height: 700px) and (max-width: 1023px) {
+  .layers-panel {
+    --legend-chip-max: 32px;
+  }
+
   .layers-panel__routes {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
@@ -795,8 +799,12 @@ body:has(.shell) {
     display: none;
   }
 
+  .layers-panel {
+    --legend-chip-max: 30px;
+  }
+
   .layers-panel__routes {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 2px;
   }
 

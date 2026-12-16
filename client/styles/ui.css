@@ -280,8 +280,12 @@
 
 /* Home location-off: less vertical padding so four actions fit in a half sheet. */
 .state-block--location-off {
-  gap: var(--s-3);
-  padding: var(--s-4) 0 var(--s-2);
+  gap: var(--s-2);
+  padding: var(--s-3) 0 var(--s-1);
+}
+
+.state-block--location-off .state-block__actions--location-off {
+  gap: var(--s-2);
 }
 
 .state-block--location-off .state-block__detail {
