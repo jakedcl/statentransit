@@ -1341,19 +1341,14 @@ body:has(.shell) {
     right: auto;
     bottom: var(--s-4);
     width: max-content;
-    max-width: calc(
-      100vw - var(--panel-w) - var(--s-4) - 24rem - var(--s-3) - var(--s-2)
-    );
-    overflow: hidden;
+    max-width: calc(100vw - var(--panel-w) - 2 * var(--s-4));
+    overflow: visible;
     transition: none;
   }
 
   .map-filter-bar__panel--single {
     flex-wrap: nowrap;
-    max-width: min(
-      calc(100vw - var(--panel-w) - var(--s-4) - 24rem - var(--s-3) - var(--s-2)),
-      100%
-    );
+    max-width: none;
   }
 
   .shell:has(.map-filter-bar) .map-filter-bar {

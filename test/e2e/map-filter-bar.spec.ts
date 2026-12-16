@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
@@ -14,6 +14,45 @@ async function rectsOverlap(
     a.x + a.width <= b.x ||
     b.x + b.width <= a.x
   );
+}
+
+/** Every interactive control must fit inside the bar box with no clipped label/switch. */
+async function expectMapFilterBarControlsUnclipped(page: Page) {
+  const bar = page.getByTestId("map-filter-bar");
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  const barBox = (await bar.boundingBox())!;
+
+  const items: { locator: Locator; fullLabel?: string }[] = [
+    { locator: bar.getByRole("switch", { name: "Hide buses" }) },
+    { locator: bar.getByRole("switch", { name: "Show inactive lines" }), fullLabel: "Show inactive lines" },
+    { locator: bar.getByRole("button", { name: "To Manhattan", exact: true }) },
+    { locator: bar.getByRole("button", { name: "To Staten Island", exact: true }) },
+  ];
+
+  for (const { locator, fullLabel } of items) {
+    await expect(locator).toBeVisible();
+    const itemBox = (await locator.boundingBox())!;
+    expect(itemBox.x).toBeGreaterThanOrEqual(barBox.x - 1);
+    expect(itemBox.x + itemBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
+    expect(itemBox.y).toBeGreaterThanOrEqual(barBox.y - 1);
+    expect(itemBox.y + itemBox.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
+
+    const role = await locator.getAttribute("role");
+    if (role === "switch") {
+      const label = locator.locator(".map-filter-toggle__label");
+      if (fullLabel) await expect(label).toHaveText(fullLabel);
+      expect(
+        await label.evaluate(
+          (el, expected) =>
+            el.scrollWidth <= el.clientWidth + 1 && (!expected || el.textContent === expected),
+          fullLabel,
+        ),
+      ).toBe(true);
+      const track = locator.locator(".map-filter-toggle__track");
+      const trackBox = (await track.boundingBox())!;
+      expect(trackBox.x + trackBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
+    }
+  }
 }
 
 async function expectNoOverlap(page: Page, barSel: string, otherSel: string, label: string) {
@@ -49,31 +88,8 @@ test.describe("map filter bar", () => {
   test("375×812 shows all four controls without horizontal clipping", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    const bar = page.getByTestId("map-filter-bar");
-    await expect(bar).toBeVisible({ timeout: 20_000 });
-    const barBox = (await bar.boundingBox())!;
-    const controls = [
-      bar.getByRole("switch", { name: "Hide buses" }),
-      bar.getByRole("switch", { name: "Show inactive lines" }),
-      bar.getByRole("button", { name: "To Manhattan", exact: true }),
-      bar.getByRole("button", { name: "To Staten Island", exact: true }),
-    ];
-    for (const el of controls) {
-      await expect(el).toBeVisible();
-      const box = (await el.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(barBox.x - 1);
-      expect(box.x + box.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
-      expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
-    }
-    const inactiveLabel = page
-      .getByTestId("map-filter-bar")
-      .getByRole("switch", { name: "Show inactive lines" })
-      .locator(".map-filter-toggle__label");
-    await expect(inactiveLabel).toHaveText("Show inactive lines");
-    const notTruncated = await inactiveLabel.evaluate(
-      (el) => el.scrollWidth <= el.clientWidth + 1 && el.textContent === "Show inactive lines",
-    );
-    expect(notTruncated).toBe(true);
+    await expectMapFilterBarControlsUnclipped(page);
+    const barBox = (await page.getByTestId("map-filter-bar").boundingBox())!;
     expect(barBox.width).toBeGreaterThanOrEqual(375 - 12 - 16 - 36 - 8 - 2);
   });
 
@@ -183,16 +199,7 @@ test.describe("map filter bar layout desktop", () => {
     await page.goto("/");
     await expect(page.getByTestId("map-filter-bar")).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".map-filter-bar__panel--single")).toBeVisible();
-    const bar = page.getByTestId("map-filter-bar");
-    const inactiveLabel = bar
-      .getByRole("switch", { name: "Show inactive lines" })
-      .locator(".map-filter-toggle__label");
-    await expect(inactiveLabel).toHaveText("Show inactive lines");
-    expect(
-      await inactiveLabel.evaluate(
-        (el) => el.scrollWidth <= el.clientWidth + 1 && el.textContent === "Show inactive lines",
-      ),
-    ).toBe(true);
+    await expectMapFilterBarControlsUnclipped(page);
     await expectNoOverlap(
       page,
       "#map-filter-bar",
