@@ -17,8 +17,14 @@ async function rectsOverlap(
 }
 
 async function expectNoOverlap(page: Page, barSel: string, otherSel: string, label: string) {
-  const bar = (await page.locator(barSel).boundingBox())!;
-  const other = (await page.locator(otherSel).boundingBox())!;
+  const barLoc = page.locator(barSel);
+  const otherLoc = page.locator(otherSel).first();
+  await expect(barLoc).toBeVisible();
+  await expect(otherLoc).toBeVisible();
+  const bar = (await barLoc.boundingBox())!;
+  const other = (await otherLoc.boundingBox())!;
+  expect(bar, `${barSel} missing layout box`).not.toBeNull();
+  expect(other, `${otherSel} missing layout box`).not.toBeNull();
   expect(await rectsOverlap(bar, other), `map filter bar overlaps ${label}`).toBe(false);
 }
 
@@ -190,8 +196,8 @@ test.describe("map filter bar layout desktop", () => {
     await expectNoOverlap(
       page,
       "#map-filter-bar",
-      ".maplibregl-ctrl-attrib-button",
-      "attribution control",
+      ".maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib",
+      "attribution strip",
     );
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({ path: `${ARTIFACT_DIR}/map-filter-bar-desktop-1280x800.png` });
