@@ -20,10 +20,10 @@ export type BusMarkerLabelTier = "single" | "double" | "tight" | "mini";
 
 /** Font size as a fraction of the scaled disc diameter (unitless). */
 export const BUS_MARKER_LABEL_RATIO: Record<BusMarkerLabelTier, number> = {
-  single: 0.48,
+  single: 0.52,
   double: 0.42,
-  tight: 0.33,
-  mini: 0.27,
+  tight: 0.35,
+  mini: 0.29,
 };
 
 /** Trailing express letter (C/X) size relative to the main label em box. */

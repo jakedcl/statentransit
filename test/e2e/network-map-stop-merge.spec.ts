@@ -156,9 +156,10 @@ test("merged stop cluster opens one stop view for all merged ids", async ({
   const route = page.locator(".stop-route-group[aria-label='SIM3C arrivals']");
   await expect(route.locator("a.route-bullet-link")).toHaveCount(1);
   // The same bus (v1) reported by both stops shows once.
-  await expect(route.locator(".stop-route-group__row")).toHaveCount(2);
-  await expect(route.getByRole("img", { name: "3 minutes" })).toHaveCount(1);
-  await expect(route.getByRole("img", { name: "12 minutes" })).toHaveCount(1);
+  await expect(route.locator(".stop-route-group__row")).toHaveCount(1);
+  await expect(
+    route.getByRole("img", { name: "3 minutes, 12 minutes" }),
+  ).toBeVisible();
   await expect(page.locator(".stop-card--arrivals")).not.toContainText("To Manhattan");
 
   await page.screenshot({

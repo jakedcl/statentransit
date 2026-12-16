@@ -1,9 +1,12 @@
 import { arrivalIdentityKey } from "@config/arrival-identity";
-import { sameCanonicalHeadsign } from "@config/destination-label";
-import { formatNyTime, formatScheduledAt } from "../lib/format";
+import { groupArrivalRowsByHeadsign } from "../lib/arrival-list-display";
+import { formatNyTime } from "../lib/format";
 import type { StopArrival } from "../lib/types";
 import { shortHeadsign } from "../lib/mta-label";
-import { ArrivalTime } from "./ui/ArrivalTime";
+import {
+  ArrivalTimesInline,
+  ScheduledTimesInline,
+} from "./ui/ArrivalTimesInline";
 import { RoutePillLink } from "./ui/RoutePill";
 
 /** Route header (large bullet) with arrivals listed below. */
@@ -26,23 +29,20 @@ export function RouteArrivalGroup({
     <section class={sectionClass} aria-label={`${route} arrivals`}>
       <RoutePillLink route={route} size="bullet" />
       <ul class={variant === "map" ? "map-stop-arrival-list" : "stop-route-group__list"}>
-        {arrivals.map((arrival, index) => {
-          const destination = shortHeadsign(arrival.destinationName);
-          const previous = index > 0 ? arrivals[index - 1] : undefined;
-          const showDestination =
-            !previous ||
-            !sameCanonicalHeadsign(
-              arrival.destinationName,
-              previous.destinationName,
-            );
-          const scheduled = arrival.trackingState === "scheduled";
-          const key = arrivalIdentityKey(arrival) || String(index);
+        {groupArrivalRowsByHeadsign(arrivals).map((row, index) => {
+          const destination = shortHeadsign(row.destinationName);
+          const scheduled = row.scheduled;
+          const key =
+            arrivalIdentityKey(row.arrivals[0]) ||
+            `${scheduled ? "s" : "l"}-${index}`;
+          const destContinued =
+            variant !== "map" && scheduled && !row.showDestination;
           return (
             <li
               class={
                 variant === "map"
                   ? `map-stop-arrival${scheduled ? " map-stop-arrival--scheduled" : ""}`
-                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}${showDestination ? "" : " arrival-row--dest-continued"}`
+                  : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}${destContinued ? " arrival-row--dest-continued" : ""}`
               }
               key={key}
             >
@@ -53,7 +53,7 @@ export function RouteArrivalGroup({
                     : "stop-route-group__info"
                 }
               >
-                {showDestination ? (
+                {row.showDestination ? (
                   <div
                     class={
                       variant === "map"
@@ -67,11 +67,13 @@ export function RouteArrivalGroup({
                 ) : null}
               </div>
               {scheduled ? (
-                <span class="arrival-scheduled">
-                  Scheduled {formatScheduledAt(arrival.aimedArrivalTime)}
-                </span>
+                <ScheduledTimesInline
+                  aimedTimes={row.arrivals.map((a) => a.aimedArrivalTime)}
+                />
               ) : (
-                <ArrivalTime minutes={arrival.minutesAway} />
+                <ArrivalTimesInline
+                  minutesList={row.arrivals.map((a) => a.minutesAway)}
+                />
               )}
               {variant === "compact" && asOf && index === 0 ? (
                 <span class="arrival-row__asof">

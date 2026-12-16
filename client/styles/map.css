@@ -209,10 +209,10 @@
   --bus-marker-hit: 44px;
   --bus-marker-visual: 34px;
   --bus-marker-zoom-scale: 1;
-  --bus-marker-label-ratio-single: 0.48;
+  --bus-marker-label-ratio-single: 0.52;
   --bus-marker-label-ratio-double: 0.42;
-  --bus-marker-label-ratio-tight: 0.33;
-  --bus-marker-label-ratio-mini: 0.27;
+  --bus-marker-label-ratio-tight: 0.35;
+  --bus-marker-label-ratio-mini: 0.29;
   --bus-marker-suffix-em: 0.76;
 }
 
