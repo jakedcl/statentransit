@@ -40,6 +40,27 @@ test.describe("map filter bar", () => {
     );
   });
 
+  test("375×812 shows all four controls without horizontal clipping", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    const bar = page.getByTestId("map-filter-bar");
+    await expect(bar).toBeVisible({ timeout: 20_000 });
+    const barBox = (await bar.boundingBox())!;
+    const controls = [
+      bar.getByRole("switch", { name: "Hide buses" }),
+      bar.getByRole("switch", { name: "Show inactive lines" }),
+      bar.getByRole("button", { name: "To Manhattan", exact: true }),
+      bar.getByRole("button", { name: "To Staten Island", exact: true }),
+    ];
+    for (const el of controls) {
+      await expect(el).toBeVisible();
+      const box = (await el.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(barBox.x - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
+    }
+  });
+
   test("direction pills are mutually exclusive and clear to all", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");

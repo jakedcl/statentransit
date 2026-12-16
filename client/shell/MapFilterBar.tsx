@@ -52,15 +52,9 @@ export function MapFilterBar() {
       aria-label="Map filters"
       data-testid="map-filter-bar"
     >
-      <div class="map-filter-bar__scroll">
-        <MapFilterSwitch
-          label="Hide buses"
-          checked={!showBuses}
-          onToggle={() => setScene({ showBuses: !showBuses })}
-        />
-
+      <div class="map-filter-bar__panel">
         <div
-          class="map-filter-bar__directions"
+          class="map-filter-bar__row map-filter-bar__row--directions"
           role="group"
           aria-label="Travel direction"
         >
@@ -78,16 +72,22 @@ export function MapFilterBar() {
             </button>
           ))}
         </div>
-
-        <MapFilterSwitch
-          label="Show inactive lines"
-          checked={showInactiveLines}
-          onToggle={() => {
-            const next = !showInactiveLines;
-            persistShowInactiveLines(next);
-            setScene({ showInactiveLines: next });
-          }}
-        />
+        <div class="map-filter-bar__row map-filter-bar__row--toggles">
+          <MapFilterSwitch
+            label="Hide buses"
+            checked={!showBuses}
+            onToggle={() => setScene({ showBuses: !showBuses })}
+          />
+          <MapFilterSwitch
+            label="Show inactive lines"
+            checked={showInactiveLines}
+            onToggle={() => {
+              const next = !showInactiveLines;
+              persistShowInactiveLines(next);
+              setScene({ showInactiveLines: next });
+            }}
+          />
+        </div>
       </div>
     </nav>
   );

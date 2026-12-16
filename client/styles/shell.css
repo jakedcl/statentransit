@@ -98,7 +98,7 @@ body:has(.shell) {
 /* --- Map filter bar (live buses, direction, inactive lines) ---------------- */
 
 .shell {
-  --map-filter-bar-h: 40px;
+  --map-filter-bar-h: 76px;
 }
 
 .map-filter-bar {
@@ -121,19 +121,18 @@ body:has(.shell) {
   display: none;
 }
 
-.map-filter-bar__scroll {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--s-2);
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+/* Line picker lives in .shell-map (z-index 0); lift the map above the filter bar while open. */
+.shell:has(.line-choice) .shell-map {
+  z-index: 14;
+}
+
+.map-filter-bar__panel {
+  display: grid;
+  gap: 6px;
+  width: 100%;
   pointer-events: auto;
-  padding: 4px 6px;
-  border-radius: var(--r-pill);
+  padding: 6px 8px;
+  border-radius: var(--r-md);
   border: 1px solid color-mix(in srgb, var(--c-line) 65%, transparent);
   background: color-mix(in srgb, var(--c-bg) 86%, transparent);
   backdrop-filter: blur(12px);
@@ -141,25 +140,31 @@ body:has(.shell) {
   box-shadow: var(--elev-card);
 }
 
-.map-filter-bar__scroll::-webkit-scrollbar {
-  display: none;
+.map-filter-bar__row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
 }
 
-.map-filter-bar__directions {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--s-1);
-  flex: 0 0 auto;
+.map-filter-bar__row--directions .map-filter-pill {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.map-filter-bar__row--toggles .map-filter-toggle {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: space-between;
 }
 
 .map-filter-toggle {
   display: inline-flex;
-  flex-shrink: 0;
+  flex-shrink: 1;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
   min-height: 32px;
-  padding: 0 var(--s-2) 0 var(--s-3);
+  padding: 0 var(--s-2);
   border: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
   border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--c-surface) 92%, transparent);
@@ -215,10 +220,16 @@ body:has(.shell) {
   outline-offset: 2px;
 }
 
+.map-filter-toggle__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .map-filter-pill {
-  flex-shrink: 0;
+  flex-shrink: 1;
   min-height: 32px;
-  padding: 0 var(--s-3);
+  padding: 0 var(--s-2);
   border-radius: var(--r-pill);
   border: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
   background: color-mix(in srgb, var(--c-surface) 88%, transparent);
@@ -243,14 +254,6 @@ body:has(.shell) {
   background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
   color: var(--c-text);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
-}
-
-.map-filter-pill--muted {
-  background: color-mix(in srgb, var(--c-surface-muted) 90%, transparent);
-}
-
-.map-filter-pill--toggle[aria-pressed="true"] {
-  color: var(--c-text);
 }
 
 .shell:has(.map-filter-bar) .shell-map__status {
@@ -923,28 +926,6 @@ body:has(.shell) {
   min-height: var(--tap-dense);
 }
 
-.layers-panel .layers-switch {
-  min-height: var(--tap-dense);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-
-.layers-panel .layers-direction {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-1);
-}
-
-.layers-panel .layers-direction__pill {
-  min-height: 28px;
-  padding: 0 var(--s-1);
-  font-size: 10px;
-  line-height: 1.1;
-  font-weight: var(--fw-strong);
-  white-space: normal;
-  text-align: center;
-}
-
 .layers-panel__routes {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -972,14 +953,6 @@ body:has(.shell) {
     gap: 2px;
   }
 
-  .layers-panel .layers-direction__pill {
-    min-height: 26px;
-    font-size: 9px;
-  }
-
-  .layers-panel .layers-switch {
-    min-height: 30px;
-  }
 }
 
 .layers-panel .layers-line-chip {
@@ -1098,98 +1071,6 @@ body:has(.shell) {
   height: 14px;
 }
 
-.layers-direction {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-
-.layers-direction__pill {
-  flex: 1 1 auto;
-  min-height: var(--tap);
-  padding: 0 var(--s-3);
-  border-radius: var(--r-pill);
-  border: 1px solid var(--c-line);
-  background: var(--c-surface);
-  font: inherit;
-  font-size: var(--fs-1);
-  font-weight: var(--fw-strong);
-  color: var(--c-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.layers-direction__pill--active {
-  border-color: var(--c-accent);
-  background: color-mix(in srgb, var(--c-accent) 12%, var(--c-surface));
-  color: var(--c-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
-}
-
-.layers-direction__pill--inactive-off {
-  border-color: var(--c-line);
-  background: var(--c-surface-muted);
-  color: var(--c-text-muted);
-  box-shadow: inset 0 0 0 1px var(--c-line);
-}
-
-.layers-direction__pill--toggle[aria-pressed="true"] {
-  color: var(--c-text);
-}
-
-.layers-direction__pill:focus-visible {
-  outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
-}
-
-.layers-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--fs-1);
-  font-weight: var(--fw-strong);
-  color: var(--c-text);
-  cursor: pointer;
-}
-
-.layers-switch__track {
-  position: relative;
-  flex-shrink: 0;
-  width: 44px;
-  height: 26px;
-  border-radius: var(--r-pill);
-  background: #b9c4d8;
-  transition: background var(--dur-fast);
-}
-
-.layers-switch__thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elev-card);
-  transition: transform var(--dur-fast);
-}
-
-.layers-switch[aria-checked="true"] .layers-switch__track {
-  background: var(--c-accent);
-}
-
-.layers-switch[aria-checked="true"] .layers-switch__thumb {
-  transform: translateX(18px);
-}
-
-.layers-switch:focus-visible,
 .layers-line:focus-visible,
 .layers-panel__clear:focus-visible {
   outline: 2px solid var(--c-accent);
@@ -1430,10 +1311,10 @@ body:has(.shell) {
 
   .map-filter-bar {
     left: calc(var(--panel-w) + var(--s-4));
-    right: calc(var(--s-4) + var(--tap) + var(--s-3));
+    right: auto;
     bottom: var(--s-4);
-    width: fit-content;
-    max-width: calc(100% - var(--panel-w) - 2 * var(--s-4) - var(--tap) - var(--s-3));
+    width: min(26rem, calc(100% - var(--panel-w) - 2 * var(--s-4) - var(--tap) - var(--s-6)));
+    max-width: none;
     transition: none;
   }
 
@@ -1445,21 +1326,23 @@ body:has(.shell) {
     display: block;
   }
 
-  .map-filter-bar__scroll {
-    flex-wrap: wrap;
-    overflow: visible;
+  .map-filter-bar__panel {
+    padding: 8px 10px;
+    gap: 8px;
   }
 
   .map-filter-pill {
     min-height: var(--tap-dense);
     font-size: var(--fs-1);
     line-height: var(--lh-1);
+    padding: 0 var(--s-3);
   }
 
   .map-filter-toggle {
     min-height: var(--tap-dense);
     font-size: var(--fs-1);
     line-height: var(--lh-1);
+    padding: 0 var(--s-3);
   }
 
   .shell:has(.map-filter-bar) .shell-map__status {
@@ -1468,7 +1351,7 @@ body:has(.shell) {
 
   .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
   .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-left {
-    margin-bottom: 0;
+    margin-bottom: calc(var(--map-filter-bar-h) + var(--s-2));
   }
 
   .shell-map__status {
@@ -1504,17 +1387,6 @@ body:has(.shell) {
     width: 340px;
     max-height: calc(100dvh - 96px);
     overflow-y: auto;
-  }
-
-  .layers-panel .layers-direction {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-  }
-
-  .layers-panel .layers-direction__pill {
-    min-height: var(--tap);
-    font-size: var(--fs-1);
   }
 
   .layers-panel__routes {
@@ -1644,8 +1516,12 @@ body:has(.shell) {
   max-width: min(280px, calc(100% - 16px));
   max-height: min(
     16rem,
-    calc(100dvh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 72px)
+    calc(
+      100dvh - var(--sheet-h) - var(--map-filter-bar-h) - env(safe-area-inset-top, 0px) -
+        72px
+    )
   );
+  z-index: 40;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1655,7 +1531,11 @@ body:has(.shell) {
   position: fixed;
   left: var(--pad-x);
   right: var(--pad-x-right);
-  bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(
+    var(--sheet-h) + var(--s-2) + var(--map-filter-bar-h) + var(--s-2) +
+      env(safe-area-inset-bottom, 0px)
+  );
+  z-index: 40;
   transform: none;
   max-width: none;
   max-height: min(
