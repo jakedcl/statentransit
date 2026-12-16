@@ -103,24 +103,18 @@ const SCHEDULED_DAY_PREFIX =
 export function formatInlineScheduledTimes(
   isos: Array<string | null>,
   now: Date = new Date(),
-): { timesText: string; ariaLabel: string; timeSegments: string[] } {
+): { ariaLabel: string; timeSegments: string[] } {
   const fullLabels = isos.map((iso) => formatScheduledAt(iso, now));
   const ariaLabel = `Scheduled ${fullLabels.join(", ")}`;
 
   if (fullLabels.length === 1) {
-    const segment = fullLabels[0].replace(/^Scheduled\s+/i, "");
-    return {
-      timesText: clockNoBreak(segment),
-      ariaLabel,
-      timeSegments: [clockNoBreak(segment)],
-    };
+    const segment = clockNoBreak(fullLabels[0]);
+    return { ariaLabel, timeSegments: [segment] };
   }
   if (fullLabels.some((label) => SCHEDULED_DAY_PREFIX.test(label))) {
-    const segments = fullLabels.map((label) => clockNoBreak(label));
     return {
-      timesText: segments.join(", "),
       ariaLabel,
-      timeSegments: segments,
+      timeSegments: fullLabels.map((label) => clockNoBreak(label)),
     };
   }
 
@@ -130,17 +124,21 @@ export function formatInlineScheduledTimes(
     parsed.map((p) => p.meridiem).filter((m): m is string => m != null),
   );
 
-  let timesText: string;
   let timeSegments: string[];
 
   if (meridiems.size === 1) {
     const meridiem = [...meridiems][0];
-    timeSegments = parsed.map((p) => clockNoBreak(`${p.body}\u00a0${meridiem}`));
-    timesText = `${parsed.map((p) => p.body).join(", ")}\u00a0${meridiem}`;
+    if (parsed.length === 1) {
+      timeSegments = [clockNoBreak(`${parsed[0].body}\u00a0${meridiem}`)];
+    } else {
+      timeSegments = [
+        ...parsed.slice(0, -1).map((p) => p.body),
+        clockNoBreak(`${parsed[parsed.length - 1].body}\u00a0${meridiem}`),
+      ];
+    }
   } else {
     timeSegments = clocks.map(clockNoBreak);
-    timesText = timeSegments.join(", ");
   }
 
-  return { timesText, ariaLabel, timeSegments };
+  return { ariaLabel, timeSegments };
 }

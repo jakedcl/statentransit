@@ -309,8 +309,6 @@
 .arrival-scheduled {
   font-size: var(--fs-2);
   line-height: var(--lh-2);
-  text-align: right;
-  justify-self: end;
 }
 
 .arrival-scheduled__lead {
@@ -395,16 +393,6 @@
     font-size: 11px;
   }
 
-  .stop-route-group__row.arrival-row--scheduled:not(.arrival-row--dest-continued) {
-    grid-template-columns: 1fr;
-    row-gap: 2px;
-  }
-
-  .stop-route-group__row.arrival-row--scheduled:not(.arrival-row--dest-continued)
-    .arrival-scheduled {
-    justify-self: start;
-    text-align: left;
-  }
 }
 
 .alert-chip {
@@ -536,6 +524,27 @@
 
 .stop-route-group__row.arrival-row--scheduled {
   align-items: start;
+}
+
+.stop-route-group__row.arrival-row--scheduled:not(.arrival-row--dest-continued) {
+  grid-template-columns: 1fr;
+  row-gap: 2px;
+}
+
+.stop-route-group__row.arrival-row--scheduled:not(.arrival-row--dest-continued)
+  .arrival-scheduled {
+  justify-self: start;
+  text-align: left;
+}
+
+.stop-route-group__row.arrival-row--scheduled.arrival-row--dest-continued {
+  grid-template-columns: minmax(0, 1fr) minmax(min-content, max-content);
+}
+
+.stop-route-group__row.arrival-row--scheduled.arrival-row--dest-continued
+  .arrival-scheduled {
+  justify-self: end;
+  text-align: right;
 }
 
 .stop-route-group__dest {

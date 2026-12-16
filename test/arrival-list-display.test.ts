@@ -128,18 +128,33 @@ describe("formatInlineScheduledTimes", () => {
   const nyAfternoon = new Date("2026-12-16T17:00:00.000-05:00");
 
   it("collapses shared PM on the same day", () => {
-    const { timesText } = formatInlineScheduledTimes(
+    const { timeSegments } = formatInlineScheduledTimes(
       ["2026-12-16T16:44:00.000-05:00", "2026-12-16T16:54:00.000-05:00"],
       nyAfternoon,
     );
-    expect(timesText.replace(/\u00a0/g, " ")).toMatch(/^4:44, 4:54 PM$/);
+    expect(timeSegments).toEqual(["4:44", "4:54\u00a0PM"]);
   });
 
   it("keeps full labels across meridiems", () => {
-    const { timesText } = formatInlineScheduledTimes(
+    const { timeSegments } = formatInlineScheduledTimes(
       ["2026-12-16T11:44:00.000-05:00", "2026-12-16T16:54:00.000-05:00"],
       nyAfternoon,
     );
-    expect(timesText.replace(/\u00a0/g, " ")).toBe("11:44 AM, 4:54 PM");
+    expect(timeSegments.map((s) => s.replace(/\u00a0/g, " "))).toEqual([
+      "11:44 AM",
+      "4:54 PM",
+    ]);
+  });
+
+  it("puts meridiem only on the last time when three share PM", () => {
+    const { timeSegments } = formatInlineScheduledTimes(
+      [
+        "2026-12-16T19:31:00.000-05:00",
+        "2026-12-16T19:49:00.000-05:00",
+        "2026-12-16T20:08:00.000-05:00",
+      ],
+      nyAfternoon,
+    );
+    expect(timeSegments).toEqual(["7:31", "7:49", "8:08\u00a0PM"]);
   });
 });
