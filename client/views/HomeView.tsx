@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
 import { LocationMenuControl } from "../shell/location-menu";
@@ -103,7 +103,7 @@ function HubNote({ onUseMyLocation, locating }: { onUseMyLocation: () => void; l
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
-  const { desktop } = useSheet();
+  const { desktop, setScrollAtHalf } = useSheet();
   const { setFocus, setLayersOpen, setScene } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
@@ -149,6 +149,18 @@ export function HomeView() {
     geoPhase === "locating" ||
     (geoPhase === "ready" && nearbyLoading && stops.length === 0);
   const showingStops = geoPhase === "ready" && !showingSkeletons && stops.length > 0;
+
+  const locationOffState = useMemo(
+    () =>
+      geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable",
+    [geoPhase],
+  );
+
+  useLayoutEffect(() => {
+    if (!locationOffState || desktop) return;
+    setScrollAtHalf(true);
+    return () => setScrollAtHalf(false);
+  }, [locationOffState, desktop, setScrollAtHalf]);
 
   const chromeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -223,8 +235,9 @@ export function HomeView() {
           </section>
         ) : null}
 
-        {geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable" ? (
+        {locationOffState ? (
           <StateBlock
+            class="state-block--location-off"
             message={
               geoPhase === "denied"
                 ? "Location is off."

@@ -1,8 +1,8 @@
 /** Tap target (px); visual disc may be smaller inside this box. */
-export const BUS_MARKER_HIT_PX = 40;
+export const BUS_MARKER_HIT_PX = 44;
 
 /** Default disc diameter at {@link BUS_MARKER_REF_ZOOM} (px). Big enough to read the route on a phone. */
-export const BUS_MARKER_VISUAL_PX = 28;
+export const BUS_MARKER_VISUAL_PX = 30;
 
 /** Map zoom at which {@link BUS_MARKER_VISUAL_PX} applies before zoom scaling. */
 export const BUS_MARKER_REF_ZOOM = 12;

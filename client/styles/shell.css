@@ -814,13 +814,7 @@ body:has(.shell) {
   min-width: 0;
 }
 
-/* Legend chips are circles: as wide as their grid cell, capped at --legend-chip-max, never
-   taller than wide. (A fixed height with a stretching cell made ovals on wide panels.) */
-.layers-panel {
-  --legend-chip-max: 40px;
-  --legend-chip-font: 0.8rem;
-}
-
+/* Legend chips: circle size from tokens (--legend-chip-max / --legend-chip-font). */
 .layers-panel .layers-line {
   width: min(100%, var(--legend-chip-max));
   aspect-ratio: 1;
@@ -831,16 +825,10 @@ body:has(.shell) {
   justify-self: center;
 }
 
-@media (min-width: 480px) {
-  .layers-panel {
-    --legend-chip-font: 0.95rem;
-  }
-}
-
-/* Phones in a short viewport: 12 narrow columns, so smaller labels (the panel must fit). */
+/* Short mobile viewports: slightly smaller chips so the 12-column grid still fits. */
 @media (max-height: 620px) and (max-width: 479px) {
   .layers-panel {
-    --legend-chip-font: 0.65rem;
+    --legend-chip-max: 34px;
   }
 }
 
@@ -1320,7 +1308,6 @@ body:has(.shell) {
 
   .layers-panel {
     --legend-chip-max: var(--tap);
-    --legend-chip-font: 0.95rem;
   }
 
   /* Old pages laid themselves out as panel + map columns; they are the panel now. */
@@ -1547,11 +1534,11 @@ body:has(.shell) {
 }
 
 .line-choice--multi .route-pill--chip .route-pill__label.layers-line__label {
-  font-size: 0.76rem;
+  font-size: var(--legend-chip-font);
 }
 
 .line-choice--multi .route-pill--chip .route-pill__label.bus-marker-code--tight {
-  font-size: 0.68rem;
+  font-size: 0.88em;
 }
 
 .line-choice__head .line-choice__title {

@@ -278,6 +278,16 @@
   max-width: 100%;
 }
 
+/* Home location-off: less vertical padding so four actions fit in a half sheet. */
+.state-block--location-off {
+  gap: var(--s-3);
+  padding: var(--s-4) 0 var(--s-2);
+}
+
+.state-block--location-off .state-block__detail {
+  max-width: 20rem;
+}
+
 /* Divided lists on stop, route, and planner detail screens */
 .detail-list {
   list-style: none;

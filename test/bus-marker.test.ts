@@ -23,8 +23,8 @@ import { routeMarkerLabelParts } from "../config/route-marker-label";
 import type { CompactNetworkVehicle } from "../client/lib/types";
 
 describe("bus-marker sizing", () => {
-  it("keeps a 32px hit target and smaller visual disc", () => {
-    expect(BUS_MARKER_HIT_PX).toBe(40);
+  it("keeps a 44px hit target and smaller visual disc", () => {
+    expect(BUS_MARKER_HIT_PX).toBe(44);
     expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeGreaterThanOrEqual(0.6);
     expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeLessThanOrEqual(0.72);
   });
