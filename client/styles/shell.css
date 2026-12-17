@@ -755,7 +755,7 @@ body:has(.shell) {
 
 /* Home custom pick on mobile: leave the lower map clear for tap-to-set. */
 .locate-dock__float--pick-mobile {
-  position: absolute;
+  position: fixed;
   z-index: 35;
   top: calc(var(--map-chrome-inset-top) + var(--tap) + var(--map-control-gap));
   right: var(--pad-x-right);
@@ -765,6 +765,7 @@ body:has(.shell) {
   gap: var(--map-control-gap);
   max-width: min(18rem, calc(100vw - var(--pad-x) - var(--pad-x-right)));
   pointer-events: none;
+  contain: paint;
 }
 
 .locate-dock__float--pick-mobile > * {
@@ -774,6 +775,7 @@ body:has(.shell) {
 .locate-dock__float--pick-mobile .locate-custom {
   max-height: min(46vh, 18.5rem);
   overflow: auto;
+  box-shadow: var(--elev-card);
 }
 
 .locate-dock__btn {

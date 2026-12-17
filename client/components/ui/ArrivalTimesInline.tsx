@@ -39,8 +39,8 @@ export function ScheduledTimesInline({
       <span class="arrival-scheduled__times" aria-hidden="true">
         {timeSegments.map((segment, index) => (
           <span class="arrival-scheduled__time" key={`${segment}-${index}`}>
-            {index > 0 ? ", " : null}
             {segment}
+            {index < timeSegments.length - 1 ? "," : null}
           </span>
         ))}
       </span>

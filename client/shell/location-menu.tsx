@@ -247,6 +247,14 @@ export function LocationMenuControl({
   const pickPoint = locationPick ?? userLocation;
   useSheetCollapsedWhile(customOpen);
 
+  useLayoutEffect(() => {
+    if (!customOpen) return;
+    const bump = () => window.dispatchEvent(new Event("statentransit:pick-chrome-resize"));
+    bump();
+    const id = window.requestAnimationFrame(bump);
+    return () => window.cancelAnimationFrame(id);
+  }, [customOpen, pickQuery, pickSuggestions.length]);
+
   useEffect(() => {
     if (!menuOpen) return;
     const onPointer = (e: PointerEvent) => {

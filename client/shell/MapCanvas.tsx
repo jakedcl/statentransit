@@ -864,6 +864,11 @@ export default function MapCanvas() {
         tripRef.current?.refit();
         return;
       }
+      if (sceneRef.current.locationPick) {
+        cameraRef.current?.syncPadding();
+        mapRef.current?.triggerRepaint();
+        return;
+      }
       refitFramedCamera();
     };
     sync();
@@ -1207,7 +1212,11 @@ export default function MapCanvas() {
     const host = hostRef.current;
     if (!mapReady || !map || !host) return;
     const resize = () => {
-      requestAnimationFrame(() => map.resize());
+      requestAnimationFrame(() => {
+        map.resize();
+        cameraRef.current?.syncPadding();
+        map.triggerRepaint();
+      });
     };
     const resizeBurst = () => {
       resize();
@@ -1217,6 +1226,7 @@ export default function MapCanvas() {
     };
     resizeBurst();
     window.addEventListener("statentransit:sheet-snap", resizeBurst);
+    window.addEventListener("statentransit:pick-chrome-resize", resizeBurst);
     const sheet = host.closest(".shell")?.querySelector(".sheet");
     const onTransitionEnd = (e: Event) => {
       if (e instanceof TransitionEvent && e.propertyName === "height") resize();
@@ -1230,6 +1240,7 @@ export default function MapCanvas() {
     }
     return () => {
       window.removeEventListener("statentransit:sheet-snap", resizeBurst);
+      window.removeEventListener("statentransit:pick-chrome-resize", resizeBurst);
       sheet?.removeEventListener("transitionend", onTransitionEnd);
       shellRo?.disconnect();
     };

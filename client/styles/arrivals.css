@@ -317,8 +317,12 @@
 }
 
 .arrival-scheduled {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
+  white-space: normal;
 }
 
 .arrival-scheduled__lead {
@@ -326,9 +330,14 @@
 }
 
 .arrival-scheduled__times {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+  row-gap: 0.15em;
   white-space: normal;
-  overflow-wrap: break-word;
   min-width: 0;
+  max-width: 100%;
 }
 
 .arrival-scheduled__time {

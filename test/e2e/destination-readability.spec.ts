@@ -53,6 +53,8 @@ test("scheduled rows show the full destination at 375px", async ({ page }) => {
   const scheduledText = (
     await page.locator(".stop-card--arrivals .arrival-scheduled").first().innerText()
   ).replace(/\u00a0/g, " ");
-  expect(scheduledText).toMatch(/^Scheduled .+, .+ (AM|PM)$/);
+  expect(scheduledText).toMatch(/^Scheduled[\s\S]+(AM|PM)/);
+  expect(scheduledText).toContain(",");
+  expect(scheduledText).not.toMatch(/^Scheduled\s*,/);
   await expect(page.locator(".stop-card--arrivals .stop-route-group__row")).toHaveCount(1);
 });

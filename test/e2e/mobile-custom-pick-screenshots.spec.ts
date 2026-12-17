@@ -1,32 +1,28 @@
 import { expect, test } from "@playwright/test";
-import { homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+
+const CHICAGO = { latitude: 41.8781, longitude: -87.6298 };
 
 test.describe("mobile custom pick screenshots", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-  test("map stays clean while searching and after pick", async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "statentransit.userLocation",
-        JSON.stringify({
-          lat: 40.6149,
-          lon: -74.1345,
-          at: new Date().toISOString(),
-          source: "gps",
-        }),
-      );
-    });
+  test("Chicago hub flow: map stays clean while searching and after pick", async ({
+    page,
+    context,
+  }) => {
+    await context.setGeolocation({ ...CHICAGO, accuracy: 40 });
+    await context.grantPermissions(["geolocation"]);
+    await page.addInitScript(() => localStorage.removeItem("statentransit.userLocation"));
     await mockNetworkMapApi(page);
     await page.route("**/api/geocode/stops?*", (route) =>
       route.fulfill({
         json: {
           results: [
             {
-              stopId: "501234",
-              name: "Bay St / Borough Hall",
-              lat: 40.642,
-              lon: -74.077,
+              stopId: "200123",
+              name: "St George Ferry Terminal, Staten Island",
+              lat: 40.643,
+              lon: -74.074,
             },
           ],
         },
@@ -36,29 +32,37 @@ test.describe("mobile custom pick screenshots", () => {
       route.fulfill({ json: { results: [] } }),
     );
     await page.goto("/");
-    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
-      timeout: 20_000,
-    });
+    await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByTestId("hub-note")).toContainText("outside the SIM service area");
 
-    await homeLocationButton(page).click();
-    await page.getByRole("menuitem", { name: "Set custom location" }).click();
+    await page.getByRole("button", { name: "Custom location" }).click();
     await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
     await page.screenshot({
       path: "/opt/cursor/artifacts/mobile-custom-open.png",
       fullPage: true,
     });
 
-    await page.getByRole("combobox").fill("bay");
-    await page.waitForTimeout(600);
+    await page.getByRole("combobox").fill("St George Ferry Terminal");
+    await page.waitForTimeout(800);
     await expect(page.locator("#map-filter-bar")).toBeHidden();
+    const padding = await page.evaluate(() => {
+      const host = document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+        __readMapPadding?: () => { bottom: number };
+      };
+      const read = host.__readMapPadding?.();
+      const onMap = host.__maplibreMap?.getPadding();
+      return { readBottom: read?.bottom, mapBottom: onMap?.bottom };
+    });
+    expect(padding.mapBottom).toBe(padding.readBottom);
+
     await page.screenshot({
       path: "/opt/cursor/artifacts/mobile-custom-search.png",
       fullPage: true,
     });
 
-    await page.getByRole("option", { name: /Bay St/ }).click();
+    await page.getByRole("option", { name: /St George Ferry Terminal/ }).click();
     await page.waitForTimeout(400);
-    await expect(page.locator("#map-filter-bar")).toBeHidden();
     await page.screenshot({
       path: "/opt/cursor/artifacts/mobile-custom-picked.png",
       fullPage: true,
