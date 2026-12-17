@@ -232,8 +232,11 @@ test("desktop arrivals uses a 400px sidebar over a full-bleed map", async ({ pag
   expect(box?.width ?? 0).toBeGreaterThan(395);
   expect(box?.width ?? 0).toBeLessThan(405);
   expect(box?.height ?? 0).toBe(800);
-  // The map runs full-bleed behind the sidebar.
+  // Desktop map column sits to the right of the 400px sidebar.
   const map = page.locator(".network-map-host");
   const mapBox = await map.boundingBox();
-  expect(mapBox?.width ?? 0).toBe(1280);
+  expect(mapBox?.width ?? 0).toBeGreaterThan(870);
+  expect(mapBox?.width ?? 0).toBeLessThan(890);
+  expect(mapBox?.x ?? 0).toBeGreaterThan(395);
+  expect(mapBox?.x ?? 0).toBeLessThan(405);
 });

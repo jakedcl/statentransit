@@ -15,6 +15,9 @@ import {
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
+import { DOWNTOWN_HUB } from "../lib/downtown-hub";
+import { applyOutOfAreaGpsFallback } from "../lib/service-area-fallback";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { locateDevice } from "../lib/device-position";
 import { useScene } from "../shell/scene";
 import {
@@ -44,6 +47,7 @@ export function useArrivalsFeed() {
     userLocation,
     userLocationIsCustom,
     userLocationAtHub,
+    gpsOutsideServiceArea,
     setScene,
   } = useScene();
   // The Downtown hub is for catching a bus home: always Staten Island-bound there.
@@ -58,9 +62,11 @@ export function useArrivalsFeed() {
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
   const initial = readUserLocation();
-  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(
-    initial ? { lat: initial.lat, lon: initial.lon } : null,
-  );
+  const initialCoords =
+    initial && isInSimServiceArea(initial.lat, initial.lon)
+      ? { lat: initial.lat, lon: initial.lon }
+      : null;
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(initialCoords);
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
   const [commute, setCommute] = useState<CommuteDirection | null>(null);
@@ -105,15 +111,19 @@ export function useArrivalsFeed() {
       let applied = false;
       stopLocateRef.current = locateDevice(
         {
-          onFix: (position) => {
-            const fix = deviceGpsFromCoords(position);
+          onFix: (coords) => {
+            const fix = deviceGpsFromCoords(coords);
             if (fix) {
               applyDeviceGpsFix(setScene, fix, {
                 updateUserLocation: opts.fresh || !customLocationRef.current,
               });
               setCoords({ lat: fix.lat, lon: fix.lon });
-            } else if (!applied) {
-              setCoords({ lat: position.latitude, lon: position.longitude });
+            } else {
+              const shouldFallback = opts.fresh || !customLocationRef.current;
+              if (shouldFallback) {
+                applyOutOfAreaGpsFallback(setScene);
+                setCoords({ lat: DOWNTOWN_HUB.lat, lon: DOWNTOWN_HUB.lon });
+              }
             }
             setGeoPhase("ready");
             setGeoMessage(null);
@@ -306,6 +316,7 @@ export function useArrivalsFeed() {
     locating: geoPhase === "locating",
     nearestMode,
     atHub: userLocationAtHub,
+    gpsOutsideServiceArea,
     showNearest: () => setNearestMode(true),
     geo,
   };

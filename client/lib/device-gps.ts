@@ -1,4 +1,4 @@
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import type { Feature, Polygon } from "geojson";
 import type { SceneFocus, SceneState } from "../shell/scene";
 import { saveGpsUserLocation } from "./user-location";
@@ -25,7 +25,7 @@ export function deviceGpsFromCoords(
   coords: GeolocationCoordinates,
 ): DeviceGpsFix | null {
   const { latitude, longitude, accuracy, heading } = coords;
-  if (!isInNycServiceArea(latitude, longitude)) return null;
+  if (!isInSimServiceArea(latitude, longitude)) return null;
   const accuracyMeters = Number.isFinite(accuracy) ? Math.max(0, accuracy) : 0;
   const headingDeg =
     heading != null && Number.isFinite(heading) ? heading : null;
@@ -57,6 +57,7 @@ export function applyDeviceGpsFix(
     patch.userLocation = { lat: fix.lat, lon: fix.lon };
     patch.userLocationIsCustom = false;
     patch.userLocationAtHub = false;
+    patch.gpsOutsideServiceArea = false;
     patch.locationPick = null;
   }
   if (options.focus) patch.focus = options.focus;

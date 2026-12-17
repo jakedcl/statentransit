@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { isInNycServiceArea } from "../../config/nyc-area";
+import { isInSimServiceArea } from "../../config/sim-service-area";
 import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
 import { autocompleteStops } from "../../config/stop-autocomplete";
 import {
@@ -23,7 +23,7 @@ function parseGeocodeFocus(c: GeoCtx): { lat: number; lon: number } | undefined 
   const lat = Number(latRaw);
   const lon = Number(lonRaw);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
-  if (!isInNycServiceArea(lat, lon)) return undefined;
+  if (!isInSimServiceArea(lat, lon)) return undefined;
   return { lat, lon };
 }
 

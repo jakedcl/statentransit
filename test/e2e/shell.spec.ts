@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX } from "../../client/lib/map-viewport";
 import { homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
@@ -210,7 +211,7 @@ test.describe("map-first shell", () => {
     expect(zoomIn!.y).toBeGreaterThan(compass!.y + compass!.height - 2);
     expect(layers!.y).toBeGreaterThan(zoomIn!.y + zoomIn!.height - 2);
 
-    // Moving the camera (a stop pick) keeps targets clear of the sidebar.
+    // Moving the camera (a stop pick) keeps targets clear of the sidebar (+ label inset).
     await page.locator(".sheet").evaluate(() => {
       history.pushState({}, "", "/stop/200535");
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -225,6 +226,6 @@ test.describe("map-first shell", () => {
           ),
         { timeout: 15_000 },
       )
-      .toBe(400);
+      .toBe(DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX);
   });
 });

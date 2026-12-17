@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import {
   filterPlanApproachingBuses,
@@ -838,6 +838,7 @@ export default function MapCanvas() {
           homeMap &&
           !suppressHomeNetworkRefit &&
           !s.focus &&
+          !s.locationPick &&
           !s.selectedStopKey &&
           !s.selectedBusId &&
           readNetworkMapUrlZoom() === null
@@ -861,6 +862,11 @@ export default function MapCanvas() {
     const sync = () => {
       if (sceneRef.current.trip) {
         tripRef.current?.refit();
+        return;
+      }
+      if (sceneRef.current.locationPick) {
+        cameraRef.current?.syncPadding();
+        mapRef.current?.triggerRepaint();
         return;
       }
       refitFramedCamera();
@@ -907,6 +913,7 @@ export default function MapCanvas() {
         !homeMap ||
         readNetworkMapUrlZoom() !== null ||
         s.focus ||
+        s.locationPick ||
         s.selectedStopKey ||
         s.selectedBusId
       ) {
@@ -972,7 +979,7 @@ export default function MapCanvas() {
       const s = sceneRef.current;
       const stored = readUserLocation();
       const saved =
-        stored && isInNycServiceArea(stored.lat, stored.lon) ? stored : null;
+        stored && isInSimServiceArea(stored.lat, stored.lon) ? stored : null;
       const urlZoom = readNetworkMapUrlZoom();
       const stopCluster = s.selectedStopKey
         ? (clusterByKeyRef.current.get(s.selectedStopKey) ??
@@ -1199,6 +1206,45 @@ export default function MapCanvas() {
       if (pickMarkerRef.current === marker) pickMarkerRef.current = null;
     };
   }, [scene.locationPick, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!mapReady || !map || !host) return;
+    const resize = () => {
+      requestAnimationFrame(() => {
+        map.resize();
+        cameraRef.current?.syncPadding();
+        map.triggerRepaint();
+      });
+    };
+    const resizeBurst = () => {
+      resize();
+      for (const ms of [50, 150, 350, 600]) {
+        window.setTimeout(resize, ms);
+      }
+    };
+    resizeBurst();
+    window.addEventListener("statentransit:sheet-snap", resizeBurst);
+    window.addEventListener("statentransit:pick-chrome-resize", resizeBurst);
+    const sheet = host.closest(".shell")?.querySelector(".sheet");
+    const onTransitionEnd = (e: Event) => {
+      if (e instanceof TransitionEvent && e.propertyName === "height") resize();
+    };
+    sheet?.addEventListener("transitionend", onTransitionEnd);
+    const shell = host.closest(".shell");
+    let shellRo: ResizeObserver | null = null;
+    if (shell && typeof ResizeObserver !== "undefined") {
+      shellRo = new ResizeObserver(resize);
+      shellRo.observe(shell);
+    }
+    return () => {
+      window.removeEventListener("statentransit:sheet-snap", resizeBurst);
+      window.removeEventListener("statentransit:pick-chrome-resize", resizeBurst);
+      sheet?.removeEventListener("transitionend", onTransitionEnd);
+      shellRo?.disconnect();
+    };
+  }, [scene.locationPick, mapReady, viewReady, sheet.height, sheet.snap]);
 
   useEffect(() => {
     const map = mapRef.current;

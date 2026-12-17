@@ -74,7 +74,12 @@ export function SheetProvider({ children }: { children: ComponentChildren }) {
   const desktop = useDesktop();
   const viewportH = useViewportHeight();
   const [scrollAtHalf, setScrollAtHalf] = useState(false);
-  const setSnap = useCallback((next: SheetSnap) => setSnapState(next), []);
+  const setSnap = useCallback((next: SheetSnap) => {
+    setSnapState(next);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("statentransit:sheet-snap"));
+    }
+  }, []);
   const height = desktop ? 0 : snapHeights(viewportH)[snap];
   const api = useMemo<SheetApi>(
     () => ({ snap, setSnap, desktop, height, scrollAtHalf, setScrollAtHalf }),
@@ -176,6 +181,9 @@ export function BottomSheet({
 
   useLayoutEffect(() => {
     setShellVar(height);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("statentransit:sheet-snap"));
+    }
   }, [height, setShellVar]);
 
   const suppressClicks = useCallback(() => {

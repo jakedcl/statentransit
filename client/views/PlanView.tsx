@@ -22,6 +22,7 @@ import {
   fetchTripPlan,
 } from "../lib/api";
 import { geocodeFocusForPlanner } from "@config/planner-suggestions";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDisplayLabel } from "../lib/plan-labels";
@@ -37,6 +38,8 @@ import {
   isCustomUserLocation,
   readUserLocation,
   saveGpsUserLocation,
+  storedLocationForTripPlannerLocate,
+  storedLocationPrefillsTripStart,
   type StoredUserLocation,
 } from "../lib/user-location";
 
@@ -104,6 +107,19 @@ export function PlanView() {
       .catch(() => null);
     if (request !== locationRequest.current) return;
 
+    if (
+      position &&
+      !stored &&
+      !isInSimServiceArea(position.lat, position.lon)
+    ) {
+      setLocating(false);
+      if (source === "button") {
+        setStartQuery("");
+        setStart(emptyEndpoint());
+      }
+      return;
+    }
+
     const place = position ? await resolvePlaceAt(position.lat, position.lon) : null;
     if (request !== locationRequest.current) return;
     setLocating(false);
@@ -142,15 +158,19 @@ export function PlanView() {
     const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
     if (fromDestinationLink) document.getElementById("trip-end")?.focus();
     const stored = readUserLocation();
-    if (stored && isCustomUserLocation(stored)) {
-      const label = stored.label?.trim() || "Custom location";
-      setStart({ label, lat: stored.lat, lon: stored.lon });
+    const storedTripStart = storedLocationPrefillsTripStart(stored) ? stored : null;
+    if (storedTripStart) {
+      const label = storedTripStart.label?.trim() || "Custom location";
+      setStart({ label, lat: storedTripStart.lat, lon: storedTripStart.lon });
       setStartQuery(label);
       return () => {
         locationRequest.current += 1;
       };
     }
-    void locateStart(stored, fromDestinationLink ? "destination-link" : "initial");
+    void locateStart(
+      storedLocationForTripPlannerLocate(stored),
+      fromDestinationLink ? "destination-link" : "initial",
+    );
     return () => {
       locationRequest.current += 1;
     };

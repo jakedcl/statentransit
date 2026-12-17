@@ -14,6 +14,12 @@ export type StoredUserLocation = {
   source?: UserLocationSource;
   /** Geocoded label when the rider set a custom point. */
   label?: string;
+  /** Live GPS was outside the SIM corridor; Nearby is an explore fallback. */
+  outsideServiceArea?: boolean;
+};
+
+export type SaveLocationOptions = {
+  outsideServiceArea?: boolean;
 };
 
 export type WalkByStop = Record<
@@ -45,6 +51,7 @@ export function saveGpsUserLocation(lat: number, lon: number) {
     lon,
     at: new Date().toISOString(),
     source: "gps",
+    outsideServiceArea: false,
   } satisfies StoredUserLocation);
 }
 
@@ -57,6 +64,7 @@ export function saveCustomUserLocation(
   lat: number,
   lon: number,
   label?: string,
+  options?: SaveLocationOptions,
 ) {
   safeWrite(LOCATION_KEY, {
     lat,
@@ -64,16 +72,49 @@ export function saveCustomUserLocation(
     at: new Date().toISOString(),
     source: "custom",
     label: label?.trim() || undefined,
+    outsideServiceArea: options?.outsideServiceArea ?? false,
   } satisfies StoredUserLocation);
 }
 
-export function saveHubUserLocation(lat: number, lon: number) {
+export function saveHubUserLocation(
+  lat: number,
+  lon: number,
+  options?: SaveLocationOptions,
+) {
   safeWrite(LOCATION_KEY, {
     lat,
     lon,
     at: new Date().toISOString(),
     source: "hub",
+    outsideServiceArea: options?.outsideServiceArea ?? false,
   } satisfies StoredUserLocation);
+}
+
+export function storedOutsideServiceArea(
+  row: StoredUserLocation | null | undefined,
+): boolean {
+  return row?.outsideServiceArea === true;
+}
+
+/**
+ * Trip planner may copy stored coords into From only for a labeled custom pin
+ * (never hub/explore fallbacks). GPS and legacy rows geocode via locateStart.
+ */
+export function storedLocationPrefillsTripStart(
+  row: StoredUserLocation | null | undefined,
+): boolean {
+  if (!row) return false;
+  if (storedOutsideServiceArea(row) || isHubUserLocation(row)) return false;
+  return row.source === "custom" && Boolean(row.label?.trim());
+}
+
+/** Stored coords locateStart may use; hub/out-of-area explore coords are ignored. */
+export function storedLocationForTripPlannerLocate(
+  row: StoredUserLocation | null | undefined,
+): StoredUserLocation | null {
+  if (!row) return null;
+  if (storedOutsideServiceArea(row) || isHubUserLocation(row)) return null;
+  return row;
 }
 
 /** Set by hand (a custom pin or the Downtown hub), so GPS fixes must not replace it. */

@@ -3,13 +3,22 @@
   flex-direction: column;
   gap: var(--s-3);
   padding-bottom: var(--s-6);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 .arrivals-panel-body {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 /* Pinned search row: same surface as the sheet; list scrolls underneath. */
@@ -139,11 +148,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .stop-card--arrivals {
   position: relative;
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow-x: clip;
   padding: var(--s-4);
   border-radius: var(--r-card);
@@ -287,9 +302,13 @@
 
 .arrival-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
+}
+
+.arrival-row .arrival-time {
+  justify-self: end;
 }
 
 .arrival-row--scheduled .arrival-scheduled,
@@ -298,8 +317,12 @@
 }
 
 .arrival-scheduled {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
+  white-space: normal;
 }
 
 .arrival-scheduled__lead {
@@ -307,7 +330,14 @@
 }
 
 .arrival-scheduled__times {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+  row-gap: 0.15em;
   white-space: normal;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .arrival-scheduled__time {
@@ -332,6 +362,17 @@
   align-items: baseline;
   gap: var(--s-1);
   white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.arrival-time--now {
+  white-space: normal;
+}
+
+.arrival-time--now .arrival-time__number {
+  font-size: clamp(1.25rem, 0.55rem + 3.5vw, var(--arrival-time-number-font));
+  line-height: 1.1;
 }
 
 .arrival-time__number {
@@ -543,6 +584,11 @@
   line-height: var(--lh-1);
 }
 
+.stop-route-group__list {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .stop-route-group__row.arrival-row--dest-continued {
   min-height: 1.75rem;
 }
@@ -565,11 +611,15 @@
   color: var(--c-text-muted);
 }
 
-/* Downtown hub preset: where Nearby is looking, and the way back to GPS. */
+/* Nearby location note (hub, custom, out-of-area): stack inside the panel at every width. */
 .hub-note {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--s-2);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   margin: var(--s-2) 0 var(--s-3);
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-md);
@@ -577,13 +627,17 @@
 }
 
 .hub-note__text {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   margin: 0;
   font-size: var(--fs-2);
   line-height: 1.35;
   color: var(--c-text);
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+
+.hub-note__headline {
+  display: block;
 }
 
 .hub-note__near-place {
@@ -592,11 +646,25 @@
 
 .hub-note__sub {
   display: block;
+  margin-top: 0.2em;
   color: var(--c-text-muted);
 }
 
+.hub-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.hub-note__actions--single {
+  justify-content: flex-start;
+}
+
 .hub-note__action {
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s-3);
   border: none;
@@ -607,21 +675,29 @@
   font-size: var(--fs-2);
   font-weight: var(--fw-strong);
   cursor: pointer;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.hub-note__actions--single .hub-note__action {
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .hub-note__action:disabled {
   opacity: 0.6;
 }
 
-/* Desktop sidebar (~400px): keep the full cross-street on its own line; button below. */
-@media (min-width: 1024px) {
-  .hub-note {
-    flex-direction: column;
-    align-items: stretch;
-  }
+.hub-note__action--secondary {
+  background: transparent;
+  color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px var(--c-accent);
+}
 
-  .hub-note__action {
-    align-self: flex-end;
+@media (min-width: 1024px) {
+  .hub-note__actions--single {
+    justify-content: flex-end;
   }
 }
 

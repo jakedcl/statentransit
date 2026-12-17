@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { LocateButton } from "../components/ui/LocateButton";
@@ -19,6 +19,7 @@ import {
   DOWNTOWN_HUB,
   DOWNTOWN_HUB_LABEL,
 } from "../lib/downtown-hub";
+import { applyOutOfAreaGpsFallback } from "../lib/service-area-fallback";
 import { useScene } from "./scene";
 import { useSheetCollapsedWhile } from "./BottomSheet";
 
@@ -226,7 +227,8 @@ export function LocationMenuControl({
 }: {
   placement: "map" | "chrome";
 }) {
-  const { setScene, userLocation, userLocationAtHub, locationPick } = useScene();
+  const { setScene, userLocation, userLocationAtHub, locationPick, locateCustomPickerOpen } =
+    useScene();
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -244,6 +246,14 @@ export function LocationMenuControl({
   const pickSuggestions = useLocationPickerSuggestions(pickQuery, customOpen);
   const pickPoint = locationPick ?? userLocation;
   useSheetCollapsedWhile(customOpen);
+
+  useLayoutEffect(() => {
+    if (!customOpen) return;
+    const bump = () => window.dispatchEvent(new Event("statentransit:pick-chrome-resize"));
+    bump();
+    const id = window.requestAnimationFrame(bump);
+    return () => window.cancelAnimationFrame(id);
+  }, [customOpen, pickQuery, pickSuggestions.length]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -269,8 +279,9 @@ export function LocationMenuControl({
       onFix: (coords) => {
         const fix = deviceGpsFromCoords(coords);
         if (!fix) {
+          applyOutOfAreaGpsFallback(setScene);
           setLocating(false);
-          setMessage("You’re outside the NYC area.");
+          setMessage(null);
           return;
         }
         applyDeviceGpsFix(setScene, fix, {
@@ -302,14 +313,20 @@ export function LocationMenuControl({
     setMenuOpen((open) => !open);
   }, []);
 
-  const openCustomPicker = () => {
+  const openCustomPicker = useCallback(() => {
     setMenuOpen(false);
     const seed = userLocation ?? { lat: 40.579, lon: -74.15 };
     setScene({ locationPick: seed, focus: { ...seed, zoom: 14 } });
     setPickQuery("");
     setPickLabel(null);
     setCustomOpen(true);
-  };
+  }, [setScene, userLocation]);
+
+  useEffect(() => {
+    if (!locateCustomPickerOpen) return;
+    openCustomPicker();
+    setScene({ locateCustomPickerOpen: false });
+  }, [locateCustomPickerOpen, openCustomPicker, setScene]);
 
   const closeCustomPicker = () => {
     setCustomOpen(false);
@@ -333,7 +350,7 @@ export function LocationMenuControl({
   };
 
   const confirmCustom = () => {
-    if (!pickPoint || !isInNycServiceArea(pickPoint.lat, pickPoint.lon)) {
+    if (!pickPoint || !isInSimServiceArea(pickPoint.lat, pickPoint.lon)) {
       setMessage("Pick a spot in the NYC area.");
       return;
     }
@@ -343,10 +360,12 @@ export function LocationMenuControl({
       pickPoint.lat,
       pickPoint.lon,
       labelStillFits ? pickLabel.text : undefined,
+      { outsideServiceArea: false },
     );
     setScene({
       userLocation: { lat: pickPoint.lat, lon: pickPoint.lon },
       userLocationIsCustom: true,
+      gpsOutsideServiceArea: false,
       userLocationAtHub: false,
       locationPick: null,
       focus: { lat: pickPoint.lat, lon: pickPoint.lon, zoom: 14 },

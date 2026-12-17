@@ -8,7 +8,7 @@ import {
   useReducer,
   useRef,
 } from "preact/hooks";
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import {
   readStoredLineFilter,
   readStoredShowFavoritesOnly,
@@ -23,6 +23,7 @@ import {
   isCustomUserLocation,
   isHubUserLocation,
   readUserLocation,
+  storedOutsideServiceArea,
 } from "../lib/user-location";
 
 /** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold (SIRI vehicleRef). */
@@ -96,6 +97,10 @@ export type SceneState = {
   userLocationIsCustom: boolean;
   /** True when `userLocation` is the Downtown hub preset (also custom). */
   userLocationAtHub: boolean;
+  /** True when Nearby is showing a hub/SI fallback because live GPS was outside the SIM area. */
+  gpsOutsideServiceArea: boolean;
+  /** Home banner asks to open the custom location picker (LocationMenuControl handles). */
+  locateCustomPickerOpen: boolean;
   /** Draggable pin while picking a custom location on the map. */
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
@@ -126,6 +131,8 @@ export const EMPTY_SCENE: SceneState = {
   userLocation: null,
   userLocationIsCustom: false,
   userLocationAtHub: false,
+  gpsOutsideServiceArea: false,
+  locateCustomPickerOpen: false,
   locationPick: null,
   deviceGps: null,
   arrivalsNearMiles: null,
@@ -134,7 +141,7 @@ export const EMPTY_SCENE: SceneState = {
 function initialScene(): SceneState {
   const stored = readUserLocation();
   const userLocation =
-    stored && isInNycServiceArea(stored.lat, stored.lon)
+    stored && isInSimServiceArea(stored.lat, stored.lon)
       ? { lat: stored.lat, lon: stored.lon }
       : null;
   return {
@@ -142,6 +149,7 @@ function initialScene(): SceneState {
     userLocation,
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     userLocationAtHub: stored ? isHubUserLocation(stored) : false,
+    gpsOutsideServiceArea: stored ? storedOutsideServiceArea(stored) : false,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
     lineFilter: readStoredLineFilter(),
     showInactiveLines: readStoredShowInactiveLines(),

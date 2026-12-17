@@ -6,6 +6,20 @@ import {
 } from "../client/lib/device-gps.ts";
 
 describe("device GPS helpers", () => {
+  it("returns null for a fix outside the SIM corridor", () => {
+    expect(
+      deviceGpsFromCoords({
+        latitude: 41.8781,
+        longitude: -87.6298,
+        accuracy: 25,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      } as GeolocationCoordinates),
+    ).toBeNull();
+  });
+
   it("parses an in-area fix with heading", () => {
     const fix = deviceGpsFromCoords({
       latitude: 40.6149,

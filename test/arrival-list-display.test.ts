@@ -107,6 +107,13 @@ describe("formatInlineLiveMinutes", () => {
     });
   });
 
+  it("sorts live minutes ascending so Now is first", () => {
+    expect(formatInlineLiveMinutes([49, 0])).toMatchObject({
+      text: "Now, 49 min",
+      hasUnit: true,
+    });
+  });
+
   it("handles Now alone", () => {
     expect(formatInlineLiveMinutes([0])).toEqual({
       text: "Now",
