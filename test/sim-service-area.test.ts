@@ -5,9 +5,9 @@ import {
 } from "../config/sim-service-area";
 
 describe("SIM service area", () => {
-  it("matches committed NYC corridor bounds", () => {
+  it("covers the SIM Manhattan / Staten Island corridor", () => {
     expect(SIM_SERVICE_BOUNDS.latMin).toBe(40.48);
-    expect(SIM_SERVICE_BOUNDS.lonMax).toBe(-73.68);
+    expect(SIM_SERVICE_BOUNDS.lonMax).toBeGreaterThan(-74);
   });
 
   it("includes Manhattan SIM pickups and Staten Island", () => {

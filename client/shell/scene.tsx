@@ -8,7 +8,7 @@ import {
   useReducer,
   useRef,
 } from "preact/hooks";
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import {
   readStoredLineFilter,
   readStoredShowFavoritesOnly,
@@ -23,6 +23,7 @@ import {
   isCustomUserLocation,
   isHubUserLocation,
   readUserLocation,
+  storedOutsideServiceArea,
 } from "../lib/user-location";
 
 /** Stable id for a vehicle: what `?bus=` and `selectedBusId` hold (SIRI vehicleRef). */
@@ -140,7 +141,7 @@ export const EMPTY_SCENE: SceneState = {
 function initialScene(): SceneState {
   const stored = readUserLocation();
   const userLocation =
-    stored && isInNycServiceArea(stored.lat, stored.lon)
+    stored && isInSimServiceArea(stored.lat, stored.lon)
       ? { lat: stored.lat, lon: stored.lon }
       : null;
   return {
@@ -148,6 +149,7 @@ function initialScene(): SceneState {
     userLocation,
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     userLocationAtHub: stored ? isHubUserLocation(stored) : false,
+    gpsOutsideServiceArea: stored ? storedOutsideServiceArea(stored) : false,
     travelDirectionFilter: readStoredTravelDirectionFilter(),
     lineFilter: readStoredLineFilter(),
     showInactiveLines: readStoredShowInactiveLines(),

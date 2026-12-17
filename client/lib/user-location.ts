@@ -14,6 +14,12 @@ export type StoredUserLocation = {
   source?: UserLocationSource;
   /** Geocoded label when the rider set a custom point. */
   label?: string;
+  /** Live GPS was outside the SIM corridor; Nearby is an explore fallback. */
+  outsideServiceArea?: boolean;
+};
+
+export type SaveLocationOptions = {
+  outsideServiceArea?: boolean;
 };
 
 export type WalkByStop = Record<
@@ -45,6 +51,7 @@ export function saveGpsUserLocation(lat: number, lon: number) {
     lon,
     at: new Date().toISOString(),
     source: "gps",
+    outsideServiceArea: false,
   } satisfies StoredUserLocation);
 }
 
@@ -57,6 +64,7 @@ export function saveCustomUserLocation(
   lat: number,
   lon: number,
   label?: string,
+  options?: SaveLocationOptions,
 ) {
   safeWrite(LOCATION_KEY, {
     lat,
@@ -64,16 +72,36 @@ export function saveCustomUserLocation(
     at: new Date().toISOString(),
     source: "custom",
     label: label?.trim() || undefined,
+    outsideServiceArea: options?.outsideServiceArea ?? false,
   } satisfies StoredUserLocation);
 }
 
-export function saveHubUserLocation(lat: number, lon: number) {
+export function saveHubUserLocation(
+  lat: number,
+  lon: number,
+  options?: SaveLocationOptions,
+) {
   safeWrite(LOCATION_KEY, {
     lat,
     lon,
     at: new Date().toISOString(),
     source: "hub",
+    outsideServiceArea: options?.outsideServiceArea ?? false,
   } satisfies StoredUserLocation);
+}
+
+export function storedOutsideServiceArea(
+  row: StoredUserLocation | null | undefined,
+): boolean {
+  return row?.outsideServiceArea === true;
+}
+
+/** Trip planner should not treat explore fallbacks as the rider's real start. */
+export function storedLocationPrefillsTripStart(
+  row: StoredUserLocation | null | undefined,
+): boolean {
+  if (!row || !isCustomUserLocation(row)) return false;
+  return !storedOutsideServiceArea(row);
 }
 
 /** Set by hand (a custom pin or the Downtown hub), so GPS fixes must not replace it. */

@@ -565,11 +565,15 @@
   color: var(--c-text-muted);
 }
 
-/* Downtown hub preset: where Nearby is looking, and the way back to GPS. */
+/* Nearby location note (hub, custom, out-of-area): stack inside the panel at every width. */
 .hub-note {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--s-2);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   margin: var(--s-2) 0 var(--s-3);
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-md);
@@ -577,13 +581,17 @@
 }
 
 .hub-note__text {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   margin: 0;
   font-size: var(--fs-2);
   line-height: 1.35;
   color: var(--c-text);
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+
+.hub-note__headline {
+  display: block;
 }
 
 .hub-note__near-place {
@@ -592,11 +600,25 @@
 
 .hub-note__sub {
   display: block;
+  margin-top: 0.2em;
   color: var(--c-text-muted);
 }
 
+.hub-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.hub-note__actions--single {
+  justify-content: flex-start;
+}
+
 .hub-note__action {
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s-3);
   border: none;
@@ -607,17 +629,16 @@
   font-size: var(--fs-2);
   font-weight: var(--fw-strong);
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.hub-note__actions--single .hub-note__action {
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .hub-note__action:disabled {
   opacity: 0.6;
-}
-
-.hub-note__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  justify-content: flex-end;
 }
 
 .hub-note__action--secondary {
@@ -626,19 +647,20 @@
   box-shadow: inset 0 0 0 1px var(--c-accent);
 }
 
-.hub-note--out-of-area .hub-note__actions {
-  width: 100%;
-}
-
-/* Desktop sidebar (~400px): keep the full cross-street on its own line; button below. */
 @media (min-width: 1024px) {
-  .hub-note {
-    flex-direction: column;
-    align-items: stretch;
+  .hub-note__actions--multi {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .hub-note__action {
-    align-self: flex-end;
+  .hub-note__actions--multi .hub-note__action {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .hub-note__actions--single {
+    justify-content: flex-end;
   }
 }
 

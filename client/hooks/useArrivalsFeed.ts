@@ -16,10 +16,7 @@ import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
 import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
 import { DOWNTOWN_HUB } from "../lib/downtown-hub";
-import {
-  applyOutOfAreaGpsFallback,
-  isUsableNearbyCoords,
-} from "../lib/service-area-fallback";
+import { applyOutOfAreaGpsFallback } from "../lib/service-area-fallback";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import { locateDevice } from "../lib/device-position";
 import { useScene } from "../shell/scene";
@@ -66,7 +63,7 @@ export function useArrivalsFeed() {
   const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
   const initial = readUserLocation();
   const initialCoords =
-    initial && isUsableNearbyCoords(initial.lat, initial.lon)
+    initial && isInSimServiceArea(initial.lat, initial.lon)
       ? { lat: initial.lat, lon: initial.lon }
       : null;
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(initialCoords);
@@ -121,14 +118,12 @@ export function useArrivalsFeed() {
                 updateUserLocation: opts.fresh || !customLocationRef.current,
               });
               setCoords({ lat: fix.lat, lon: fix.lon });
-            } else if (!isInSimServiceArea(coords.latitude, coords.longitude)) {
+            } else {
               const shouldFallback = opts.fresh || !customLocationRef.current;
               if (shouldFallback) {
                 applyOutOfAreaGpsFallback(setScene);
                 setCoords({ lat: DOWNTOWN_HUB.lat, lon: DOWNTOWN_HUB.lon });
               }
-            } else if (!applied) {
-              setCoords({ lat: coords.latitude, lon: coords.longitude });
             }
             setGeoPhase("ready");
             setGeoMessage(null);

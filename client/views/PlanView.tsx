@@ -38,6 +38,7 @@ import {
   isCustomUserLocation,
   readUserLocation,
   saveGpsUserLocation,
+  storedLocationPrefillsTripStart,
   type StoredUserLocation,
 } from "../lib/user-location";
 
@@ -156,7 +157,7 @@ export function PlanView() {
     const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
     if (fromDestinationLink) document.getElementById("trip-end")?.focus();
     const stored = readUserLocation();
-    if (stored && isCustomUserLocation(stored)) {
+    if (stored && storedLocationPrefillsTripStart(stored)) {
       const label = stored.label?.trim() || "Custom location";
       setStart({ label, lat: stored.lat, lon: stored.lon });
       setStartQuery(label);

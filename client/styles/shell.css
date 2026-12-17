@@ -47,7 +47,7 @@ body:has(.shell) {
   right: auto;
   bottom: calc(var(--sheet-h) + var(--s-2));
   top: auto;
-  z-index: 8;
+  z-index: 6;
   max-width: min(18rem, calc(100% - var(--pad-x) - var(--pad-x-right) - var(--tap) - var(--s-2)));
   pointer-events: none;
   transition: bottom var(--dur-sheet) var(--ease-standard);
@@ -299,7 +299,7 @@ body:has(.shell) {
 
 .shell:has(.map-filter-bar) .shell-map__status {
   bottom: calc(
-    var(--sheet-h) + var(--s-2) + var(--map-filter-bar-h) + var(--s-2) +
+    var(--sheet-h) + var(--s-2) + var(--map-filter-bar-h) + var(--s-3) +
       env(safe-area-inset-bottom, 0px)
   );
 }

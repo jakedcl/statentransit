@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATEN_ISLAND_BOUNDS } from "../config/borough.ts";
-import { NYC_SERVICE_BOUNDS } from "../config/nyc-area.ts";
+import { SIM_SERVICE_BOUNDS } from "../config/sim-service-area.ts";
 import {
   NETWORK_MAP_INITIAL_BOUNDS,
   NETWORK_MAP_MAX_BOUNDS,
@@ -74,8 +74,8 @@ describe("network map bounds", () => {
   it("max bounds wrap the NYC service area with pan margin", () => {
     const pad = 0.2;
     expect(NETWORK_MAP_MAX_BOUNDS).toEqual([
-      [NYC_SERVICE_BOUNDS.latMin - pad, NYC_SERVICE_BOUNDS.lonMin - pad],
-      [NYC_SERVICE_BOUNDS.latMax + pad, NYC_SERVICE_BOUNDS.lonMax + pad],
+      [SIM_SERVICE_BOUNDS.latMin - pad, SIM_SERVICE_BOUNDS.lonMin - pad],
+      [SIM_SERVICE_BOUNDS.latMax + pad, SIM_SERVICE_BOUNDS.lonMax + pad],
     ]);
   });
 

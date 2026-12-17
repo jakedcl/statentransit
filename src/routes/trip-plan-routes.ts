@@ -9,7 +9,7 @@ import {
   TRIP_ORIGIN_WALK_MAX_MILES,
   type TripPlanCandidate,
 } from "../../config/trip-planner";
-import { isInNycServiceArea } from "../../config/nyc-area";
+import { isInSimServiceArea } from "../../config/sim-service-area";
 import { filterArrivalsToScope } from "../../config/scope";
 import { cachedFetch } from "../mta/cache";
 import {
@@ -102,8 +102,8 @@ trip.get("/plan", async (c) => {
   const endLat = endLatParsed.value;
   const endLon = endLonParsed.value;
   if (
-    !isInNycServiceArea(startLat, startLon) ||
-    !isInNycServiceArea(endLat, endLon)
+    !isInSimServiceArea(startLat, startLon) ||
+    !isInSimServiceArea(endLat, endLon)
   ) {
     return c.json(
       {

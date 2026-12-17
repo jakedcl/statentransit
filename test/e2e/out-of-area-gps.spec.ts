@@ -31,6 +31,12 @@ async function assertOutOfAreaExperience(page: Page, label: string) {
   await expect(note).toContainText("outside the SIM service area");
   await expect(note).toContainText("Showing Downtown hub");
   await expect(note.getByRole("button", { name: "Custom location" })).toBeVisible();
+  const panel = page.locator(".arrivals-panel-body");
+  const panelBox = await panel.boundingBox();
+  const noteBox = await note.boundingBox();
+  expect(panelBox).not.toBeNull();
+  expect(noteBox).not.toBeNull();
+  expect(noteBox!.width).toBeLessThanOrEqual(panelBox!.width + 2);
   await expect(page.locator(".network-map-host .network-user-location")).toHaveCount(0);
 
   await waitForNetworkMapLines(page);

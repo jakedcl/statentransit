@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import {
   filterPlanApproachingBuses,
@@ -838,6 +838,7 @@ export default function MapCanvas() {
           homeMap &&
           !suppressHomeNetworkRefit &&
           !s.focus &&
+          !s.locationPick &&
           !s.selectedStopKey &&
           !s.selectedBusId &&
           readNetworkMapUrlZoom() === null
@@ -907,6 +908,7 @@ export default function MapCanvas() {
         !homeMap ||
         readNetworkMapUrlZoom() !== null ||
         s.focus ||
+        s.locationPick ||
         s.selectedStopKey ||
         s.selectedBusId
       ) {
@@ -972,7 +974,7 @@ export default function MapCanvas() {
       const s = sceneRef.current;
       const stored = readUserLocation();
       const saved =
-        stored && isInNycServiceArea(stored.lat, stored.lon) ? stored : null;
+        stored && isInSimServiceArea(stored.lat, stored.lon) ? stored : null;
       const urlZoom = readNetworkMapUrlZoom();
       const stopCluster = s.selectedStopKey
         ? (clusterByKeyRef.current.get(s.selectedStopKey) ??
@@ -1199,6 +1201,17 @@ export default function MapCanvas() {
       if (pickMarkerRef.current === marker) pickMarkerRef.current = null;
     };
   }, [scene.locationPick, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const resize = () => {
+      requestAnimationFrame(() => map.resize());
+    };
+    resize();
+    window.addEventListener("statentransit:sheet-snap", resize);
+    return () => window.removeEventListener("statentransit:sheet-snap", resize);
+  }, [scene.locationPick, mapReady, viewReady]);
 
   useEffect(() => {
     const map = mapRef.current;

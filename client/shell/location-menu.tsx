@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { isInNycServiceArea } from "@config/nyc-area";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { LocateButton } from "../components/ui/LocateButton";
@@ -342,7 +342,7 @@ export function LocationMenuControl({
   };
 
   const confirmCustom = () => {
-    if (!pickPoint || !isInNycServiceArea(pickPoint.lat, pickPoint.lon)) {
+    if (!pickPoint || !isInSimServiceArea(pickPoint.lat, pickPoint.lon)) {
       setMessage("Pick a spot in the NYC area.");
       return;
     }
@@ -352,6 +352,7 @@ export function LocationMenuControl({
       pickPoint.lat,
       pickPoint.lon,
       labelStillFits ? pickLabel.text : undefined,
+      { outsideServiceArea: false },
     );
     setScene({
       userLocation: { lat: pickPoint.lat, lon: pickPoint.lon },

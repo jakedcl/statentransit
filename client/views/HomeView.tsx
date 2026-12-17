@@ -14,9 +14,7 @@ import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 import { stopNextServiceLabel } from "../lib/nearby-stop-service";
 import { stopPageHref } from "../lib/route-hrefs";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
-import type { NearbySimStop, StopMonitoringPayload } from "../lib/types";
-import type { CommuteDirection } from "@config/favorites";
-import type { TravelDirectionFilter } from "@config/travel-direction-filter";
+import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { type LatLon, shouldFocusHomeMap } from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
@@ -25,18 +23,7 @@ import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
 import { useFavoritesOnly } from "../lib/favorites-only";
 import { applyDowntownHubLocation, DOWNTOWN_HUB_LABEL } from "../lib/downtown-hub";
-import {
-  nearbyLocationNoteNearPlace,
-  nearbyLocationNoteSubline,
-  nearbyLocationNoteTitle,
-  OUT_OF_SIM_SERVICE_AREA_HEADLINE,
-  outOfAreaFallbackSubline,
-} from "../lib/nearby-location-note";
-import {
-  applyOutOfAreaGpsFallback,
-  applyStatenIslandExploreLocation,
-  STATEN_ISLAND_EXPLORE_LABEL,
-} from "../lib/service-area-fallback";
+import { NearbyLocationNote } from "../components/NearbyLocationNote";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -89,108 +76,6 @@ function SavedStops({
         </button>
       ) : null}
     </section>
-  );
-}
-
-/** GPS was outside the SIM corridor: explain the fallback and offer other explore points. */
-function OutOfAreaLocationNote({
-  atHub,
-  stops,
-  onUseMyLocation,
-  locating,
-  onSetCustomLocation,
-}: {
-  atHub: boolean;
-  stops: NearbySimStop[];
-  onUseMyLocation: () => void;
-  locating: boolean;
-  onSetCustomLocation: () => void;
-}) {
-  const nearPlace = nearbyLocationNoteNearPlace(atHub, stops);
-  const { setScene } = useScene();
-  return (
-    <div class="hub-note hub-note--out-of-area" data-testid="hub-note">
-      <p class="hub-note__text">
-        <strong>{OUT_OF_SIM_SERVICE_AREA_HEADLINE}</strong>
-        <span class="hub-note__sub">
-          {outOfAreaFallbackSubline(atHub)}
-          {nearPlace ? (
-            <>
-              {" · near "}
-              <span class="hub-note__near-place">{nearPlace}</span>
-            </>
-          ) : null}
-          {atHub ? " · To Staten Island · soonest first" : null}
-        </span>
-      </p>
-      <div class="hub-note__actions">
-        <button
-          type="button"
-          class="hub-note__action"
-          onClick={onUseMyLocation}
-          disabled={locating}
-        >
-          {locating ? "Locating…" : "Use my location"}
-        </button>
-        <button type="button" class="hub-note__action hub-note__action--secondary" onClick={onSetCustomLocation}>
-          Custom location
-        </button>
-        <button
-          type="button"
-          class="hub-note__action hub-note__action--secondary"
-          onClick={() =>
-            atHub
-              ? applyStatenIslandExploreLocation(setScene)
-              : applyOutOfAreaGpsFallback(setScene)
-          }
-        >
-          {atHub ? STATEN_ISLAND_EXPLORE_LABEL : DOWNTOWN_HUB_LABEL}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Custom pin or hub preset: where Nearby is looking, and the way back to GPS. */
-function NearbyLocationNote({
-  atHub,
-  travelDirectionFilter,
-  commute,
-  stops,
-  onUseMyLocation,
-  locating,
-}: {
-  atHub: boolean;
-  travelDirectionFilter: TravelDirectionFilter;
-  commute: CommuteDirection | null;
-  stops: NearbySimStop[];
-  onUseMyLocation: () => void;
-  locating: boolean;
-}) {
-  const title = nearbyLocationNoteTitle(atHub);
-  const nearPlace = nearbyLocationNoteNearPlace(atHub, stops);
-  const sub = nearbyLocationNoteSubline(atHub, travelDirectionFilter, commute);
-  return (
-    <div class="hub-note" data-testid="hub-note">
-      <p class="hub-note__text">
-        <strong>{title}</strong>
-        {nearPlace ? (
-          <>
-            {"\u00a0·\u00a0near "}
-            <span class="hub-note__near-place">{nearPlace}</span>
-          </>
-        ) : null}
-        <span class="hub-note__sub">{sub}</span>
-      </p>
-      <button
-        type="button"
-        class="hub-note__action"
-        onClick={onUseMyLocation}
-        disabled={locating}
-      >
-        {locating ? "Locating…" : "Use my location"}
-      </button>
-    </div>
   );
 }
 
@@ -417,22 +302,16 @@ export function HomeView() {
             <h2 id={NEARBY_TITLE_ID} class="section-title">
               Nearby stops
             </h2>
-            {gpsOutsideServiceArea ? (
-              <OutOfAreaLocationNote
-                atHub={atHub}
-                stops={stops}
-                onUseMyLocation={requestLocation}
-                locating={locating}
-                onSetCustomLocation={() => setScene({ locateCustomPickerOpen: true })}
-              />
-            ) : userLocationIsCustom ? (
+            {gpsOutsideServiceArea || userLocationIsCustom ? (
               <NearbyLocationNote
+                variant={gpsOutsideServiceArea ? "out-of-area" : "custom"}
                 atHub={atHub}
                 travelDirectionFilter={travelDirectionFilter}
                 commute={commute}
                 stops={stops}
                 onUseMyLocation={requestLocation}
                 locating={locating}
+                onSetCustomLocation={() => setScene({ locateCustomPickerOpen: true })}
               />
             ) : null}
             {beyondRange ? (
