@@ -119,6 +119,10 @@ const MAX_BOTTOM_PAD_SHARE = 0.6;
 /** ESRI raster labels bleed under the desktop sidebar without extra camera inset. */
 const DESKTOP_LABEL_COLLISION_PAD_PX = 36;
 
+/** Left map padding when the desktop arrivals panel is docked as a sidebar. */
+export const DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX =
+  DESKTOP_PANEL_PX + DESKTOP_LABEL_COLLISION_PAD_PX;
+
 const ATTRIBUTION_SELECTORS = ".maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left";
 
 /** Mobile: inset from map bottom to the top of the sheet and the attribution strip above it. */
@@ -177,10 +181,7 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   if (desktop) {
     const sheet = shell?.querySelector(".sheet");
     if (sheet?.getAttribute("data-snap") === "sidebar") {
-      padding.left = Math.max(
-        padding.left,
-        DESKTOP_PANEL_PX + DESKTOP_LABEL_COLLISION_PAD_PX,
-      );
+      padding.left = Math.max(padding.left, DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX);
     }
   }
   return padding;
