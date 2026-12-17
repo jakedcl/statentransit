@@ -97,17 +97,24 @@ export function storedOutsideServiceArea(
 }
 
 /**
- * Trip planner may copy stored coords into From only for a real rider start
- * (in-area GPS or confirmed custom pin), never hub/explore fallbacks.
+ * Trip planner may copy stored coords into From only for a labeled custom pin
+ * (never hub/explore fallbacks). GPS and legacy rows geocode via locateStart.
  */
 export function storedLocationPrefillsTripStart(
   row: StoredUserLocation | null | undefined,
 ): boolean {
   if (!row) return false;
   if (storedOutsideServiceArea(row) || isHubUserLocation(row)) return false;
-  if (row.source === "gps") return true;
-  if (row.source === "custom") return true;
-  return row.source == null;
+  return row.source === "custom" && Boolean(row.label?.trim());
+}
+
+/** Stored coords locateStart may use; hub/out-of-area explore coords are ignored. */
+export function storedLocationForTripPlannerLocate(
+  row: StoredUserLocation | null | undefined,
+): StoredUserLocation | null {
+  if (!row) return null;
+  if (storedOutsideServiceArea(row) || isHubUserLocation(row)) return null;
+  return row;
 }
 
 /** Set by hand (a custom pin or the Downtown hub), so GPS fixes must not replace it. */

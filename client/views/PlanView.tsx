@@ -38,6 +38,7 @@ import {
   isCustomUserLocation,
   readUserLocation,
   saveGpsUserLocation,
+  storedLocationForTripPlannerLocate,
   storedLocationPrefillsTripStart,
   type StoredUserLocation,
 } from "../lib/user-location";
@@ -166,7 +167,10 @@ export function PlanView() {
         locationRequest.current += 1;
       };
     }
-    void locateStart(storedTripStart, fromDestinationLink ? "destination-link" : "initial");
+    void locateStart(
+      storedLocationForTripPlannerLocate(stored),
+      fromDestinationLink ? "destination-link" : "initial",
+    );
     return () => {
       locationRequest.current += 1;
     };

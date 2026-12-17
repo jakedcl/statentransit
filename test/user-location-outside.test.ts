@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   readUserLocation,
   saveCustomUserLocation,
-  saveHubUserLocation,
   saveGpsUserLocation,
+  saveHubUserLocation,
+  storedLocationForTripPlannerLocate,
   storedLocationPrefillsTripStart,
   storedOutsideServiceArea,
 } from "../client/lib/user-location";
@@ -41,5 +42,10 @@ describe("stored outsideServiceArea", () => {
     expect(storedLocationPrefillsTripStart(readUserLocation())).toBe(false);
     saveCustomUserLocation(40.61, -74.13, "Home");
     expect(storedLocationPrefillsTripStart(readUserLocation())).toBe(true);
+    saveGpsUserLocation(40.61, -74.13);
+    expect(storedLocationPrefillsTripStart(readUserLocation())).toBe(false);
+    expect(storedLocationForTripPlannerLocate(readUserLocation())).not.toBeNull();
+    saveHubUserLocation(40.712, -74.008, { outsideServiceArea: true });
+    expect(storedLocationForTripPlannerLocate(readUserLocation())).toBeNull();
   });
 });
