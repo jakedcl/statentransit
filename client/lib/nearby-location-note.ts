@@ -11,8 +11,17 @@ import {
   DOWNTOWN_HUB_LABEL,
   DOWNTOWN_HUB_NEAR_STOP,
 } from "./downtown-hub";
+import { STATEN_ISLAND_EXPLORE_LABEL } from "./service-area-fallback";
 
 export const CUSTOM_LOCATION_LABEL = "Custom location";
+
+export const OUT_OF_SIM_SERVICE_AREA_HEADLINE =
+  "You're outside the SIM service area.";
+
+export function outOfAreaFallbackSubline(atHub: boolean): string {
+  if (atHub) return "Showing Downtown hub";
+  return `Showing ${STATEN_ISLAND_EXPLORE_LABEL}`;
+}
 
 /** Title for the Nearby location banner (hub preset, custom pin label, or default). */
 export function nearbyLocationNoteTitle(atHub: boolean): string {

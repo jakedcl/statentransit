@@ -6,6 +6,8 @@ import {
   nearbyLocationNoteNearPlace,
   nearbyLocationNoteSubline,
   nearbyLocationNoteTitle,
+  OUT_OF_SIM_SERVICE_AREA_HEADLINE,
+  outOfAreaFallbackSubline,
 } from "../client/lib/nearby-location-note";
 import type { NearbySimStop } from "../client/lib/types";
 import { saveCustomUserLocation } from "../client/lib/user-location";
@@ -60,6 +62,12 @@ describe("nearby location note copy", () => {
     const stops = [stop("a", "Far stop", 500), stop("b", "Near stop", 50)];
     expect(nearestNearbyStopDisplayName(stops)).toBe("Near Stop");
     expect(nearbyLocationNoteNearPlace(false, stops)).toBe("Near Stop");
+  });
+
+  it("out-of-area fallback copy", () => {
+    expect(OUT_OF_SIM_SERVICE_AREA_HEADLINE).toContain("outside the SIM service area");
+    expect(outOfAreaFallbackSubline(true)).toBe("Showing Downtown hub");
+    expect(outOfAreaFallbackSubline(false)).toBe("Showing Staten Island");
   });
 
   it("custom subline respects travel filter then commute", () => {

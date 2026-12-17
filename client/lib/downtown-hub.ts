@@ -18,6 +18,7 @@ export function applyDowntownHubLocation(setScene: (patch: Partial<SceneState>) 
     userLocation: { lat, lon },
     userLocationIsCustom: true,
     userLocationAtHub: true,
+    gpsOutsideServiceArea: false,
     locationPick: null,
     focus: { lat, lon, zoom: 15 },
   });

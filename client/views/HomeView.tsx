@@ -29,7 +29,14 @@ import {
   nearbyLocationNoteNearPlace,
   nearbyLocationNoteSubline,
   nearbyLocationNoteTitle,
+  OUT_OF_SIM_SERVICE_AREA_HEADLINE,
+  outOfAreaFallbackSubline,
 } from "../lib/nearby-location-note";
+import {
+  applyOutOfAreaGpsFallback,
+  applyStatenIslandExploreLocation,
+  STATEN_ISLAND_EXPLORE_LABEL,
+} from "../lib/service-area-fallback";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -82,6 +89,65 @@ function SavedStops({
         </button>
       ) : null}
     </section>
+  );
+}
+
+/** GPS was outside the SIM corridor: explain the fallback and offer other explore points. */
+function OutOfAreaLocationNote({
+  atHub,
+  stops,
+  onUseMyLocation,
+  locating,
+  onSetCustomLocation,
+}: {
+  atHub: boolean;
+  stops: NearbySimStop[];
+  onUseMyLocation: () => void;
+  locating: boolean;
+  onSetCustomLocation: () => void;
+}) {
+  const nearPlace = nearbyLocationNoteNearPlace(atHub, stops);
+  const { setScene } = useScene();
+  return (
+    <div class="hub-note hub-note--out-of-area" data-testid="hub-note">
+      <p class="hub-note__text">
+        <strong>{OUT_OF_SIM_SERVICE_AREA_HEADLINE}</strong>
+        <span class="hub-note__sub">
+          {outOfAreaFallbackSubline(atHub)}
+          {nearPlace ? (
+            <>
+              {" · near "}
+              <span class="hub-note__near-place">{nearPlace}</span>
+            </>
+          ) : null}
+          {atHub ? " · To Staten Island · soonest first" : null}
+        </span>
+      </p>
+      <div class="hub-note__actions">
+        <button
+          type="button"
+          class="hub-note__action"
+          onClick={onUseMyLocation}
+          disabled={locating}
+        >
+          {locating ? "Locating…" : "Use my location"}
+        </button>
+        <button type="button" class="hub-note__action hub-note__action--secondary" onClick={onSetCustomLocation}>
+          Custom location
+        </button>
+        <button
+          type="button"
+          class="hub-note__action hub-note__action--secondary"
+          onClick={() =>
+            atHub
+              ? applyStatenIslandExploreLocation(setScene)
+              : applyOutOfAreaGpsFallback(setScene)
+          }
+        >
+          {atHub ? STATEN_ISLAND_EXPLORE_LABEL : DOWNTOWN_HUB_LABEL}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -158,6 +224,7 @@ export function HomeView() {
     geoMessage,
     geo,
     atHub,
+    gpsOutsideServiceArea,
   } = useArrivalsFeed();
 
   // Point the map at you when the page opens or your location really changes. GPS updates
@@ -350,7 +417,15 @@ export function HomeView() {
             <h2 id={NEARBY_TITLE_ID} class="section-title">
               Nearby stops
             </h2>
-            {userLocationIsCustom ? (
+            {gpsOutsideServiceArea ? (
+              <OutOfAreaLocationNote
+                atHub={atHub}
+                stops={stops}
+                onUseMyLocation={requestLocation}
+                locating={locating}
+                onSetCustomLocation={() => setScene({ locateCustomPickerOpen: true })}
+              />
+            ) : userLocationIsCustom ? (
               <NearbyLocationNote
                 atHub={atHub}
                 travelDirectionFilter={travelDirectionFilter}

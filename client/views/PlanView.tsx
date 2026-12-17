@@ -22,6 +22,7 @@ import {
   fetchTripPlan,
 } from "../lib/api";
 import { geocodeFocusForPlanner } from "@config/planner-suggestions";
+import { isInSimServiceArea } from "@config/sim-service-area";
 import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDisplayLabel } from "../lib/plan-labels";
@@ -103,6 +104,19 @@ export function PlanView() {
       .then(({ coords }) => ({ lat: coords.latitude, lon: coords.longitude }))
       .catch(() => null);
     if (request !== locationRequest.current) return;
+
+    if (
+      position &&
+      !stored &&
+      !isInSimServiceArea(position.lat, position.lon)
+    ) {
+      setLocating(false);
+      if (source === "button") {
+        setStartQuery("");
+        setStart(emptyEndpoint());
+      }
+      return;
+    }
 
     const place = position ? await resolvePlaceAt(position.lat, position.lon) : null;
     if (request !== locationRequest.current) return;

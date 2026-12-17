@@ -96,6 +96,10 @@ export type SceneState = {
   userLocationIsCustom: boolean;
   /** True when `userLocation` is the Downtown hub preset (also custom). */
   userLocationAtHub: boolean;
+  /** True when Nearby is showing a hub/SI fallback because live GPS was outside the SIM area. */
+  gpsOutsideServiceArea: boolean;
+  /** Home banner asks to open the custom location picker (LocationMenuControl handles). */
+  locateCustomPickerOpen: boolean;
   /** Draggable pin while picking a custom location on the map. */
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
@@ -126,6 +130,8 @@ export const EMPTY_SCENE: SceneState = {
   userLocation: null,
   userLocationIsCustom: false,
   userLocationAtHub: false,
+  gpsOutsideServiceArea: false,
+  locateCustomPickerOpen: false,
   locationPick: null,
   deviceGps: null,
   arrivalsNearMiles: null,

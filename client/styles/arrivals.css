@@ -613,6 +613,23 @@
   opacity: 0.6;
 }
 
+.hub-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  justify-content: flex-end;
+}
+
+.hub-note__action--secondary {
+  background: transparent;
+  color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px var(--c-accent);
+}
+
+.hub-note--out-of-area .hub-note__actions {
+  width: 100%;
+}
+
 /* Desktop sidebar (~400px): keep the full cross-street on its own line; button below. */
 @media (min-width: 1024px) {
   .hub-note {
