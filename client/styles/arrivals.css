@@ -3,13 +3,22 @@
   flex-direction: column;
   gap: var(--s-3);
   padding-bottom: var(--s-6);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 .arrivals-panel-body {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 /* Pinned search row: same surface as the sheet; list scrolls underneath. */
@@ -139,11 +148,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .stop-card--arrivals {
   position: relative;
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow-x: clip;
   padding: var(--s-4);
   border-radius: var(--r-card);
@@ -312,6 +327,8 @@
 
 .arrival-scheduled__times {
   white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .arrival-scheduled__time {
@@ -558,6 +575,11 @@
   line-height: var(--lh-1);
 }
 
+.stop-route-group__list {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .stop-route-group__row.arrival-row--dest-continued {
   min-height: 1.75rem;
 }
@@ -631,8 +653,8 @@
 }
 
 .hub-note__action {
-  flex: 1 1 calc(50% - var(--s-2));
-  min-width: min(100%, 9.5rem);
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s-3);
@@ -665,11 +687,6 @@
 }
 
 @media (min-width: 1024px) {
-  .hub-note__actions--multi .hub-note__action {
-    flex: 1 1 calc(33.333% - var(--s-2));
-    min-width: min(100%, 7.5rem);
-  }
-
   .hub-note__actions--single {
     justify-content: flex-end;
   }

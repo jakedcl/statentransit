@@ -69,10 +69,11 @@ export function NearbyLocationNote({
           <span class="hub-note__sub">
             {nearPlace ? (
               <>
-                {"· near "}
+                {"Near "}
                 <span class="hub-note__near-place">{nearPlace}</span>
               </>
             ) : null}
+            {nearPlace && sub ? " · " : null}
             {sub}
           </span>
         )}

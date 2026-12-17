@@ -331,6 +331,13 @@ body:has(.shell) {
 /* Same right inset as the control column up top; the 44px tap box centres the (i) under it. */
 .shell .maplibregl-ctrl-bottom-right {
   right: var(--pad-x-right);
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.shell .maplibregl-ctrl-bottom-right > * {
+  pointer-events: auto;
 }
 
 .shell .maplibregl-ctrl-attrib a {
@@ -350,14 +357,20 @@ body:has(.shell) {
     min-width: var(--tap);
     min-height: var(--tap);
     max-width: var(--tap);
+    max-height: var(--tap);
     padding: 0;
     margin: 0;
     box-sizing: border-box;
     overflow: hidden;
     position: relative;
-    background: transparent;
+    background: transparent !important;
     box-shadow: none;
     color: inherit;
+  }
+
+  .shell .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)
+    .maplibregl-ctrl-attrib-inner {
+    display: none !important;
   }
 
   .shell .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)::after {
@@ -1269,7 +1282,9 @@ body:has(.shell) {
 .sheet__content {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
+  overflow-x: clip;
   padding: 0 var(--pad-x-right) calc(var(--s-6) + env(safe-area-inset-bottom, 0px)) var(--pad-x);
   touch-action: none;
 }
@@ -1306,8 +1321,11 @@ body:has(.shell) {
     top: 0;
     right: auto;
     width: var(--panel-w);
+    max-width: var(--panel-w);
+    min-width: 0;
     height: auto !important;
     max-height: none;
+    overflow-x: clip;
     border-radius: 0;
     transition: none;
     box-shadow: var(--elev-overlay);
@@ -1385,7 +1403,7 @@ body:has(.shell) {
   }
 
   .shell:has(.map-filter-bar) .shell-map__status {
-    bottom: calc(var(--s-4) + var(--map-filter-bar-h) + var(--s-2));
+    bottom: calc(var(--s-4) + var(--map-filter-bar-h) + var(--s-3) + 2.75rem);
   }
 
   .shell-map__status {
@@ -1393,9 +1411,14 @@ body:has(.shell) {
     right: auto;
     bottom: var(--s-4);
     top: auto;
-    max-width: min(18rem, calc(100% - var(--panel-w) - 2 * var(--s-4) - var(--tap)));
+    z-index: 5;
+    max-width: min(14rem, calc(100% - var(--panel-w) - 2 * var(--s-4) - 12rem));
     text-align: left;
     transition: none;
+  }
+
+  .shell .maplibregl-ctrl-bottom-right {
+    z-index: 2;
   }
 
   /* Desktop: attribution sits bottom-right of the map area. */
@@ -1468,8 +1491,12 @@ body:has(.shell) {
   }
 
   .sheet .arrivals-panel-body {
-    overflow: visible;
+    overflow-x: clip;
     padding: 0;
+  }
+
+  .sheet .arrivals-page {
+    overflow-x: clip;
   }
 
   .sheet .plan-map-host {
