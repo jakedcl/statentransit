@@ -141,6 +141,19 @@ body:has(.shell) {
   box-shadow: var(--elev-card);
 }
 
+@media (max-width: 1023px) {
+  /* backdrop-filter repaints a huge opaque layer over the map after custom-pick search input updates. */
+  .map-filter-bar__panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in srgb, var(--c-bg) 94%, transparent);
+  }
+
+  body:has(.locate-dock__float--pick-mobile) .map-filter-bar {
+    display: none;
+  }
+}
+
 .map-filter-bar__row {
   display: flex;
   align-items: stretch;

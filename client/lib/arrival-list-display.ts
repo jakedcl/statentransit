@@ -70,24 +70,17 @@ export function formatInlineLiveMinutes(minutesList: Array<number | null>): {
   hasUnit: boolean;
 } {
   const known = minutesList.filter((m): m is number => m !== null);
-  const displayList = known.length > 0 ? known : minutesList;
-  const allPositive = displayList.every((m) => m !== null && m > 0);
+  const displayList =
+    known.length > 0 ? [...known].sort((a, b) => a - b) : minutesList;
   const formatPart = (m: number | null): string => {
     if (m === null) return "—";
     if (m <= 0) return "Now";
     return String(m);
   };
-  const text = allPositive
-    ? `${displayList.map(formatPart).join(", ")} min`
-    : displayList
-        .map((m) => {
-          if (m === null) return "—";
-          if (m <= 0) return "Now";
-          return `${m} min`;
-        })
-        .join(", ");
-  const useTrailingUnit = allPositive && displayList.length > 0;
-  const hasUnit = useTrailingUnit;
+  const parts = displayList.map(formatPart);
+  const hasNumericMinutes = displayList.some((m) => m !== null && m > 0);
+  const hasUnit = hasNumericMinutes;
+  const text = hasUnit ? `${parts.join(", ")} min` : parts.join(", ");
   const ariaLabel = displayList
     .map((m) => {
       if (m === null) return "Time unavailable";

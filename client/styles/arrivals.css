@@ -327,7 +327,7 @@
 
 .arrival-scheduled__times {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 0;
 }
 
