@@ -91,7 +91,9 @@ async function routeIsClearOfCard(page: Page) {
     if (!host || !box || box.length !== 4) return false;
     const [x0, y0, x1, y1] = box;
     const desktop = card.width < window.innerWidth;
-    const left = desktop ? card.width : 0;
+    const hostLeft = host.getBoundingClientRect().left;
+    // Inset desktop map: canvas is already right of the sidebar (left === 0 in host coords).
+    const left = desktop && hostLeft < card.width - 2 ? card.width : 0;
     const bottom = desktop ? host.clientHeight : card.y;
     return x0 >= left && y0 >= 0 && x1 <= host.clientWidth && y1 <= bottom && y1 > y0;
   }, sheet);
