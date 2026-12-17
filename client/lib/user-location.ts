@@ -96,12 +96,18 @@ export function storedOutsideServiceArea(
   return row?.outsideServiceArea === true;
 }
 
-/** Trip planner should not treat explore fallbacks as the rider's real start. */
+/**
+ * Trip planner may copy stored coords into From only for a real rider start
+ * (in-area GPS or confirmed custom pin), never hub/explore fallbacks.
+ */
 export function storedLocationPrefillsTripStart(
   row: StoredUserLocation | null | undefined,
 ): boolean {
-  if (!row || !isCustomUserLocation(row)) return false;
-  return !storedOutsideServiceArea(row);
+  if (!row) return false;
+  if (storedOutsideServiceArea(row) || isHubUserLocation(row)) return false;
+  if (row.source === "gps") return true;
+  if (row.source === "custom") return true;
+  return row.source == null;
 }
 
 /** Set by hand (a custom pin or the Downtown hub), so GPS fixes must not replace it. */

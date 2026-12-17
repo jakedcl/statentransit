@@ -117,6 +117,19 @@ for (const [label, viewport, isMobile] of [
       const box = await mapHost.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.height).toBeGreaterThan(label === "mobile" ? 380 : 500);
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const canvas = document.querySelector(
+              ".network-map-host .maplibregl-canvas",
+            ) as HTMLCanvasElement | null;
+            return canvas ? { w: canvas.width, h: canvas.height } : null;
+          }),
+        )
+        .toMatchObject({
+          w: expect.any(Number),
+          h: expect.any(Number),
+        });
       await expect(page.locator(".network-location-pick")).toBeVisible();
     });
   });

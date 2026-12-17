@@ -66,15 +66,15 @@ export function NearbyLocationNote({
             {atHub ? " · To Staten Island · soonest first" : null}
           </span>
         ) : (
-          <>
+          <span class="hub-note__sub">
             {nearPlace ? (
               <>
-                {"\u00a0·\u00a0near "}
+                {"· near "}
                 <span class="hub-note__near-place">{nearPlace}</span>
               </>
             ) : null}
-            <span class="hub-note__sub">{sub}</span>
-          </>
+            {sub}
+          </span>
         )}
       </p>
       <div

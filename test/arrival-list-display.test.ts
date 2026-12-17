@@ -101,9 +101,16 @@ describe("formatInlineLiveMinutes", () => {
 
   it("handles Now with following minutes", () => {
     expect(formatInlineLiveMinutes([0, 10, 24])).toEqual({
-      text: "Now, 10, 24 min",
+      text: "Now, 10 min, 24 min",
       ariaLabel: "Now, 10 minutes, 24 minutes",
-      hasUnit: true,
+      hasUnit: false,
+    });
+  });
+
+  it("never appends min to Now in a mixed list", () => {
+    expect(formatInlineLiveMinutes([49, 0])).toMatchObject({
+      text: "49 min, Now",
+      hasUnit: false,
     });
   });
 

@@ -1296,6 +1296,12 @@ body:has(.shell) {
 
 /* Desktop: static 400px sidebar, no snaps. */
 @media (min-width: 1024px) {
+  .shell-map {
+    left: var(--panel-w);
+    right: 0;
+    width: auto;
+  }
+
   .sheet {
     top: 0;
     right: auto;
@@ -1405,7 +1411,7 @@ body:has(.shell) {
   }
 
   .shell .maplibregl-ctrl-bottom-left {
-    margin-left: calc(var(--panel-w) + var(--s-2));
+    margin-left: var(--s-2);
   }
 
   .map-controls {

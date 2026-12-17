@@ -1204,14 +1204,36 @@ export default function MapCanvas() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map) return;
+    const host = hostRef.current;
+    if (!mapReady || !map || !host) return;
     const resize = () => {
       requestAnimationFrame(() => map.resize());
     };
-    resize();
-    window.addEventListener("statentransit:sheet-snap", resize);
-    return () => window.removeEventListener("statentransit:sheet-snap", resize);
-  }, [scene.locationPick, mapReady, viewReady]);
+    const resizeBurst = () => {
+      resize();
+      for (const ms of [50, 150, 350, 600]) {
+        window.setTimeout(resize, ms);
+      }
+    };
+    resizeBurst();
+    window.addEventListener("statentransit:sheet-snap", resizeBurst);
+    const sheet = host.closest(".shell")?.querySelector(".sheet");
+    const onTransitionEnd = (e: Event) => {
+      if (e instanceof TransitionEvent && e.propertyName === "height") resize();
+    };
+    sheet?.addEventListener("transitionend", onTransitionEnd);
+    const shell = host.closest(".shell");
+    let shellRo: ResizeObserver | null = null;
+    if (shell && typeof ResizeObserver !== "undefined") {
+      shellRo = new ResizeObserver(resize);
+      shellRo.observe(shell);
+    }
+    return () => {
+      window.removeEventListener("statentransit:sheet-snap", resizeBurst);
+      sheet?.removeEventListener("transitionend", onTransitionEnd);
+      shellRo?.disconnect();
+    };
+  }, [scene.locationPick, mapReady, viewReady, sheet.height, sheet.snap]);
 
   useEffect(() => {
     const map = mapRef.current;

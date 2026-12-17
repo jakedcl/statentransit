@@ -67,6 +67,11 @@ async function assertOutOfAreaExperience(page: Page, label: string) {
     source: "hub",
   });
 
+  await page.goto("/plan");
+  await expect(page.locator("#trip-start")).toHaveValue("");
+  await page.reload();
+  await expect(page.locator("#trip-start")).toHaveValue("");
+
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
     path: `${ARTIFACT_DIR}/out-of-area-${label}.png`,

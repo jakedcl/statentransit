@@ -181,6 +181,9 @@ export function BottomSheet({
 
   useLayoutEffect(() => {
     setShellVar(height);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("statentransit:sheet-snap"));
+    }
   }, [height, setShellVar]);
 
   const suppressClicks = useCallback(() => {

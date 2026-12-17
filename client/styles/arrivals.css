@@ -287,9 +287,13 @@
 
 .arrival-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
+}
+
+.arrival-row .arrival-time {
+  justify-self: end;
 }
 
 .arrival-row--scheduled .arrival-scheduled,
@@ -332,6 +336,17 @@
   align-items: baseline;
   gap: var(--s-1);
   white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.arrival-time--now {
+  white-space: normal;
+}
+
+.arrival-time--now .arrival-time__number {
+  font-size: clamp(1.25rem, 0.55rem + 3.5vw, var(--arrival-time-number-font));
+  line-height: 1.1;
 }
 
 .arrival-time__number {
@@ -616,8 +631,8 @@
 }
 
 .hub-note__action {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 calc(50% - var(--s-2));
+  min-width: min(100%, 9.5rem);
   max-width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s-3);
@@ -629,7 +644,9 @@
   font-size: var(--fs-2);
   font-weight: var(--fw-strong);
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
 }
 
 .hub-note__actions--single .hub-note__action {
@@ -648,15 +665,9 @@
 }
 
 @media (min-width: 1024px) {
-  .hub-note__actions--multi {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .hub-note__actions--multi .hub-note__action {
-    width: 100%;
-    justify-content: center;
-    text-align: center;
+    flex: 1 1 calc(33.333% - var(--s-2));
+    min-width: min(100%, 7.5rem);
   }
 
   .hub-note__actions--single {

@@ -3,7 +3,7 @@ import type { RouteDirectionShapes } from "./bus-route-bearing";
 import { boundsForRouteShapes, networkMapMaxBoundsLngLat } from "./network-map-maplibre";
 import { NETWORK_MAP_INITIAL_BOUNDS } from "@config/network-map";
 import type { Map as MlMap } from "maplibre-gl";
-import { DESKTOP_PANEL_PX, DESKTOP_QUERY } from "../shell/BottomSheet";
+import { DESKTOP_QUERY } from "../shell/BottomSheet";
 
 /** Screen-space rectangle (CSS pixels, viewport coords). */
 export type ScreenRect = {
@@ -119,9 +119,8 @@ const MAX_BOTTOM_PAD_SHARE = 0.6;
 /** ESRI raster labels bleed under the desktop sidebar without extra camera inset. */
 const DESKTOP_LABEL_COLLISION_PAD_PX = 36;
 
-/** Left map padding when the desktop arrivals panel is docked as a sidebar. */
-export const DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX =
-  DESKTOP_PANEL_PX + DESKTOP_LABEL_COLLISION_PAD_PX;
+/** Extra camera inset on desktop (map canvas is already right of the sidebar). */
+export const DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX = DESKTOP_LABEL_COLLISION_PAD_PX;
 
 const ATTRIBUTION_SELECTORS = ".maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left";
 

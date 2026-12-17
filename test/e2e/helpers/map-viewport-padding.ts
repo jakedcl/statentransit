@@ -21,7 +21,11 @@ export async function waitE2eMapPaddingReady(page: Page) {
       const host = document.querySelector(".network-map-host") as MapHost | null;
       const pad = host?.__readMapPadding?.();
       if (!pad) return false;
-      if (window.innerWidth >= 1024) return pad.left >= 300;
+      if (window.innerWidth >= 1024) {
+        const hostLeft =
+          document.querySelector(".network-map-host")?.getBoundingClientRect().left ?? 0;
+        return hostLeft >= 380 && pad.left >= 20;
+      }
       return pad.bottom >= 350;
     },
     undefined,

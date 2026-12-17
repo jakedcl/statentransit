@@ -157,15 +157,16 @@ export function PlanView() {
     const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
     if (fromDestinationLink) document.getElementById("trip-end")?.focus();
     const stored = readUserLocation();
-    if (stored && storedLocationPrefillsTripStart(stored)) {
-      const label = stored.label?.trim() || "Custom location";
-      setStart({ label, lat: stored.lat, lon: stored.lon });
+    const storedTripStart = storedLocationPrefillsTripStart(stored) ? stored : null;
+    if (storedTripStart) {
+      const label = storedTripStart.label?.trim() || "Custom location";
+      setStart({ label, lat: storedTripStart.lat, lon: storedTripStart.lon });
       setStartQuery(label);
       return () => {
         locationRequest.current += 1;
       };
     }
-    void locateStart(stored, fromDestinationLink ? "destination-link" : "initial");
+    void locateStart(storedTripStart, fromDestinationLink ? "destination-link" : "initial");
     return () => {
       locationRequest.current += 1;
     };
