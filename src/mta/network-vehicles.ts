@@ -1,38 +1,31 @@
 import {
   matchesNetworkMapRoute,
-  NETWORK_MAP_AGENCY_ID,
-  NETWORK_VEHICLE_BATCH_SIZE,
-  NETWORK_VEHICLE_MAX_BACKFILL_LINES,
-  NETWORK_VEHICLE_BATCH_STAGGER_MS,
   NETWORK_VEHICLE_OPERATOR_REFS,
   NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS,
   NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS,
 } from "../../config/network-map";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
-import { activeRoutesSoon } from "../gtfs/timetable";
-import { gtfsTimetable } from "../gtfs/timetable-data";
 import { networkMapData, networkMapRouteList } from "../gtfs/network-map-data";
-import { cachedFetch } from "./cache";
+import { MTA_VEHICLE_MONITORING_DETAIL_LEVEL } from "../../config/mta-upstream";
+import { cachedFetch, matchCachedResponse } from "./cache";
 import {
-  buildVehicleMonitoringOperatorUrl,
-  buildVehicleMonitoringUrl,
-  fetchMtaJson,
-  normalizeLineRef,
-} from "./client";
+  readNetworkVehiclesMemory,
+  responseFromMemory,
+  writeNetworkVehiclesMemory,
+} from "./network-vehicles-memory";
+import { buildVehicleMonitoringOperatorUrl, fetchMtaJson } from "./client";
 import { loadFixture, usingFixtureMode } from "./load-fixture";
 import { parseVehicleMonitoringResponse } from "./parse-siri";
 import {
   compactVehiclesWithDebug,
   countVehiclesByRoute,
-  mergeCompactVehicles,
-  toCompactVehicle,
   type CompactFilterDebug,
   type CompactNetworkVehicle,
 } from "./compact-vehicles";
 import type { MtaEnv } from "./client";
 
 export const NETWORK_VEHICLES_BUNDLE_CACHE_URL =
-  "https://statentransit.internal/cache/network-vehicles-v6";
+  "https://statentransit.internal/cache/network-vehicles-v7";
 
 export type NetworkVehiclesFeedStatus =
   | "ok"
@@ -45,6 +38,8 @@ export type NetworkVehiclesDebug = CompactFilterDebug & {
   usedBatchedFallback: boolean;
   batchedLinesRequested: number;
   vehiclesByRoute: Record<string, number>;
+  vehicleMonitoringDetailLevel: string;
+  estimatedSubrequests: number;
 };
 
 export type NetworkVehiclesPayload = {
@@ -64,6 +59,33 @@ export type FetchNetworkVehiclesOpts = {
   debug?: boolean;
 };
 
+async function rememberNetworkVehiclesResponse(
+  response: Response,
+  ttlSeconds: number,
+): Promise<void> {
+  const body = await response.clone().arrayBuffer();
+  writeNetworkVehiclesMemory(
+    response,
+    body,
+    ttlSeconds,
+    ttlSeconds + NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS,
+  );
+}
+
+export async function readStaleNetworkVehiclesResponse(
+  _ttlSeconds: number,
+): Promise<Response | null> {
+  const { stale } = readNetworkVehiclesMemory();
+  if (stale) return responseFromMemory(stale, "STALE-MEM");
+  const cached = await matchCachedResponse(NETWORK_VEHICLES_BUNDLE_CACHE_URL, {
+    allowStale: true,
+  });
+  if (!cached) return null;
+  const headers = new Headers(cached.headers);
+  headers.set("X-Cache", "STALE");
+  return new Response(cached.body, { status: cached.status, headers });
+}
+
 export async function fetchNetworkVehicles(
   env: MtaEnv,
   ttlSeconds: number,
@@ -72,13 +94,32 @@ export async function fetchNetworkVehicles(
   if (opts?.debug) {
     return buildNetworkVehiclesResponse(env, ttlSeconds, opts);
   }
+
+  const { fresh, stale } = readNetworkVehiclesMemory();
+  if (fresh) return responseFromMemory(fresh, "HIT-MEM");
+
   const cacheRequest = new Request(NETWORK_VEHICLES_BUNDLE_CACHE_URL);
-  return cachedFetch(
-    cacheRequest,
-    async () => buildNetworkVehiclesResponse(env, ttlSeconds),
-    ttlSeconds,
-    { staleWhileRevalidateSeconds: NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS },
-  );
+  const runCached = () =>
+    cachedFetch(
+      cacheRequest,
+      async () => buildNetworkVehiclesResponse(env, ttlSeconds),
+      ttlSeconds,
+      { staleWhileRevalidateSeconds: NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS },
+    );
+
+  if (stale) {
+    const ctx = (globalThis as { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+    const revalidate = runCached()
+      .then((response) => rememberNetworkVehiclesResponse(response, ttlSeconds))
+      .catch(() => undefined);
+    if (ctx) ctx(revalidate);
+    else await revalidate;
+    return responseFromMemory(stale, "STALE-MEM");
+  }
+
+  const response = await runCached();
+  await rememberNetworkVehiclesResponse(response, ttlSeconds);
+  return response;
 }
 
 function configuredRoutes(): string[] {
@@ -93,26 +134,11 @@ export function batchedLinesForNetworkMap(env: MtaEnv): string[] {
   return configuredRoutes().filter(matchesNetworkMapRoute);
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function simNetworkInService(now = new Date()): boolean {
   return computeAllRouteStatuses(now).some(
     (r) => matchesNetworkMapRoute(r.shortName) && r.running,
   );
 }
-
-function routesMissingFromVehicles(
-  vehicles: CompactNetworkVehicle[],
-  lines: string[],
-): string[] {
-  const have = new Set(vehicles.map((v) => v.route));
-  return lines.filter((line) => !have.has(line));
-}
-
-/** Rotate the backfill window every 30 s so successive requests walk through the lines. */
-const BACKFILL_ROTATION_MS = 30_000;
 
 /** `count` items from `items`, starting `seed * count` places in and wrapping around. */
 function rotatingSlice<T>(items: T[], count: number, seed: number): T[] {
@@ -146,35 +172,6 @@ export function chooseBackfillLines(
   }
   const chosen = new Set(selected);
   return { selected, deferred: candidates.filter((line) => !chosen.has(line)) };
-}
-
-function pickBackfillLines(
-  candidates: string[],
-  now: Date,
-): { selected: string[]; deferredActive: string[] } {
-  if (candidates.length <= NETWORK_VEHICLE_MAX_BACKFILL_LINES) {
-    return { selected: candidates, deferredActive: [] };
-  }
-  const activeSoon = new Set(activeRoutesSoon(gtfsTimetable, now));
-  const { selected, deferred } = chooseBackfillLines(
-    candidates,
-    activeSoon,
-    NETWORK_VEHICLE_MAX_BACKFILL_LINES,
-    Math.floor(now.getTime() / BACKFILL_ROTATION_MS),
-  );
-  // Only lines that should have buses count as "partial"; idle lines being skipped is fine.
-  return {
-    selected,
-    deferredActive: deferred.filter((line) => activeSoon.has(line)),
-  };
-}
-
-function mergeFetchSources(
-  a: NetworkVehiclesPayload["source"],
-  b: NetworkVehiclesPayload["source"],
-): NetworkVehiclesPayload["source"] {
-  if (a === b) return a;
-  return "mixed";
 }
 
 function resolveFeedStatus(
@@ -236,80 +233,7 @@ async function fetchOperatorVehicles(
   return { ...best, upstreamCalls };
 }
 
-async function fetchBatchedLineVehicles(
-  env: MtaEnv,
-  lines: string[],
-): Promise<{
-  vehicles: CompactNetworkVehicle[];
-  source: "live" | "fixture" | "mixed";
-  upstreamCalls: number;
-  partialErrors: string[];
-}> {
-  const partialErrors: string[] = [];
-  const batches: CompactNetworkVehicle[][] = [];
-  let liveCount = 0;
-  let fixtureCount = 0;
-  let upstreamCalls = 0;
-
-  for (let i = 0; i < lines.length; i += NETWORK_VEHICLE_BATCH_SIZE) {
-    if (i > 0) await sleep(NETWORK_VEHICLE_BATCH_STAGGER_MS);
-    const chunk = lines.slice(i, i + NETWORK_VEHICLE_BATCH_SIZE);
-    await Promise.all(
-      chunk.map(async (shortName) => {
-        const lineRef = normalizeLineRef(shortName, NETWORK_MAP_AGENCY_ID);
-        const url = buildVehicleMonitoringUrl(lineRef);
-        const fixtureKey = `${url.pathname}:${lineRef}`;
-        upstreamCalls++;
-        try {
-          const { data, source } = await fetchMtaJson(
-            env,
-            url,
-            fixtureKey,
-            loadFixture,
-          );
-          if (source === "live") liveCount++;
-          else fixtureCount++;
-          const parsed = parseVehicleMonitoringResponse(data);
-          const compact = parsed.vehicles
-            .map((v) =>
-              toCompactVehicle({
-                ...v,
-                routeShortName: v.routeShortName || shortName,
-              }),
-            )
-            .filter((v): v is CompactNetworkVehicle => v !== null);
-          batches.push(compact);
-        } catch {
-          if (usingFixtureMode(env)) {
-            fixtureCount++;
-            batches.push([]);
-            return;
-          }
-          partialErrors.push(shortName);
-        }
-      }),
-    );
-  }
-
-  const source: "live" | "fixture" | "mixed" =
-    liveCount > 0 && fixtureCount > 0
-      ? "mixed"
-      : liveCount > 0
-        ? "live"
-        : "fixture";
-
-  return {
-    vehicles: mergeCompactVehicles(batches),
-    source,
-    upstreamCalls,
-    partialErrors,
-  };
-}
-
-async function loadNetworkVehicleFeedOperatorFirst(
-  env: MtaEnv,
-  now: Date,
-): Promise<{
+type NetworkVehicleFeed = {
   vehicles: CompactNetworkVehicle[];
   source: NetworkVehiclesPayload["source"];
   upstreamCalls: number;
@@ -319,61 +243,39 @@ async function loadNetworkVehicleFeedOperatorFirst(
   usedBatchedFallback: boolean;
   batchedLinesRequested: number;
   filterDebug: CompactFilterDebug;
-}> {
-  const mapLines = batchedLinesForNetworkMap(env);
+};
 
+/**
+ * Single agency-wide MTA SIRI call per refresh (no per-line fan-out; stays under Workers
+ * subrequest limits). Per-route gaps are not backfilled here — use `/api/routes/:id/vehicles`.
+ */
+async function loadNetworkVehicleFeed(
+  env: MtaEnv,
+  _now: Date,
+): Promise<NetworkVehicleFeed> {
   try {
     const operator = await fetchOperatorVehicles(env);
-    let vehicles = operator.vehicles;
-    let source: NetworkVehiclesPayload["source"] = operator.source;
-    let upstreamCalls = operator.upstreamCalls;
-    let fetchMode: NetworkVehiclesPayload["fetchMode"] = "operator";
-    let partialErrors: string[] = [];
-    let usedBatchedFallback = false;
-    let batchedLinesRequested = 0;
-
-    const missing = routesMissingFromVehicles(vehicles, mapLines);
-    const { selected: linesToFetch, deferredActive } = pickBackfillLines(
-      vehicles.length === 0 ? mapLines : missing,
-      now,
-    );
-
-    if (linesToFetch.length > 0) {
-      usedBatchedFallback = true;
-      batchedLinesRequested = linesToFetch.length;
-      const batched = await fetchBatchedLineVehicles(env, linesToFetch);
-      vehicles = mergeCompactVehicles([vehicles, batched.vehicles]);
-      upstreamCalls += batched.upstreamCalls;
-      partialErrors = [...batched.partialErrors, ...deferredActive];
-      fetchMode = "operator-then-batched";
-      source = mergeFetchSources(source, batched.source);
-    }
-
     return {
-      vehicles,
-      source,
-      upstreamCalls,
-      fetchMode,
-      partialErrors,
+      vehicles: operator.vehicles,
+      source: operator.source,
+      upstreamCalls: operator.upstreamCalls,
+      fetchMode: "operator",
+      partialErrors: [],
       operatorFailed: false,
-      usedBatchedFallback,
-      batchedLinesRequested,
+      usedBatchedFallback: false,
+      batchedLinesRequested: 0,
       filterDebug: operator.filterDebug,
     };
   } catch {
-    // Deferred lines are not reported here: any partialErrors would take priority over
-    // "operator_failed" in resolveFeedStatus and hide the operator outage from the client.
-    const { selected: fallbackLines } = pickBackfillLines(mapLines, now);
-    const batched = await fetchBatchedLineVehicles(env, fallbackLines);
     return {
-      vehicles: batched.vehicles,
-      source: batched.source,
-      upstreamCalls: batched.upstreamCalls,
-      fetchMode: "batched-lines",
-      partialErrors: batched.partialErrors,
+      vehicles: [],
+      source: usingFixtureMode(env) ? "fixture" : "live",
+      upstreamCalls: 0,
+      fetchMode: "operator",
+      partialErrors: [],
       operatorFailed: true,
-      usedBatchedFallback: true,
-      batchedLinesRequested: fallbackLines.length,
+      usedBatchedFallback: false,
+      batchedLinesRequested: 0,
       filterDebug: {
         rawCount: 0,
         acceptedCount: 0,
@@ -382,43 +284,6 @@ async function loadNetworkVehicleFeedOperatorFirst(
       },
     };
   }
-}
-
-type NetworkVehicleFeed = Awaited<
-  ReturnType<typeof loadNetworkVehicleFeedOperatorFirst>
->;
-
-/**
- * Live default: fetch each SIM line in parallel (~0.7 s for 27 lines) instead of the ~2.7 MB
- * agency-wide feed (~10–15 s). ~27 upstream calls plus cache I/O fits Workers subrequest limits
- * when the slow operator backfill path is not used.
- *
- * Fixture mode keeps operator-first (fixtures match agency-wide dumps). Set
- * `MTA_VEHICLE_FETCH_MODE=operator` to force the agency-wide feed in production.
- */
-async function loadNetworkVehicleFeed(
-  env: MtaEnv,
-  now: Date,
-): Promise<NetworkVehicleFeed> {
-  if (usingFixtureMode(env) || env.MTA_VEHICLE_FETCH_MODE === "operator") {
-    return loadNetworkVehicleFeedOperatorFirst(env, now);
-  }
-  const mapLines = batchedLinesForNetworkMap(env);
-  const batched = await fetchBatchedLineVehicles(env, mapLines);
-  if (mapLines.length > 0 && batched.partialErrors.length === mapLines.length) {
-    return loadNetworkVehicleFeedOperatorFirst(env, now);
-  }
-  return {
-    vehicles: batched.vehicles,
-    source: batched.source,
-    upstreamCalls: batched.upstreamCalls,
-    fetchMode: "batched-lines",
-    partialErrors: batched.partialErrors,
-    operatorFailed: false,
-    usedBatchedFallback: false,
-    batchedLinesRequested: mapLines.length,
-    filterDebug: { rawCount: 0, acceptedCount: 0, rejectedCount: 0, firstRejects: [] },
-  };
 }
 
 export async function buildNetworkVehiclesResponse(
@@ -473,6 +338,8 @@ export async function buildNetworkVehiclesResponse(
       usedBatchedFallback,
       batchedLinesRequested,
       vehiclesByRoute: countVehiclesByRoute(vehicles),
+      vehicleMonitoringDetailLevel: MTA_VEHICLE_MONITORING_DETAIL_LEVEL,
+      estimatedSubrequests: upstreamCalls,
     };
   }
 

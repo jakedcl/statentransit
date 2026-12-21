@@ -1,4 +1,5 @@
 import { STOP_MONITORING_BATCH_SIZE } from "@config/arrivals";
+import { NETWORK_VEHICLES_CLIENT_TIMEOUT_MS } from "@config/mta-upstream";
 import { DEFAULT_ROUTE_SHORTCUTS, type CommuteDirection } from "@config/favorites";
 import type {
   BusAlertsPayload,
@@ -239,7 +240,7 @@ export async function fetchNetworkMapBundle(): Promise<{
 }
 
 export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
-  return getJson("/api/vehicles");
+  return getJson("/api/vehicles", undefined, NETWORK_VEHICLES_CLIENT_TIMEOUT_MS);
 }
 
 let gtfsGeoPromise: Promise<GtfsGeoBundle> | null = null;

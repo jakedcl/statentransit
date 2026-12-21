@@ -1,6 +1,7 @@
 import {
   MTA_OPERATOR_VEHICLE_TIMEOUT_MS,
   MTA_UPSTREAM_TIMEOUT_MS,
+  MTA_VEHICLE_MONITORING_DETAIL_LEVEL,
 } from "../../config/mta-upstream";
 import { fixtureFileName } from "./fixtures";
 
@@ -38,6 +39,10 @@ export function buildVehicleMonitoringOperatorUrl(
   const url = new URL("/api/siri/vehicle-monitoring.json", BUSTIME_ORIGIN);
   url.searchParams.set("version", "2");
   url.searchParams.set("OperatorRef", operatorRef);
+  url.searchParams.set(
+    "VehicleMonitoringDetailLevel",
+    MTA_VEHICLE_MONITORING_DETAIL_LEVEL,
+  );
   return url;
 }
 

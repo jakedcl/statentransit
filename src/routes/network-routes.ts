@@ -8,6 +8,7 @@ import { matchCachedResponse } from "../mta/cache";
 import {
   fetchNetworkVehicles,
   NETWORK_VEHICLES_BUNDLE_CACHE_URL,
+  readStaleNetworkVehiclesResponse,
 } from "../mta/network-vehicles";
 import { isAllowedAppHost, isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
@@ -159,6 +160,14 @@ export async function networkVehiclesHandler(c: NetCtx) {
   } catch (error) {
     const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     console.error("network vehicles failed", detail);
+    const stale = await readStaleNetworkVehiclesResponse(
+      NETWORK_VEHICLES_CACHE_TTL_SECONDS,
+    );
+    if (stale) {
+      const headers = new Headers(stale.headers);
+      headers.set("X-Feed-Degraded", "stale-fallback");
+      return new Response(stale.body, { status: stale.status, headers });
+    }
     return c.json(
       {
         asOf: new Date().toISOString(),

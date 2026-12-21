@@ -34,12 +34,12 @@ export const NETWORK_VEHICLE_OPERATOR_REFS = ["MTA NYCT", "MTA"] as const;
 export const NETWORK_VEHICLE_OPERATOR_REF = NETWORK_VEHICLE_OPERATOR_REFS[0];
 
 /** Worker Cache API TTL for bundled vehicle positions (seconds). */
-export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 15;
+export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 30;
 
 /**
  * After fresh TTL expires, serve the last good bundle immediately and refresh in the background.
  */
-export const NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS = 120;
+export const NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS = 300;
 
 /** Do not cache a zero-vehicle bundle longer than this (seconds). */
 export const NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS = 5;
