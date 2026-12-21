@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   dragIntentAfterThreshold,
   nearestSnap,
+  pointerShouldYieldToNativeScroll,
   rubberBandHeight,
+  SHEET_SCROLL_TOUCH_ACTION,
   snapFromRelease,
 } from "../client/shell/sheet-drag-logic";
 
@@ -72,5 +74,52 @@ describe("dragIntentAfterThreshold", () => {
         dy: 12,
       }),
     ).toBe("sheet");
+  });
+});
+
+describe("pointerShouldYieldToNativeScroll", () => {
+  it("yields for in-content scroll gestures", () => {
+    expect(
+      pointerShouldYieldToNativeScroll({
+        snap: "full",
+        scrollAtHalf: false,
+        scrollTop: 40,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        fromHandleOrHeader: false,
+        dy: 12,
+      }),
+    ).toBe(true);
+  });
+
+  it("does not yield for sheet resize from handle or at scroll top", () => {
+    expect(
+      pointerShouldYieldToNativeScroll({
+        snap: "full",
+        scrollAtHalf: false,
+        scrollTop: 0,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        fromHandleOrHeader: false,
+        dy: 12,
+      }),
+    ).toBe(false);
+    expect(
+      pointerShouldYieldToNativeScroll({
+        snap: "half",
+        scrollAtHalf: false,
+        scrollTop: 0,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        fromHandleOrHeader: true,
+        dy: 12,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("SHEET_SCROLL_TOUCH_ACTION", () => {
+  it("allows vertical panning for native momentum scrolling", () => {
+    expect(SHEET_SCROLL_TOUCH_ACTION).toBe("pan-y");
   });
 });

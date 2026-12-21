@@ -74,3 +74,13 @@ export function isInteractiveSheetTarget(target: EventTarget | null): boolean {
     target.closest("input, textarea, select, option, [contenteditable='true']"),
   );
 }
+
+/** Touch/pointer gesture should scroll `.sheet__content` natively (iOS momentum), not sheet JS drag. */
+export function pointerShouldYieldToNativeScroll(
+  opts: Parameters<typeof dragIntentAfterThreshold>[0],
+): boolean {
+  return dragIntentAfterThreshold(opts) === "scroll";
+}
+
+/** `touch-action` for the sheet body when content may use native overflow scrolling. */
+export const SHEET_SCROLL_TOUCH_ACTION = "pan-y";

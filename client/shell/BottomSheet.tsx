@@ -10,10 +10,11 @@ import {
   useState,
 } from "preact/hooks";
 import {
-  dragIntentAfterThreshold,
   isInteractiveSheetTarget,
+  pointerShouldYieldToNativeScroll,
   rubberBandHeight,
   SHEET_SNAPS,
+  SHEET_SCROLL_TOUCH_ACTION,
   snapFromRelease,
   type SheetSnap,
 } from "./sheet-drag-logic";
@@ -134,18 +135,13 @@ export function useSheetScrollAtHalf(): void {
   }, [setScrollAtHalf]);
 }
 
-type DragMode = "sheet" | "scroll";
-
 type DragState = {
   pointerId: number;
   startY: number;
   startH: number;
-  startScrollTop: number;
   active: boolean;
-  mode: DragMode | null;
   fromHandleOrHeader: boolean;
   samples: { t: number; y: number }[];
-  lastY: number;
 };
 
 export function BottomSheet({
@@ -235,9 +231,6 @@ export function BottomSheet({
     if (!hadDrag) return;
 
     setDragging(false);
-    if (drag.mode === "scroll") {
-      return;
-    }
 
     suppressClicks();
 
@@ -271,19 +264,15 @@ export function BottomSheet({
     if (!source.handleOrHeader && isInteractiveSheetTarget(e.target)) return;
 
     const el = sheetRef.current;
-    const content = contentRef.current;
     if (!el) return;
 
     dragRef.current = {
       pointerId: e.pointerId,
       startY: e.clientY,
       startH: el.getBoundingClientRect().height,
-      startScrollTop: content?.scrollTop ?? 0,
       active: false,
-      mode: null,
       fromHandleOrHeader: source.handleOrHeader,
       samples: [{ t: performance.now(), y: e.clientY }],
-      lastY: e.clientY,
     };
     if (source.handleOrHeader) {
       try {
@@ -315,20 +304,23 @@ export function BottomSheet({
       if (Math.abs(dy) < DRAG_START_PX) return;
 
       const metrics = contentScrollMetrics();
-      drag.mode = dragIntentAfterThreshold({
-        snap: snapRef.current,
-        scrollAtHalf: scrollAtHalfRef.current,
-        scrollTop: metrics.scrollTop,
-        scrollHeight: metrics.scrollHeight,
-        clientHeight: metrics.clientHeight,
-        fromHandleOrHeader: drag.fromHandleOrHeader,
-        dy,
-      });
+      if (
+        pointerShouldYieldToNativeScroll({
+          snap: snapRef.current,
+          scrollAtHalf: scrollAtHalfRef.current,
+          scrollTop: metrics.scrollTop,
+          scrollHeight: metrics.scrollHeight,
+          clientHeight: metrics.clientHeight,
+          fromHandleOrHeader: drag.fromHandleOrHeader,
+          dy,
+        })
+      ) {
+        dragRef.current = null;
+        return;
+      }
       drag.active = true;
       setDragging(true);
-      if (drag.mode === "sheet") {
-        sheetRef.current?.classList.add("sheet--dragging");
-      }
+      sheetRef.current?.classList.add("sheet--dragging");
       if (!drag.fromHandleOrHeader) {
         try {
           sheetRef.current?.setPointerCapture(e.pointerId);
@@ -338,31 +330,13 @@ export function BottomSheet({
       }
     }
 
-    const content = contentRef.current;
-    const stepDy = e.clientY - drag.lastY;
-    drag.lastY = e.clientY;
     drag.samples.push({ t: performance.now(), y: e.clientY });
     if (drag.samples.length > 10) drag.samples.shift();
 
-    if (drag.mode === "scroll" && content) {
-      const maxScroll = Math.max(0, content.scrollHeight - content.clientHeight);
-      const next = Math.min(maxScroll, Math.max(0, content.scrollTop - stepDy));
-      content.scrollTop = next;
-      const metrics = contentScrollMetrics();
-      if (metrics.scrollTop <= 0 && e.clientY - drag.startY > DRAG_START_PX) {
-        drag.mode = "sheet";
-        drag.startH = sheetRef.current?.getBoundingClientRect().height ?? drag.startH;
-        drag.startY = e.clientY;
-        sheetRef.current?.classList.add("sheet--dragging");
-      }
-    }
-
-    if (drag.mode === "sheet") {
-      const h = heightsRef.current;
-      const raw = drag.startH - (e.clientY - drag.startY);
-      const next = rubberBandHeight(raw, h.peek, h.full);
-      applyDragHeight(next);
-    }
+    const h = heightsRef.current;
+    const raw = drag.startH - (e.clientY - drag.startY);
+    const next = rubberBandHeight(raw, h.peek, h.full);
+    applyDragHeight(next);
 
     if (e.cancelable) e.preventDefault();
   };
@@ -428,6 +402,11 @@ export function BottomSheet({
         id="main"
         tabIndex={-1}
         class={`sheet__content${scrollable ? " sheet__content--scroll" : ""}`}
+        style={
+          scrollable && !desktop
+            ? { touchAction: SHEET_SCROLL_TOUCH_ACTION }
+            : undefined
+        }
       >
         {children}
       </main>
