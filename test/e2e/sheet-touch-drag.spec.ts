@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { cdpTouchSwipe } from "./helpers/sheet-cdp-touch";
 import { touchSwipe } from "./helpers/sheet-touch";
 
 const VIEWPORT = { width: 375, height: 812 };
@@ -142,7 +143,7 @@ test.describe("sheet touch drag", () => {
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     // Far enough that the nearest snap point is below full whatever the release speed.
-    await touchSwipe(page, x, y, x, y + 260, 13);
+    await cdpTouchSwipe(page, x, y, x, y + 260, { steps: 18, delayMs: 28 });
     await expect(sheet).not.toHaveAttribute("data-snap", "full");
     const after = await sheet.getAttribute("data-snap");
     expect(after === "half" || after === "peek").toBe(true);
