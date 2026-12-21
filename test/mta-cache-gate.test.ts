@@ -25,4 +25,37 @@ describe("matchCachedResponse", () => {
     const hit = await matchCachedResponse(key);
     expect(hit?.headers.get("X-Cache")).toBe("MISS");
   });
+
+  it("serves stale body while revalidating after fresh TTL expires", async () => {
+    const key = "https://statentransit.internal/swr-demo";
+    let fetches = 0;
+    await cachedFetch(
+      new Request(key),
+      async () => {
+        fetches++;
+        return new Response(`v${fetches}`, {
+          headers: { "Cache-Control": "public, max-age=1" },
+        });
+      },
+      1,
+      { staleWhileRevalidateSeconds: 60 },
+    );
+    expect(fetches).toBe(1);
+
+    stored.delete(key);
+    const stale = await cachedFetch(
+      new Request(key),
+      async () => {
+        fetches++;
+        return new Response(`v${fetches}`, {
+          headers: { "Cache-Control": "public, max-age=1" },
+        });
+      },
+      1,
+      { staleWhileRevalidateSeconds: 60 },
+    );
+    expect(stale.headers.get("X-Cache")).toBe("STALE");
+    expect(await stale.text()).toBe("v1");
+    await vi.waitFor(() => expect(fetches).toBe(2), { timeout: 2000 });
+  });
 });

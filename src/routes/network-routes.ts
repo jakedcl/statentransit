@@ -137,7 +137,11 @@ function networkVehiclesDebugEnabled(request: Request): boolean {
 export async function networkVehiclesHandler(c: NetCtx) {
   const originBlock = gateNetworkOrigin(c);
   if (originBlock) return originBlock;
-  const bundleCached = await matchCachedResponse(NETWORK_VEHICLES_BUNDLE_CACHE_URL);
+  const bundleCached =
+    (await matchCachedResponse(NETWORK_VEHICLES_BUNDLE_CACHE_URL)) ??
+    (await matchCachedResponse(NETWORK_VEHICLES_BUNDLE_CACHE_URL, {
+      allowStale: true,
+    }));
   const blocked = await gateNetworkApi(c, {
     chargeRateLimit: !bundleCached,
   });

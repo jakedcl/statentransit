@@ -6,6 +6,7 @@ import {
   NETWORK_VEHICLE_BATCH_STAGGER_MS,
   NETWORK_VEHICLE_OPERATOR_REFS,
   NETWORK_VEHICLES_EMPTY_CACHE_TTL_SECONDS,
+  NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS,
 } from "../../config/network-map";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { activeRoutesSoon } from "../gtfs/timetable";
@@ -31,7 +32,7 @@ import {
 import type { MtaEnv } from "./client";
 
 export const NETWORK_VEHICLES_BUNDLE_CACHE_URL =
-  "https://statentransit.internal/cache/network-vehicles-v5";
+  "https://statentransit.internal/cache/network-vehicles-v6";
 
 export type NetworkVehiclesFeedStatus =
   | "ok"
@@ -76,6 +77,7 @@ export async function fetchNetworkVehicles(
     cacheRequest,
     async () => buildNetworkVehiclesResponse(env, ttlSeconds),
     ttlSeconds,
+    { staleWhileRevalidateSeconds: NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS },
   );
 }
 
@@ -387,16 +389,18 @@ type NetworkVehicleFeed = Awaited<
 >;
 
 /**
- * Opt-in (`MTA_VEHICLE_FETCH_MODE=lines`): fetch each SIM line in parallel (about 0.7 s for
- * 27 lines, measured) instead of the ~2.7 MB agency-wide feed (~10 s). It makes ~27 upstream
- * calls, which exceeded the Free plan's subrequest limit in production, so the default stays
- * operator-first. Falls back to the agency-wide feed only if every line request failed.
+ * Live default: fetch each SIM line in parallel (~0.7 s for 27 lines) instead of the ~2.7 MB
+ * agency-wide feed (~10–15 s). ~27 upstream calls plus cache I/O fits Workers subrequest limits
+ * when the slow operator backfill path is not used.
+ *
+ * Fixture mode keeps operator-first (fixtures match agency-wide dumps). Set
+ * `MTA_VEHICLE_FETCH_MODE=operator` to force the agency-wide feed in production.
  */
 async function loadNetworkVehicleFeed(
   env: MtaEnv,
   now: Date,
 ): Promise<NetworkVehicleFeed> {
-  if (usingFixtureMode(env) || env.MTA_VEHICLE_FETCH_MODE !== "lines") {
+  if (usingFixtureMode(env) || env.MTA_VEHICLE_FETCH_MODE === "operator") {
     return loadNetworkVehicleFeedOperatorFirst(env, now);
   }
   const mapLines = batchedLinesForNetworkMap(env);
