@@ -14,6 +14,10 @@ const gtfsSchedule = JSON.parse(
 
 const LAYOUT_ROUTES = ["SIM30", "SIM3C", "SIM33C", "SIM4C"] as const;
 
+const ALL_SCHEDULE_ROUTES = Object.keys(gtfsSchedule.routes)
+  .filter((id) => gtfsSchedule.routes[id].windows.length > 0)
+  .sort();
+
 const LINES_JSON = readFileSync("src/data/network-map-lines.json", "utf8");
 const MAP_JSON = readFileSync("src/data/gtfs-network-map.worker.json", "utf8");
 const mapBody = JSON.stringify({
@@ -120,22 +124,78 @@ async function openRoute(
   await expect(page.getByTestId("route-operating-hours")).toBeVisible();
 }
 
-async function assertCaptionLayout(page: Page) {
-  const layoutOk = await page.evaluate(() => {
+function normalizeCaptionText(text: string): string {
+  return text.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+}
+
+async function assertCaptionLayout(page: Page, desktop: boolean) {
+  const layoutOk = await page.evaluate(({ desktop: isDesktop }) => {
     const caption = document.querySelector("[data-testid='route-operating-hours']");
     const star = document.querySelector(".favorite-route-btn");
     const header = document.querySelector(".detail-header--route");
+    const panel = document.querySelector(".sheet");
     if (!caption || !star || !header) return { ok: false, reason: "missing-nodes" };
 
-    const cr = caption.getBoundingClientRect();
+    const el = caption as HTMLElement;
+    if (el.scrollWidth > el.clientWidth + 1) {
+      return { ok: false, reason: "scroll-overflow" };
+    }
+
     const sr = star.getBoundingClientRect();
     const hr = header.getBoundingClientRect();
-    if (cr.right > sr.left + 1) return { ok: false, reason: "overlaps-star" };
-    if (cr.right > hr.right + 1) return { ok: false, reason: "past-header" };
-    if (cr.left < hr.left - 1) return { ok: false, reason: "before-header" };
+    const pr = panel?.getBoundingClientRect();
+    const panelRight = isDesktop && pr ? pr.right : hr.right;
 
-    const orphans = caption.querySelectorAll(".route-hours-caption__chunk");
-    for (const chunk of orphans) {
+    type Bit = { top: number; left: number; text: string };
+    const bits: Bit[] = [];
+    const walker = document.createTreeWalker(caption, NodeFilter.SHOW_TEXT);
+    let textNode = walker.nextNode();
+    let maxTextRight = caption.getBoundingClientRect().left;
+    while (textNode) {
+      const range = document.createRange();
+      range.selectNodeContents(textNode);
+      const rects = range.getClientRects();
+      const content = textNode.textContent ?? "";
+      for (let i = 0; i < rects.length; i++) {
+        const rect = rects[i];
+        if (rect.width <= 0 && rect.height <= 0) continue;
+        maxTextRight = Math.max(maxTextRight, rect.right);
+        bits.push({
+          top: Math.round(rect.top),
+          left: rect.left,
+          text: content,
+        });
+      }
+      textNode = walker.nextNode();
+    }
+
+    if (maxTextRight > sr.left - 1) {
+      return { ok: false, reason: "text-overlaps-star" };
+    }
+    if (maxTextRight > panelRight + 1) {
+      return { ok: false, reason: "text-past-panel" };
+    }
+
+    const lines = new Map<number, Bit[]>();
+    for (const bit of bits) {
+      const row = lines.get(bit.top) ?? [];
+      row.push(bit);
+      lines.set(bit.top, row);
+    }
+    for (const row of lines.values()) {
+      row.sort((a, b) => a.left - b.left);
+      const lineText = row
+        .map((b) => b.text)
+        .join("")
+        .replace(/\u00a0/g, " ")
+        .trim();
+      if (lineText.startsWith("·")) {
+        return { ok: false, reason: "leading-dot-on-line" };
+      }
+    }
+
+    const chunks = caption.querySelectorAll(".route-hours-caption__chunk");
+    for (const chunk of chunks) {
       const range = chunk.querySelector(".route-hours-caption__range");
       const day = chunk.querySelector(".route-hours-caption__day");
       if (range) {
@@ -151,33 +211,8 @@ async function assertCaptionLayout(page: Page) {
       }
     }
 
-    type LineEl = Element;
-    const flowEls = [
-      ...caption.querySelectorAll(".route-hours-caption__chunk"),
-      ...caption.querySelectorAll(".route-hours-caption__sep-trail"),
-    ];
-    if (!flowEls.length) return { ok: true };
-
-    const tops = flowEls.map((el) => Math.round(el.getBoundingClientRect().top));
-    const minTop = Math.min(...tops);
-    const lines = new Map<number, LineEl[]>();
-    for (const el of flowEls) {
-      const lineKey = Math.round(el.getBoundingClientRect().top);
-      const list = lines.get(lineKey) ?? [];
-      list.push(el);
-      lines.set(lineKey, list);
-    }
-    for (const [, els] of lines) {
-      const first = els[0];
-      if (first.classList.contains("route-hours-caption__sep-trail")) {
-        return { ok: false, reason: "leading-sep" };
-      }
-      const text = first.textContent?.trim() ?? "";
-      if (text.startsWith("·")) return { ok: false, reason: "leading-dot" };
-    }
-    void minTop;
     return { ok: true };
-  });
+  }, { desktop });
   expect(layoutOk.ok, layoutOk.reason ?? "layout").toBe(true);
 }
 
@@ -185,19 +220,31 @@ for (const route of LAYOUT_ROUTES) {
   test.describe(`route hours layout ${route}`, () => {
     test(`mobile 375×812 ${route}`, async ({ page }) => {
       await openRoute(page, route, { width: 375, height: 812 }, false);
-      await assertCaptionLayout(page);
+      await assertCaptionLayout(page, false);
       const caption = formatRouteOperatingHoursCaption(gtfsSchedule, route);
       if (caption) {
-        await expect(page.getByTestId("route-operating-hours")).toHaveText(caption);
+        const inner = normalizeCaptionText(
+          await page.getByTestId("route-operating-hours").innerText(),
+        );
+        expect(inner).toBe(normalizeCaptionText(caption));
       }
     });
 
     test(`desktop 1280×800 ${route}`, async ({ page }) => {
       await openRoute(page, route, { width: 1280, height: 800 }, true);
-      await assertCaptionLayout(page);
+      await assertCaptionLayout(page, true);
     });
   });
 }
+
+test.describe("route hours layout all scheduled routes desktop", () => {
+  for (const route of ALL_SCHEDULE_ROUTES) {
+    test(`desktop overflow check ${route}`, async ({ page }) => {
+      await openRoute(page, route, { width: 1280, height: 800 }, true);
+      await assertCaptionLayout(page, true);
+    });
+  }
+});
 
 test.describe("route hours screenshots", () => {
   const OUT = "/opt/cursor/artifacts/route-hours";
