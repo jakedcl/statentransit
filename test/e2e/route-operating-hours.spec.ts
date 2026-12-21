@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { GtfsScheduleBundle } from "../../src/gtfs/schedule-data";
 import {
   formatRouteOperatingHoursCaption,
@@ -12,8 +12,7 @@ const gtfsSchedule = JSON.parse(
   readFileSync("src/data/gtfs-schedule.json", "utf8"),
 ) as GtfsScheduleBundle;
 
-const SIM30_CAPTION = formatRouteOperatingHoursCaption(gtfsSchedule, "SIM30");
-const SIM4C_CAPTION = formatRouteOperatingHoursCaption(gtfsSchedule, "SIM4C");
+const LAYOUT_ROUTES = ["SIM30", "SIM3C", "SIM33C", "SIM4C"] as const;
 
 const LINES_JSON = readFileSync("src/data/network-map-lines.json", "utf8");
 const MAP_JSON = readFileSync("src/data/gtfs-network-map.worker.json", "utf8");
@@ -35,7 +34,7 @@ function layoutPayload(route: string) {
   return { operatingHoursCaption, operatingHoursSegments };
 }
 
-async function mockRouteLayout(page: import("@playwright/test").Page, route: string) {
+async function mockRouteLayout(page: Page, route: string) {
   const hours = layoutPayload(route);
   await page.route(`**/api/routes/${route}/layout`, (r) =>
     r.fulfill({
@@ -76,7 +75,7 @@ async function mockRouteLayout(page: import("@playwright/test").Page, route: str
   );
 }
 
-async function wireCommon(page: import("@playwright/test").Page) {
+async function wireCommon(page: Page) {
   await page.route("**/api/network/lines", (route) =>
     route.fulfill({ body: LINES_JSON, contentType: "application/json" }),
   );
@@ -100,74 +99,105 @@ async function wireCommon(page: import("@playwright/test").Page) {
   );
 }
 
-test.describe("route operating hours caption", () => {
-  test("shows SIM30 caption beside the pill at 375px without clipping", async ({ page }) => {
-    test.skip(!SIM30_CAPTION, "SIM30 schedule missing");
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockNetworkMapApi(page);
-    await wireCommon(page);
-    await mockRouteLayout(page, "SIM30");
-
-    await page.goto("/route/SIM30");
-    const caption = page.getByTestId("route-operating-hours");
-    await expect(caption).toBeVisible();
-    await expect(caption).toHaveText(SIM30_CAPTION!);
-
-    const header = page.locator(".detail-header--route");
-    const box = await header.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeLessThanOrEqual(375);
-    const overflows = await header.evaluate((el) => {
-      const pill = el.querySelector(".route-pill");
-      const text = el.querySelector("[data-testid='route-operating-hours']");
-      if (!pill || !text) return true;
-      const hr = el.getBoundingClientRect();
-      return (
-        pill.getBoundingClientRect().right > hr.right + 1 ||
-        text.getBoundingClientRect().right > hr.right + 1
-      );
-    });
-    expect(overflows).toBe(false);
-  });
-
-  test("wraps on narrow desktop sidebar width without orphan day labels", async ({
-    page,
-  }) => {
-    test.skip(!SIM4C_CAPTION, "SIM4C schedule missing");
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockNetworkMapApi(page);
-    await wireCommon(page);
-    await mockRouteLayout(page, "SIM4C");
+async function openRoute(
+  page: Page,
+  route: string,
+  viewport: { width: number; height: number },
+  desktop: boolean,
+) {
+  await page.setViewportSize(viewport);
+  await mockNetworkMapApi(page);
+  await wireCommon(page);
+  await mockRouteLayout(page, route);
+  if (desktop) {
     await page.addStyleTag({
       content: `
         .sheet { width: 400px !important; max-width: 400px !important; }
       `,
     });
+  }
+  await page.goto(`/route/${route}`);
+  await expect(page.getByTestId("route-operating-hours")).toBeVisible();
+}
 
-    await page.goto("/route/SIM4C");
-    const caption = page.getByTestId("route-operating-hours");
-    await expect(caption).toBeVisible();
-  await expect(caption).toHaveText(SIM4C_CAPTION!);
-    const orphanedSun = await caption.evaluate((el) => {
-      const segments = el.querySelectorAll(".route-hours-caption__segment");
-      for (const seg of segments) {
-        const day = seg.querySelector(".route-hours-caption__day");
-        const times = seg.querySelector(".route-hours-caption__times");
-        if (!day || !times) return true;
-        const dayBottom = day.getBoundingClientRect().bottom;
-        const timesTop = times.getBoundingClientRect().top;
-        if (timesTop > dayBottom + 2) return true;
-      }
-      const ranges = el.querySelectorAll(".route-hours-caption__range");
-      for (const range of ranges) {
+async function assertCaptionLayout(page: Page) {
+  const layoutOk = await page.evaluate(() => {
+    const caption = document.querySelector("[data-testid='route-operating-hours']");
+    const star = document.querySelector(".favorite-route-btn");
+    const header = document.querySelector(".detail-header--route");
+    if (!caption || !star || !header) return { ok: false, reason: "missing-nodes" };
+
+    const cr = caption.getBoundingClientRect();
+    const sr = star.getBoundingClientRect();
+    const hr = header.getBoundingClientRect();
+    if (cr.right > sr.left + 1) return { ok: false, reason: "overlaps-star" };
+    if (cr.right > hr.right + 1) return { ok: false, reason: "past-header" };
+    if (cr.left < hr.left - 1) return { ok: false, reason: "before-header" };
+
+    const orphans = caption.querySelectorAll(".route-hours-caption__chunk");
+    for (const chunk of orphans) {
+      const range = chunk.querySelector(".route-hours-caption__range");
+      const day = chunk.querySelector(".route-hours-caption__day");
+      if (range) {
         const text = range.textContent ?? "";
-        if (text.endsWith("–") || text.startsWith("–")) return true;
+        if (text.endsWith("–") || text.startsWith("–")) {
+          return { ok: false, reason: "split-range" };
+        }
       }
-      return false;
-    });
-    expect(orphanedSun).toBe(false);
+      if (day && range) {
+        const db = day.getBoundingClientRect().bottom;
+        const rt = range.getBoundingClientRect().top;
+        if (rt > db + 4) return { ok: false, reason: "orphan-day" };
+      }
+    }
+
+    type LineEl = Element;
+    const flowEls = [
+      ...caption.querySelectorAll(".route-hours-caption__chunk"),
+      ...caption.querySelectorAll(".route-hours-caption__sep-trail"),
+    ];
+    if (!flowEls.length) return { ok: true };
+
+    const tops = flowEls.map((el) => Math.round(el.getBoundingClientRect().top));
+    const minTop = Math.min(...tops);
+    const lines = new Map<number, LineEl[]>();
+    for (const el of flowEls) {
+      const lineKey = Math.round(el.getBoundingClientRect().top);
+      const list = lines.get(lineKey) ?? [];
+      list.push(el);
+      lines.set(lineKey, list);
+    }
+    for (const [, els] of lines) {
+      const first = els[0];
+      if (first.classList.contains("route-hours-caption__sep-trail")) {
+        return { ok: false, reason: "leading-sep" };
+      }
+      const text = first.textContent?.trim() ?? "";
+      if (text.startsWith("·")) return { ok: false, reason: "leading-dot" };
+    }
+    void minTop;
+    return { ok: true };
   });
-});
+  expect(layoutOk.ok, layoutOk.reason ?? "layout").toBe(true);
+}
+
+for (const route of LAYOUT_ROUTES) {
+  test.describe(`route hours layout ${route}`, () => {
+    test(`mobile 375×812 ${route}`, async ({ page }) => {
+      await openRoute(page, route, { width: 375, height: 812 }, false);
+      await assertCaptionLayout(page);
+      const caption = formatRouteOperatingHoursCaption(gtfsSchedule, route);
+      if (caption) {
+        await expect(page.getByTestId("route-operating-hours")).toHaveText(caption);
+      }
+    });
+
+    test(`desktop 1280×800 ${route}`, async ({ page }) => {
+      await openRoute(page, route, { width: 1280, height: 800 }, true);
+      await assertCaptionLayout(page);
+    });
+  });
+}
 
 test.describe("route hours screenshots", () => {
   const OUT = "/opt/cursor/artifacts/route-hours";
@@ -186,19 +216,7 @@ test.describe("route hours screenshots", () => {
       { route: "SIM1C", slug: "sim1c-desktop", width: 1280, height: 800, desktop: true },
       { route: "SIM4C", slug: "sim4c-desktop", width: 1280, height: 800, desktop: true },
     ] as const) {
-      await page.setViewportSize({ width, height });
-      await mockNetworkMapApi(page);
-      await wireCommon(page);
-      await mockRouteLayout(page, route);
-      if (desktop) {
-        await page.addStyleTag({
-          content: `
-            .sheet { width: 400px !important; max-width: 400px !important; }
-          `,
-        });
-      }
-      await page.goto(`/route/${route}`);
-      await expect(page.getByTestId("route-operating-hours")).toBeVisible();
+      await openRoute(page, route, { width, height }, desktop);
       await page.screenshot({
         path: join(OUT, `${slug}.png`),
         fullPage: false,

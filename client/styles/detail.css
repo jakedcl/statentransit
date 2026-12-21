@@ -23,6 +23,14 @@
 
 .detail-header--route {
   justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.detail-header--route .detail-header__main {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  align-items: flex-start;
 }
 
 .detail-title {
@@ -130,19 +138,19 @@
   margin: 0;
   flex: 1 1 8rem;
   min-width: 0;
+  max-width: 100%;
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-regular);
   color: var(--c-text-muted);
 }
 
-.route-hours-caption__segment,
-.route-hours-caption__range,
-.route-hours-caption__times {
-  white-space: nowrap;
+.route-hours-caption__segment {
+  display: inline;
 }
 
-.route-hours-caption__segment {
+.route-hours-caption__chunk {
+  white-space: nowrap;
   display: inline;
 }
 

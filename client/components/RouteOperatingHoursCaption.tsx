@@ -1,15 +1,27 @@
 import { Fragment } from "preact";
 import type { RouteOperatingHoursSegment } from "../lib/types";
 
-function TimeRanges({ label }: { label: string }) {
-  const parts = label.split(" & ");
+function SegmentTimes({
+  dayLabel,
+  timesLabel,
+}: {
+  dayLabel: string;
+  timesLabel: string;
+}) {
+  const ranges = timesLabel.split(" & ");
+  const [firstRange, ...moreRanges] = ranges;
   return (
     <>
-      {parts.map((part, index) => (
-        <Fragment key={part}>
-          {index > 0 ? <span class="route-hours-caption__amp"> & </span> : null}
-          <span class="route-hours-caption__range">{part}</span>
-        </Fragment>
+      <span class="route-hours-caption__chunk">
+        <span class="route-hours-caption__day">{dayLabel}</span>
+        <span class="route-hours-caption__dot-inner"> · </span>
+        <span class="route-hours-caption__range">{firstRange}</span>
+      </span>
+      {moreRanges.map((range) => (
+        <span class="route-hours-caption__chunk" key={range}>
+          <span class="route-hours-caption__amp"> & </span>
+          <span class="route-hours-caption__range">{range}</span>
+        </span>
       ))}
     </>
   );
@@ -30,13 +42,14 @@ export function RouteOperatingHoursCaption({
       <p class="route-hours-caption" data-testid="route-operating-hours">
         {segments.map((seg, index) => (
           <Fragment key={`${seg.dayLabel}-${seg.timesLabel}`}>
-            {index > 0 ? <span class="route-hours-caption__dot"> · </span> : null}
             <span class="route-hours-caption__segment">
-              <span class="route-hours-caption__day">{seg.dayLabel}</span>
-              <span class="route-hours-caption__dot-inner"> · </span>
-              <span class="route-hours-caption__times">
-                <TimeRanges label={seg.timesLabel} />
-              </span>
+              <SegmentTimes dayLabel={seg.dayLabel} timesLabel={seg.timesLabel} />
+              {index < segments.length - 1 ? (
+                <span class="route-hours-caption__sep-trail" aria-hidden="true">
+                  {" "}
+                  ·{" "}
+                </span>
+              ) : null}
             </span>
           </Fragment>
         ))}
