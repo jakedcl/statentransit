@@ -7,6 +7,7 @@ import { AlertChip } from "../components/AlertChip";
 import { RouteStopsList } from "../components/RouteStopsList";
 import { VehicleList } from "../components/VehicleList";
 import { FavoriteRouteButton } from "../components/FavoriteRouteButton";
+import { RouteOperatingHoursCaption } from "../components/RouteOperatingHoursCaption";
 import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
@@ -160,9 +161,12 @@ export function RouteView() {
       style={{ "--route-line": routeMapColor(routeId) }}
     >
       <header class="detail-header detail-header--route">
-        <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
-          <RoutePill route={routeId} size="header" />
-        </h1>
+        <div class="detail-header__main">
+          <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
+            <RoutePill route={routeId} size="header" />
+          </h1>
+          <RouteOperatingHoursCaption caption={layout?.operatingHoursCaption} />
+        </div>
         <FavoriteRouteButton route={routeId} />
       </header>
 

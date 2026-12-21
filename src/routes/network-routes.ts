@@ -4,6 +4,8 @@ import { networkDirectionLabel } from "../../config/network-direction";
 import { isInRouteScope } from "../../config/scope";
 import { networkMapData, networkMapPublicData } from "../gtfs/network-map-data";
 import { networkMapLinesData } from "../gtfs/network-map-lines-data";
+import { formatRouteOperatingHoursCaption } from "../gtfs/operating-hours-caption";
+import { gtfsSchedule } from "../gtfs/schedule-data";
 import { matchCachedResponse } from "../mta/cache";
 import {
   fetchNetworkVehicles,
@@ -115,7 +117,16 @@ export async function routeLayoutHandler(c: NetCtx) {
       .filter((row): row is NonNullable<typeof row> => row !== null),
   }));
 
-  return c.json({ route: routeRef, directions });
+  const operatingHoursCaption = formatRouteOperatingHoursCaption(
+    gtfsSchedule,
+    routeRef,
+  );
+
+  return c.json({
+    route: routeRef,
+    directions,
+    operatingHoursCaption,
+  });
 }
 
 function allowedDebugOrigin(request: Request): boolean {

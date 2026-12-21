@@ -123,6 +123,18 @@
 .detail-title--badge {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+}
+
+.route-hours-caption {
+  margin: 0;
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-regular);
+  color: var(--c-text-muted);
+  text-wrap: pretty;
 }
 
 .favorite-route-btn {

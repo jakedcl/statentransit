@@ -271,6 +271,8 @@ export type RouteLayoutDirection = {
 export type RouteLayoutPayload = {
   route: string;
   directions: RouteLayoutDirection[];
+  /** GTFS schedule summary, e.g. "Weekdays · 5:15–9:52 AM & 3:50–8:22 PM". */
+  operatingHoursCaption?: string | null;
 };
 
 export type NetworkMapData = {
