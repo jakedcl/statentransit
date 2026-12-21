@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   dragIntentAfterThreshold,
   nearestSnap,
+  pointerShouldYieldToNativeScroll,
   rubberBandHeight,
+  SHEET_SCROLL_TOUCH_ACTION,
   snapFromRelease,
+  touchCollapsePhaseAfterThreshold,
 } from "../client/shell/sheet-drag-logic";
 
 const heights = { peek: 120, half: 400, full: 750 };
@@ -72,5 +75,106 @@ describe("dragIntentAfterThreshold", () => {
         dy: 12,
       }),
     ).toBe("sheet");
+  });
+});
+
+describe("pointerShouldYieldToNativeScroll", () => {
+  it("yields for in-content scroll gestures", () => {
+    expect(
+      pointerShouldYieldToNativeScroll({
+        snap: "full",
+        scrollAtHalf: false,
+        scrollTop: 40,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        fromHandleOrHeader: false,
+        dy: 12,
+      }),
+    ).toBe(true);
+  });
+
+  it("does not yield for sheet resize from handle or at scroll top", () => {
+    expect(
+      pointerShouldYieldToNativeScroll({
+        snap: "full",
+        scrollAtHalf: false,
+        scrollTop: 0,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        fromHandleOrHeader: false,
+        dy: 12,
+      }),
+    ).toBe(false);
+    expect(
+      pointerShouldYieldToNativeScroll({
+        snap: "half",
+        scrollAtHalf: false,
+        scrollTop: 0,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        fromHandleOrHeader: true,
+        dy: 12,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("SHEET_SCROLL_TOUCH_ACTION", () => {
+  it("allows vertical panning for native momentum scrolling", () => {
+    expect(SHEET_SCROLL_TOUCH_ACTION).toBe("pan-y");
+  });
+});
+
+describe("touchCollapsePhaseAfterThreshold", () => {
+  const metrics = {
+    snap: "full" as const,
+    scrollAtHalf: false,
+    scrollHeight: 1200,
+    clientHeight: 400,
+    scrollTop: 0,
+  };
+
+  it("yields when the gesture started below the top", () => {
+    expect(
+      touchCollapsePhaseAfterThreshold({
+        startScrollTop: 48,
+        dy: 30,
+        ...metrics,
+      }),
+    ).toBe("yield");
+  });
+
+  it("yields for upward pull at scroll top", () => {
+    expect(
+      touchCollapsePhaseAfterThreshold({
+        startScrollTop: 0,
+        dy: -14,
+        ...metrics,
+      }),
+    ).toBe("yield");
+  });
+
+  it("collapses on downward pull at scroll top", () => {
+    expect(
+      touchCollapsePhaseAfterThreshold({
+        startScrollTop: 0,
+        dy: 14,
+        ...metrics,
+      }),
+    ).toBe("collapse");
+  });
+
+  it("collapses half scrollable route sheet to peek", () => {
+    expect(
+      touchCollapsePhaseAfterThreshold({
+        startScrollTop: 0,
+        dy: 16,
+        snap: "half",
+        scrollAtHalf: true,
+        scrollHeight: 1200,
+        clientHeight: 400,
+        scrollTop: 0,
+      }),
+    ).toBe("collapse");
   });
 });

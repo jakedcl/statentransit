@@ -2,6 +2,8 @@ export type SheetSnap = "peek" | "half" | "full";
 
 export const SHEET_SNAPS: SheetSnap[] = ["peek", "half", "full"];
 
+export const SHEET_DRAG_THRESHOLD_PX = 10;
+
 /** Rubber-band resistance when dragging past peek/full. */
 export function rubberBandHeight(height: number, min: number, max: number): number {
   if (height < min) return min - (min - height) * 0.28;
@@ -73,4 +75,45 @@ export function isInteractiveSheetTarget(target: EventTarget | null): boolean {
   return Boolean(
     target.closest("input, textarea, select, option, [contenteditable='true']"),
   );
+}
+
+/** Touch/pointer gesture should scroll `.sheet__content` natively (iOS momentum), not sheet JS drag. */
+export function pointerShouldYieldToNativeScroll(
+  opts: Parameters<typeof dragIntentAfterThreshold>[0],
+): boolean {
+  return dragIntentAfterThreshold(opts) === "scroll";
+}
+
+/** `touch-action` for the sheet body when content may use native overflow scrolling. */
+export const SHEET_SCROLL_TOUCH_ACTION = "pan-y";
+
+export type TouchCollapsePhase = "pending" | "collapse" | "yield";
+
+/**
+ * After the touch drag threshold on scrollable sheet content, decide whether to
+ * take over the gesture for sheet collapse or leave native scrolling (momentum).
+ * Uses `startScrollTop` from touchstart; `scrollTop` is current when threshold crossed.
+ */
+export function touchCollapsePhaseAfterThreshold(opts: {
+  startScrollTop: number;
+  scrollTop: number;
+  dy: number;
+  snap: SheetSnap;
+  scrollAtHalf: boolean;
+  scrollHeight: number;
+  clientHeight: number;
+}): TouchCollapsePhase {
+  if (opts.startScrollTop > 0) return "yield";
+  if (Math.abs(opts.dy) < SHEET_DRAG_THRESHOLD_PX) return "pending";
+  if (opts.dy < 0) return "yield";
+  const intent = dragIntentAfterThreshold({
+    snap: opts.snap,
+    scrollAtHalf: opts.scrollAtHalf,
+    scrollTop: opts.scrollTop,
+    scrollHeight: opts.scrollHeight,
+    clientHeight: opts.clientHeight,
+    fromHandleOrHeader: false,
+    dy: opts.dy,
+  });
+  return intent === "sheet" ? "collapse" : "yield";
 }
