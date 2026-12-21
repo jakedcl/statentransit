@@ -1,8 +1,13 @@
+import {
+  MTA_OPERATOR_VEHICLE_TIMEOUT_MS,
+  MTA_UPSTREAM_TIMEOUT_MS,
+  MTA_VEHICLE_MONITORING_DETAIL_LEVEL,
+} from "../../config/mta-upstream";
 import { fixtureFileName } from "./fixtures";
 
 export type MtaEnv = {
   MTA_BUSTIME_API_KEY?: string;
-  /** Set to "lines" to fetch each SIM line in parallel. Needs a Workers plan whose subrequest limit covers ~35 calls (Free allows 50 including cache calls, which was not enough). */
+  /** Set to "operator" to use the agency-wide vehicle feed instead of per-line fetches. */
   MTA_VEHICLE_FETCH_MODE?: string;
 };
 
@@ -34,6 +39,10 @@ export function buildVehicleMonitoringOperatorUrl(
   const url = new URL("/api/siri/vehicle-monitoring.json", BUSTIME_ORIGIN);
   url.searchParams.set("version", "2");
   url.searchParams.set("OperatorRef", operatorRef);
+  url.searchParams.set(
+    "VehicleMonitoringDetailLevel",
+    MTA_VEHICLE_MONITORING_DETAIL_LEVEL,
+  );
   return url;
 }
 
@@ -87,8 +96,14 @@ export async function fetchMtaJson<T extends JsonBody>(
   }
 
   url.searchParams.set("key", apiKey);
+  const isOperatorVehicle =
+    url.searchParams.has("OperatorRef") && !url.searchParams.has("LineRef");
+  const timeoutMs = isOperatorVehicle
+    ? MTA_OPERATOR_VEHICLE_TIMEOUT_MS
+    : MTA_UPSTREAM_TIMEOUT_MS;
   const response = await fetch(url.toString(), {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {

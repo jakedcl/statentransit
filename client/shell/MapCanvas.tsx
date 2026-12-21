@@ -343,6 +343,8 @@ export default function MapCanvas() {
   const [mapReady, setMapReady] = useState(false);
   const [viewReady, setViewReady] = useState(false);
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
+  /** Per-route feed for `/route/:id` so map markers appear before `/api/vehicles` warms. */
+  const [routePageVehicles, setRoutePageVehicles] = useState<CompactNetworkVehicle[]>([]);
   const [planTripVehicles, setPlanTripVehicles] = useState<CompactNetworkVehicle[]>([]);
   const [planTripVehiclesKnown, setPlanTripVehiclesKnown] = useState(false);
   const [planTripBusCount, setPlanTripBusCount] = useState<number | null>(null);
@@ -425,8 +427,15 @@ export default function MapCanvas() {
   ]);
 
   const mapVehicles = useMemo(() => {
+    let merged = vehicles;
+    if (scene.selectedRoute && routePageVehicles.length > 0 && !scene.trip) {
+      merged = [
+        ...vehicles.filter((v) => v.route !== scene.selectedRoute),
+        ...routePageVehicles,
+      ];
+    }
     const byDirection = filterNetworkVehicles(
-      vehicles,
+      merged,
       scene.travelDirectionFilter,
       travelGeo ?? undefined,
     );
@@ -434,7 +443,15 @@ export default function MapCanvas() {
     return mapRouteAllowed
       ? byDirection.filter((v) => mapRouteAllowed(v.route))
       : byDirection;
-  }, [vehicles, scene.travelDirectionFilter, travelGeo, mapRouteAllowed]);
+  }, [
+    vehicles,
+    routePageVehicles,
+    scene.selectedRoute,
+    scene.trip,
+    scene.travelDirectionFilter,
+    travelGeo,
+    mapRouteAllowed,
+  ]);
 
   const clusters = useMemo(
     () =>
@@ -556,6 +573,38 @@ export default function MapCanvas() {
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
+
+  useEffect(() => {
+    const route = scene.selectedRoute;
+    if (!route || scene.trip) {
+      setRoutePageVehicles([]);
+      return;
+    }
+    let cancelled = false;
+    let intervalId = 0;
+    const load = async () => {
+      try {
+        const payload = await fetchRouteVehicles(route);
+        if (cancelled) return;
+        setRoutePageVehicles(
+          payload.vehicles
+            .map((v) => routeVehicleToCompact(v, route, payload.lineRef))
+            .filter((v): v is CompactNetworkVehicle => v !== null),
+        );
+      } catch {
+        if (!cancelled) setRoutePageVehicles([]);
+      }
+    };
+    void load();
+    intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, NETWORK_VEHICLES_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      setRoutePageVehicles([]);
+    };
+  }, [scene.selectedRoute, scene.trip]);
 
   useEffect(() => {
     const trip = scene.trip;

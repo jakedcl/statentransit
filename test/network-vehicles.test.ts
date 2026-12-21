@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { networkMapData, networkMapRouteList } from "../src/gtfs/network-map-data";
-import { NETWORK_VEHICLE_MAX_BACKFILL_LINES } from "../config/network-map";
 import {
   batchedLinesForNetworkMap,
   chooseBackfillLines,
@@ -13,8 +12,6 @@ import {
   toCompactVehicle,
 } from "../src/mta/compact-vehicles";
 import * as mtaClient from "../src/mta/client";
-import { fixtureFileName } from "../src/mta/fixtures";
-
 describe("network vehicle bundle parsing", () => {
   it("produces compact coords from SIM3C fixture", async () => {
     const body = await loadFixture("vehicle-monitoring-SIM3C");
@@ -71,58 +68,31 @@ describe("buildNetworkVehiclesResponse", () => {
       feedStatus: string;
     };
     expect(body.vehicles.length).toBeGreaterThan(0);
-    expect(["operator", "operator-then-batched"]).toContain(body.fetchMode);
+    expect(body.fetchMode).toBe("operator");
     // Off-peak operator feed can still merge batched lines with partialErrors → "partial".
     expect(["ok", "partial"]).toContain(body.feedStatus);
     expect(body.upstreamCalls).toBeGreaterThanOrEqual(1);
   });
 
-  it("falls back to batched lines when operator feed is empty", async () => {
-    const spy = vi.spyOn(mtaClient, "fetchMtaJson").mockImplementation(
-      async (_env, _url, fixtureKey) => {
-        const fetchedAt = new Date().toISOString();
-        if (fixtureKey.includes("operator=MTA")) {
-          return {
-            data: await loadFixture("vehicle-monitoring-operator-empty"),
-            source: "fixture" as const,
-            fetchedAt,
-          };
-        }
-        const name = fixtureFileName(fixtureKey);
-        if (!name) {
-          return {
-            data: await loadFixture("vehicle-monitoring-SIM3C"),
-            source: "fixture" as const,
-            fetchedAt,
-          };
-        }
-        return {
-          data: await loadFixture(name),
-          source: "fixture" as const,
-          fetchedAt,
-        };
-      },
-    );
+  it("returns an empty operator bundle when the agency-wide feed is empty", async () => {
+    const spy = vi.spyOn(mtaClient, "fetchMtaJson").mockImplementation(async () => ({
+      data: await loadFixture("vehicle-monitoring-operator-empty"),
+      source: "fixture" as const,
+      fetchedAt: new Date().toISOString(),
+    }));
 
     const res = await buildNetworkVehiclesResponse({}, 15, { debug: true });
     const body = (await res.json()) as {
       vehicles: unknown[];
       fetchMode: string;
       upstreamCalls: number;
-      debug?: { usedBatchedFallback: boolean };
+      debug?: { usedBatchedFallback: boolean; estimatedSubrequests: number };
     };
-    expect(body.fetchMode).toBe("operator-then-batched");
-    expect(body.debug?.usedBatchedFallback).toBe(true);
-    expect(body.vehicles.length).toBeGreaterThan(0);
-    expect(body.upstreamCalls).toBeGreaterThan(1);
-    const mapCount = networkMapRouteList(networkMapData).length;
-    // Operator calls plus the capped per-line backfill, never all lines (Workers subrequest limit).
-    expect(body.upstreamCalls).toBeGreaterThanOrEqual(
-      Math.min(mapCount, NETWORK_VEHICLE_MAX_BACKFILL_LINES),
-    );
-    expect(body.upstreamCalls).toBeLessThanOrEqual(
-      NETWORK_VEHICLE_MAX_BACKFILL_LINES + 2,
-    );
+    expect(body.fetchMode).toBe("operator");
+    expect(body.debug?.usedBatchedFallback).toBe(false);
+    expect(body.vehicles.length).toBe(0);
+    expect(body.upstreamCalls).toBeLessThanOrEqual(2);
+    expect(body.debug?.estimatedSubrequests).toBeLessThanOrEqual(2);
     spy.mockRestore();
   });
 
@@ -149,7 +119,7 @@ describe("buildNetworkVehiclesResponse", () => {
     );
   });
 
-  it("uses batched lines when operator fetch throws", async () => {
+  it("marks operator_failed when agency-wide fetch throws", async () => {
     vi.spyOn(mtaClient, "fetchMtaJson").mockImplementation(async () => {
       throw new Error("upstream down");
     });
@@ -158,9 +128,11 @@ describe("buildNetworkVehiclesResponse", () => {
     const body = (await res.json()) as {
       fetchMode: string;
       feedStatus: string;
+      vehicles: unknown[];
     };
-    expect(body.fetchMode).toBe("batched-lines");
-    expect(["partial", "operator_failed"]).toContain(body.feedStatus);
+    expect(body.fetchMode).toBe("operator");
+    expect(body.feedStatus).toBe("operator_failed");
+    expect(body.vehicles.length).toBe(0);
     vi.restoreAllMocks();
   });
 });
@@ -209,39 +181,3 @@ describe("chooseBackfillLines", () => {
   });
 });
 
-describe("backfill coverage across requests", () => {
-  it("asks for different lines in different 30 s windows when the operator feed is empty", async () => {
-    const lineRefsPerRun: string[][] = [];
-    let current: string[] = [];
-    const spy = vi.spyOn(mtaClient, "fetchMtaJson").mockImplementation(
-      async (_env, _url, fixtureKey) => {
-        if (!fixtureKey.includes("operator=")) current.push(fixtureKey);
-        return {
-          data: await loadFixture("vehicle-monitoring-operator-empty"),
-          source: "fixture" as const,
-          fetchedAt: new Date().toISOString(),
-        };
-      },
-    );
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      for (const t of ["2026-12-09T15:00:00Z", "2026-12-09T15:00:30Z", "2026-12-09T15:01:00Z"]) {
-        vi.setSystemTime(new Date(t));
-        current = [];
-        await buildNetworkVehiclesResponse({}, 15);
-        lineRefsPerRun.push(current);
-      }
-    } finally {
-      vi.useRealTimers();
-      spy.mockRestore();
-    }
-    const mapCount = networkMapRouteList(networkMapData).length;
-    if (mapCount <= NETWORK_VEHICLE_MAX_BACKFILL_LINES) return;
-    for (const run of lineRefsPerRun) {
-      expect(run.length).toBeLessThanOrEqual(NETWORK_VEHICLE_MAX_BACKFILL_LINES);
-    }
-    expect(new Set(lineRefsPerRun.flat()).size).toBeGreaterThan(
-      NETWORK_VEHICLE_MAX_BACKFILL_LINES,
-    );
-  });
-});

@@ -6,8 +6,8 @@ import { useScene } from "../shell/scene";
 import { usePolling } from "./usePolling";
 
 /**
- * Prefer the map’s shared `/api/vehicles` feed; poll per-route only when the
- * network bundle is loaded but has no rows for this route (fixture/e2e mocks).
+ * Route sheet data: poll `/api/routes/:id/vehicles` (one upstream call, fast cache hit).
+ * The network bundle enriches refresh but is not required for the card or map on route pages.
  */
 export function useRouteVehicles(routeId: string): {
   data: VehicleMonitoringPayload | null;
@@ -16,26 +16,24 @@ export function useRouteVehicles(routeId: string): {
   refresh: () => void;
 } {
   const { networkVehicles, networkVehiclesFetchedAt, setScene } = useScene();
-  const [fallback, setFallback] = useState<VehicleMonitoringPayload | null>(null);
+  const [routePayload, setRoutePayload] = useState<VehicleMonitoringPayload | null>(null);
 
   const fromNetwork = useMemo(
     () => routeVehiclesFromNetworkFeed(routeId, networkVehicles, networkVehiclesFetchedAt),
     [routeId, networkVehicles, networkVehiclesFetchedAt],
   );
 
-  const useNetwork = (fromNetwork?.vehicles.length ?? 0) > 0;
-
   const { loading: polling, error: pollError, refresh: refreshPoll } = usePolling(
     async () => {
-      if (useNetwork) return;
-      setFallback(await fetchRouteVehicles(routeId));
+      setRoutePayload(await fetchRouteVehicles(routeId));
     },
-    [routeId, useNetwork],
+    [routeId],
   );
 
   const refresh = useCallback(() => {
     void fetchNetworkVehicles()
       .then((payload) => {
+        if (payload.error || payload.feedStatus === "operator_failed") return;
         setScene({
           networkVehicles: payload.vehicles,
           networkVehiclesFetchedAt: payload.fetchedAt,
@@ -45,9 +43,10 @@ export function useRouteVehicles(routeId: string): {
     refreshPoll();
   }, [refreshPoll, setScene]);
 
-  const data = useNetwork ? fromNetwork : fallback;
-  const loading =
-    (!data || data.vehicles.length === 0) && polling && !useNetwork;
+  const data =
+    routePayload ??
+    (fromNetwork && fromNetwork.vehicles.length > 0 ? fromNetwork : null);
+  const loading = !data && polling;
 
   return {
     data,
