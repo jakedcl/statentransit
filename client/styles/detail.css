@@ -23,6 +23,14 @@
 
 .detail-header--route {
   justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.detail-header--route .detail-header__main {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  align-items: flex-start;
 }
 
 .detail-title {
@@ -123,6 +131,31 @@
 .detail-title--badge {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+}
+
+.detail-header--route .detail-title--badge {
+  flex: 0 0 auto;
+}
+
+.route-hours-caption {
+  margin: 0;
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-regular);
+  color: var(--c-text-muted);
+}
+
+.route-hours-caption__segment {
+  display: inline;
+}
+
+.route-hours-caption__chunk {
+  white-space: nowrap;
+  display: inline;
 }
 
 .favorite-route-btn {
