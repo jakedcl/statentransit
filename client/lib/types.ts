@@ -268,11 +268,17 @@ export type RouteLayoutDirection = {
   stops: RouteLayoutStop[];
 };
 
+export type RouteOperatingHoursSegment = {
+  dayLabel: string;
+  timesLabel: string;
+};
+
 export type RouteLayoutPayload = {
   route: string;
   directions: RouteLayoutDirection[];
   /** GTFS schedule summary, e.g. "Weekdays · 5:15–9:52 AM & 3:50–8:22 PM". */
   operatingHoursCaption?: string | null;
+  operatingHoursSegments?: RouteOperatingHoursSegment[] | null;
 };
 
 export type NetworkMapData = {

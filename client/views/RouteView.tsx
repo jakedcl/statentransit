@@ -165,7 +165,10 @@ export function RouteView() {
           <h1 class="detail-title detail-title--badge" aria-label={`Route ${routeId}`}>
             <RoutePill route={routeId} size="header" />
           </h1>
-          <RouteOperatingHoursCaption caption={layout?.operatingHoursCaption} />
+          <RouteOperatingHoursCaption
+            caption={layout?.operatingHoursCaption}
+            segments={layout?.operatingHoursSegments}
+          />
         </div>
         <FavoriteRouteButton route={routeId} />
       </header>

@@ -134,7 +134,16 @@
   line-height: var(--lh-1);
   font-weight: var(--fw-regular);
   color: var(--c-text-muted);
-  text-wrap: pretty;
+}
+
+.route-hours-caption__segment,
+.route-hours-caption__range,
+.route-hours-caption__times {
+  white-space: nowrap;
+}
+
+.route-hours-caption__segment {
+  display: inline;
 }
 
 .favorite-route-btn {

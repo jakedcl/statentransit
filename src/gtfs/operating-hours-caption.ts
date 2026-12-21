@@ -1,11 +1,21 @@
 import type { GtfsCalendar, GtfsScheduleBundle, RouteWindow } from "./schedule-data";
-import { formatMinutesAmPm, gtfsTimeToMinutes } from "./time";
+import {
+  formatClock12h,
+  formatMinutesAmPm,
+  gtfsTimeToMinutes,
+  minutesOnServiceDay,
+} from "./time";
 
 /** Minimum gap (minutes) between clusters to show a peak split (e.g. AM & PM). */
 const PEAK_GAP_MINUTES = 120;
 
 /** Merge overlaps/adjacent direction windows closer than this (minutes). */
 const ADJACENT_MERGE_MINUTES = 20;
+
+/** Continuous span at least this long, starting early and past midnight, counts as 24h. */
+const MIN_24H_SPAN_MINUTES = 20 * 60;
+
+const LABEL_24_HRS = "24 hrs";
 
 export type OperatingHoursDayMask = {
   monday: boolean;
@@ -15,6 +25,11 @@ export type OperatingHoursDayMask = {
   friday: boolean;
   saturday: boolean;
   sunday: boolean;
+};
+
+export type OperatingHoursSegment = {
+  dayLabel: string;
+  timesLabel: string;
 };
 
 type TimeInterval = { start: number; end: number };
@@ -45,21 +60,6 @@ function maskKey(mask: OperatingHoursDayMask): string {
     mask.saturday ? 1 : 0,
     mask.sunday ? 1 : 0,
   ].join("");
-}
-
-function unionMask(
-  a: OperatingHoursDayMask,
-  b: OperatingHoursDayMask,
-): OperatingHoursDayMask {
-  return {
-    monday: a.monday || b.monday,
-    tuesday: a.tuesday || b.tuesday,
-    wednesday: a.wednesday || b.wednesday,
-    thursday: a.thursday || b.thursday,
-    friday: a.friday || b.friday,
-    saturday: a.saturday || b.saturday,
-    sunday: a.sunday || b.sunday,
-  };
 }
 
 export function formatOperatingDayLabel(mask: OperatingHoursDayMask): string {
@@ -121,41 +121,32 @@ function clusterForDisplay(intervals: TimeInterval[]): TimeInterval[] {
   return out;
 }
 
-function formatClockCompact(minutes: number): string {
-  const dayMinutes = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60);
-  let h = Math.floor(dayMinutes / 60);
-  const min = Math.round(dayMinutes % 60);
-  const am = h < 12;
-  if (h === 0) h = 12;
-  else if (h > 12) h -= 12;
-  if (min === 0) return `${h} ${am ? "AM" : "PM"}`;
-  return `${h}:${min.toString().padStart(2, "0")} ${am ? "AM" : "PM"}`;
-}
-
-function clockOnServiceDay(minutes: number): number {
-  return ((minutes % (24 * 60)) + 24 * 60) % (24 * 60);
-}
-
-function stripMeridiem(label: string): string {
-  return label.replace(/ (AM|PM)$/, "");
+export function isContinuous24HourCoverage(intervals: TimeInterval[]): boolean {
+  const merged = mergeAdjacentIntervals(intervals);
+  if (merged.length !== 1) return false;
+  const { start, end } = merged[0];
+  if (start > 5 * 60) return false;
+  if (end < 24 * 60) return false;
+  return end - start >= MIN_24H_SPAN_MINUTES;
 }
 
 function formatRangeCompact(start: number, end: number): string {
   if (end >= 24 * 60 || end < start) {
     return `${formatMinutesAmPm(start)}–${formatMinutesAmPm(end)}`;
   }
-  const startClock = clockOnServiceDay(start);
-  const endClock = clockOnServiceDay(end);
+  const startClock = minutesOnServiceDay(start);
+  const endClock = minutesOnServiceDay(end);
   const startPm = startClock >= 12 * 60;
   const endPm = endClock >= 12 * 60;
   if (startPm === endPm) {
     const mer = startPm ? "PM" : "AM";
-    return `${stripMeridiem(formatClockCompact(start))}–${stripMeridiem(formatClockCompact(end))} ${mer}`;
+    return `${formatClock12h(start, { omitMeridiem: true })}–${formatClock12h(end, { omitMeridiem: true })} ${mer}`;
   }
   return `${formatMinutesAmPm(start)}–${formatMinutesAmPm(end)}`;
 }
 
 export function formatTimeIntervalsCaption(intervals: TimeInterval[]): string {
+  if (isContinuous24HourCoverage(intervals)) return LABEL_24_HRS;
   const clusters = clusterForDisplay(intervals);
   if (!clusters.length) return "";
   return clusters.map((c) => formatRangeCompact(c.start, c.end)).join(" & ");
@@ -168,11 +159,9 @@ function windowsForRoute(
 ): RouteWindow[] {
   const route = bundle.routes[shortName.trim().toUpperCase()];
   if (!route) return [];
-  const windows =
-    directionId === undefined
-      ? route.windows
-      : route.windows.filter((w) => w.directionId === directionId);
-  return windows;
+  return directionId === undefined
+    ? route.windows
+    : route.windows.filter((w) => w.directionId === directionId);
 }
 
 type HoursGroup = {
@@ -180,14 +169,12 @@ type HoursGroup = {
   windows: RouteWindow[];
 };
 
+/** Group all depot service windows by calendar day pattern, then merge intervals. */
 function buildHoursGroups(
   bundle: GtfsScheduleBundle,
   windows: RouteWindow[],
 ): HoursGroup[] {
-  const bySignature = new Map<
-    string,
-    { mask: OperatingHoursDayMask; windows: RouteWindow[] }
-  >();
+  const byDayMask = new Map<string, HoursGroup>();
 
   const byService = new Map<string, RouteWindow[]>();
   for (const w of windows) {
@@ -199,93 +186,139 @@ function buildHoursGroups(
   for (const [serviceId, serviceWindows] of byService) {
     const cal = bundle.calendars[serviceId];
     if (!cal || !isRecurringCalendar(cal)) continue;
-    const timeCaption = formatTimeIntervalsCaption(
-      intervalsFromWindows(serviceWindows),
-    );
-    if (!timeCaption) continue;
-    const signature = `${maskKey(maskFromCalendar(cal))}\0${timeCaption}`;
-    const existing = bySignature.get(signature);
-    if (existing) {
-      existing.windows.push(...serviceWindows);
+    const mask = maskFromCalendar(cal);
+    const key = maskKey(mask);
+  const bucket = byDayMask.get(key);
+    if (bucket) {
+      bucket.windows.push(...serviceWindows);
     } else {
-      bySignature.set(signature, {
-        mask: maskFromCalendar(cal),
-        windows: [...serviceWindows],
-      });
+      byDayMask.set(key, { mask, windows: [...serviceWindows] });
     }
   }
 
-  const byTime = new Map<string, HoursGroup>();
-  for (const { mask, windows: svcWindows } of bySignature.values()) {
-    const timeCaption = formatTimeIntervalsCaption(
-      intervalsFromWindows(svcWindows),
-    );
-    const existing = byTime.get(timeCaption);
-    if (existing) {
-      existing.mask = unionMask(existing.mask, mask);
-      existing.windows.push(...svcWindows);
-    } else {
-      byTime.set(timeCaption, { mask, windows: [...svcWindows] });
-    }
-  }
+  return [...byDayMask.values()];
+}
 
-  return [...byTime.values()];
+function combineSegmentsByTimes(
+  segments: OperatingHoursSegment[],
+): OperatingHoursSegment[] {
+  const byTimes = new Map<string, string[]>();
+  for (const seg of segments) {
+    const days = byTimes.get(seg.timesLabel) ?? [];
+    days.push(seg.dayLabel);
+    byTimes.set(seg.timesLabel, days);
+  }
+  const merged: OperatingHoursSegment[] = [];
+  for (const [timesLabel, dayLabels] of byTimes) {
+    const uniqueDays = [...new Set(dayLabels)];
+    merged.push({
+      dayLabel: uniqueDays.join(" & "),
+      timesLabel,
+    });
+  }
+  return merged;
 }
 
 function dayLabelSortKey(label: string): number {
-  switch (label) {
-    case "Daily":
-      return 0;
-    case "Weekdays":
-      return 1;
-    case "Mon–Sat":
-      return 2;
-    case "Weekends":
-      return 3;
-    case "Sat":
-      return 4;
-    case "Sun":
-      return 5;
-    default:
-      return 6;
-  }
+  if (label === "Daily") return 0;
+  if (label === "Weekdays") return 1;
+  if (label === "Mon–Sat") return 2;
+  if (label === "Weekends") return 3;
+  if (label === "Sat") return 4;
+  if (label === "Sun") return 5;
+  return 6;
 }
 
-/**
- * Human-readable operating hours for a route from committed GTFS schedule windows,
- * e.g. "Weekdays · 5:15 AM–9:52 AM & 3:50–8:22 PM".
- */
-export function formatRouteOperatingHoursCaption(
+function segmentsCoverFullWeek(segments: OperatingHoursSegment[]): boolean {
+  const days = new Set<string>();
+  for (const seg of segments) {
+    for (const part of seg.dayLabel.split(" & ")) {
+      days.add(part.trim());
+    }
+  }
+  return days.has("Weekdays") && days.has("Sat") && days.has("Sun");
+}
+
+function finalizeSegments(segments: OperatingHoursSegment[]): OperatingHoursSegment[] {
+  if (!segments.length) return segments;
+
+  const all24 = segments.every((s) => s.timesLabel === LABEL_24_HRS);
+  if (all24) {
+    if (segments.length === 1 && segments[0].dayLabel === "Daily") {
+      return [{ dayLabel: "Daily", timesLabel: "24/7" }];
+    }
+    if (segmentsCoverFullWeek(segments)) {
+      return [{ dayLabel: "Daily", timesLabel: "24/7" }];
+    }
+  }
+
+  return segments;
+}
+
+export function routeOperatingHoursSegments(
   bundle: GtfsScheduleBundle,
   routeShortName: string,
   directionId?: number,
-): string | null {
+): OperatingHoursSegment[] | null {
   const windows = windowsForRoute(bundle, routeShortName, directionId);
   if (!windows.length) return null;
 
   const groups = buildHoursGroups(bundle, windows);
   if (!groups.length) return null;
 
-  const segments = groups
+  let segments: OperatingHoursSegment[] = groups
     .map((g) => {
-      const day = formatOperatingDayLabel(g.mask);
-      const times = formatTimeIntervalsCaption(intervalsFromWindows(g.windows));
-      return { day, times, sort: dayLabelSortKey(day) };
+      const intervals = intervalsFromWindows(g.windows);
+      const timesLabel = formatTimeIntervalsCaption(intervals);
+      if (!timesLabel) return null;
+      return {
+        dayLabel: formatOperatingDayLabel(g.mask),
+        timesLabel,
+      };
     })
-    .filter((s) => s.times)
-    .sort((a, b) => a.sort - b.sort || a.day.localeCompare(b.day));
+    .filter((s): s is OperatingHoursSegment => s !== null)
+    .sort(
+      (a, b) =>
+        dayLabelSortKey(a.dayLabel) - dayLabelSortKey(b.dayLabel) ||
+        a.dayLabel.localeCompare(b.dayLabel),
+    );
 
-  if (!segments.length) return null;
+  segments = combineSegmentsByTimes(segments);
+  segments.sort(
+    (a, b) =>
+      dayLabelSortKey(a.dayLabel) - dayLabelSortKey(b.dayLabel) ||
+      a.dayLabel.localeCompare(b.dayLabel),
+  );
 
-  const uniqueTimes = new Set(segments.map((s) => s.times));
-  if (segments.length > 1 && uniqueTimes.size === 1) {
-    const days = segments.map((s) => s.day).join(" & ");
-    return `${days} · ${segments[0].times}`;
-  }
+  segments = finalizeSegments(segments);
 
-  if (segments.length === 1) {
-    return `${segments[0].day} · ${segments[0].times}`;
-  }
+  // Never repeat the same day label
+  const seenDays = new Set<string>();
+  segments = segments.filter((s) => {
+    if (seenDays.has(s.dayLabel)) return false;
+    seenDays.add(s.dayLabel);
+    return true;
+  });
 
-  return segments.map((s) => `${s.day} · ${s.times}`).join(" · ");
+  return segments.length ? segments : null;
+}
+
+export function segmentsToCaption(segments: OperatingHoursSegment[]): string {
+  return segments
+    .map((s) => `${s.dayLabel} · ${s.timesLabel}`)
+    .join(" · ");
+}
+
+/**
+ * Human-readable operating hours for a route from committed GTFS schedule windows,
+ * e.g. "Weekdays · 5:15–9:52 AM & 3:50–8:22 PM".
+ */
+export function formatRouteOperatingHoursCaption(
+  bundle: GtfsScheduleBundle,
+  routeShortName: string,
+  directionId?: number,
+): string | null {
+  const segments = routeOperatingHoursSegments(bundle, routeShortName, directionId);
+  if (!segments?.length) return null;
+  return segmentsToCaption(segments);
 }

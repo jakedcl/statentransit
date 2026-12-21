@@ -2,7 +2,10 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { GtfsScheduleBundle } from "../../src/gtfs/schedule-data";
-import { formatRouteOperatingHoursCaption } from "../../src/gtfs/operating-hours-caption";
+import {
+  formatRouteOperatingHoursCaption,
+  routeOperatingHoursSegments,
+} from "../../src/gtfs/operating-hours-caption";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const gtfsSchedule = JSON.parse(
@@ -10,7 +13,7 @@ const gtfsSchedule = JSON.parse(
 ) as GtfsScheduleBundle;
 
 const SIM30_CAPTION = formatRouteOperatingHoursCaption(gtfsSchedule, "SIM30");
-const SIM3C_CAPTION = formatRouteOperatingHoursCaption(gtfsSchedule, "SIM3C");
+const SIM4C_CAPTION = formatRouteOperatingHoursCaption(gtfsSchedule, "SIM4C");
 
 const LINES_JSON = readFileSync("src/data/network-map-lines.json", "utf8");
 const MAP_JSON = readFileSync("src/data/gtfs-network-map.worker.json", "utf8");
@@ -26,16 +29,19 @@ const STOP = {
   lon: -74.1345,
 };
 
-async function mockRouteLayout(
-  page: import("@playwright/test").Page,
-  route: string,
-  operatingHoursCaption: string | null,
-) {
+function layoutPayload(route: string) {
+  const operatingHoursSegments = routeOperatingHoursSegments(gtfsSchedule, route);
+  const operatingHoursCaption = formatRouteOperatingHoursCaption(gtfsSchedule, route);
+  return { operatingHoursCaption, operatingHoursSegments };
+}
+
+async function mockRouteLayout(page: import("@playwright/test").Page, route: string) {
+  const hours = layoutPayload(route);
   await page.route(`**/api/routes/${route}/layout`, (r) =>
     r.fulfill({
       json: {
         route,
-        operatingHoursCaption,
+        ...hours,
         directions: [
           {
             directionId: 0,
@@ -100,7 +106,7 @@ test.describe("route operating hours caption", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mockNetworkMapApi(page);
     await wireCommon(page);
-    await mockRouteLayout(page, "SIM30", SIM30_CAPTION);
+    await mockRouteLayout(page, "SIM30");
 
     await page.goto("/route/SIM30");
     const caption = page.getByTestId("route-operating-hours");
@@ -124,24 +130,42 @@ test.describe("route operating hours caption", () => {
     expect(overflows).toBe(false);
   });
 
-  test("wraps on narrow desktop sidebar width", async ({ page }) => {
-    test.skip(!SIM3C_CAPTION, "SIM3C schedule missing");
+  test("wraps on narrow desktop sidebar width without orphan day labels", async ({
+    page,
+  }) => {
+    test.skip(!SIM4C_CAPTION, "SIM4C schedule missing");
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockNetworkMapApi(page);
     await wireCommon(page);
-    await mockRouteLayout(page, "SIM3C", SIM3C_CAPTION);
+    await mockRouteLayout(page, "SIM4C");
     await page.addStyleTag({
       content: `
         .sheet { width: 400px !important; max-width: 400px !important; }
       `,
     });
 
-    await page.goto("/route/SIM3C");
+    await page.goto("/route/SIM4C");
     const caption = page.getByTestId("route-operating-hours");
     await expect(caption).toBeVisible();
-    await expect(caption).toHaveText(SIM3C_CAPTION!);
-    const height = await caption.evaluate((el) => el.getBoundingClientRect().height);
-    expect(height).toBeGreaterThan(0);
+  await expect(caption).toHaveText(SIM4C_CAPTION!);
+    const orphanedSun = await caption.evaluate((el) => {
+      const segments = el.querySelectorAll(".route-hours-caption__segment");
+      for (const seg of segments) {
+        const day = seg.querySelector(".route-hours-caption__day");
+        const times = seg.querySelector(".route-hours-caption__times");
+        if (!day || !times) return true;
+        const dayBottom = day.getBoundingClientRect().bottom;
+        const timesTop = times.getBoundingClientRect().top;
+        if (timesTop > dayBottom + 2) return true;
+      }
+      const ranges = el.querySelectorAll(".route-hours-caption__range");
+      for (const range of ranges) {
+        const text = range.textContent ?? "";
+        if (text.endsWith("–") || text.startsWith("–")) return true;
+      }
+      return false;
+    });
+    expect(orphanedSun).toBe(false);
   });
 });
 
@@ -152,45 +176,20 @@ test.describe("route hours screenshots", () => {
     test.skip(!process.env.SCREENSHOT_LABEL, "Set SCREENSHOT_LABEL to capture");
     mkdirSync(OUT, { recursive: true });
 
-    for (const { route, caption, slug, width, height, desktop } of [
-      {
-        route: "SIM30",
-        caption: SIM30_CAPTION,
-        slug: "sim30-mobile",
-        width: 375,
-        height: 812,
-        desktop: false,
-      },
-      {
-        route: "SIM3C",
-        caption: SIM3C_CAPTION,
-        slug: "sim3c-mobile",
-        width: 375,
-        height: 812,
-        desktop: false,
-      },
-      {
-        route: "SIM30",
-        caption: SIM30_CAPTION,
-        slug: "sim30-desktop",
-        width: 1280,
-        height: 800,
-        desktop: true,
-      },
-      {
-        route: "SIM3C",
-        caption: SIM3C_CAPTION,
-        slug: "sim3c-desktop",
-        width: 1280,
-        height: 800,
-        desktop: true,
-      },
+    for (const { route, slug, width, height, desktop } of [
+      { route: "SIM30", slug: "sim30-mobile", width: 375, height: 812, desktop: false },
+      { route: "SIM1", slug: "sim1-mobile", width: 375, height: 812, desktop: false },
+      { route: "SIM1C", slug: "sim1c-mobile", width: 375, height: 812, desktop: false },
+      { route: "SIM4C", slug: "sim4c-mobile", width: 375, height: 812, desktop: false },
+      { route: "SIM30", slug: "sim30-desktop", width: 1280, height: 800, desktop: true },
+      { route: "SIM1", slug: "sim1-desktop", width: 1280, height: 800, desktop: true },
+      { route: "SIM1C", slug: "sim1c-desktop", width: 1280, height: 800, desktop: true },
+      { route: "SIM4C", slug: "sim4c-desktop", width: 1280, height: 800, desktop: true },
     ] as const) {
-      test.skip(!caption, `${route} schedule missing`);
       await page.setViewportSize({ width, height });
       await mockNetworkMapApi(page);
       await wireCommon(page);
-      await mockRouteLayout(page, route, caption);
+      await mockRouteLayout(page, route);
       if (desktop) {
         await page.addStyleTag({
           content: `
