@@ -143,7 +143,7 @@ async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page)
 async function scrollArrivalsList(page: import("@playwright/test").Page, width: number) {
   const content = page.locator(".sheet__content");
   if (width < 1024) {
-    // Phones: the sheet content only scrolls at full height.
+    // Exercise the sticky header with the full list visible.
     await page.locator(".sheet__handle").click();
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
     await expect

@@ -1232,6 +1232,11 @@ body:has(.shell) {
   outline-offset: -4px;
 }
 
+.sheet__header,
+.sheet__content [data-sheet-header] {
+  touch-action: none;
+}
+
 .sheet__header {
   flex-shrink: 0;
   display: flex;

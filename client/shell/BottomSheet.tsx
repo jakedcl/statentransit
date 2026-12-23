@@ -131,7 +131,7 @@ export function useSheetCollapsedWhile(active: boolean): void {
 
 export function useSheetScrollAtHalf(): void {
   const { setScrollAtHalf } = useSheet();
-  useEffect(() => {
+  useLayoutEffect(() => {
     setScrollAtHalf(true);
     return () => setScrollAtHalf(false);
   }, [setScrollAtHalf]);
@@ -298,7 +298,7 @@ export function BottomSheet({
       fromHandleOrHeader: source.handleOrHeader,
       samples: [{ t: performance.now(), y: e.clientY }],
     };
-    if (source.handleOrHeader) {
+    if (source.handleOrHeader && !(e.target as Element).closest("[data-sheet-header]")) {
       try {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       } catch {
@@ -311,6 +311,7 @@ export function BottomSheet({
     if ((e.target as Element).closest?.(".sheet__handle")) return;
     const header = (e.target as Element).closest?.(".sheet__header");
     if (header && (e.target as Element).closest("button, a, [role='button']")) return;
+    const pinnedHeader = (e.target as Element).closest?.("[data-sheet-header]");
     const inContent = (e.target as Element).closest?.(".sheet__content");
     const scrollableNow = sheetContentScrollable(
       snapRef.current,
@@ -320,12 +321,12 @@ export function BottomSheet({
       e.pointerType === "touch" &&
       scrollableNow &&
       inContent &&
-      !header
+      !header && !pinnedHeader
     ) {
       return;
     }
     beginPointerDrag(e, {
-      handleOrHeader: Boolean(header),
+      handleOrHeader: Boolean(header || pinnedHeader),
     });
   };
 
@@ -402,8 +403,7 @@ export function BottomSheet({
     cycle();
   };
 
-  const scrollable =
-    !desktop && (snap === "full" || (snap === "half" && scrollAtHalf));
+  const scrollable = !desktop && sheetContentScrollable(snap, scrollAtHalf);
 
   useEffect(() => {
     if (desktop || !scrollable) return;
@@ -412,7 +412,7 @@ export function BottomSheet({
 
     const onTouchStart = (e: TouchEvent) => {
       if (layersOpenRef.current) return;
-      if (isInteractiveSheetTarget(e.target)) return;
+      if (isInteractiveSheetTarget(e.target) || (e.target as Element).closest("[data-sheet-header]")) return;
       if (e.touches.length !== 1) return;
       const touch = e.touches[0];
       const sheet = sheetRef.current;

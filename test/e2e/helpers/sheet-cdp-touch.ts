@@ -18,17 +18,22 @@ export async function cdpTouchSwipe(
   const steps = opts.steps ?? 12;
   const delayMs = opts.delayMs ?? 24;
   const cdp = await touchSession(page);
+  // Keep the flick velocity independent of CDP round-trip latency under load.
+  // Chromium still performs hit testing, gesture recognition and inertial scrolling.
+  let timestamp = Date.now() / 1000;
   const emit = async (
     type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
     points: { x: number; y: number }[],
   ) => {
     await cdp.send("Input.dispatchTouchEvent", {
       type,
+      timestamp,
       touchPoints: points.map((p) => ({
         x: Math.round(p.x),
         y: Math.round(p.y),
       })),
     });
+    timestamp += delayMs / 1000;
   };
   await emit("touchStart", [{ x: fromX, y: fromY }]);
   for (let i = 1; i <= steps; i++) {

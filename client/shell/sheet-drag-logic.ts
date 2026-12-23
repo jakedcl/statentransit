@@ -65,7 +65,6 @@ export function dragIntentAfterThreshold(opts: {
   if (opts.dy > 0) {
     return opts.scrollTop <= 0 ? "sheet" : "scroll";
   }
-  if (opts.snap !== "full") return "sheet";
   const maxScroll = opts.scrollHeight - opts.clientHeight;
   return opts.scrollTop < maxScroll - 1 ? "scroll" : "sheet";
 }
