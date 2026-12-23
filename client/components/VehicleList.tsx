@@ -1,4 +1,4 @@
-import { distinctVehicles, matchesVehicle, vehicleKey } from "@config/arrival-identity";
+import { matchesVehicle, vehicleKey } from "@config/arrival-identity";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { formatObservationAge, vehicleProximityLabel } from "../lib/format";
 import {
@@ -72,7 +72,7 @@ export function VehicleList({
 
 function groupAndSortVehicles(vehicles: VehiclePosition[]) {
   const map = new Map<string, { sampleDestination: string; vehicles: VehiclePosition[] }>();
-  for (const v of distinctVehicles(vehicles)) {
+  for (const v of vehicles) {
     const key = headsignGroupKey(v.destinationName);
     const bucket = map.get(key) ?? {
       sampleDestination: v.destinationName,

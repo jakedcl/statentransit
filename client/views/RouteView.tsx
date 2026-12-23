@@ -1,3 +1,4 @@
+import { distinctVehicles } from "@config/arrival-identity";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeColorForTone, routeLabel } from "../lib/route-display";
@@ -99,7 +100,8 @@ export function RouteView() {
     };
   }, [routeId]);
 
-  const liveCount = data?.vehicles.length ?? 0;
+  const vehicles = useMemo(() => distinctVehicles(data?.vehicles ?? []), [data]);
+  const liveCount = vehicles.length;
 
   const headerTools = useMemo(
     () => (
@@ -128,8 +130,8 @@ export function RouteView() {
   const empty = !loading && !error && data && liveCount === 0;
   const directions = layout?.directions ?? [];
   const autoDirection = useMemo(
-    () => defaultDirectionId(directions, data?.vehicles ?? [], selectedBusId, commute),
-    [directions, data, selectedBusId, commute],
+    () => defaultDirectionId(directions, vehicles, selectedBusId, commute),
+    [directions, vehicles, selectedBusId, commute],
   );
   const activeDirection =
     directions.find((d) => d.directionId === (pickedDirection ?? autoDirection)) ??
@@ -201,7 +203,7 @@ export function RouteView() {
           <RouteStopsList
             direction={activeDirection}
             directions={directions}
-            vehicles={data?.vehicles ?? []}
+            vehicles={vehicles}
             selectedBusId={selectedBusId}
             onSelectBus={selectBus}
             routeId={routeId}
@@ -219,7 +221,7 @@ export function RouteView() {
             <section class="route-view__section" aria-label="Buses">
               <h2 class="route-view__heading">Buses</h2>
               <VehicleList
-                vehicles={data.vehicles}
+                vehicles={vehicles}
                 routeId={routeId}
                 selectedBusId={selectedBusId}
                 onSelect={selectBus}
