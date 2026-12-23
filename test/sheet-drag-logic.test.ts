@@ -178,3 +178,9 @@ describe("touchCollapsePhaseAfterThreshold", () => {
     ).toBe("collapse");
   });
 });
+it("lets an upward half-height drag scroll an opted-in list", () => {
+  expect(dragIntentAfterThreshold({
+    snap: "half", scrollAtHalf: true, scrollTop: 0, scrollHeight: 900,
+    clientHeight: 320, fromHandleOrHeader: false, dy: -20,
+  })).toBe("scroll");
+});

@@ -100,37 +100,24 @@ async function mockHomeArrivals(page: Page) {
     );
   });
   const { mockGtfsGeoNearbyStops } = await import("./helpers/mock-network-map-api");
-  await mockGtfsGeoNearbyStops(page, [
-    {
-      stopId: "200535",
-      name: "VICTORY BLVD/MOUNTAINVIEW AV",
-      lat: 40.6149,
-      lon: -74.1345,
-    },
-    {
-      stopId: "203614",
-      name: "BROADWAY/E 13 ST",
-      lat: 40.6155,
-      lon: -74.135,
-    },
-  ]);
+  const routes = ["SIM3C", "SIM1", "SIM33", "SIM34", "SIM3", "SIM4", "SIM4X", "SIM22"];
+  const stops = routes.map((route, i) => ({
+    stopId: String(200535 + i),
+    name: `VICTORY BLVD / ${i + 1} AV`,
+    lat: 40.6149 + i * 0.0003,
+    lon: -74.1345,
+  }));
+  await mockGtfsGeoNearbyStops(page, stops, "to_city",
+    Object.fromEntries(stops.map((s, i) => [s.stopId, routes[i]])));
   await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({
-      json: {
-        "200535": {
-          arrivals: [
-            {
-              routeShortName: "SIM3C",
-              destinationName: "MIDTOWN",
-              minutesAway: 5,
-              vehicleRef: "a",
-              trackingState: "live",
-            },
-          ],
-          alerts: [],
-        },
-        "203614": { arrivals: [], alerts: [] },
-      },
+      json: Object.fromEntries(stops.map((s, i) => [s.stopId, {
+        arrivals: [{
+          routeShortName: routes[i], destinationName: "MIDTOWN", minutesAway: 5,
+          vehicleRef: String(i), trackingState: "live",
+        }],
+        alerts: [],
+      }])),
     }),
   );
   await page.route("**/api/vehicles", (route) =>
@@ -166,33 +153,41 @@ test.describe("sheet real touch (CDP)", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("flick up on route content scrolls after lift with no prevented touchmove", async ({
-    page,
-  }) => {
-    await mockRouteSIM30(page);
-    await page.goto("/route/SIM30");
-    await expect(page.locator(".route-timeline__stop").first()).toBeVisible({
-      timeout: 20_000,
-    });
-    await expandSheetToFull(page);
-    const { x, y, content } = await contentSwipePoint(page);
-    await expect
-      .poll(() =>
-        content.evaluate((el) => el.scrollHeight > el.clientHeight + 80),
-      )
-      .toBe(true);
-    await content.evaluate((el) => {
-      el.scrollTop = 0;
-    });
-    await installTouchMovePreventProbe(page);
-    const before = await content.evaluate((el) => el.scrollTop);
-    await cdpTouchFlick(page, x, y, x, y - 240);
-    const afterTouchEnd = await content.evaluate((el) => el.scrollTop);
-    await page.waitForTimeout(220);
-    const afterInertia = await content.evaluate((el) => el.scrollTop);
-    expect(afterInertia).toBeGreaterThan(before + 15);
-    expect(afterInertia).toBeGreaterThanOrEqual(afterTouchEnd);
-    expect(await preventedTouchMoves(page)).toBe(0);
+  for (const view of ["home", "route"]) {
+    for (const snap of ["half", "full"]) {
+      test(`${view} at ${snap} keeps scrolling after touch release`, async ({ page }) => {
+        if (view === "home") await mockHomeArrivals(page);
+        else await mockRouteSIM30(page);
+        await page.goto(view === "home" ? "/" : "/route/SIM30");
+        const row = view === "home" ? ".stop-card--arrivals" : ".route-timeline__stop";
+        await expect(page.locator(row).first()).toBeVisible();
+        if (snap === "full") await expandSheetToFull(page);
+        const { x, y, content } = await contentSwipePoint(page);
+        await expect.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight))
+          .toBeGreaterThan(250);
+        await installTouchMovePreventProbe(page);
+        await content.evaluate((el) => {
+          el.addEventListener("touchend", () => {
+            el.setAttribute("data-at-release", String(el.scrollTop));
+          }, { once: true });
+        });
+        await cdpTouchFlick(page, x, y, x, y - 140);
+        const release = Number(await content.getAttribute("data-at-release"));
+        expect(release).toBeGreaterThan(0);
+        await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(release + 5);
+        await expect(page.locator(".sheet")).toHaveAttribute("data-snap", snap);
+        expect(await preventedTouchMoves(page)).toBe(0);
+      });
+    }
+  }
+
+  test("pulling down at the top of Nearby stops collapses half to peek", async ({ page }) => {
+    await mockHomeArrivals(page);
+    await page.goto("/");
+    await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
+    const { x, y } = await contentSwipePoint(page);
+    await cdpTouchSwipe(page, x, y, x, y + 180);
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "peek");
   });
 
   test("slow pull down at scroll top collapses home full sheet", async ({ page }) => {

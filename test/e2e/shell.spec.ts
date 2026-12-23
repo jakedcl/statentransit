@@ -92,21 +92,14 @@ test.describe("map-first shell", () => {
     await expect(sheet).toHaveAttribute("data-snap", "peek");
   });
 
-  test("dragging the content up at half expands; content scrolls only at full", async ({ page }) => {
+  test("home content supports native scroll at half and full", async ({ page }) => {
     await page.goto("/");
-    const sheet = page.locator(".sheet");
     const content = page.locator(".sheet__content");
-    await expect(content).not.toHaveClass(/sheet__content--scroll/);
-    const box = (await content.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height - 20;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y - 120, { steps: 6 });
-    await page.mouse.move(x, y - 260, { steps: 6 });
-    await page.mouse.up();
-    await expect(sheet).toHaveAttribute("data-snap", "full");
-    await expect(content).toHaveClass(/sheet__content--scroll/);
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
+    await expect(content).toHaveCSS("overflow-y", "auto");
+    await page.locator(".sheet__handle").click();
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+    await expect(content).toHaveCSS("overflow-y", "auto");
   });
 
   test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {

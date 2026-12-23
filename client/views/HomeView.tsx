@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
 import { LocationMenuControl } from "../shell/location-menu";
 import { LayersToggleButton } from "../shell/layers-toggle";
-import { useSheet } from "../shell/BottomSheet";
+import { useSheet, useSheetScrollAtHalf } from "../shell/BottomSheet";
 import { Banner } from "../components/ui/Banner";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
@@ -21,7 +21,6 @@ import { useScene } from "../shell/scene";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
-import { useFavoritesOnly } from "../lib/favorites-only";
 import { applyDowntownHubLocation, DOWNTOWN_HUB_LABEL } from "../lib/downtown-hub";
 import { NearbyLocationNote } from "../components/NearbyLocationNote";
 
@@ -81,12 +80,12 @@ function SavedStops({
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
-  const { desktop, setScrollAtHalf } = useSheet();
+  const { desktop } = useSheet();
+  useSheetScrollAtHalf();
   const { setFocus, setLayersOpen, setScene, userLocationIsCustom, travelDirectionFilter } =
     useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
-  const { active: favoritesOnly } = useFavoritesOnly();
   const {
     fixtureMode,
     scheduleReliable,
@@ -137,12 +136,6 @@ export function HomeView() {
     [geoPhase],
   );
 
-  useLayoutEffect(() => {
-    if (!locationOffState || desktop || !favoritesOnly) return;
-    setScrollAtHalf(true);
-    return () => setScrollAtHalf(false);
-  }, [locationOffState, desktop, favoritesOnly, setScrollAtHalf]);
-
   const chromeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const content = document.querySelector(".sheet__content");
@@ -158,7 +151,7 @@ export function HomeView() {
 
   return (
     <div class="arrivals-page">
-      <div class="arrivals-panel-chrome" ref={chromeRef}>
+      <div class="arrivals-panel-chrome" data-sheet-header ref={chromeRef}>
         <div class="where-to-row where-to-row--home">
           <WhereToBar />
           <div class="where-to-row__tools" aria-label="Map shortcuts">

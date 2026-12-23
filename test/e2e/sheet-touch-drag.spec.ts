@@ -81,8 +81,6 @@ test.describe("sheet touch drag", () => {
   const dragStarts = [
     { name: "handle", locator: ".sheet__handle" },
     { name: "search-row", locator: ".arrivals-panel-chrome" },
-    { name: "stop-card", locator: ".stop-card--arrivals" },
-    { name: "refresh-button", locator: ".stop-card--arrivals button[aria-label='Refresh arrivals']" },
   ] as const;
 
   for (const start of dragStarts) {
@@ -124,8 +122,8 @@ test.describe("sheet touch drag", () => {
       if (req.url().includes("/api/stops/monitoring")) calls.push(req.url());
     });
     const before = calls.length;
-    await touchSwipe(page, x, y, x, y - 240, 8);
-    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await cdpTouchSwipe(page, x, y, x, y - 180);
+    await expect(sheet).toHaveAttribute("data-snap", "half");
     expect(calls.length).toBe(before);
   });
 
