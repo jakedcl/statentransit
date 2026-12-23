@@ -1,3 +1,4 @@
+import { shortRouteName } from "./route-identity.ts";
 import {
   busMarkerLabelCssClass,
   busMarkerLabelTierForBody,
@@ -10,17 +11,7 @@ import { NETWORK_MAP_ROUTE_PREFIX } from "./network-map.ts";
  * (agency portion stripped via config prefix, not ad hoc SIM logic in UI).
  */
 export function routeMarkerLabel(routeIdOrShort: string): string {
-  let short = routeIdOrShort.trim();
-  if (!short) return "";
-
-  if (short.includes("_")) {
-    short = short.slice(short.lastIndexOf("_") + 1);
-  }
-  if (short.includes(" ")) {
-    const space = short.lastIndexOf(" ");
-    if (space >= 0) short = short.slice(space + 1);
-  }
-
+  const short = shortRouteName(routeIdOrShort);
   if (
     NETWORK_MAP_ROUTE_PREFIX &&
     short.startsWith(NETWORK_MAP_ROUTE_PREFIX)

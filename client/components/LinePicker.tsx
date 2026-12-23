@@ -7,7 +7,7 @@ import {
   routeLineDisplayKind,
   type RouteLineDisplayContext,
 } from "../lib/route-line-display";
-import type { RoutePillTone } from "../lib/route-pill-style";
+import type { RoutePillTone } from "../lib/route-display";
 
 function linePillTone(route: string, display: RouteLineDisplayContext): RoutePillTone {
   switch (routeLineDisplayKind(route, display)) {

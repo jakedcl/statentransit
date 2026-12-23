@@ -1,4 +1,4 @@
-import { vehicleKey } from "../shell/scene";
+import { matchesVehicle } from "@config/arrival-identity";
 import type { CompactNetworkVehicle } from "./types";
 
 export type BusMarkerZOrderInput = {
@@ -19,11 +19,10 @@ export function busMarkerZIndex(
   input: BusMarkerZOrderInput,
   feedIndex: number,
 ): number {
-  const id = vehicleKey(vehicle);
   let band = 2;
   if (input.isIdle(vehicle.route)) band = 1;
   if (!input.isIdle(vehicle.route) && input.isFavoriteRoute(vehicle.route)) band = 3;
-  if (input.selectedBusId === id) band = 4;
+  if (matchesVehicle(vehicle, input.selectedBusId)) band = 4;
   return band * 1_000_000 + feedIndex;
 }
 

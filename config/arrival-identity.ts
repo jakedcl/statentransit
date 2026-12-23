@@ -14,6 +14,8 @@ export type ArrivalIdentityLike = {
 };
 
 export type VehicleIdentityLike = {
+  id?: string | null;
+  route?: string;
   tripId?: string | null;
   vehicleRef?: string | null;
   routeShortName?: string;
@@ -61,18 +63,36 @@ export function arrivalIdentityKey(arrival: ArrivalIdentityLike): string {
   return `weak:${arrival.routeShortName}:${dir}:${arrivalTimeBucket(arrival)}:${dest}`;
 }
 
+/** Keep SIRI links stable across position updates, including compact map rows. */
+export function vehicleKey(v: VehicleIdentityLike): string {
+  const ref = v.vehicleRef?.trim() || v.id?.trim();
+  if (ref) return ref;
+  const trip = normalizeTripId(v.tripId);
+  if (trip) return `trip:${trip}`;
+  const { lat, lon } = v;
+  if (lat == null || lon == null || !Number.isFinite(lat) || !Number.isFinite(lon)) return "";
+  return `${v.routeShortName ?? v.route ?? "?"}:${lat}:${lon}`;
+}
+
+export function matchesVehicle(v: VehicleIdentityLike, selected?: string | null): boolean {
+  return Boolean(selected?.trim()) && vehicleKey(v) === selected?.trim();
+}
+
+/** Group reports of a journey even if its assigned vehicle changed. */
 export function vehicleIdentityKey(vehicle: VehicleIdentityLike): string {
   const trip = normalizeTripId(vehicle.tripId);
-  if (trip) return `trip:${trip}`;
-  const id = vehicle.vehicleRef?.trim();
-  if (id) return `vehicle:${id}`;
-  const route = vehicle.routeShortName ?? "?";
-  const lat = vehicle.lat;
-  const lon = vehicle.lon;
-  if (lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)) {
-    return `pos:${route}:${lat.toFixed(5)}:${lon.toFixed(5)}`;
-  }
-  return `pos:${route}:unknown`;
+  return trip ? `trip:${trip}` : vehicleKey(vehicle);
+}
+
+export function distinctVehicles<T extends VehicleIdentityLike>(rows: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = vehicleIdentityKey(row);
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function sameArrivalIdentity(

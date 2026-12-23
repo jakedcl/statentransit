@@ -2,6 +2,7 @@ import { arrivalIdentityKey } from "@config/arrival-identity";
 import { useState } from "preact/hooks";
 import type { StopArrival } from "../lib/types";
 import {
+  arrivalMinute,
   formatMinutesWithUnit,
   formatNyTime,
   formatScheduledAt,
@@ -52,11 +53,7 @@ export function RouteAtStop({
       ? leaveLabel
       : nextScheduled
         ? `scheduled ${formatScheduledAt(next.aimedArrivalTime)}`
-        : next.minutesAway === 0
-          ? "now"
-          : next.minutesAway != null
-            ? `${next.minutesAway} ${next.minutesAway === 1 ? "minute" : "minutes"}`
-            : "time unavailable",
+        : arrivalMinute(next.minutesAway).ariaLabel.toLowerCase(),
     detailsOpen ? "collapse details" : "expand details",
   ].join(", ");
 

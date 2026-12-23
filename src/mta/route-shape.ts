@@ -1,3 +1,4 @@
+import { shortRouteName } from "../../config/route-identity";
 import {
   decodePolyline,
   parseOneBusAwayStop,
@@ -66,9 +67,7 @@ export function parseStopsForRoute(
 
   const parsedVehicles = parseVehicleMonitoringResponse(vehiclesBody);
 
-  const shortName = lineRef.includes("_")
-    ? lineRef.split("_").pop() ?? lineRef
-    : lineRef;
+  const shortName = shortRouteName(lineRef);
 
   const currentTimeMs =
     typeof data?.currentTime === "number" ? data.currentTime : null;

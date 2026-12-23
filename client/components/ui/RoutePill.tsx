@@ -1,10 +1,9 @@
 import { useRef } from "preact/hooks";
 import {
-  routeMarkerLabel,
   routeMarkerLabelSizeClass,
 } from "@config/route-marker-label";
 import { routePageHref } from "../../lib/route-hrefs";
-import { routePillColors, type RoutePillTone } from "../../lib/route-pill-style";
+import { routeLabel, routePillColors, type RoutePillTone } from "../../lib/route-display";
 
 export type RoutePillSize = "badge" | "header" | "bullet" | "chip";
 
@@ -24,19 +23,6 @@ type RoutePillBaseProps = {
   class?: string;
   children?: string;
 };
-
-function pillLabel(
-  route: string,
-  markerLabel: boolean,
-  children?: string,
-): string {
-  if (children != null) return children;
-  if (markerLabel) {
-    const compact = routeMarkerLabel(route);
-    return compact || route;
-  }
-  return route;
-}
 
 function pillClasses(
   size: RoutePillSize,
@@ -116,7 +102,7 @@ export function RoutePill({
   class: className,
   children,
 }: RoutePillBaseProps) {
-  const text = pillLabel(route, markerLabel, children);
+  const text = children ?? routeLabel(route, markerLabel);
   return (
     <span
       class={inlinePillClass(size, tone, text, className)}
@@ -144,11 +130,11 @@ export function RoutePillLink({
   id?: string;
   "aria-label"?: string;
 }) {
-  const text = pillLabel(route, markerLabel);
+  const text = routeLabel(route, markerLabel);
   const resolvedTone: RoutePillTone = running ? tone : "muted";
   const classes = inlinePillClass(size, resolvedTone, text, className);
   const style = pillStyle(route, resolvedTone);
-  const pageHref = href ?? routePageHref(route);
+  const pageHref = href ?? routePageHref(routeLabel(route));
   const a11y =
     ariaLabel ??
     `Route ${route}${running ? "" : ", not running now"}`;
@@ -222,7 +208,7 @@ export function RoutePillButton({
   title?: string;
 }) {
   const resolvedTone: RoutePillTone = inactive ? "inactive" : tone;
-  const text = pillLabel(route, markerLabel);
+  const text = routeLabel(route, markerLabel);
   const state = selected
     ? " layers-line--selected"
     : dimmed

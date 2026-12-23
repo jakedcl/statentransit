@@ -1,3 +1,4 @@
+import { distinctVehicles, matchesVehicle, vehicleKey } from "@config/arrival-identity";
 import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -79,7 +80,7 @@ import {
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
-import { useScene, vehicleKey, type SceneState } from "./scene";
+import { useScene, type SceneState } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
 import {
   favoritesModeActive,
@@ -758,7 +759,7 @@ export default function MapCanvas() {
     const id = vehicleKey(v);
     const route = encodeURIComponent(v.route);
     navigateRef.current(
-      sceneRef.current.selectedBusId === id
+      matchesVehicle(v, sceneRef.current.selectedBusId)
         ? `/route/${route}`
         : `/route/${route}?bus=${encodeURIComponent(id)}`,
     );
@@ -1222,7 +1223,7 @@ export default function MapCanvas() {
       return;
     }
     if (lastBusFocusRef.current === id) return;
-    const v = mapVehicles.find((x) => vehicleKey(x) === id);
+    const v = mapVehicles.find((x) => matchesVehicle(x, id));
     if (!v) return;
     lastBusFocusRef.current = id;
     if (sceneRef.current.focus) return;
@@ -1399,7 +1400,7 @@ export default function MapCanvas() {
     let tripBusesShown = 0;
 
     const visibleBuses: CompactNetworkVehicle[] = [];
-    for (const v of busFeed) {
+    for (const v of distinctVehicles(busFeed)) {
       if (selectedRoute !== null && v.route !== selectedRoute) continue;
       visibleBuses.push(v);
     }
@@ -1412,7 +1413,7 @@ export default function MapCanvas() {
       const id = vehicleKey(v);
       activeIds.add(id);
       const zIndex = busMarkerZIndex(v, zOrderInput, feedIndex.get(id) ?? 0);
-      const selected = selectedBusId === id;
+      const selected = matchesVehicle(v, selectedBusId);
       const pointerBearing = pointerBearingFromRouteShape(
         v.lat,
         v.lon,

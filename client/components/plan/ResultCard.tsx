@@ -1,3 +1,4 @@
+import { vehicleKey } from "@config/arrival-identity";
 import { useMemo } from "preact/hooks";
 import { filterPlanApproachingBuses, planShapeFromOption } from "@config/plan-trip-vehicles";
 import { IconBus, IconWalk } from "../ui/Icons";
@@ -131,7 +132,7 @@ export function ResultCard({
       {liveBuses.length > 0 ? (
         <ul class="plan-result__buses route-stops__buses" aria-label="Buses approaching your stop">
           {liveBuses.map((vehicle) => (
-            <TimelineBus key={vehicle.vehicleRef ?? `${vehicle.lat}-${vehicle.lon}`} vehicle={vehicle} selected={false} />
+            <TimelineBus key={vehicleKey(vehicle) || undefined} vehicle={vehicle} selected={false} />
           ))}
         </ul>
       ) : scheduledTimes.length > 0 ? (

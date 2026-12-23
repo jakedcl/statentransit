@@ -1,3 +1,4 @@
+import { shortRouteName } from "../../config/route-identity";
 import type {
   NormalizedOccupancy,
   SchedulePunctuality,
@@ -50,11 +51,6 @@ function parseDirectionRef(journey: JsonObject): 0 | 1 | null {
     return raw;
   }
   return null;
-}
-
-function shortRouteName(lineRef: string): string {
-  const parts = lineRef.split("_");
-  return parts[parts.length - 1] ?? lineRef;
 }
 
 function parseOccupancy(journey: JsonObject): NormalizedOccupancy | null {

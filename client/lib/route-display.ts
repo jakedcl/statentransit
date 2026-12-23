@@ -1,9 +1,15 @@
+import { shortRouteName } from "@config/route-identity";
+import { routeMarkerLabel } from "@config/route-marker-label";
 import { routeChipTextColor, routeMapColor } from "@config/route-palette";
 import { INACTIVE_LINE_COLOR, inactiveRouteColor, mutedColor } from "./route-line-colors";
 
+export function routeLabel(route: string, compact = false): string {
+  return (compact && routeMarkerLabel(route)) || shortRouteName(route);
+}
+
 export type RoutePillTone = "default" | "muted" | "inactive" | "idle-colored";
 
-export function routePillBackground(route: string, tone: RoutePillTone): string {
+export function routeColorForTone(route: string, tone: RoutePillTone = "default"): string {
   const base = routeMapColor(route);
   if (tone === "inactive") return INACTIVE_LINE_COLOR;
   if (tone === "idle-colored") return inactiveRouteColor(base);
@@ -20,7 +26,7 @@ export function routePillColors(
   routeColor: string;
 } {
   const routeColor = routeMapColor(route);
-  const background = routePillBackground(route, tone);
+  const background = routeColorForTone(route, tone);
   return {
     background,
     color: routeChipTextColor(background),

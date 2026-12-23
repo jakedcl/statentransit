@@ -1,10 +1,10 @@
+import { routeLabel } from "./route-display";
 import {
   busMarkerLabelCssClass,
   busMarkerLabelTierForBody,
   busMarkerLabelTierForText,
 } from "../../config/bus-marker";
 import {
-  routeMarkerLabel,
   routeMarkerLabelParts,
 } from "../../config/route-marker-label";
 
@@ -39,7 +39,7 @@ export function buildNetworkBusMarkerHtml(options: {
   selected?: boolean;
   idle?: boolean;
 }): string {
-  const label = routeMarkerLabel(options.routeShort);
+  const label = routeLabel(options.routeShort, true);
   const bearing =
     options.bearing != null && Number.isFinite(options.bearing)
       ? options.bearing

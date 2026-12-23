@@ -1,6 +1,6 @@
 import { sameCanonicalHeadsign } from "@config/destination-label";
 import type { StopArrival } from "./types";
-import { formatNyTime, formatScheduledAt } from "./format";
+import { arrivalMinute, formatNyTime, formatScheduledAt } from "./format";
 
 export type ArrivalHeadsignRow = {
   destinationName: string;
@@ -72,22 +72,10 @@ export function formatInlineLiveMinutes(minutesList: Array<number | null>): {
   const known = minutesList.filter((m): m is number => m !== null);
   const displayList =
     known.length > 0 ? [...known].sort((a, b) => a - b) : minutesList;
-  const formatPart = (m: number | null): string => {
-    if (m === null) return "—";
-    if (m <= 0) return "Now";
-    return String(m);
-  };
-  const parts = displayList.map(formatPart);
-  const hasNumericMinutes = displayList.some((m) => m !== null && m > 0);
-  const hasUnit = hasNumericMinutes;
-  const text = hasUnit ? `${parts.join(", ")} min` : parts.join(", ");
-  const ariaLabel = displayList
-    .map((m) => {
-      if (m === null) return "Time unavailable";
-      if (m <= 0) return "Now";
-      return `${m} ${m === 1 ? "minute" : "minutes"}`;
-    })
-    .join(", ");
+  const parts = displayList.map(arrivalMinute);
+  const hasUnit = parts.some((part) => part.hasUnit);
+  const text = parts.map((part) => part.value).join(", ") + (hasUnit ? " min" : "");
+  const ariaLabel = parts.map((part) => part.ariaLabel).join(", ");
   return { text, ariaLabel, hasUnit };
 }
 

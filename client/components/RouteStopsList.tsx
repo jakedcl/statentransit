@@ -1,3 +1,4 @@
+import { matchesVehicle, vehicleKey } from "@config/arrival-identity";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import { busMinutesLabel, passengerLabel, placeVehicles, vehicleNumber } from "../lib/route-timeline";
 import { vehicleProximityLabel } from "../lib/format";
@@ -72,9 +73,9 @@ export function RouteStopsList({
         <ul class="route-timeline__buses route-timeline__buses--loose" aria-label="Other buses">
           {unplaced.map((v) => (
             <TimelineBus
-              key={v.vehicleRef ?? `${v.lat}:${v.lon}`}
+              key={vehicleKey(v) || undefined}
               vehicle={v}
-              selected={Boolean(selectedBusId) && v.vehicleRef === selectedBusId}
+              selected={matchesVehicle(v, selectedBusId)}
               onSelect={onSelectBus}
             />
           ))}
@@ -104,9 +105,9 @@ export function RouteStopsList({
                 <ul class="route-timeline__buses">
                   {buses.map((v) => (
                     <TimelineBus
-                      key={v.vehicleRef ?? `${v.lat}:${v.lon}`}
+                      key={vehicleKey(v) || undefined}
                       vehicle={v}
-                      selected={Boolean(selectedBusId) && v.vehicleRef === selectedBusId}
+                      selected={matchesVehicle(v, selectedBusId)}
                       onSelect={onSelectBus}
                     />
                   ))}
@@ -132,22 +133,23 @@ export function TimelineBus({
   const proximity = vehicleProximityLabel(vehicle);
   const minutes = busMinutesLabel(vehicle.minutesAway);
   const passengers = passengerLabel(vehicle.occupancy);
+  const id = vehicleKey(vehicle);
   const number = vehicleNumber(vehicle.vehicleRef);
   const stale = vehicle.trackingState !== "live" ? vehicle.trackingState.replaceAll("_", " ") : null;
   const status = [minutes, proximity === "—" ? null : proximity].filter(Boolean).join(" · ");
   return (
     <li
       class={`route-bus${selected ? " route-bus--selected" : ""}`}
-      data-bus-id={vehicle.vehicleRef ?? undefined}
+      data-bus-id={id || undefined}
     >
       <button
         type="button"
         class="route-bus__btn"
         aria-pressed={selected}
         aria-label={`Bus ${number ?? ""} ${status}`.replace(/\s+/g, " ").trim()}
-        disabled={!vehicle.vehicleRef}
+        disabled={!id}
         onClick={() => {
-          if (vehicle.vehicleRef) onSelect?.(vehicle.vehicleRef);
+          if (id) onSelect?.(id);
         }}
       >
         <span class="route-bus__main">
