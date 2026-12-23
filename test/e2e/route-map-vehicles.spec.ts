@@ -38,8 +38,8 @@ test("route page paints map buses from /api/routes/:id/vehicles before network b
         fetchedAt: new Date().toISOString(),
         vehicles: [
           vehicle,
-          { ...vehicle, vehicleRef: "north", lat: 40.765365, lon: -73.979669 },
-          { ...vehicle, vehicleRef: "south", lat: 40.627732, lon: -74.170197 },
+          { ...vehicle, vehicleRef: "north", tripId: "t2", lat: 40.765365, lon: -73.979669 },
+          { ...vehicle, vehicleRef: "south", tripId: "t3", lat: 40.627732, lon: -74.170197 },
         ],
         alerts: [],
       },
