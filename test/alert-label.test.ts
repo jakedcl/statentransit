@@ -13,14 +13,13 @@ describe("alertPillLabel", () => {
     expect(alertPillLabel([alert("One"), alert("Two")])).toBe("2 alerts");
   });
 
-  it("truncates a long single summary to one line", () => {
+  it("uses a complete count for a long single summary", () => {
     const label = alertPillLabel([
       alert(
         "Southbound SIM33C stops above W 23rd St will be closed for construction",
       ),
     ]);
-    expect(label.length).toBeLessThanOrEqual(16);
-    expect(label.endsWith("…")).toBe(true);
+    expect(label).toBe("1 alert");
   });
 
   it("keeps short summaries intact", () => {
