@@ -130,6 +130,7 @@
 
 .stop-card__head,
 .stop-card__rows,
+.stop-card--arrivals .alert-chip,
 .stop-card--arrivals .state-block__msg,
 .stop-card--arrivals .arrivals-skeleton {
   position: relative;
@@ -555,28 +556,32 @@
 }
 
 .stop-route-group__row.arrival-row--scheduled {
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-}
-
-.stop-route-group__row.arrival-row--scheduled:not(.arrival-row--dest-continued) {
-  grid-template-columns: 1fr;
   row-gap: 2px;
 }
 
-.stop-route-group__row.arrival-row--scheduled:not(.arrival-row--dest-continued)
-  .arrival-scheduled {
+.stop-route-group__row.arrival-row--scheduled .arrival-scheduled {
   justify-self: start;
   text-align: left;
 }
 
-.stop-route-group__row.arrival-row--scheduled.arrival-row--dest-continued {
-  grid-template-columns: minmax(0, 1fr) minmax(min-content, max-content);
+/* The preceding live row already names the destination. Give every time
+   the full card width, including next-day labels. */
+.arrival-row--dest-continued .stop-route-group__info {
+  display: none;
 }
 
-.stop-route-group__row.arrival-row--scheduled.arrival-row--dest-continued
-  .arrival-scheduled {
+.stop-route-group__row.arrival-row--dest-continued .arrival-scheduled {
+  display: flex;
+  column-gap: 0.35em;
+  align-items: baseline;
   justify-self: end;
   text-align: right;
+}
+
+.arrival-row--dest-continued .arrival-scheduled__times {
+  justify-content: flex-end;
 }
 
 .stop-route-group__dest {

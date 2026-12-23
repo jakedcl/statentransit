@@ -144,3 +144,47 @@ test.describe("scheduled inline wrap (desktop)", () => {
     expect(text).toMatch(/AM|PM/);
   });
 });
+
+for (const [width, height] of [[375, 812], [1280, 800]]) {
+  test(`next-day times and alert fit a mixed arrival card at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((loc) => {
+      localStorage.setItem("statentransit.userLocation",
+        JSON.stringify({ ...loc, at: new Date().toISOString(), source: "gps" }));
+    }, SI);
+    await mockNetworkMapApi(page);
+    await mockGtfsGeoNearbyStops(page, [{ stopId: "200535", name: "Victory Blvd", ...SI }]);
+    const summary = "Buses are running with delays due to heavy traffic";
+    await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
+      json: {
+        "200535": {
+          arrivals: [5, 1440, 1450].map((minutesAway, i) => ({
+            routeShortName: "SIM3C", lineRef: "MTA NYCT_SIM3C", directionId: 0,
+            destinationName: DEST, tripId: String(i), vehicleRef: String(i), minutesAway,
+            trackingState: i ? "scheduled" : "live",
+            aimedArrivalTime: new Date(Date.now() + minutesAway * 60000).toISOString(),
+          })),
+          alerts: [{ situationId: "a", summary, description: "", affectedLineRefs: ["SIM3C"] }],
+        },
+      },
+    }));
+    await page.goto("/");
+    const card = page.locator(".stop-card--arrivals").first();
+    await expect(card.locator(".arrival-row--dest-continued .arrival-scheduled__time")).toHaveCount(2);
+    const fits = await card.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return [...el.querySelectorAll(".arrival-scheduled__time")].every((time) => {
+        const r = time.getBoundingClientRect();
+        return r.left >= box.left + parseFloat(style.paddingLeft) - 1 &&
+          r.right <= box.right - parseFloat(style.paddingRight) + 1 && r.bottom <= box.bottom;
+      });
+    });
+    expect(fits).toBe(true);
+    const alert = card.locator(".alert-chip");
+    await expect(alert).toContainText("1 alert");
+    if (width === 375) await page.locator(".sheet__handle").click();
+    await alert.click();
+    await expect(page.getByText(summary, { exact: true }).first()).toBeVisible();
+  });
+}
