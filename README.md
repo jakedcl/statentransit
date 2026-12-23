@@ -2,6 +2,45 @@
 
 Phone-friendly NYC bus arrivals on Cloudflare Workers. v1 targets Jake’s SIM commute stops; the `/api` layer accepts any MTA stop or route.
 
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph Browser["Browser · Preact"]
+    UI["Phone or desktop"] --> Shell["AppShell · sheet or sidebar"]
+    Shell --> Home["Nearby stops"]
+    Shell --> Map["MapLibre map"]
+    Shell --> Find["Find and plan"]
+    Home --> Client["client/lib/api.ts"]
+    Map --> Client
+    Find --> Client
+  end
+  Map --> Tiles["OpenFreeMap / Esri tiles"]
+  Client <-->|"HTTPS /api/* · JSON"| API
+  subgraph Edge["Cloudflare Worker"]
+    API["Hono · src/routes/api.ts"] --> Geo["Stop catalog and trip planner"]
+    API --> Live["Arrivals and vehicles"]
+    API --> Search["Address search"]
+    Live <--> Cache["Cache API · vehicle memory cache"]
+    Geo --> Data["Bundled GTFS artifacts"]
+    Live --> Data
+    API --> Geometry["Network geometry"]
+    Geometry --> Data
+  end
+  Feed["MTA static GTFS"] -->|build time| Data
+  Live <-->|"SIRI · Worker key"| Bus["MTA Bus Time"]
+  Search --> Providers["GeoSearch / Nominatim"]
+```
+
+### From a nearby stop to its next bus
+
+1. [HomeView](client/views/HomeView.tsx) reads [useArrivalsFeed](client/hooks/useArrivalsFeed.ts). The hook gets the stop catalog from [`/api/gtfs/geo`](src/routes/misc-routes.ts). The browser matches the rider's location and direction to boarding stops using [shared nearby rules](config/nearby-sim-stops.ts). The default radius is 0.75 miles.
+2. [The API client](client/lib/api.ts) sends up to 12 stop IDs per `GET /api/stops/monitoring?ids=…`. [Hono](src/routes/api.ts) dispatches the batch to [stop-routes.ts](src/routes/stop-routes.ts). The Worker checks traffic limits and looks up each stop in the Cache API.
+3. On a miss, the Worker fetches Bus Time, parses SIRI and [merges arrivals with the timetable](src/mta/stop-arrivals-merge.ts). Without a key it reads a fixture. The response maps each stop ID to arrivals and alerts, or null for an unavailable stop.
+4. [The display pipeline](client/lib/nearby-feed-display.ts) filters arrivals by direction and line, groups them at the closest eligible stop per route and sorts the cards. [StopCard](client/components/StopCard.tsx) renders the result in the same shell as the map.
+
+[MapCanvas](client/shell/MapCanvas.tsx) loads network geometry separately and polls `/api/vehicles` for the network and `/api/routes/:routeRef/vehicles` for an open route. Only the Worker talks to Bus Time. The browser requests basemap tiles directly from the map providers.
+
 ## Local development
 
 ```bash
@@ -67,7 +106,7 @@ One full-screen map (MapLibre, OpenFreeMap) with a card on top: a bottom sheet o
 
 Defaults live in `config/favorites.ts`, not in server logic. Routes in scope are set by `config/scope.ts` (currently the `SIM` prefix).
 
-Home infers direction from your location (on Staten Island: toward Manhattan) and has a **Locate** button (geolocation on tap only; no location is stored).
+Home infers direction from your location. It can request geolocation on first use and saves your chosen location in [browser storage](client/lib/user-location.ts). **Locate** requests a fresh position.
 
 ## API
 
