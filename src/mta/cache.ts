@@ -6,6 +6,10 @@ export type CachedFetchOptions = {
    * in the background (`waitUntil` when available).
    */
   staleWhileRevalidateSeconds?: number;
+  waitUntil?: (work: Promise<unknown>) => void;
+  /** An isolate can already have a stale copy even if the edge evicted it. */
+  staleFallback?: Response;
+  onStore?: (response: Response, body: ArrayBuffer) => void;
 };
 
 function maxAgeFromCacheControl(header: string | null): number | null {
@@ -17,7 +21,10 @@ function maxAgeFromCacheControl(header: string | null): number | null {
 }
 
 function staleCacheUrl(freshUrl: string): string {
-  return `${freshUrl}#stale`;
+  // HTTP caches can ignore fragments. Keep the two TTLs on distinct keys.
+  const url = new URL(freshUrl);
+  url.searchParams.set("__stale", "1");
+  return url.href;
 }
 
 const inflight = new Map<string, Promise<Response>>();
@@ -43,33 +50,6 @@ export async function matchCachedResponse(
   return (await cache.match(staleRequest)) ?? undefined;
 }
 
-async function putCachedPair(
-  cache: Cache,
-  freshKey: Request,
-  staleKey: Request,
-  body: ArrayBuffer,
-  status: number,
-  freshTtl: number,
-  staleTtl: number,
-): Promise<Response> {
-  const headers = new Headers({
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": `public, max-age=${freshTtl}`,
-    "X-Cache": "MISS",
-  });
-  const fresh = new Response(body.slice(0), { status, headers });
-  const staleHeaders = new Headers(headers);
-  staleHeaders.set("Cache-Control", `public, max-age=${staleTtl}`);
-  const stale = new Response(body.slice(0), { status, headers: staleHeaders });
-
-  const ctx = (globalThis as { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
-  const put = Promise.all([cache.put(freshKey, fresh.clone()), cache.put(staleKey, stale.clone())]);
-  if (ctx) ctx(put);
-  else await put;
-
-  return fresh;
-}
-
 export async function cachedFetch(
   request: Request,
   fetcher: () => Promise<Response>,
@@ -89,68 +69,42 @@ export async function cachedFetch(
     return new Response(cached.body, { status: cached.status, headers });
   }
 
-  const pending = inflight.get(key);
-  if (pending) {
-    const joined = await pending;
-    return joined.clone();
-  }
+  const stale = options?.staleFallback ?? (swr > 0 ? await cache.match(staleKey) : undefined);
 
-  const staleCached = swr > 0 ? await cache.match(staleKey) : undefined;
-
-  const work = (async (): Promise<Response> => {
+  const refresh = async () => {
     const response = await fetcher();
+    if (!response.ok || response.headers.get("Cache-Control")?.includes("no-store")) {
+      return response;
+    }
     const body = await response.arrayBuffer();
-
-    const freshTtl =
-      maxAgeFromCacheControl(response.headers.get("Cache-Control")) ?? ttlSeconds;
-
-    if (swr <= 0) {
-      const headers = new Headers(response.headers);
-      headers.set("Cache-Control", `public, max-age=${freshTtl}`);
-      headers.set("X-Cache", "MISS");
-      const toCache = new Response(body.slice(0), {
-        status: response.status,
-        headers,
-      });
-      const ctx = (globalThis as { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
-      const put = cache.put(cacheKey, toCache.clone());
-      if (ctx) ctx(put);
-      else await put;
-      return toCache;
+    const ttl = maxAgeFromCacheControl(response.headers.get("Cache-Control")) ?? ttlSeconds;
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", `public, max-age=${ttl}`);
+    headers.set("X-Cache", "MISS");
+    const fresh = new Response(body, { status: response.status, headers });
+    options?.onStore?.(fresh, body);
+    const writes = [cache.put(cacheKey, fresh.clone())];
+    if (swr > 0) {
+      headers.set("Cache-Control", `public, max-age=${ttl + swr}`);
+      writes.push(cache.put(staleKey, new Response(body.slice(0), { headers })));
     }
+    await Promise.all(writes);
+    return fresh;
+  };
 
-    const staleTtl = Math.max(freshTtl, freshTtl + swr);
-    return putCachedPair(
-      cache,
-      cacheKey,
-      staleKey,
-      body,
-      response.status,
-      freshTtl,
-      staleTtl,
-    );
-  })();
-
-  if (staleCached) {
-    const ctx = (globalThis as { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+  // A concurrent stale reader must never join a slow refresh on its response path.
+  let work = inflight.get(key);
+  if (!work) {
+    work = refresh().finally(() => inflight.delete(key));
     inflight.set(key, work);
-    const revalidate = work.finally(() => {
-      inflight.delete(key);
-    });
-    if (ctx) {
-      ctx(revalidate);
-    } else {
-      await revalidate;
-    }
-    const headers = new Headers(staleCached.headers);
-    headers.set("X-Cache", "STALE");
-    return new Response(staleCached.body, { status: staleCached.status, headers });
   }
+  if (!stale) return (await work).clone();
 
-  inflight.set(key, work);
-  try {
-    return await work;
-  } finally {
-    inflight.delete(key);
-  }
+  const background = work.catch(() => undefined);
+  if (options?.waitUntil) options.waitUntil(background);
+  else await background;
+  const headers = new Headers(stale.headers);
+  if (!options?.staleFallback) headers.set("X-Cache", "STALE");
+  headers.set("Cache-Control", "no-store");
+  return new Response(stale.body, { status: stale.status, headers });
 }

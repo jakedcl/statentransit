@@ -36,7 +36,11 @@ test("route page paints map buses from /api/routes/:id/vehicles before network b
         lineRef: "MTA NYCT_SIM30",
         responseTimestamp: new Date().toISOString(),
         fetchedAt: new Date().toISOString(),
-        vehicles: [vehicle],
+        vehicles: [
+          vehicle,
+          { ...vehicle, vehicleRef: "north", lat: 40.765365, lon: -73.979669 },
+          { ...vehicle, vehicleRef: "south", lat: 40.627732, lon: -74.170197 },
+        ],
         alerts: [],
       },
     });
@@ -48,5 +52,16 @@ test("route page paints map buses from /api/routes/:id/vehicles before network b
     null,
     { timeout: 12_000 },
   );
+  await expect.poll(() => page.evaluate(() => {
+    const sheet = document.querySelector(".sheet")!.getBoundingClientRect();
+    const controls = document.querySelector("[data-map-controls]")!.getBoundingClientRect();
+    const bar = document.querySelector("#map-filter-bar")!.getBoundingClientRect();
+    return [...document.querySelectorAll(".bus-marker-root")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth &&
+        r.bottom <= Math.min(sheet.top, bar.top) &&
+        (r.right <= controls.left || r.top >= controls.bottom);
+    }).length;
+  })).toBe(3);
   expect(networkCalls).toBeLessThanOrEqual(1);
 });

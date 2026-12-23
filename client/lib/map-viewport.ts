@@ -267,9 +267,10 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         map.setMaxBounds(null);
         map.setMinZoom(0);
       }
-      map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+      // Keep the route center stable when the shell reapplies its padding after layout.
+      map.setPadding(options.relaxMaxBounds ? base : { top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(bounds, {
-        padding: addPaddingMargin(base, margin),
+        padding: options.relaxMaxBounds ? margin : addPaddingMargin(base, margin),
         maxZoom: options.maxZoom,
         duration: options.duration ?? 0,
       });
@@ -356,4 +357,40 @@ export function observeMapViewport(
     cancelAnimationFrame(frame);
     ro.disconnect();
   };
+}
+
+/** Only adjust a route overview if its buses fall outside the unobstructed map. */
+export function frameRouteBuses(
+  map: MlMap,
+  host: HTMLElement,
+  buses: readonly { lat: number; lon: number }[],
+): void {
+  if (!buses.length) return;
+  const rect = host.getBoundingClientRect();
+  const shell = host.closest(".shell");
+  const controls = shell?.querySelector("[data-map-controls]")?.getBoundingClientRect();
+  const bar = shell?.querySelector("#map-filter-bar")?.getBoundingClientRect();
+  const base = readMapPadding(host);
+  const pad = { ...base };
+  if (controls?.width) pad.right = Math.max(pad.right, rect.right - controls.left);
+  if (bar?.height) pad.bottom = Math.max(pad.bottom, rect.bottom - bar.top);
+  const safe = addPaddingMargin(pad, 28);
+  map.setPadding(base);
+  if (rect.width <= safe.left + safe.right || rect.height <= safe.top + safe.bottom) return;
+  if (buses.every(({ lon, lat }) => {
+    const { x, y } = map.project([lon, lat]);
+    return x >= safe.left && x <= rect.width - safe.right &&
+      y >= safe.top && y <= rect.height - safe.bottom;
+  })) return;
+
+  const xs = buses.map((v) => v.lon);
+  const ys = buses.map((v) => v.lat);
+  const bounds: [[number, number], [number, number]] = [
+    [Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)],
+  ];
+  // The shell keeps base padding on the map after a resize. Passing it again
+  // to fitBounds would move the center twice when that padding is restored.
+  const extra = { ...safe };
+  for (const edge of ["top", "bottom", "left", "right"] as const) extra[edge] -= base[edge];
+  map.fitBounds(bounds, { padding: extra, maxZoom: map.getZoom(), duration: 0 });
 }

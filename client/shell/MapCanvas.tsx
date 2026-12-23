@@ -50,6 +50,7 @@ import {
   createMapCamera,
   observeMapViewport,
   readMapPadding,
+  frameRouteBuses,
   type MapCamera,
 } from "../lib/map-viewport";
 import { nextRouteForLineTap } from "../lib/network-map-selection";
@@ -1172,6 +1173,46 @@ export default function MapCanvas() {
       duration: reduceMotionPreferred() ? 0 : 500,
     });
   }, [scene.selectedRoute, viewReady, linesData]);
+
+  // Check the first route feed once the initial geometry fit settles. Polls must
+  // never undo a rider's pan or an explicit stop, trip or bus selection.
+  const checkedRoute = useRef<string | null>(null);
+  useEffect(() => {
+    checkedRoute.current = null;
+    const map = mapRef.current;
+    if (!map || !viewReady) return;
+    const onMove = (event: { originalEvent?: Event | null }) => {
+      if (isUserInitiatedMapEvent(event)) checkedRoute.current = scene.selectedRoute;
+    };
+    map.on("movestart", onMove);
+    return () => { map.off("movestart", onMove); };
+  }, [scene.selectedRoute, viewReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    const route = scene.selectedRoute;
+    if (!viewReady || !map || !host || !route || checkedRoute.current === route ||
+        !path.startsWith("/route/") || !scene.showBuses || scene.trip || scene.focus ||
+        scene.selectedBusId || scene.selectedStopKey || (!sheet.desktop && sheet.snap === "full")) return;
+    const buses = mapVehicles.filter((v) => v.route === route);
+    if (!buses.length || !routePageVehicles.some((v) => v.route === route)) return;
+    const check = () => {
+      if (checkedRoute.current === route) return;
+      if (map.isMoving()) {
+        map.once("moveend", check);
+        return;
+      }
+      checkedRoute.current = route;
+      frameRouteBuses(map, host, buses);
+    };
+    const frame = requestAnimationFrame(check);
+    return () => {
+      cancelAnimationFrame(frame);
+      map.off("moveend", check);
+    };
+  }, [viewReady, path, scene.selectedRoute, scene.showBuses, scene.trip, scene.focus,
+    scene.selectedBusId, scene.selectedStopKey, sheet.desktop, sheet.snap, mapVehicles, routePageVehicles]);
 
   // Selected stop: ring marker + camera.
   const selectedCluster = useMemo(() => {
