@@ -2,15 +2,21 @@ import type { SchedulePunctuality, StopArrival } from "./types";
 import { hasOccupancyData } from "./occupancy";
 import { formatMtaDisplayName, titleCaseMtaLabel } from "./mta-label";
 
+export function arrivalMinute(min: number | null) {
+  const hasUnit = min !== null && min > 0;
+  const value = min === null ? "—" : hasUnit ? String(min) : "Now";
+  const ariaLabel = min === null ? "Time unavailable" :
+    hasUnit ? `${min} ${min === 1 ? "minute" : "minutes"}` : value;
+  return { value, ariaLabel, hasUnit, isNow: min !== null && !hasUnit };
+}
+
 export function formatMinutes(min: number | null): string {
-  if (min === null) return "—";
-  if (min <= 0) return "Now";
-  return String(min);
+  return arrivalMinute(min).value;
 }
 
 export function formatMinutesWithUnit(min: number | null): string {
-  const value = formatMinutes(min);
-  return min !== null && min > 0 ? `${value} min` : value;
+  const { value, hasUnit } = arrivalMinute(min);
+  return hasUnit ? `${value} min` : value;
 }
 
 export function punctualityLabel(
@@ -140,10 +146,8 @@ export { formatMtaDisplayName, titleCaseMtaLabel };
 export function formatNextService(iso: string, now: Date = new Date()): string {
   const when = new Date(iso);
   if (Number.isNaN(when.getTime())) return "";
-  const day = (d: Date) =>
-    new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric" }).format(d);
   const time = formatNyTime(iso);
-  if (day(when) === day(now)) return `Next service ${time}`;
+  if (nyDaysAhead(when, now) === 0) return `Next service ${time}`;
   const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(when);
   return `Next service ${weekday} ${time}`;
 }

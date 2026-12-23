@@ -1,3 +1,4 @@
+import { matchesVehicle, vehicleKey } from "@config/arrival-identity";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { formatObservationAge, vehicleProximityLabel } from "../lib/format";
 import {
@@ -56,9 +57,9 @@ export function VehicleList({
           <ul class="bus-list bus-list--compact">
             {group.vehicles.map((v) => (
               <BusRowCompact
-                key={v.vehicleRef ?? `${v.currentStopName}-${v.observationAgeSeconds}`}
+                key={vehicleKey(v) || undefined}
                 vehicle={v}
-                selected={Boolean(selectedBusId) && v.vehicleRef === selectedBusId}
+                selected={matchesVehicle(v, selectedBusId)}
                 onSelect={onSelect}
               />
             ))}
@@ -102,20 +103,21 @@ function BusRowCompact({
   onSelect?: (vehicleRef: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const id = vehicleKey(vehicle);
   const location = titleCaseMtaLabel(vehicle.currentStopName);
   const status = vehicleProximityLabel(vehicle);
 
   return (
     <li
       class={`bus-row bus-row--compact${selected ? " bus-row--selected" : ""}`}
-      data-bus-id={vehicle.vehicleRef ?? undefined}
+      data-bus-id={id || undefined}
     >
       <button
         type="button"
         class="bus-row-compact-btn"
         onClick={() => {
           setOpen((v) => !v);
-          if (vehicle.vehicleRef) onSelect?.(vehicle.vehicleRef);
+          if (id) onSelect?.(id);
         }}
         aria-expanded={open}
         aria-current={selected ? "true" : undefined}

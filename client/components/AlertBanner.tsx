@@ -1,3 +1,4 @@
+import { alertsForLines } from "../lib/alert-display";
 import { useState } from "preact/hooks";
 import type { ServiceAlert } from "../lib/types";
 import { alertPillLabel } from "../lib/alert-label";
@@ -14,19 +15,7 @@ export function AlertBanner({
 }) {
   const [open, setOpen] = useState(false);
 
-  const filtered = lineFilter?.length
-    ? alerts.filter((a) =>
-        a.affectedLineRefs.some((ref) =>
-          lineFilter.some(
-            (line) =>
-              ref.toUpperCase() === line.toUpperCase() ||
-              ref.endsWith(`_${line}`) ||
-              ref.includes(`_${line}`),
-          ),
-        ),
-      )
-    : alerts;
-
+  const filtered = alertsForLines(alerts, lineFilter);
   if (!filtered.length) return null;
 
   const label = alertPillLabel(filtered);

@@ -1,4 +1,5 @@
-import { vehicleIdentityKey } from "../../config/arrival-identity.ts";
+import { shortRouteName } from "../../config/route-identity";
+import { distinctVehicles } from "../../config/arrival-identity.ts";
 import type { VehiclePosition } from "./types";
 import {
   matchesNetworkMapRoute,
@@ -27,13 +28,7 @@ export type CompactFilterDebug = {
 };
 
 function routeShortFromVehicle(v: VehiclePosition): string | null {
-  const published = v.routeShortName?.trim();
-  if (published) return published;
-  const ref = v.lineRef?.trim();
-  if (!ref) return null;
-  if (ref.includes("_")) return ref.slice(ref.lastIndexOf("_") + 1);
-  if (ref.includes(" ")) return ref.slice(ref.lastIndexOf(" ") + 1);
-  return ref;
+  return shortRouteName(v.routeShortName?.trim() || v.lineRef || "") || null;
 }
 
 export function rejectCompactVehicleReason(v: VehiclePosition): string {
@@ -111,23 +106,7 @@ export function compactVehiclesWithDebug(
 export function mergeCompactVehicles(
   batches: CompactNetworkVehicle[][],
 ): CompactNetworkVehicle[] {
-  const seen = new Set<string>();
-  const out: CompactNetworkVehicle[] = [];
-  for (const batch of batches) {
-    for (const v of batch) {
-      const key = vehicleIdentityKey({
-        tripId: v.tripId,
-        vehicleRef: v.id,
-        routeShortName: v.route,
-        lat: v.lat,
-        lon: v.lon,
-      });
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(v);
-    }
-  }
-  return out;
+  return distinctVehicles(batches.flat());
 }
 
 export function countVehiclesByRoute(

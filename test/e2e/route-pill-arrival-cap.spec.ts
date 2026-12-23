@@ -67,7 +67,7 @@ test.describe("SIM route pill sizing", () => {
     expect(sizes!.pillFont).toBeLessThanOrEqual(sizes!.minuteFont);
 
     await page.screenshot({
-      path: "/opt/cursor/artifacts/inline-arrivals-route-pill-375x812.png",
+      path: test.info().outputPath("inline-arrivals-route-pill-375x812.png"),
       fullPage: false,
     });
   });
@@ -150,7 +150,7 @@ test.describe("SIM route pill sizing", () => {
       timeout: 15_000,
     });
     await page.screenshot({
-      path: "/opt/cursor/artifacts/inline-arrivals-desktop-1280x800.png",
+      path: test.info().outputPath("inline-arrivals-desktop-1280x800.png"),
       fullPage: false,
     });
   });

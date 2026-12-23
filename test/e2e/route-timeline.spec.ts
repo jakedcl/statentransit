@@ -66,12 +66,15 @@ async function mockRoute(page: Page) {
         vehicles: [
           bus({
             vehicleRef: "MTA NYCT_1697",
+            tripId: "MTA NYCT_run-1",
             directionId: 0,
             nextStopId: "103",
             minutesAway: 0,
             currentStopName: "STOP 4 ST/4 AV",
             occupancy: { summary: "seatsAvailable", passengerCount: 11, capacity: 65, loadFactor: "fewSeatsAvailable" },
           }),
+          // A second report of the same journey must not inflate the header or timeline.
+          bus({ vehicleRef: "replacement", tripId: "run-1", directionId: 0, nextStopId: "103" }),
           bus({
             vehicleRef: "MTA NYCT_1702",
             directionId: 0,
@@ -106,6 +109,7 @@ test.describe("route timeline", () => {
     const row = stops.locator(".route-timeline__stop", { hasText: "Stop 4 St" });
     const card = row.locator(".route-bus");
     await expect(card).toHaveCount(1);
+    await expect(page.locator(".sheet-route-tools")).toContainText("3 live");
     await expect(card).toContainText("<1 min");
     await expect(card).toContainText("Approaching");
     await expect(card).toContainText("1697");

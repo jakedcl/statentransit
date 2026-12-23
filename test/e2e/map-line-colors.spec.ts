@@ -1,11 +1,9 @@
-import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
 import { fireMapClickAt } from "./helpers/map-click";
 import { waitForMapSettled } from "./helpers/network-map-ready";
 import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-viewport-padding";
 
-const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
 type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -165,9 +163,8 @@ test.describe("line colors by service", () => {
       expect(chip.x).toBeGreaterThanOrEqual(0);
       expect(chip.x + chip.width).toBeLessThanOrEqual(390 + 0.5);
     }
-    mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({
-      path: `${ARTIFACT_DIR}/which-line-picker-mobile-390.png`,
+      path: test.info().outputPath("which-line-picker-mobile-390.png"),
       fullPage: false,
     });
   });

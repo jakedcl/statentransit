@@ -1,4 +1,4 @@
-import { dedupeArrivals } from "@config/arrival-identity";
+import { distinctVehicles, matchesVehicle } from "@config/arrival-identity";
 import { vehicleProgressScore } from "./mta-label";
 import type { RouteLayoutDirection, VehiclePosition } from "./types";
 
@@ -49,17 +49,6 @@ export type DirectionTimeline = {
   unplaced: VehiclePosition[];
 };
 
-function dedupeVehiclePositions(vehicles: VehiclePosition[]): VehiclePosition[] {
-  return dedupeArrivals(
-    vehicles.map((v) => ({
-      ...v,
-      routeShortName: v.routeShortName,
-      tripId: v.tripId,
-      vehicleRef: v.vehicleRef,
-    })),
-  );
-}
-
 export function placeVehicles(
   direction: RouteLayoutDirection,
   directions: RouteLayoutDirection[],
@@ -67,7 +56,7 @@ export function placeVehicles(
 ): DirectionTimeline {
   const byStop = new Map<number, VehiclePosition[]>();
   const unplaced: VehiclePosition[] = [];
-  for (const v of dedupeVehiclePositions(vehicles)) {
+  for (const v of distinctVehicles(vehicles)) {
     if (vehicleDirectionId(directions, v) !== direction.directionId) continue;
     const idx = nextStopIndex(direction.stops, v);
     if (idx < 0) {
@@ -96,7 +85,7 @@ export function defaultDirectionId(
 ): number | null {
   if (!directions.length) return null;
   if (selectedBusId) {
-    const bus = vehicles.find((v) => v.vehicleRef === selectedBusId);
+    const bus = vehicles.find((v) => matchesVehicle(v, selectedBusId));
     const id = bus ? vehicleDirectionId(directions, bus) : null;
     if (id !== null) return id;
   }

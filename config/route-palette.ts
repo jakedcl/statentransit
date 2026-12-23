@@ -1,3 +1,4 @@
+import { shortRouteName } from "./route-identity.ts";
 import { sortSimRouteShortNames } from "./scope.ts";
 
 /**
@@ -127,7 +128,8 @@ export function routeFamilyColor(shortName: string): string {
 }
 
 /** Map lines, markers, chips, and bullets share the MTA route color. */
-export function routeMapColor(shortName: string): string {
+export function routeMapColor(ref: string): string {
+  const shortName = shortRouteName(ref);
   const known = ROUTE_TO_COLOR.get(shortName);
   if (known) return known;
   const m = shortName.match(/^SIM(\d+)/);

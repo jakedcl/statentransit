@@ -1,9 +1,8 @@
 import { dedupeDistinctColorsInOrder, MAX_STRIPES } from "@config/line-overlaps";
 import { effectiveLineFilter, lineFilterAllows } from "@config/line-filter";
-import { routeMapColor } from "@config/route-palette";
+import { routeColorForTone, routeLabel } from "./route-display";
 import {
   INACTIVE_LINE_COLOR,
-  inactiveRouteColor,
   mutedColor,
 } from "./route-line-colors";
 
@@ -111,16 +110,10 @@ export function routeLineDisplayKind(
 
 /** Legend chips, line picker, and overlap color lists read this. */
 export function routeLineBaseColor(route: string, ctx: RouteLineDisplayContext): string {
-  const base = routeMapColor(route);
-  switch (routeLineDisplayKind(route, ctx)) {
-    case "unknown":
-    case "running":
-      return base;
-    case "idle-grey":
-      return INACTIVE_LINE_COLOR;
-    case "idle-colored":
-      return inactiveRouteColor(base);
-  }
+  const name = routeLabel(route);
+  const kind = routeLineDisplayKind(name, ctx);
+  return routeColorForTone(name, kind === "idle-grey" ? "inactive" :
+    kind === "idle-colored" ? "idle-colored" : "default");
 }
 
 /** GeoJSON `lc` / `lm` on base line features (selection uses `lm`). */

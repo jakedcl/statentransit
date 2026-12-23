@@ -1,3 +1,4 @@
+import { sameRoute } from "@config/route-identity";
 import type { ServiceAlert } from "./types";
 
 /** Normalize alert summary for display-time dedupe (whitespace + punctuation spacing). */
@@ -20,4 +21,11 @@ export function dedupeAlertsBySummary(alerts: readonly ServiceAlert[]): ServiceA
     out.push(alert);
   }
   return out;
+}
+
+export function alertsForLines(alerts: ServiceAlert[], lines?: string[]): ServiceAlert[] {
+  if (!lines?.length) return alerts;
+  return alerts.filter((alert) =>
+    alert.affectedLineRefs.some((ref) => lines.some((line) => sameRoute(ref, line))),
+  );
 }

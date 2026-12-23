@@ -1,3 +1,4 @@
+import { sameRoute } from "./route-identity.ts";
 export type RouteAlertLike = {
   summary?: string;
   description?: string;
@@ -12,16 +13,9 @@ export function shouldSuppressScheduledForRoute(
   alerts: readonly RouteAlertLike[],
   routeShortName: string,
 ): boolean {
-  const needle = routeShortName.trim().toUpperCase();
-  const lineNeedle = `_${needle}`;
   for (const alert of alerts) {
     const lines = alert.affectedLineRefs ?? [];
-    const affects = lines.some(
-      (ref) =>
-        ref.toUpperCase().includes(lineNeedle) ||
-        ref.toUpperCase().endsWith(`_${needle}`) ||
-        ref.toUpperCase() === needle,
-    );
+    const affects = lines.some((ref) => sameRoute(ref, routeShortName));
     if (!affects) continue;
     const text = `${alert.summary ?? ""} ${alert.description ?? ""}`;
     if (DETOUR_RE.test(text)) return true;
