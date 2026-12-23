@@ -25,7 +25,7 @@ import {
 import type { MtaEnv } from "./client";
 
 export const NETWORK_VEHICLES_BUNDLE_CACHE_URL =
-  "https://statentransit.internal/cache/network-vehicles-v7";
+  "https://statentransit.internal/cache/network-vehicles-v8";
 
 export type NetworkVehiclesFeedStatus =
   | "ok"
@@ -57,20 +57,8 @@ export type NetworkVehiclesPayload = {
 
 export type FetchNetworkVehiclesOpts = {
   debug?: boolean;
+  waitUntil?: (work: Promise<unknown>) => void;
 };
-
-async function rememberNetworkVehiclesResponse(
-  response: Response,
-  ttlSeconds: number,
-): Promise<void> {
-  const body = await response.clone().arrayBuffer();
-  writeNetworkVehiclesMemory(
-    response,
-    body,
-    ttlSeconds,
-    ttlSeconds + NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS,
-  );
-}
 
 export async function readStaleNetworkVehiclesResponse(
   _ttlSeconds: number,
@@ -98,28 +86,20 @@ export async function fetchNetworkVehicles(
   const { fresh, stale } = readNetworkVehiclesMemory();
   if (fresh) return responseFromMemory(fresh, "HIT-MEM");
 
-  const cacheRequest = new Request(NETWORK_VEHICLES_BUNDLE_CACHE_URL);
-  const runCached = () =>
-    cachedFetch(
-      cacheRequest,
-      async () => buildNetworkVehiclesResponse(env, ttlSeconds),
-      ttlSeconds,
-      { staleWhileRevalidateSeconds: NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS },
-    );
-
-  if (stale) {
-    const ctx = (globalThis as { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
-    const revalidate = runCached()
-      .then((response) => rememberNetworkVehiclesResponse(response, ttlSeconds))
-      .catch(() => undefined);
-    if (ctx) ctx(revalidate);
-    else await revalidate;
-    return responseFromMemory(stale, "STALE-MEM");
-  }
-
-  const response = await runCached();
-  await rememberNetworkVehiclesResponse(response, ttlSeconds);
-  return response;
+  const swr = NETWORK_VEHICLES_STALE_WHILE_REVALIDATE_SECONDS;
+  return cachedFetch(
+    new Request(NETWORK_VEHICLES_BUNDLE_CACHE_URL),
+    () => buildNetworkVehiclesResponse(env, ttlSeconds),
+    ttlSeconds,
+    {
+      waitUntil: opts?.waitUntil,
+      staleWhileRevalidateSeconds: swr,
+      staleFallback: stale ? responseFromMemory(stale, "STALE-MEM") : undefined,
+      // Only a new, healthy operator result starts a new memory freshness window.
+      onStore: (response, body) =>
+        writeNetworkVehiclesMemory(response, body, ttlSeconds, ttlSeconds + swr),
+    },
+  );
 }
 
 function configuredRoutes(): string[] {
@@ -347,7 +327,9 @@ export async function buildNetworkVehiclesResponse(
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": `public, max-age=${effectiveTtl}`,
+      "Cache-Control": feedStatus === "ok" && vehicles.length > 0
+        ? `public, max-age=${effectiveTtl}`
+        : `no-store, max-age=${effectiveTtl}`,
     },
   });
 }
