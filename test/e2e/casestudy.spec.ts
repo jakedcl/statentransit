@@ -25,4 +25,22 @@ test.describe("/casestudy", () => {
     }));
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 2);
   });
+
+  test("section 5 direction breakdown shows every metric on phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/casestudy");
+    await expect(page.getByRole("heading", { name: /Schedule report sketch/i })).toBeVisible();
+    const sketch = page.locator("section[aria-labelledby='cs-sketch']");
+    const cards = sketch.locator(".cs-direction-cards");
+    await cards.scrollIntoViewIfNeeded();
+    await expect(cards.getByText("Later-stop lateness").first()).toBeVisible();
+    await expect(cards.getByText(">5 min late").first()).toBeVisible();
+    await expect(cards.getByText("8.31 min").first()).toBeVisible();
+    await expect(cards.getByText("62.4%").first()).toBeVisible();
+    const tableScroll = await sketch.locator(".cs-table--direction-desktop").evaluate((el) => {
+      if (!el || getComputedStyle(el).display === "none") return 0;
+      return el.scrollWidth - el.clientWidth;
+    });
+    expect(tableScroll).toBe(0);
+  });
 });

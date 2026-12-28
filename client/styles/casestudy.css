@@ -140,11 +140,100 @@ html.casestudy-doc body {
   color: var(--c-text-muted);
 }
 
+.cs-path {
+  display: inline;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+
 .cs-table-wrap {
   margin: var(--s-4) 0;
   overflow-x: auto;
   border: 1px solid var(--c-line);
   border-radius: var(--r-md);
+}
+
+.cs-direction-breakdown {
+  margin: var(--s-4) 0;
+}
+
+.cs-table--direction-desktop {
+  display: none;
+  width: 100%;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  border-collapse: collapse;
+  overflow: hidden;
+}
+
+.cs-direction-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.cs-direction-card {
+  margin: 0;
+  padding: var(--s-4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.cs-direction-card__title {
+  margin: 0 0 var(--s-3);
+  font-size: var(--fs-1);
+  line-height: 1.35;
+  font-weight: var(--fw-strong);
+  color: var(--c-text);
+}
+
+.cs-direction-card__stats {
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.cs-direction-card__stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--c-line);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+
+.cs-direction-card__stats > div:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.cs-direction-card__stats dt {
+  margin: 0;
+  font-weight: var(--fw-regular);
+  color: var(--c-text-muted);
+}
+
+.cs-direction-card__stats dd {
+  margin: 0;
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--c-text);
+}
+
+@media (min-width: 640px) {
+  .cs-direction-cards {
+    display: none;
+  }
+
+  .cs-table--direction-desktop {
+    display: table;
+  }
 }
 
 .cs-table {

@@ -14,18 +14,37 @@ const SI_HOUR_EXTRAS: Array<{ hour: string; min: number }> = [
   { hour: "9 PM", min: 0.89 },
 ];
 
-const SI_ROUTE_EXTRAS: Array<{ route: string; min: number }> = [
-  { route: "SIM34", min: 8.3 },
-  { route: "SIM3", min: 6.8 },
-  { route: "SIM30", min: 5.3 },
-  { route: "SIM4", min: 4.1 },
-  { route: "SIM2", min: 3.9 },
-  { route: "SIM8", min: 3.4 },
-  { route: "SIM1", min: 2.8 },
-  { route: "SIM10", min: 2.4 },
-  { route: "SIM1C", min: 0.5 },
-  { route: "SIM7", min: 0.1 },
+const SI_ROUTE_EXTRAS: Array<{ route: string; trips: number; min: number }> = [
+  { route: "SIM34", trips: 20, min: 8.3 },
+  { route: "SIM3", trips: 15, min: 6.8 },
+  { route: "SIM30", trips: 15, min: 5.3 },
+  { route: "SIM4", trips: 21, min: 4.1 },
+  { route: "SIM2", trips: 23, min: 3.9 },
+  { route: "SIM8", trips: 33, min: 3.4 },
+  { route: "SIM1", trips: 41, min: 2.8 },
+  { route: "SIM10", trips: 35, min: 2.4 },
+  { route: "SIM1C", trips: 65, min: 0.5 },
+  { route: "SIM7", trips: 20, min: 0.1 },
 ];
+
+const SKETCH_DIRECTION_ROWS = [
+  {
+    direction: "Toward Staten Island (dir 1)",
+    trips: "1,680",
+    medianExtra: "+1.70 min",
+    slowOver3: "41.0%",
+    laterStopLateness: "8.31 min",
+    lateOver5: "62.4%",
+  },
+  {
+    direction: "Toward Manhattan (dir 0)",
+    trips: "1,742",
+    medianExtra: "−0.64 min",
+    slowOver3: "21.2%",
+    laterStopLateness: "−0.31 min",
+    lateOver5: "22.4%",
+  },
+] as const;
 
 const HOLIDAY_RELATIVE: Array<{ day: string; rel: number; excessDelta: number }> = [
   { day: "Day after Thanksgiving", rel: 0.797, excessDelta: -12.4 },
@@ -101,8 +120,9 @@ export function CaseStudyView() {
           whether that justified building our own recorder.
         </p>
         <p>
-          The answer: do not build a passenger-facing recorder just for counts. Use the Cornell Tech
-          Bus Observatory archive instead, under CC BY-NC 4.0 (credit Cornell Tech). None of this
+          The answer: do not build Staten Transit&apos;s own recorder just to attach passenger counts. Use
+          the Cornell Tech Bus Observatory archive instead, under CC BY-NC 4.0 (credit Cornell Tech).
+          None of this
           research is in the live app yet; the planner still plans from “now” and does not accept a
           future day and time.
         </p>
@@ -112,7 +132,14 @@ export function CaseStudyView() {
         <h2 id="cs-data">2. Data and coverage</h2>
         <p>
           Primary feed:{" "}
-          <code>busobservatory-lake/feeds/nyct_mta_bus_gtfsrt/</code>, SIM routes only. The holiday
+          <code class="cs-path">
+            busobservatory-lake/
+            <wbr />
+            feeds/
+            <wbr />
+            nyct_mta_bus_gtfsrt/
+          </code>
+          , SIM routes only. The holiday
           study used 1,328 daily compacted files (Apr 28, 2023 through Dec 27, 2026): 103.5M SIM rows
           across 1,327 service days. Schedules came from MTA Staten Island GTFS plus Internet Archive
           copies when the current file did not cover a day.
@@ -277,8 +304,8 @@ export function CaseStudyView() {
           </div>
         </div>
 
-        <div class="cs-table-wrap">
-          <table class="cs-table">
+        <div class="cs-direction-breakdown">
+          <table class="cs-table cs-table--direction-desktop">
             <thead>
               <tr>
                 <th scope="col">Direction</th>
@@ -290,24 +317,47 @@ export function CaseStudyView() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>Toward Staten Island (dir 1)</td>
-                <td class="num">1,680</td>
-                <td class="num">+1.70 min</td>
-                <td class="num">41.0%</td>
-                <td class="num">8.31 min</td>
-                <td class="num">62.4%</td>
-              </tr>
-              <tr>
-                <td>Toward Manhattan (dir 0)</td>
-                <td class="num">1,742</td>
-                <td class="num">−0.64 min</td>
-                <td class="num">21.2%</td>
-                <td class="num">−0.31 min</td>
-                <td class="num">22.4%</td>
-              </tr>
+              {SKETCH_DIRECTION_ROWS.map((row) => (
+                <tr key={row.direction}>
+                  <td>{row.direction}</td>
+                  <td class="num">{row.trips}</td>
+                  <td class="num">{row.medianExtra}</td>
+                  <td class="num">{row.slowOver3}</td>
+                  <td class="num">{row.laterStopLateness}</td>
+                  <td class="num">{row.lateOver5}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
+          <div class="cs-direction-cards" aria-label="Direction breakdown from schedule report sketch">
+            {SKETCH_DIRECTION_ROWS.map((row) => (
+              <article class="cs-direction-card" key={row.direction}>
+                <h4 class="cs-direction-card__title">{row.direction}</h4>
+                <dl class="cs-direction-card__stats">
+                  <div>
+                    <dt>Trips</dt>
+                    <dd>{row.trips}</dd>
+                  </div>
+                  <div>
+                    <dt>Median extra</dt>
+                    <dd>{row.medianExtra}</dd>
+                  </div>
+                  <div>
+                    <dt>&gt;3 min slow</dt>
+                    <dd>{row.slowOver3}</dd>
+                  </div>
+                  <div>
+                    <dt>Later-stop lateness</dt>
+                    <dd>{row.laterStopLateness}</dd>
+                  </div>
+                  <div>
+                    <dt>&gt;5 min late</dt>
+                    <dd>{row.lateOver5}</dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
         </div>
 
         <h3>Extra minutes by hour (toward Staten Island, sketch)</h3>
@@ -322,7 +372,9 @@ export function CaseStudyView() {
           {SI_ROUTE_EXTRAS.map((row) => (
             <div class="cs-route-row" key={row.route}>
               <span class="cs-route-row__pill">{row.route}</span>
-              <span class="cs-route-row__meta">≥15 trips in sample</span>
+              <span class="cs-route-row__meta">
+                {row.trips} trips
+              </span>
               <span class="cs-route-row__value">{formatSigned(row.min, 1)} min</span>
             </div>
           ))}
@@ -376,9 +428,10 @@ export function CaseStudyView() {
         <h2 id="cs-gridlock">7. Gridlock and seasons</h2>
         <p>
           The slowest archive days follow snowstorms, not holidays. Jan 25, 2026 (Sunday storm): relative
-          trip time 1.173; median stop lateness 10.4 min. Jan 27–30, 2026: relative 1.148–1.281; Jan 29
-          end-to-end excess +20.0 min vs nearby days (toward Manhattan median 107.2 min observed vs 71.9
-          scheduled). Feb 23–24, 2026 blizzard days used P6 trip ids with few trips running.
+          trip time 1.173; median stop lateness 10.4 min. Jan 27–30, 2026: relative 1.148–1.281; on Jan 29
+          the end-to-end excess versus the schedule was 20.0 min, 18.9 min worse than nearby days
+          (toward Manhattan median 107.2 min observed vs 71.9 scheduled). Feb 23–24, 2026 blizzard days
+          used P6 trip ids with few trips running.
         </p>
         <p>
           Other slow unexplained days include Mar 10, 2026 (relative 1.169), Sep 10, 2026 (1.173), and
@@ -453,8 +506,8 @@ export function CaseStudyView() {
           Year&apos;s Day and Memorial Day. Christmas 2026: 6.37 vs 9.08 for the timetable.
         </p>
         <p>
-          Ablation: the same model <span class="cs-comp-win">without</span> a holiday feature scored
-          8.35 min MAE vs <span class="cs-comp-win">4.84</span> with the flag — the holiday feature
+          Ablation: the same model without a holiday feature scored 8.35 min MAE vs{" "}
+          <span class="cs-comp-win">4.84</span> with the flag — the holiday feature
           mattered. That does not mean the model is ready for the planner: one holdout year, not tested
           on ordinary or snow days, not served in production.
         </p>
