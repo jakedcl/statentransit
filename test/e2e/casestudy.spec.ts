@@ -30,6 +30,19 @@ test.describe("/casestudy", () => {
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 2);
   });
 
+  test("holiday labels show full names on phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/casestudy");
+    const dayAfter = page.getByText("Day after Thanksgiving", { exact: true });
+    await dayAfter.scrollIntoViewIfNeeded();
+    await expect(dayAfter).toBeVisible();
+    const clipped = await dayAfter.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return style.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth;
+    });
+    expect(clipped).toBe(false);
+  });
+
   test("section 5 direction breakdown shows every metric on phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/casestudy");

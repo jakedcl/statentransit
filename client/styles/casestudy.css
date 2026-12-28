@@ -328,18 +328,18 @@ html.casestudy-doc #app {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
   gap: var(--s-2);
   align-items: center;
-  margin-bottom: var(--s-1);
+  margin-bottom: var(--s-3);
   font-size: var(--fs-caption);
 }
 
 .cs-holiday-row__day {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--c-text);
+  line-height: 1.25;
 }
 
 .cs-holiday-row__track {
+  display: flex;
+  justify-content: flex-start;
   height: 0.5rem;
   border-radius: var(--r-pill);
   background: var(--c-surface-muted);
@@ -348,9 +348,10 @@ html.casestudy-doc #app {
 
 .cs-holiday-row__fill {
   display: block;
+  flex: 0 0 auto;
   height: 100%;
   border-radius: var(--r-pill);
-  min-width: 4px;
+  min-width: 2px;
 }
 
 .cs-holiday-row__fill--fast {
@@ -423,19 +424,70 @@ html.casestudy-doc #app {
   background: var(--c-live);
 }
 
-.cs-model-bar__value {
-  font-weight: var(--fw-strong);
+.cs-model-bar__metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
-.cs-model-bar__value--best {
+.cs-model-bar__metrics--best .cs-model-bar__mae {
   color: var(--c-live);
 }
 
-.cs-model-bar__sub {
+.cs-model-bar__mae {
+  font-weight: var(--fw-strong);
+  font-size: var(--fs-caption);
+}
+
+.cs-model-bar__within {
   font-weight: var(--fw-regular);
+  font-size: 0.7rem;
   color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .cs-holiday-row {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    row-gap: var(--s-1);
+    column-gap: var(--s-3);
+  }
+
+  .cs-holiday-row__day {
+    grid-column: 1 / -1;
+  }
+
+  .cs-holiday-row__track {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .cs-holiday-row__meta {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .cs-model-bar {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    row-gap: var(--s-1);
+  }
+
+  .cs-model-bar__track {
+    grid-column: 1;
+  }
+
+  .cs-model-bar__metrics {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    width: 100%;
+    padding-top: var(--s-1);
+  }
 }
 
 .cs-verdict {

@@ -12,7 +12,6 @@ import {
 
 const HOUR_BAR_SCALE = 6;
 const MODEL_MAE_MAX = 10.05;
-const HOLIDAY_REL_MIN = 0.79;
 
 function formatSigned(n: number, digits = 2): string {
   const abs = Math.abs(n).toFixed(digits);
@@ -105,7 +104,7 @@ function HourBar({ hour, min }: { hour: string; min: number }) {
 }
 
 function HolidayRelBar({ day, rel, excessDelta }: { day: string; rel: number; excessDelta: number }) {
-  const pct = ((rel - HOLIDAY_REL_MIN) / (1 - HOLIDAY_REL_MIN)) * 100;
+  const pct = Math.min(100, Math.max(0, rel * 100));
   const faster = rel < 1;
   return (
     <CsBox class="cs-holiday-row">
@@ -113,7 +112,7 @@ function HolidayRelBar({ day, rel, excessDelta }: { day: string; rel: number; ex
       <CsBox class="cs-holiday-row__track" aria-hidden="true">
         <span
           class={`cs-holiday-row__fill ${faster ? "cs-holiday-row__fill--fast" : "cs-holiday-row__fill--slow"}`}
-          style={{ width: `${Math.min(100, Math.max(4, pct))}%` }}
+          style={{ width: `${pct}%` }}
         />
       </CsBox>
       <span class="cs-holiday-row__meta">
@@ -136,10 +135,10 @@ function ModelBars() {
               style={{ width: `${(m.mae / MODEL_MAE_MAX) * 100}%` }}
             />
           </CsBox>
-          <span class={`cs-model-bar__value ${m.best ? "cs-model-bar__value--best" : ""}`}>
-            {m.mae.toFixed(2)}
-            <span class="cs-model-bar__sub"> {m.within5}% ≤5m</span>
-          </span>
+          <CsBox class={`cs-model-bar__metrics ${m.best ? "cs-model-bar__metrics--best" : ""}`}>
+            <span class="cs-model-bar__mae">{m.mae.toFixed(2)} min MAE</span>
+            <span class="cs-model-bar__within">{m.within5}% within 5 min</span>
+          </CsBox>
         </CsBox>
       ))}
     </CsBox>
@@ -189,7 +188,10 @@ export function CaseStudyView() {
         </CsBox>
         <CsBox class="cs-stat-grid cs-stat-grid--2">
           <BigStat value="0" label="Historical runs stored in Staten Transit" />
-          <BigStat value="Now" label="Planner plans from — no future date/time" />
+          <BigStat
+            value="Now"
+            label="Planner only plans from now — it cannot pick a future day and time"
+          />
         </CsBox>
       </section>
 
@@ -343,7 +345,10 @@ export function CaseStudyView() {
         </h2>
         <p class="cs-panel__one-liner">Faster than ordinary days — not gridlock. 1.00 = typical trip time.</p>
         <CsBox class="cs-holiday-chart" aria-label="Relative trip time by holiday">
-          <p class="cs-holiday-chart__legend">Relative trip time (shorter bar = faster) · right column = excess vs schedule Δ (min)</p>
+          <p class="cs-holiday-chart__legend">
+            Each bar is trip time versus a typical day (1.00 = typical). A shorter bar means a faster
+            trip. The number on the right is average minutes above or below the schedule that day.
+          </p>
           {HOLIDAY_RELATIVE.map((row) => (
             <HolidayRelBar key={row.day} day={row.day} rel={row.rel} excessDelta={row.excessDelta} />
           ))}
