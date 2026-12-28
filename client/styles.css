@@ -7,6 +7,7 @@
 @import "./styles/plan.css";
 @import "./styles/shell.css";
 @import "./styles/motion.css";
+@import "./styles/casestudy.css";
 
 * {
   box-sizing: border-box;
