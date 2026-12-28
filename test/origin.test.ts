@@ -13,6 +13,8 @@ describe("isAllowedAppHost", () => {
       ),
     ).toBe(true);
     expect(isAllowedAppHost("statentransit.dcldev.com")).toBe(true);
+    expect(isAllowedAppHost("simbus.app")).toBe(true);
+    expect(isAllowedAppHost("www.simbus.app")).toBe(true);
     expect(isAllowedAppHost("evil.example.com")).toBe(false);
   });
 });
@@ -30,6 +32,17 @@ describe("isAllowedBrowserRequest", () => {
       },
     });
     expect(isAllowedBrowserRequest(req)).toBe(true);
+  });
+
+  it("allows simbus.app Origin header", () => {
+    const req = new Request("https://simbus.app/api/network/lines", {
+      headers: { Origin: "https://simbus.app" },
+    });
+    expect(isAllowedBrowserRequest(req)).toBe(true);
+    const www = new Request("https://www.simbus.app/api/network/lines", {
+      headers: { Origin: "https://www.simbus.app" },
+    });
+    expect(isAllowedBrowserRequest(www)).toBe(true);
   });
 
   it("rejects disallowed Origin", () => {

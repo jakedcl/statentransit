@@ -3,6 +3,7 @@ export function isAllowedAppHost(host: string): boolean {
   const h = host.toLowerCase();
   if (h === "localhost" || h === "127.0.0.1") return true;
   if (h === "statentransit.dcldev.com") return true;
+  if (h === "simbus.app" || h === "www.simbus.app") return true;
   if (h.endsWith(".workers.dev")) return true;
   return false;
 }
