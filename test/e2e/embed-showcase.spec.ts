@@ -75,8 +75,10 @@ test.describe("SimBus Lite embed", () => {
     await expect(page.locator(".arrivals-stop-list .stop-card--arrivals").first()).toBeVisible({
       timeout: 30_000,
     });
+    await expect
+      .poll(() => page.locator(".network-map-host").getAttribute("data-map-lat"))
+      .not.toBeNull();
     const mapLat = await page.locator(".network-map-host").getAttribute("data-map-lat");
-    expect(mapLat).toBeTruthy();
     expect(Number(mapLat)).toBeCloseTo(DOWNTOWN_HUB.lat, 0);
   });
 });
