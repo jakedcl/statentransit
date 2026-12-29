@@ -259,7 +259,8 @@
   justify-content: center;
   border-radius: 50%;
   background: var(--bus-color, var(--c-accent));
-  border: 2px solid #fff;
+  /* Thins with the disc when zoomed out, so the route label still fits. */
+  border: calc(2px * min(1, var(--bus-marker-zoom-scale, 1))) solid #fff;
   box-shadow:
     0 1px 4px rgba(11, 31, 61, 0.38),
     0 0 0 1px rgba(11, 31, 61, 0.14);

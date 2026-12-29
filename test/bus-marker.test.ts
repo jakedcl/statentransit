@@ -7,6 +7,7 @@ import {
   BUS_MARKER_VISUAL_PX,
   busMarkerLabelFitsDisc,
   busMarkerLowZoomScale,
+  busMarkerVisualPx,
   busMarkerZoomScale,
 } from "../config/bus-marker";
 import {
@@ -37,6 +38,11 @@ describe("bus-marker sizing", () => {
     );
     expect(busMarkerLowZoomScale(15)).toBe(1);
     expect(busMarkerZoomScale(11)).toBeLessThan(busMarkerZoomScale(15));
+  });
+
+  it("keeps buses small island-wide but readable from z12", () => {
+    expect(busMarkerVisualPx(10)).toBeLessThanOrEqual(18);
+    expect(busMarkerVisualPx(12)).toBeGreaterThanOrEqual(26);
   });
 
   it("keeps double-digit ratio slightly below single-digit", () => {
