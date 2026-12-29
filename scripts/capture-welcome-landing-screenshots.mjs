@@ -1,9 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = "/opt/cursor/artifacts";
 const base = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4173";
 
