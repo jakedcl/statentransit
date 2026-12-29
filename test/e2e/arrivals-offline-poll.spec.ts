@@ -18,7 +18,20 @@ test("offline polling keeps the last arrivals on Nearby cards", async ({ page, c
     { "200535": "SIM3C" },
   );
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-  await page.route("**/api/stops/monitoring?*", (route) => {
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => {
     batchCalls += 1;
     return route.fulfill({
       json: {

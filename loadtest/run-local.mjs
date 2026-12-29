@@ -91,8 +91,8 @@ const SCENARIOS = [
   { name: "network_lines", path: "/api/network/lines" },
   { name: "vehicles", path: "/api/vehicles" },
   {
-    name: "stops_monitoring_batch",
-    path: "/api/stops/monitoring?ids=200535,203614",
+    name: "live_board",
+    path: "/api/live/board?ids=200535,203614&travelDirection=all&activeRoutes=1",
   },
   { name: "stops_nearby", path: "/api/stops/nearby?lat=40.643&lon=-74.077" },
   { name: "geocode", path: "/api/geocode?q=st+george" },

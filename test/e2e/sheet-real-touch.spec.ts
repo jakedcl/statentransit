@@ -109,7 +109,20 @@ async function mockHomeArrivals(page: Page) {
   }));
   await mockGtfsGeoNearbyStops(page, stops, "to_city",
     Object.fromEntries(stops.map((s, i) => [s.stopId, routes[i]])));
-  await page.route("**/api/stops/monitoring?*", (route) =>
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({
       json: Object.fromEntries(stops.map((s, i) => [s.stopId, {
         arrivals: [{

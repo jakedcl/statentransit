@@ -68,7 +68,7 @@ describe("batched stop monitoring", () => {
     expect([...buckets.values()]).toEqual([{ count: 2 }]);
 
     const [key] = [...buckets.keys()];
-    buckets.set(key, { count: 89 });
+    buckets.set(key, { count: 179 });
     for (const url of [...stored.keys()]) {
       if (url.includes("/mta/stop-monitoring/")) stored.delete(url);
     }

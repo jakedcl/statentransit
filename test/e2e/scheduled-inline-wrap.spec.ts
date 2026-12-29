@@ -22,7 +22,20 @@ test.describe("scheduled inline wrap (mobile)", () => {
       { "200535": "SIM3C" },
     );
     const iso = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
-    await page.route("**/api/stops/monitoring?*", (route) =>
+      await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
       route.fulfill({
         json: {
           "200535": {

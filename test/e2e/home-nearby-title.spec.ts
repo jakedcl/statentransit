@@ -24,7 +24,20 @@ test("home titles the nearby stop cards 'Nearby stops'", async ({ page }) => {
       lon: -74.135,
     },
   ]);
-  await page.route("**/api/stops/monitoring?*", (route) =>
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({ json: { "200535": { stopCode: "200535", responseTimestamp: new Date().toISOString(), fetchedAt: new Date().toISOString(), arrivals: [], alerts: [] } } }),
   );
 

@@ -27,7 +27,20 @@ test("hung monitoring batch shows an error instead of endless skeletons", async 
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [] } }),
   );
-  await page.route("**/api/stops/monitoring?*", async () => {
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", async () => {
     await new Promise(() => {
       /* hang */
     });

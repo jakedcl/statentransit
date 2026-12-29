@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:client": "vite build",
+    "build:static-data": "node --experimental-strip-types scripts/emit-static-map-data.mjs",
+    "build:client": "npm run build:static-data && vite build",
     "build": "npm run build:client && npm run cf-types",
     "cf-types": "wrangler types",
     "dev": "npm run build:client && wrangler dev",
@@ -24,7 +25,8 @@
     "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json",
     "load:mock": "node loadtest/mock-upstream-server.mjs",
     "load:run": "node loadtest/run-local.mjs",
-    "load:model": "node loadtest/mta-call-model.mjs"
+    "load:model": "node loadtest/mta-call-model.mjs",
+    "load:visit-model": "node loadtest/visit-session-model.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

@@ -36,7 +36,20 @@ test("Arrivals uses the saved spot and reserves two cards while stops load", asy
   await page.route("**/api/stops/*/monitoring", (route) => route.fulfill({
     json: { arrivals: [], alerts: [] },
   }));
-  await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
     json: {
       "200535": { arrivals: [], alerts: [] },
       "200536": { arrivals: [], alerts: [] },

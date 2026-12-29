@@ -8,7 +8,7 @@ import {
   type GeocodeFeature,
 } from "../mta/geosearch";
 import { searchPlaces, searchPlacesLoosely } from "../mta/places";
-import { cachedFetch } from "../mta/cache";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import { isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import { gtfsSchedule } from "../gtfs/schedule-data";
@@ -62,10 +62,31 @@ async function geocodeSearchHandler(c: GeoCtx) {
       403,
     );
   }
+  const rawQ = c.req.query("q")?.trim() ?? "";
+  const q = rawQ.toLowerCase().replace(/\s+/g, " ");
+  if (q.length < 2) {
+    return c.json({ error: "q required (min 2 characters)" }, 400);
+  }
+  if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
+    return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
+  }
+
+  const focus = parseGeocodeFocus(c);
+  let geocodeCached = false;
+  try {
+    if (typeof caches !== "undefined") {
+      geocodeCached = Boolean(
+        await matchCachedResponse(geocodeCacheKey(q, focus)),
+      );
+    }
+  } catch {
+    geocodeCached = false;
+  }
   const limited = await rateLimitByIp(c.req.raw, {
-    limit: 40,
+    limit: 80,
     windowSeconds: 60,
     namespace: "geocode",
+    cost: geocodeCached ? 0 : 1,
   });
   if (!limited.ok) {
     const retryAfter = retryAfterSeconds(limited);
@@ -81,17 +102,6 @@ async function geocodeSearchHandler(c: GeoCtx) {
       { "Retry-After": String(retryAfter) },
     );
   }
-
-  const rawQ = c.req.query("q")?.trim() ?? "";
-  const q = rawQ.toLowerCase().replace(/\s+/g, " ");
-  if (q.length < 2) {
-    return c.json({ error: "q required (min 2 characters)" }, 400);
-  }
-  if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
-    return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
-  }
-
-  const focus = parseGeocodeFocus(c);
   const cacheRequest = new Request(geocodeCacheKey(q, focus));
   try {
     const response = await cachedFetch(

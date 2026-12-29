@@ -15,7 +15,20 @@ test("Arrivals lists the nearest stops with distance when beyond the near range"
     { stopId: "200536", name: "Victory Blvd / Stop B", lat: 40.62, lon: -74.1 },
   ]);
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-  await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
     json: { "200535": { arrivals: [], alerts: [] }, "200536": { arrivals: [], alerts: [] } },
   }));
 

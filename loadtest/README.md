@@ -25,6 +25,14 @@ node loadtest/mta-call-model.mjs
 
 Explains how shared Worker caching caps MTA calls vs concurrent users.
 
+## Visit `/api` request model (Workers Free)
+
+```bash
+npm run load:visit-model
+```
+
+Estimates billable Worker `/api` requests for a **5‑minute foreground** session (map open) plus **20 minutes** in a background tab, before vs after static map/geo + combined live board + visibility-aware polling. Static assets are omitted (free on Workers).
+
 ## Full local pass (mock + wrangler dev + autocannon)
 
 ```bash

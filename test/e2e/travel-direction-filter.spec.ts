@@ -19,7 +19,20 @@ test.describe("travel direction filter (mobile)", () => {
       "to_city",
       { "200535": ["SIM3C"] },
     );
-    await page.route("**/api/stops/monitoring?*", (r) =>
+      await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (r) =>
       r.fulfill({
         json: {
           "200535": {

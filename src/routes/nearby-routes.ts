@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { cachedFetch } from "../mta/cache";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
   isOnStatenIsland,
   nearMeLocationHint,
@@ -14,6 +14,7 @@ import {
   fetchNominatimPlaceLabel,
   placeLabelCacheKey,
 } from "../mta/reverse-geocode";
+import geoStatic from "../data/gtfs-geo-static.json";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { isInRouteScope } from "../../config/scope";
@@ -84,12 +85,7 @@ export function stopsNearbyHandler(c: NearbyCtx) {
   const now = new Date();
   const nearMiles = parseArrivalsNearMilesParam(c.req.query("nearMiles"));
   if (nearMiles === null) {
-    const { commute, stops } = findNearbySimStops(
-      gtfsSchedule,
-      lat,
-      lon,
-      null,
-    );
+    const { commute, stops } = findNearbySimStops(geoStatic, lat, lon, null);
     return c.json({
       asOf: now.toISOString(),
       commute,
@@ -98,7 +94,7 @@ export function stopsNearbyHandler(c: NearbyCtx) {
     });
   }
   const { commute, stops, beyondRange } = findNearbyOrNearestSimStops(
-    gtfsSchedule,
+    geoStatic,
     lat,
     lon,
   );
@@ -111,9 +107,6 @@ export function stopsNearbyHandler(c: NearbyCtx) {
 }
 
 export async function routesNearbyHandler(c: NearbyCtx) {
-  const blocked = await gateRoutesNearbyTraffic(c);
-  if (blocked) return blocked;
-
   const latParsed = parseLatParam(c.req.query("lat"));
   const lonParsed = parseLonParam(c.req.query("lon"));
   if (!latParsed.ok || !lonParsed.ok) {
@@ -132,6 +125,14 @@ export async function routesNearbyHandler(c: NearbyCtx) {
     parseCommuteDirection(c.req.query("direction")) ?? "to_city";
 
   const now = new Date();
+  const placeKey = placeLabelCacheKey(lat, lon);
+  const placeCached = await matchCachedResponse(
+    new Request(placeKey),
+  );
+  if (!placeCached) {
+    const blocked = await gateRoutesNearbyTraffic(c);
+    if (blocked) return blocked;
+  }
   const place = await cachedPlaceLabel(c.env, lat, lon);
   const hint = nearMeLocationHint(commute, lat, lon);
   if (hint) {

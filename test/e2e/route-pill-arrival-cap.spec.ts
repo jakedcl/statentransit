@@ -21,7 +21,20 @@ test.describe("SIM route pill sizing", () => {
       { "200535": "SIM34" },
     );
     const at = new Date(Date.now() + 8 * 60_000).toISOString();
-    await page.route("**/api/stops/monitoring?*", (route) =>
+      await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
       route.fulfill({
         json: {
           "200535": {

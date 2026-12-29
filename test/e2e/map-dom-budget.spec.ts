@@ -69,7 +69,20 @@ test.describe("map DOM budget (390×844)", () => {
         lon: -74.1345,
       },
     ]);
-    await page.route("**/api/stops/monitoring?*", (route) =>
+      await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
       route.fulfill({ json: {} }),
     );
     await page.goto("/");

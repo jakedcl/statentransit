@@ -138,7 +138,20 @@ test.describe("use my location: slow or flaky device GPS", () => {
     await mockGtfsGeoNearbyStops(page, [
       { stopId: "200535", name: "VICTORY BLVD/MOUNTAINVIEW AV", lat: SI.lat, lon: SI.lon },
     ]);
-    await page.route("**/api/stops/monitoring?*", (route) =>
+      await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
       route.fulfill({ json: { "200535": { arrivals: [], alerts: [] } } }),
     );
     await scriptDevice(page, { quick: { ms: 50, error: 3 }, precise: { ms: 50, error: 3 } });

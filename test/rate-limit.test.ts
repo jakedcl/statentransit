@@ -72,21 +72,21 @@ describe("rateLimitByIp", () => {
       headers: { "CF-Connecting-IP": "203.0.113.12" },
     });
     const first = await rateLimitByIp(req, {
-      limit: 90,
+      limit: 180,
       windowSeconds: 60,
       namespace: "mta-live",
       cost: 12,
     });
     expect(first.ok).toBe(true);
     const second = await rateLimitByIp(req, {
-      limit: 90,
+      limit: 180,
       windowSeconds: 60,
       namespace: "mta-live",
-      cost: 78,
+      cost: 168,
     });
     expect(second.ok).toBe(true);
     const third = await rateLimitByIp(req, {
-      limit: 90,
+      limit: 180,
       windowSeconds: 60,
       namespace: "mta-live",
       cost: 1,

@@ -16,7 +16,20 @@ test("saved stops render under Where to? and open the stop", async ({ page }) =>
     );
   });
   await mockGtfsGeoNearbyStops(page, []);
-  await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({ json: {} }));
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({ json: {} }));
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),
   );

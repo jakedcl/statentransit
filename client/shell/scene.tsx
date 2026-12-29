@@ -87,6 +87,8 @@ export type SceneState = {
   /** Latest `/api/vehicles` payload for the map (route sheet reuses this instead of per-route polls). */
   networkVehicles: CompactNetworkVehicle[] | null;
   networkVehiclesFetchedAt: string | null;
+  /** Home arrivals feed drives `/api/live/board` (map skips its own vehicle poll). */
+  liveBoardPolling: boolean;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
   userLocation: LatLon | null;
   /** True when `userLocation` came from a saved custom pin, not GPS. */
@@ -125,6 +127,7 @@ export const EMPTY_SCENE: SceneState = {
   activeRoutes: null,
   networkVehicles: null,
   networkVehiclesFetchedAt: null,
+  liveBoardPolling: false,
   userLocation: null,
   userLocationIsCustom: false,
   userLocationAtHub: false,

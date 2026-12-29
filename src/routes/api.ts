@@ -19,6 +19,7 @@ import {
   routesActiveHandler,
   routesStatusHandler,
 } from "./route-routes";
+import { liveBoardHandler } from "./live-board-routes";
 import {
   stopInfoHandler,
   stopMonitoringHandler,
@@ -67,6 +68,7 @@ api.get("/network/map", networkMapHandler);
 api.get("/network/lines", networkMapLinesHandler);
 api.get("/routes/:routeRef/layout", routeLayoutHandler);
 api.get("/vehicles", networkVehiclesHandler);
+api.get("/live/board", liveBoardHandler);
 
 api.get("/stops/nearby", stopsNearbyHandler);
 api.get("/routes/nearby", routesNearbyHandler);

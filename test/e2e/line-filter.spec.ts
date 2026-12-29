@@ -74,7 +74,20 @@ async function setup(page: Page, vehicles: { id: string; route: string }[] = [])
     "to_city",
     { "200535": ["SIM3C", "SIM34"], "203614": ["SIM33"] },
   );
-  await page.route("**/api/stops/monitoring?*", (r) =>
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (r) =>
     r.fulfill({
       json: {
         "200535": monitoring("200535", ["SIM3C", "SIM34"]),

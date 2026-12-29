@@ -26,7 +26,20 @@ test("scheduled times that are not today say which day", async ({ page }) => {
     aimedArrivalTime: inHours(hours),
     expectedArrivalTime: null,
   });
-  await page.route("**/api/stops/monitoring?*", (route) =>
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
     route.fulfill({
       json: {
         "200535": {

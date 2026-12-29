@@ -79,18 +79,48 @@ export async function mockGtfsGeoNearbyStops(
 ) {
   const json = gtfsGeoPayloadForNearbyStops(rows, commute, routeForStopId);
   await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json }));
+  await page.route("**/data/gtfs-geo-*.json", (route) => route.fulfill({ json }));
 }
 
 /** GTFS stop catalog for client-side nearby stop lookup. */
 export async function mockGtfsGeoApi(page: Page) {
-  await page.route("**/api/gtfs/geo", (route) =>
+  const geoJson = {
+    stops: schedule.stops ?? {},
+    routeDirectionStops: schedule.routeDirectionStops ?? {},
+    routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
+    routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
+    routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+  };
+  await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json: geoJson }));
+  await page.route("**/data/gtfs-geo-*.json", (route) => route.fulfill({ json: geoJson }));
+}
+
+export function defaultLiveBoardJson(
+  monitoring: Record<string, unknown> = {},
+) {
+  return {
+    asOf: new Date().toISOString(),
+    vehicles: [],
+    vehiclesFetchedAt: new Date().toISOString(),
+    feedStatus: "ok",
+    monitoring,
+    activeRoutes: [],
+  };
+}
+
+/** Home arrivals poll (`/api/live/board`); still mocks legacy batch URL for older tests. */
+export async function mockLiveBoardApi(
+  page: Page,
+  monitoring: Record<string, unknown> = {},
+) {
+  const json = defaultLiveBoardJson(monitoring);
+  await page.route("**/api/live/board?*", (route) => route.fulfill({ json }));
+  await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       json: {
-        stops: schedule.stops ?? {},
-        routeDirectionStops: schedule.routeDirectionStops ?? {},
-        routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
-        routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
-        routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+        vehicles: [],
+        fetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
       },
     }),
   );
@@ -99,6 +129,7 @@ export async function mockGtfsGeoApi(page: Page) {
 /** Mock slim /api/network/map + precomputed /api/network/lines for e2e. */
 export async function mockNetworkMapApi(page: Page, mapBody?: string) {
   await mockGtfsGeoApi(page);
+  await mockLiveBoardApi(page);
   await page.route("**/api/network/lines", (route) =>
     route.fulfill({
       status: 200,
@@ -106,17 +137,32 @@ export async function mockNetworkMapApi(page: Page, mapBody?: string) {
       body: LINES_JSON,
     }),
   );
+  const mapBodyResolved = mapBody ?? JSON.stringify(slim);
   await page.route("**/api/network/map", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: mapBody ?? JSON.stringify(slim),
+      body: mapBodyResolved,
+    }),
+  );
+  await page.route("**/data/network-map-*.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: mapBodyResolved,
     }),
   );
 }
 
 export async function mockNetworkMapLinesOnly(page: Page) {
   await page.route("**/api/network/lines", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: LINES_JSON,
+    }),
+  );
+  await page.route("**/data/network-lines-*.json", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",

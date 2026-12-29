@@ -88,7 +88,20 @@ async function mockArrivals(page: import("@playwright/test").Page) {
       lon: stop.lon,
     })),
   );
-  await page.route("**/api/stops/monitoring?*", (route) => {
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => {
     const payload = Object.fromEntries(
       manyStops().map((s) => [s.stopId, monitoringPayload()]),
     );

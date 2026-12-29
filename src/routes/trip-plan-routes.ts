@@ -67,7 +67,7 @@ trip.get("/plan", async (c) => {
     return c.json({ error: "forbidden" }, 403);
   }
   const limited = await rateLimitByIp(c.req.raw, {
-    limit: 20,
+    limit: 40,
     windowSeconds: 60,
     namespace: "trip-plan",
   });

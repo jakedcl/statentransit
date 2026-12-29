@@ -36,7 +36,20 @@ async function mockMonitoring(page: Page) {
     route.fulfill({ json: { ok: true, fixtureMode: false, scheduleReliable: true } }),
   );
   const requested: string[][] = [];
-  await page.route("**/api/stops/monitoring?*", (route) => {
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => {
     const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
     requested.push(ids);
     const now = Date.now();

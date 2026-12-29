@@ -42,7 +42,20 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
     singles++;
     return route.fulfill({ json: { arrivals: [], alerts: [] } });
   });
-  await page.route("**/api/stops/monitoring?*", (route) => {
+    await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) => {
     batches++;
     const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",");
     expect(ids).toEqual(stopIds);

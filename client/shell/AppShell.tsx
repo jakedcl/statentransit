@@ -13,6 +13,7 @@ import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
 import { SceneProvider, useScene } from "./scene";
+import { ServiceBusyBanner } from "./ServiceBusyBanner";
 import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
 import { routeLabel } from "../lib/route-display";
@@ -216,6 +217,7 @@ function Shell({ children }: { children: ComponentChildren }) {
 
   return (
     <div class="shell" onClick={onClick} onPointerDown={prefetchOnPress}>
+      <ServiceBusyBanner />
       <a
         href="#main"
         class="skip-link"

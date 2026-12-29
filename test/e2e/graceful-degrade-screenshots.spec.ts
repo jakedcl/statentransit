@@ -45,7 +45,20 @@ test("capture mobile screenshots for graceful degradation PR", async ({ browser 
       "to_city",
       { "200535": "SIM3C" },
     );
-    await page.route("**/api/stops/monitoring?*", (route) =>
+      await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        asOf: new Date().toISOString(),
+        vehicles: [],
+        vehiclesFetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
+        monitoring: {},
+        activeRoutes: [],
+      },
+    }),
+  );
+
+await page.route("**/api/stops/monitoring?*", (route) =>
       route.fulfill({
         json: {
           "200535": {
