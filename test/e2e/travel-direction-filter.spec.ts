@@ -4,7 +4,7 @@ import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-networ
 test.describe("travel direction filter (mobile)", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test("persisted direction shows a home note and clears to all", async ({ page }) => {
+  test("persisted direction lights the map bar and Both clears it", async ({ page }) => {
     await mockNetworkMapApi(page);
     await page.addInitScript(() => {
       localStorage.setItem(
@@ -34,12 +34,14 @@ test.describe("travel direction filter (mobile)", () => {
     );
 
     await page.goto("/");
-    const note = page.getByTestId("travel-direction-filter-note");
-    await expect(note).toBeVisible({ timeout: 20_000 });
-    await expect(note).toContainText("To Staten Island");
+    const bar = page.getByTestId("map-filter-bar");
+    await expect(bar).toBeVisible({ timeout: 20_000 });
+    const lit = bar.locator('[aria-pressed="true"]');
+    await expect(lit).toHaveText(["To Staten Island"]);
+    await expect(page.getByTestId("travel-direction-filter-note")).toHaveCount(0);
 
-    await note.getByRole("button", { name: "Show both" }).click();
-    await expect(note).toHaveCount(0);
+    await bar.getByRole("button", { name: "Both", exact: true }).click();
+    await expect(lit).toHaveText(["Both"]);
     expect(await page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"))).toBe(
       "all",
     );

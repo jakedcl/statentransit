@@ -147,7 +147,8 @@ export function FeedbackView() {
           {sending ? "Sending…" : "Send"}
         </Button>
         <p class="detail-meta">
-          This goes to the person who makes {SITE_BRAND}, not the MTA. It includes which browser you use.
+          This goes to the person who makes {SITE_BRAND}, not the MTA. It includes which browser you use.{" "}
+          <a href="/privacy">Privacy</a>
         </p>
       </form>
     </section>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "preact/hooks";
 import { Link } from "wouter";
-import { dedupeAlertsBySummary } from "../lib/alert-display";
+import { dedupeAlertsBySummary, formatAlertSummaryForDisplay } from "../lib/alert-display";
 import type { ServiceAlert } from "../lib/types";
 
 export function AlertSheet({
@@ -49,7 +49,9 @@ export function AlertSheet({
         <div class="alert-sheet-body">
           {shown.map((a) => (
             <article key={a.situationId} class="alert-sheet-item">
-              <p class="alert-sheet-item__text">{a.summary}</p>
+              <p class="alert-sheet-item__text">
+                {formatAlertSummaryForDisplay(a.summary)}
+              </p>
             </article>
           ))}
         </div>

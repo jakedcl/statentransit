@@ -2,6 +2,11 @@ import { sameRoute } from "@config/route-identity";
 import type { ServiceAlert } from "./types";
 
 /** Normalize alert summary for display-time dedupe (whitespace + punctuation spacing). */
+/** Human-readable spacing for alert summaries shown in the UI. */
+export function formatAlertSummaryForDisplay(summary: string): string {
+  return normalizeAlertSummaryForDedupe(summary);
+}
+
 export function normalizeAlertSummaryForDedupe(summary: string): string {
   return summary
     .replace(/\s+/g, " ")

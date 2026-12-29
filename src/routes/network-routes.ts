@@ -10,7 +10,7 @@ import {
   segmentsToCaption,
 } from "../gtfs/operating-hours-caption";
 import { gtfsSchedule } from "../gtfs/schedule-data";
-import { matchCachedResponse } from "../mta/cache";
+import { BROWSER_CACHE_LIVE, matchCachedResponse } from "../mta/cache";
 import {
   fetchNetworkVehicles,
   NETWORK_VEHICLES_BUNDLE_CACHE_URL,
@@ -176,6 +176,7 @@ export async function networkVehiclesHandler(c: NetCtx) {
     const headers = new Headers(response.headers);
     const hit = response.headers.get("X-Cache");
     if (hit) headers.set("X-Cache", hit);
+    headers.set("Cache-Control", BROWSER_CACHE_LIVE);
     return new Response(response.body, { status: response.status, headers });
   } catch (error) {
     const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -186,6 +187,7 @@ export async function networkVehiclesHandler(c: NetCtx) {
     if (stale) {
       const headers = new Headers(stale.headers);
       headers.set("X-Feed-Degraded", "stale-fallback");
+      headers.set("Cache-Control", BROWSER_CACHE_LIVE);
       return new Response(stale.body, { status: stale.status, headers });
     }
     return c.json(

@@ -34,6 +34,7 @@ import {
 import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
 import { dedupeTripPlanOptions } from "@config/trip-plan-display-dedupe";
 import type { NearestScopedStop, TripPlanOption } from "../lib/types";
+import type { NoStopsNearbyEnd } from "@config/trip-planner";
 import {
   isCustomUserLocation,
   readUserLocation,
@@ -84,7 +85,11 @@ export function PlanView() {
   const [noRouteReason, setNoRouteReason] = useState<
     "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined
   >(undefined);
+  const [nearestOriginStop, setNearestOriginStop] = useState<NearestScopedStop | null>(null);
   const [nearestDestStop, setNearestDestStop] = useState<NearestScopedStop | null>(null);
+  const [noStopsNearbyEnd, setNoStopsNearbyEnd] = useState<NoStopsNearbyEnd | undefined>(
+    undefined,
+  );
   const [suggestionsPending, setSuggestionsPending] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const locationRequest = useRef(0);
@@ -240,7 +245,9 @@ export function PlanView() {
     setSelected(null);
     setNextService(null);
     setNoRouteReason(undefined);
+    setNearestOriginStop(null);
     setNearestDestStop(null);
+    setNoStopsNearbyEnd(undefined);
     if (!isReady(from) || !isReady(to)) {
       setPhase("idle");
       return;
@@ -267,7 +274,9 @@ export function PlanView() {
       setNoRouteReason(
         !nextOptions.length && payload.reason ? payload.reason : undefined,
       );
+      setNearestOriginStop(payload.nearestOriginStop ?? null);
       setNearestDestStop(payload.nearestDestinationStop ?? null);
+      setNoStopsNearbyEnd(payload.noStopsNearbyEnd);
       setOptions(nextOptions);
       setSelected(nextOptions[0] ?? null);
       setPhase(nextOptions.length ? "results" : "no-route");
@@ -404,7 +413,13 @@ export function PlanView() {
   useSheetHeaderTools(headerLayers);
 
   const noRouteDetail = phase === "no-route"
-    ? tripPlanNoRouteDetail(noRouteReason, nearestDestStop, nextService)
+    ? tripPlanNoRouteDetail(
+        noRouteReason,
+        noStopsNearbyEnd,
+        nearestOriginStop,
+        nearestDestStop,
+        nextService,
+      )
     : null;
 
   const applyNearestDestinationStop = () => {
@@ -417,6 +432,18 @@ export function PlanView() {
     });
     setEndQuery(label);
     document.getElementById("trip-end")?.focus();
+  };
+
+  const applyNearestOriginStop = () => {
+    if (!nearestOriginStop) return;
+    const label = titleCaseMtaLabel(nearestOriginStop.stopName);
+    setStart({
+      label,
+      lat: nearestOriginStop.lat,
+      lon: nearestOriginStop.lon,
+    });
+    setStartQuery(label);
+    document.getElementById("trip-start")?.focus();
   };
 
   return (
@@ -542,7 +569,16 @@ export function PlanView() {
               >
                 Change destination
               </Button>
-              {nearestDestStop && isReady(start) && noRouteReason === "no_stops_nearby" ? (
+              {noRouteReason === "no_stops_nearby" &&
+              noStopsNearbyEnd === "start" &&
+              nearestOriginStop ? (
+                <Button variant="secondary" onClick={applyNearestOriginStop}>
+                  Try nearest SIM stop
+                </Button>
+              ) : nearestDestStop &&
+                isReady(start) &&
+                noRouteReason === "no_stops_nearby" &&
+                noStopsNearbyEnd !== "start" ? (
                 <Button variant="secondary" onClick={applyNearestDestinationStop}>
                   Try nearest SIM stop
                 </Button>

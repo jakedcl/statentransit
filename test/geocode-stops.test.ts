@@ -14,7 +14,23 @@ function routesServingStop(stopId: string): string[] {
   return [...found].filter(isInRouteScope).sort();
 }
 
+function geocodeStopResults(query: string) {
+  return autocompleteStops(gtfsSchedule.stops ?? {}, query)
+    .map((row) => ({
+      ...row,
+      routes: routesServingStop(row.stopId),
+    }))
+    .filter((row) => row.routes.length > 0);
+}
+
 describe("stop search (GTFS autocomplete)", () => {
+  it("omits stops with no SIM express service", () => {
+    const mall = autocompleteStops(gtfsSchedule.stops ?? {}, "staten island mall", 20);
+    const simOnly = geocodeStopResults("staten island mall");
+    expect(mall.length).toBeGreaterThan(simOnly.length);
+    for (const row of simOnly) expect(row.routes.length).toBeGreaterThan(0);
+  });
+
   it("returns Cortlandt Broadway with SIM4 and SIM4C", () => {
     const hits = autocompleteStops(gtfsSchedule.stops ?? {}, "cortlandt", 20);
     const row = hits.find((h) => h.stopId === "404240");

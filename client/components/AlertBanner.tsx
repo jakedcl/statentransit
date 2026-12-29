@@ -1,4 +1,4 @@
-import { alertsForLines } from "../lib/alert-display";
+import { alertsForLines, formatAlertSummaryForDisplay } from "../lib/alert-display";
 import { useState } from "preact/hooks";
 import type { ServiceAlert } from "../lib/types";
 import { alertPillLabel } from "../lib/alert-label";
@@ -38,7 +38,7 @@ export function AlertBanner({
       {open && !useSheet ? (
         <div class="alert-banner-detail">
           {filtered.map((a) => (
-            <p key={a.situationId}>{a.summary}</p>
+            <p key={a.situationId}>{formatAlertSummaryForDisplay(a.summary)}</p>
           ))}
         </div>
       ) : null}

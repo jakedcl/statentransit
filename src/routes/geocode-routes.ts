@@ -139,10 +139,12 @@ function geocodeStopsHandler(c: GeoCtx) {
     return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
   }
   c.header("Cache-Control", "public, max-age=86400");
-  const results = autocompleteStops(gtfsSchedule.stops ?? {}, q).map((row) => ({
-    ...row,
-    routes: routesServingStop(row.stopId),
-  }));
+  const results = autocompleteStops(gtfsSchedule.stops ?? {}, q)
+    .map((row) => ({
+      ...row,
+      routes: routesServingStop(row.stopId),
+    }))
+    .filter((row) => row.routes.length > 0);
   return c.json({ results });
 }
 
