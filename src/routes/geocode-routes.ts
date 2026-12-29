@@ -5,8 +5,9 @@ import { autocompleteStops } from "../../config/stop-autocomplete";
 import {
   fetchGeosearch,
   geocodeCacheKey,
+  type GeocodeFeature,
 } from "../mta/geosearch";
-import { fetchNominatimSearch } from "../mta/nominatim-search";
+import { searchPlaces, searchPlacesLoosely } from "../mta/places";
 import { cachedFetch } from "../mta/cache";
 import { isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
@@ -27,17 +28,26 @@ function parseGeocodeFocus(c: GeoCtx): { lat: number; lon: number } | undefined 
   return { lat, lon };
 }
 
+const ADDRESS_SEARCH_TIMEOUT_MS = 5_000;
+
+/** Named places from our own list, plus street addresses from the city's search when it is up. */
 async function resolveGeocodeResults(
   query: string,
   focus?: { lat: number; lon: number },
-) {
+): Promise<{ results: GeocodeFeature[]; complete: boolean }> {
+  const places = searchPlaces(query, focus);
   try {
-    const results = await fetchGeosearch(query, focus);
-    if (results.length) return results;
-  } catch {
-    /* fallback */
+    const signal = AbortSignal.timeout(ADDRESS_SEARCH_TIMEOUT_MS);
+    const addresses = await fetchGeosearch(query, focus, signal);
+    const results = [...places, ...addresses];
+    return {
+      results: results.length ? results : searchPlacesLoosely(query, focus),
+      complete: true,
+    };
+  } catch (err) {
+    if (!places.length) throw err;
+    return { results: places, complete: false };
   }
-  return fetchNominatimSearch(query);
 }
 
 async function geocodeSearchHandler(c: GeoCtx) {
@@ -86,11 +96,12 @@ async function geocodeSearchHandler(c: GeoCtx) {
     const response = await cachedFetch(
       cacheRequest,
       async () => {
-        const results = await resolveGeocodeResults(q, focus);
+        const { results, complete } = await resolveGeocodeResults(q, focus);
         return new Response(JSON.stringify({ results }), {
           headers: {
             "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, max-age=3600",
+            // Half an answer is worth showing, not worth keeping for an hour.
+            "Cache-Control": complete ? "public, max-age=3600" : "no-store",
           },
         });
       },

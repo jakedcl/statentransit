@@ -349,3 +349,14 @@ button.plan-result {
   font-size: var(--fs-2);
   line-height: var(--lh-2);
 }
+
+/* Street address under a place's name (also used by the location picker's list). */
+.plan-suggestion__detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-regular);
+  color: var(--c-text-muted);
+}

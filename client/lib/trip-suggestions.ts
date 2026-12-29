@@ -5,7 +5,7 @@ import {
   type PlannerSuggestionContext,
 } from "@config/planner-suggestions";
 import { stopSuggestionTextRank } from "@config/stop-autocomplete";
-import { suggestionDisplayLabel } from "./plan-labels";
+import { suggestionDetail, suggestionDisplayLabel } from "./plan-labels";
 import type { GeocodeResult, StopSuggestion } from "./types";
 
 export type TripAddressSuggestion = GeocodeResult & { kind: "address" };
@@ -21,6 +21,8 @@ export type { PlannerSuggestionContext };
 
 const MAX_SUGGESTIONS = 6;
 const DUPLICATE_DISTANCE_METERS = 25;
+/** Two entries with one name this close are the same place mapped twice. */
+const SAME_PLACE_METERS = 250;
 const NUMBERED_STREET =
   /^\d+\s+(?:av|ave|avenue|st|street|rd|road|blvd|boulevard|pl|place|dr|drive|ln|lane|ct|court|way|pkwy|parkway)\.?$/i;
 
@@ -29,6 +31,31 @@ function addressLikeQuery(query: string): boolean {
   return !q.includes("/") &&
     !NUMBERED_STREET.test(q) &&
     /^\d+[a-z]?(?:-\d+)?\s+\S/i.test(q);
+}
+
+/** A shop, office, school… found by name, as opposed to a street address or a stop. */
+function isNamedPlace(item: TripPlannerSuggestion): boolean {
+  return item.kind === "address" && item.source === "places";
+}
+
+/** Between equal matches: stops, then named places, then street addresses. */
+function kindOrder(item: TripPlannerSuggestion): number {
+  return item.kind === "stop" ? 0 : isNamedPlace(item) ? 1 : 2;
+}
+
+function isDuplicate(
+  item: TripPlannerSuggestion,
+  label: string,
+  other: TripPlannerSuggestion,
+): boolean {
+  const meters = haversineMeters(item.lat, item.lon, other.lat, other.lon);
+  if (suggestionDisplayLabel(other).toLowerCase() === label) {
+    // Shops share a name; the address under it tells them apart.
+    const bothAddressed = suggestionDetail(item) !== null && suggestionDetail(other) !== null;
+    return !bothAddressed || meters <= SAME_PLACE_METERS;
+  }
+  // A shop next to a stop, or two shops in one building, are different answers.
+  return !isNamedPlace(item) && meters <= DUPLICATE_DISTANCE_METERS;
 }
 
 export function mergeTripSuggestions(
@@ -62,21 +89,18 @@ export function mergeTripSuggestions(
     ? [...landmarks, ...addressItems, ...stopItems]
     : [...landmarks, ...stopItems, ...addressItems];
 
-  const labels = new Set<string>();
   const stopIds = new Set<string>();
   const pool: TripPlannerSuggestion[] = [];
   for (const item of ordered) {
     const label = suggestionDisplayLabel(item).toLowerCase();
-    if (!label || labels.has(label)) continue;
+    if (!label) continue;
     if (item.kind === "stop" && stopIds.has(item.stopId)) continue;
-    if (pool.some((other) =>
-      haversineMeters(item.lat, item.lon, other.lat, other.lon) <= DUPLICATE_DISTANCE_METERS,
-    )) continue;
-    labels.add(label);
+    if (pool.some((other) => isDuplicate(item, label, other))) continue;
     if (item.kind === "stop") stopIds.add(item.stopId);
     pool.push(item);
   }
 
+  const foundAt = new Map(pool.map((item, index) => [item, index]));
   pool.sort((a, b) => {
     // The place itself comes before addresses and stops that share its name.
     if (landmarkItems.has(a) !== landmarkItems.has(b)) return landmarkItems.has(a) ? -1 : 1;
@@ -86,7 +110,7 @@ export function mergeTripSuggestions(
     const scoreA = plannerSuggestionSortScore(
       a.kind === "stop"
         ? { ...a, kind: "stop", name: a.name }
-        : { ...a, kind: "address", label: a.label, layer: a.layer },
+        : { ...a, kind: "address", label: a.label },
       query,
       stopSuggestionTextRank,
       context,
@@ -94,12 +118,15 @@ export function mergeTripSuggestions(
     const scoreB = plannerSuggestionSortScore(
       b.kind === "stop"
         ? { ...b, kind: "stop", name: b.name }
-        : { ...b, kind: "address", label: b.label, layer: b.layer },
+        : { ...b, kind: "address", label: b.label },
       query,
       stopSuggestionTextRank,
       context,
     );
     if (scoreA !== scoreB) return scoreA - scoreB;
+    // Place search already answers best match first.
+    if (isNamedPlace(a) && isNamedPlace(b)) return foundAt.get(a)! - foundAt.get(b)!;
+    if (kindOrder(a) !== kindOrder(b)) return kindOrder(a) - kindOrder(b);
     return suggestionDisplayLabel(a).localeCompare(suggestionDisplayLabel(b));
   });
 

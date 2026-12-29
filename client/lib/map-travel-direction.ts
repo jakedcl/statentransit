@@ -7,7 +7,11 @@ import {
   semanticDirectionForRouteGtfs,
   type RouteTravelSemanticSource,
 } from "@config/route-travel-semantic";
-import { stopHasBoardableServiceForFilter } from "@config/stop-route-service";
+import {
+  stopAllowsDropoff,
+  stopAllowsPickup,
+  stopHasBoardableServiceForFilter,
+} from "@config/stop-route-service";
 import { isInRouteScope } from "@config/scope";
 import type {
   CompactNetworkVehicle,
@@ -126,6 +130,57 @@ export function filterNetworkStopFeatures(
       );
     }),
   };
+}
+
+/**
+ * The map normally shows only stops you can board at. With a line open, add that line's
+ * drop-off stops for the direction shown, so its whole trip is on the map.
+ */
+export function withRouteDropOffs(
+  stops: GeoJSON.FeatureCollection,
+  map: NetworkMapData,
+  geo: RouteTravelSemanticSource | null | undefined,
+  route: string,
+  filter: TravelDirectionFilter,
+): GeoJSON.FeatureCollection {
+  const directions = map.routes[route]?.directions;
+  if (!geo?.routeDirectionAlightStops || !directions) return stops;
+  const wanted = gtfsDirectionIdForTravelFilter(filter);
+  const boards = new Set<string>();
+  const alights = new Set<string>();
+  for (const dir of directions) {
+    if (dir.directionId !== 0 && dir.directionId !== 1) continue;
+    if (wanted !== null && semanticDirectionForRouteGtfs(geo, route, dir.directionId) !== wanted) {
+      continue;
+    }
+    for (const id of dir.stopIds) {
+      if (stopAllowsPickup(geo, id, route, dir.directionId)) boards.add(id);
+      else if (stopAllowsDropoff(geo, id, route, dir.directionId)) alights.add(id);
+    }
+  }
+  const missing = new Set([...alights].filter((id) => !boards.has(id)));
+  const features = stops.features.map((f) => {
+    const ids = String(f.properties?.key ?? "").split("+");
+    const here = ids.filter((id) => missing.has(id));
+    for (const id of here) missing.delete(id);
+    if (!here.length || ids.some((id) => boards.has(id))) return f;
+    // Other lines board here; this one only drops off.
+    const routes: string[] = f.properties?.routes ?? [];
+    return {
+      ...f,
+      properties: { ...f.properties, dropOff: 1, routes: [...new Set([...routes, route])] },
+    };
+  });
+  for (const id of missing) {
+    const row = map.stops[id];
+    if (!row) continue;
+    features.push({
+      type: "Feature",
+      properties: { key: id, dropOff: 1, routes: [route] },
+      geometry: { type: "Point", coordinates: [row[2], row[1]] },
+    });
+  }
+  return { type: "FeatureCollection", features };
 }
 
 export function filterNetworkVehicles<

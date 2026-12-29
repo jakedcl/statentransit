@@ -1,11 +1,20 @@
 import { travelDirectionFilterLabel } from "@config/travel-direction-filter";
-import { MAP_DIRECTION_FILTERS, useTravelDirectionFilter } from "../lib/travel-direction-layer";
+import { useRoute } from "wouter";
+import {
+  MAP_DIRECTION_FILTERS,
+  mapDirectionFilter,
+  useTravelDirectionFilter,
+} from "../lib/travel-direction-layer";
+import { useScene } from "./scene";
 
 export const MAP_FILTER_BAR_ID = "map-filter-bar";
 
 /** Which way the buses are going: the one filter most riders want, so it stays on the map. */
 export function MapFilterBar() {
-  const { filter: current, set } = useTravelDirectionFilter();
+  const { set } = useTravelDirectionFilter();
+  const scene = useScene();
+  const [onRoutePage] = useRoute("/route/:id");
+  const current = mapDirectionFilter(scene);
   return (
     <nav
       id={MAP_FILTER_BAR_ID}
@@ -20,7 +29,7 @@ export function MapFilterBar() {
             type="button"
             class={`map-filter-pill${current === filter ? " map-filter-pill--active" : ""}`}
             aria-pressed={current === filter}
-            onClick={() => set(filter)}
+            onClick={() => (onRoutePage ? scene.setScene({ routeDirection: filter }) : set(filter))}
           >
             {travelDirectionFilterLabel(filter)}
           </button>

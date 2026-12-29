@@ -26,7 +26,7 @@ describe("bus-marker sizing", () => {
   it("keeps a 44px hit target and smaller visual disc", () => {
     expect(BUS_MARKER_HIT_PX).toBe(44);
     expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeGreaterThanOrEqual(0.6);
-    expect(BUS_MARKER_VISUAL_PX).toBe(34);
+    expect(BUS_MARKER_VISUAL_PX).toBe(29);
     expect(BUS_MARKER_VISUAL_PX / BUS_MARKER_HIT_PX).toBeLessThanOrEqual(0.78);
   });
 

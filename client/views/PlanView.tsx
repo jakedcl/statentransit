@@ -25,7 +25,7 @@ import { geocodeFocusForPlanner } from "@config/planner-suggestions";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
 import { titleCaseMtaLabel } from "../lib/mta-label";
-import { locatedStartLabel, suggestionDisplayLabel } from "../lib/plan-labels";
+import { locatedStartLabel, suggestionDetail, suggestionDisplayLabel } from "../lib/plan-labels";
 import {
   mergeTripSuggestions,
   type PlannerSuggestionContext,
@@ -446,7 +446,7 @@ export function PlanView() {
               id="trip-start"
               label="From"
               value={startQuery}
-              placeholder={locating && activeField !== "start" ? "Locating you…" : "Address or bus stop"}
+              placeholder={locating && activeField !== "start" ? "Locating you…" : "Address, place or stop"}
               icon={<IconSearch />}
               focused={activeField === "start"}
               aria-busy={locating}
@@ -510,6 +510,9 @@ export function PlanView() {
             onClick={() => applySuggestion(suggestionField, item)}
           >
             {suggestionDisplayLabel(item)}
+            {suggestionDetail(item) ? (
+              <span class="plan-suggestion__detail">{suggestionDetail(item)}</span>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -522,7 +525,7 @@ export function PlanView() {
       </div>
 
       {phase === "idle" && !lookup && !endQuery.trim() && !suggestions.length ? (
-        <p class="plan-hint">Enter an address, landmark, or stop.</p>
+        <p class="plan-hint">Type an address, a place like a store or hospital, or a stop.</p>
       ) : null}
 
       {phase === "no-route" ? (

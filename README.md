@@ -31,7 +31,7 @@ flowchart TB
   end
   Feed["MTA static GTFS"] -->|build time| Data
   Live <-->|"SIRI · Worker key"| Bus["MTA Bus Time"]
-  Search --> Providers["GeoSearch / Nominatim"]
+  Search --> Providers["GeoSearch + OpenStreetMap place list"]
 ```
 
 ### From a nearby stop to its next bus

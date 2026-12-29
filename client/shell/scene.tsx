@@ -68,6 +68,11 @@ export type SceneState = {
   /** Map + nearby travel-direction filter (Layers panel). */
   travelDirectionFilter: TravelDirectionFilter;
   /**
+   * Direction chosen on the open line's page, by its switch or the map's buttons. `null` until
+   * one is picked there; gone when the page closes, so the saved filter above is untouched.
+   */
+  routeDirection: TravelDirectionFilter | null;
+  /**
    * Rider-picked SIM lines (`config/line-filter.ts`); empty = every line. Filters the map
    * and the Nearby list. Write it through `useLineFilter` so it is persisted.
    */
@@ -114,6 +119,7 @@ export const EMPTY_SCENE: SceneState = {
   showInactiveLines: false,
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
+  routeDirection: null,
   lineFilter: [],
   networkRoutes: [],
   activeRoutes: null,

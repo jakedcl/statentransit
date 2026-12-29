@@ -194,7 +194,9 @@ export type GeocodeResult = {
   lat: number;
   lon: number;
   layer?: string;
-  source?: "geosearch" | "nominatim";
+  /** Street address of a named place, shown under its name. */
+  address?: string;
+  source?: "geosearch" | "places";
 };
 
 export type StopSuggestion = {

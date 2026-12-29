@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeColorForTone, routeLabel } from "../lib/route-display";
 import { isInRouteScope } from "@config/scope";
+import type { StopRouteServiceSource } from "@config/stop-route-service";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 import { AlertChip } from "../components/AlertChip";
 import { RouteStopsList } from "../components/RouteStopsList";
@@ -32,6 +33,11 @@ import { readUserLocation } from "../lib/user-location";
 import { RefreshButton } from "../components/ui/RefreshButton";
 import { useSheetHeaderTools } from "../shell/SheetHeaderTools";
 import { useScene } from "../shell/scene";
+import { routeStopSections } from "../lib/route-stop-sections";
+import {
+  gtfsDirectionIdForTravelFilter,
+  travelFilterFromGtfsDirectionId,
+} from "@config/travel-direction-filter";
 import { useSheetScrollAtHalf, useSheetSnap } from "../shell/BottomSheet";
 
 /**
@@ -49,7 +55,7 @@ export function RouteView() {
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
   const [geo, setGeo] = useState(loadedGtfsGeoBundle);
-  const { userLocation: sceneUserLocation } = useScene();
+  const { userLocation: sceneUserLocation, routeDirection, setScene } = useScene();
   const userLocation = useMemo(() => {
     if (sceneUserLocation) return sceneUserLocation;
     const stored = readUserLocation();
@@ -65,7 +71,10 @@ export function RouteView() {
   useSheetSnap("half");
   useSheetScrollAtHalf();
   const { direction: commute } = useCommuteDirection();
-  const [pickedDirection, setPickedDirection] = useState<number | null>(null);
+  // In the scene, so the map shows the direction picked here (and its buttons change this list).
+  const pickedDirection = routeDirection ? gtfsDirectionIdForTravelFilter(routeDirection) : null;
+  const pickDirection = (directionId: number) =>
+    setScene({ routeDirection: travelFilterFromGtfsDirectionId(directionId === 1 ? 1 : 0) });
 
   const { data, loading, error, refresh } = useRouteVehicles(routeId);
 
@@ -96,8 +105,9 @@ export function RouteView() {
 
   // A new route or a newly selected bus re-opens on that bus's direction.
   useEffect(() => {
-    setPickedDirection(null);
-  }, [routeId, selectedBusId]);
+    setScene({ routeDirection: null });
+    return () => setScene({ routeDirection: null });
+  }, [routeId, selectedBusId, setScene]);
 
   useEffect(() => {
     document.title = `${routeId} · ${SITE_BRAND}`;
@@ -191,7 +201,9 @@ export function RouteView() {
         <DirectionToggle
           directions={directions}
           activeId={activeDirection.directionId}
-          onPick={setPickedDirection}
+          routeId={routeId}
+          service={geo ?? undefined}
+          onPick={pickDirection}
         />
       ) : null}
 
@@ -234,8 +246,8 @@ export function RouteView() {
   );
 }
 
-function terminalName(direction: RouteLayoutDirection): string {
-  const last = direction.stops[direction.stops.length - 1];
+function terminalName(direction: RouteLayoutDirection, dropoffs?: number[]): string {
+  const last = direction.stops[dropoffs?.at(-1) ?? direction.stops.length - 1];
   return last
     ? mtaLabelForWrappedDisplay(titleCaseMtaLabel(last.name))
     : "";
@@ -245,10 +257,14 @@ function terminalName(direction: RouteLayoutDirection): string {
 function DirectionToggle({
   directions,
   activeId,
+  routeId,
+  service,
   onPick,
 }: {
   directions: RouteLayoutDirection[];
   activeId: number;
+  routeId: string;
+  service?: StopRouteServiceSource;
   onPick: (directionId: number) => void;
 }) {
   return (
@@ -264,7 +280,7 @@ function DirectionToggle({
             onClick={() => onPick(dir.directionId)}
           >
             <span class="route-direction__label">{dir.directionLabel}</span>
-            <span class="route-direction__terminal">{terminalName(dir)}</span>
+            <span class="route-direction__terminal">{terminalName(dir, routeStopSections(dir, routeId, service)?.dropoff)}</span>
           </button>
         );
       })}

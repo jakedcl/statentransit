@@ -15,7 +15,9 @@ export type GeocodeFeature = {
   lat: number;
   lon: number;
   layer?: string;
-  source?: "geosearch" | "nominatim";
+  /** Street address of a named place, shown under its name. */
+  address?: string;
+  source?: "geosearch" | "places";
 };
 
 type PeliasFeature = {
@@ -40,7 +42,7 @@ export function geocodeCacheKey(
     focus && Number.isFinite(focus.lat) && Number.isFinite(focus.lon)
       ? `@${focus.lat.toFixed(3)},${focus.lon.toFixed(3)}`
       : "";
-  return `https://statentransit.internal/geocode/v3/${encodeURIComponent(norm)}${focusPart}`;
+  return `https://statentransit.internal/geocode/v4/${encodeURIComponent(norm)}${focusPart}`;
 }
 
 export function parsePeliasFeatures(data: PeliasSearch): GeocodeFeature[] {

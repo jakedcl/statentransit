@@ -88,7 +88,7 @@
 .route-stops {
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
+  gap: var(--s-2);
 }
 
 .route-stops__heading {
@@ -256,6 +256,20 @@
   color: var(--c-text-muted);
 }
 
+.route-stops .route-stops__heading {
+  margin: var(--s-4) 0 0;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+  color: var(--c-text);
+}
+
+.route-stops .route-stops__heading:first-child {
+  margin-top: 0;
+}
+
 .route-timeline {
   list-style: none;
   margin: 0;
@@ -316,6 +330,11 @@
   border-radius: 50%;
   background: var(--c-bg);
   border: 2px solid var(--route-line, var(--c-accent));
+}
+
+/* Getting off here: a gray dot, like the drop-off stops on the map. */
+.route-timeline__stop--dropoff > .route-timeline__link::before {
+  border-color: var(--c-text-muted);
 }
 
 .route-timeline__stop--has-bus > .route-timeline__link {

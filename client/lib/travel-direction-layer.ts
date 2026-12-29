@@ -5,7 +5,7 @@ import {
   travelDirectionFilterLabel,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
-import { useScene } from "../shell/scene";
+import { useScene, type SceneState } from "../shell/scene";
 
 /** Map bar direction choices, in order; exactly one is always lit. */
 export const MAP_DIRECTION_FILTERS = [
@@ -13,6 +13,13 @@ export const MAP_DIRECTION_FILTERS = [
   "to_manhattan",
   "to_staten_island",
 ] as const satisfies readonly TravelDirectionFilter[];
+
+/** The direction the map shows: the open line page's own choice, else the saved filter. */
+export function mapDirectionFilter(
+  scene: Pick<SceneState, "routeDirection" | "travelDirectionFilter">,
+): TravelDirectionFilter {
+  return scene.routeDirection ?? scene.travelDirectionFilter;
+}
 
 /** Read and change the Layers travel-direction filter; scene and localStorage stay in step. */
 export function useTravelDirectionFilter(): {

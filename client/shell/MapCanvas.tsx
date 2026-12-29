@@ -22,6 +22,7 @@ import {
 import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
+  compassFromMtaBearing,
   directionShapesFromLines,
   pointerBearingFromRouteShape,
   type RouteDirectionShapes,
@@ -93,7 +94,9 @@ import {
   filterNetworkLineFeatures,
   filterNetworkStopFeatures,
   filterNetworkVehicles,
+  withRouteDropOffs,
 } from "../lib/map-travel-direction";
+import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import {
   filterLineFeaturesByRoutes,
   filterStopFeaturesByRoutes,
@@ -386,25 +389,31 @@ export default function MapCanvas() {
     [scene.showFavoritesOnly, favoriteSet, favoritesFocusRoute],
   );
 
+  // On a line's page its direction switch and the map's buttons are one control.
+  const mapDirection = mapDirectionFilter(scene);
+
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
     const lines = filterLineFeaturesByRoutes(
       filterNetworkLineFeatures(
         linesData.lines,
-        scene.travelDirectionFilter,
+        mapDirection,
         travelGeo ?? undefined,
       ),
       mapRouteAllowed,
     );
-    const stops = filterStopFeaturesByRoutes(
+    const boardable = filterStopFeaturesByRoutes(
       filterNetworkStopFeatures(
         linesData,
         mapData,
-        scene.travelDirectionFilter,
+        mapDirection,
         travelGeo ?? undefined,
       ),
       mapRouteAllowed,
     );
+    const stops = scene.selectedRoute
+      ? withRouteDropOffs(boardable, mapData, travelGeo, scene.selectedRoute, mapDirection)
+      : boardable;
     const stopsShown = favoritesModeActive(stopMuteDisplay)
       ? {
           ...stops,
@@ -425,7 +434,8 @@ export default function MapCanvas() {
   }, [
     linesData,
     mapData,
-    scene.travelDirectionFilter,
+    scene.selectedRoute,
+    mapDirection,
     travelGeo,
     mapRouteAllowed,
     stopMuteDisplay,
@@ -441,7 +451,7 @@ export default function MapCanvas() {
     }
     const byDirection = filterNetworkVehicles(
       merged,
-      scene.travelDirectionFilter,
+      mapDirection,
       travelGeo ?? undefined,
     );
     // Favorites mode greys buses (see busMarkerIsIdle); only the line filter hides them.
@@ -453,7 +463,7 @@ export default function MapCanvas() {
     routePageVehicles,
     scene.selectedRoute,
     scene.trip,
-    scene.travelDirectionFilter,
+    mapDirection,
     travelGeo,
     mapRouteAllowed,
   ]);
@@ -663,7 +673,7 @@ export default function MapCanvas() {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
-      void fetchActiveRoutes(scene.travelDirectionFilter)
+      void fetchActiveRoutes(mapDirection)
         .then((payload) => {
           if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
         })
@@ -677,14 +687,14 @@ export default function MapCanvas() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [scene.travelDirectionFilter]);
+  }, [mapDirection]);
 
   // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
   useEffect(() => {
     const next = computeActiveRoutes(
       vehiclesKnown ? vehicles : null,
       routeStatus,
-      scene.travelDirectionFilter,
+      mapDirection,
       travelGeo ?? undefined,
     );
     if (!sameRouteSet(next, sceneRef.current.activeRoutes)) {
@@ -694,7 +704,7 @@ export default function MapCanvas() {
     vehicles,
     vehiclesKnown,
     routeStatus,
-    scene.travelDirectionFilter,
+    mapDirection,
     travelGeo,
   ]);
 
@@ -704,8 +714,9 @@ export default function MapCanvas() {
     const cluster =
       clusterByKeyRef.current.get(key) ??
       resolveStopClusterByKey(clustersRef.current, key);
-    if (!cluster) return false;
-    navigateRef.current(stopPath(cluster.stopIds));
+    // A drop-off stop on a line's page: not in the boardable clusters, still a real stop.
+    if (!cluster && !sceneRef.current.selectedRoute) return false;
+    navigateRef.current(stopPath(cluster?.stopIds ?? key.split("+")));
     return true;
   }, []);
 
@@ -1465,13 +1476,15 @@ export default function MapCanvas() {
       activeIds.add(id);
       const zIndex = busMarkerZIndex(v, zOrderInput, feedIndex.get(id) ?? 0);
       const selected = matchesVehicle(v, selectedBusId);
-      const pointerBearing = pointerBearingFromRouteShape(
-        v.lat,
-        v.lon,
-        v.route,
-        v.directionId,
-        directionShapesRef.current,
-      );
+      // Along the drawn street when the bus is on its line, else the way the bus says it faces.
+      const pointerBearing =
+        pointerBearingFromRouteShape(
+          v.lat,
+          v.lon,
+          v.route,
+          v.directionId,
+          directionShapesRef.current,
+        ) ?? compassFromMtaBearing(v.bearing);
       const entry = markers.get(id);
       if (!entry) {
         const el = busMarkerEl(v, selected, pointerBearing, displayCtx, zIndex);

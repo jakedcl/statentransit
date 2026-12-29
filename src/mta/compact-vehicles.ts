@@ -1,4 +1,5 @@
 import { shortRouteName } from "../../config/route-identity";
+import { directionIdFromSign } from "../../config/route-travel-semantic.ts";
 import { distinctVehicles } from "../../config/arrival-identity.ts";
 import type { VehiclePosition } from "./types";
 import {
@@ -64,7 +65,8 @@ export function toCompactVehicle(v: VehiclePosition): CompactNetworkVehicle | nu
   return {
     route,
     lineRef: v.lineRef,
-    directionId: v.directionId,
+    // The slim operator feed has no DirectionRef.
+    directionId: v.directionId ?? directionIdFromSign(v.destinationName),
     direction: v.destinationName?.trim() || null,
     lat: v.lat,
     lon: v.lon,
