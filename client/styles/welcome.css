@@ -15,192 +15,173 @@ html.welcome-doc body {
   max-height: none;
   overscroll-behavior: auto;
   touch-action: pan-y pinch-zoom;
-  background: var(--c-bg);
+  background: linear-gradient(180deg, #f8faff 0%, var(--c-bg) 38%);
 }
 
 html.welcome-doc #app {
   min-height: min-content;
 }
 
+.welcome-shell {
+  min-height: 100dvh;
+}
+
 .welcome-page {
   margin: 0 auto;
-  max-width: 28rem;
-  padding: max(var(--s-5), env(safe-area-inset-top, 0px)) var(--pad-x) max(var(--s-8), env(safe-area-inset-bottom, 0px));
+  max-width: 26rem;
+  padding: max(var(--s-4), env(safe-area-inset-top, 0px)) var(--pad-x)
+    calc(var(--s-8) + 7.5rem + env(safe-area-inset-bottom, 0px));
   padding-right: var(--pad-x-right);
   color: var(--c-text);
 }
 
 @media (min-width: 768px) {
   .welcome-page {
-    max-width: 52rem;
-    padding-top: var(--s-8);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s-8);
-    align-items: center;
+    max-width: 36rem;
+    padding-bottom: max(var(--s-8), env(safe-area-inset-bottom, 0px));
   }
 
-  .welcome-page__copy {
-    order: 1;
-  }
-
-  .welcome-page__visual {
-    order: 2;
+  .welcome-cta-bar {
+    position: static;
+    max-width: 26rem;
+    margin: 0 auto var(--s-6);
+    padding: 0 var(--pad-x);
+    padding-right: var(--pad-x-right);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
   }
 }
 
-.welcome-hero__brand {
+.welcome-top {
+  text-align: center;
+}
+
+.welcome-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.welcome-brand__icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  box-shadow: var(--elev-2);
+}
+
+.welcome-brand__name {
   margin: 0;
-  font-size: var(--text-headline);
-  line-height: var(--text-headline-line);
-  font-weight: var(--fw-num);
+  font-size: 1.125rem;
+  font-weight: var(--fw-strong);
+  letter-spacing: 0.02em;
   color: var(--c-accent);
-  letter-spacing: -0.02em;
 }
 
-.welcome-hero__promise {
-  margin: var(--s-2) 0 0;
-  font-size: clamp(1.35rem, 5.5vw, 1.65rem);
-  line-height: 1.25;
-  font-weight: var(--fw-strong);
+.welcome-headline {
+  margin: var(--s-4) 0 0;
+  font-size: clamp(1.65rem, 7vw, 2rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--c-text);
 }
 
-.welcome-hero__sub {
+.welcome-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
   margin: var(--s-3) 0 0;
-  font-size: var(--text-body);
-  line-height: var(--text-body-line);
-  color: var(--c-text-muted);
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-pill);
+  background: rgba(0, 147, 60, 0.1);
+  color: var(--c-live-text);
+  font-size: var(--text-small);
+  font-weight: var(--fw-strong);
 }
 
-.welcome-visual {
-  margin: var(--s-6) 0 var(--s-5);
+.welcome-live-pill__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--c-live);
+  box-shadow: 0 0 0 3px rgba(0, 147, 60, 0.2);
+}
+
+.welcome-app-preview {
+  margin: var(--s-4) 0 var(--s-5);
   display: flex;
   justify-content: center;
 }
 
-@media (min-width: 768px) {
-  .welcome-visual {
-    margin: 0;
-  }
-}
-
-.welcome-phone {
-  width: min(100%, 17.5rem);
-  border-radius: 2rem;
-  padding: 0.55rem;
-  background: linear-gradient(145deg, #1a2a4a 0%, #0b1f3d 100%);
-  box-shadow: var(--elev-3);
-}
-
-.welcome-phone__screen {
-  position: relative;
-  border-radius: 1.55rem;
+.welcome-app-preview__frame {
+  width: min(100%, 17.25rem);
+  border-radius: 1.35rem;
   overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(11, 31, 61, 0.08),
+    0 16px 40px rgba(11, 31, 61, 0.14);
   background: var(--c-surface);
-  aspect-ratio: 9 / 19.5;
 }
 
-.welcome-phone__screen img {
+.welcome-app-preview__frame img {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-
-.welcome-phone__live {
-  position: absolute;
-  left: var(--s-3);
-  top: var(--s-3);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.92);
-  font-size: var(--text-caption);
-  font-weight: var(--fw-strong);
-  color: var(--c-live-text);
-  box-shadow: var(--elev-1);
-}
-
-.welcome-phone__live-dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--c-live);
-}
-
-.welcome-phone__routes {
-  position: absolute;
-  right: var(--s-2);
-  bottom: var(--s-3);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.35rem;
-  max-width: 70%;
+  height: auto;
+  vertical-align: top;
 }
 
 .welcome-benefits {
   list-style: none;
-  margin: 0 0 var(--s-6);
-  padding: 0;
+  margin: 0 0 var(--s-5);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  border: 1px solid var(--c-line);
   display: grid;
-  gap: var(--s-4);
+  gap: var(--s-3);
 }
 
 .welcome-benefit {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  align-items: flex-start;
   gap: var(--s-3);
-  align-items: start;
+  text-align: left;
 }
 
-.welcome-benefit__icon {
-  width: var(--tap-dense);
-  height: var(--tap-dense);
-  border-radius: var(--r-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--c-accent-soft);
-  color: var(--c-accent);
+.welcome-benefit__mark {
   flex-shrink: 0;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: 0.45rem;
+  border-radius: 50%;
+  background: var(--c-accent);
 }
 
-.welcome-benefit__title {
-  margin: 0;
-  font-size: var(--text-section);
-  line-height: var(--text-section-line);
-  font-weight: var(--fw-strong);
-}
-
-.welcome-benefit__text {
-  margin: 0.15rem 0 0;
+.welcome-benefit__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
   font-size: var(--text-small);
   line-height: var(--text-small-line);
   color: var(--c-text-muted);
 }
 
-.welcome-actions {
-  display: grid;
-  gap: var(--s-3);
-}
-
-.welcome-actions .ui-btn {
-  width: 100%;
-  min-height: var(--tap);
+.welcome-benefit__copy strong {
   font-size: var(--text-section);
+  line-height: var(--text-section-line);
+  color: var(--c-text);
 }
 
 .welcome-install {
-  margin-top: var(--s-6);
+  margin-bottom: var(--s-5);
   padding: var(--s-4);
   border-radius: var(--r-lg);
   background: var(--c-surface);
   border: 1px solid var(--c-line);
+  text-align: center;
 }
 
 .welcome-install__title {
@@ -212,16 +193,26 @@ html.welcome-doc #app {
 .welcome-install__text {
   margin: 0;
   font-size: var(--text-small);
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--c-text-muted);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
 }
 
-.welcome-install__btn {
-  margin-top: var(--s-3);
+.welcome-install__share-icon {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--c-accent);
+}
+
+.welcome-install .ui-btn {
+  width: 100%;
 }
 
 .welcome-footer {
-  margin-top: var(--s-6);
   padding-top: var(--s-4);
   border-top: 1px solid var(--c-line);
   text-align: center;
@@ -241,5 +232,29 @@ html.welcome-doc #app {
   justify-content: center;
   gap: var(--s-3);
   font-size: var(--text-small);
+  font-weight: var(--fw-strong);
+}
+
+.welcome-cta-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--pad-x) max(var(--s-3), env(safe-area-inset-bottom, 0px));
+  padding-right: var(--pad-x-right);
+  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid var(--c-line);
+  box-shadow: 0 -4px 24px rgba(11, 31, 61, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.welcome-cta-bar .ui-btn {
+  width: 100%;
+  min-height: var(--tap);
+  font-size: var(--text-section);
   font-weight: var(--fw-strong);
 }

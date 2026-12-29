@@ -1,8 +1,9 @@
 import { useEffect } from "preact/hooks";
-import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { usePwaInstall } from "../hooks/usePwaInstall";
-import { OG_IMAGE_PATH, SITE_BRAND, SITE_TITLE } from "@config/site-share";
+import { useWelcomeLiveBuses } from "../hooks/useWelcomeLiveBuses";
+import { WELCOME_APP_PREVIEW_PATH } from "@config/welcome-assets";
+import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 
 export type WelcomeEnterOptions = {
   withGps?: boolean;
@@ -13,50 +14,32 @@ type WelcomeViewProps = {
 };
 
 const BENEFITS = [
-  {
-    title: "Buses on the map, moving",
-    text: "See express buses on Staten Island and Manhattan—not a list that guesses.",
-  },
-  {
-    title: "Arrivals at your stop",
-    text: "Know when SIM3, SIM8, or your line is actually coming before you walk out.",
-  },
-  {
-    title: "Plan home or into the city",
-    text: "Trip planning built for the SIM commute, not a generic subway app.",
-  },
+  { title: "Live map", text: "Express buses on Staten Island and Manhattan" },
+  { title: "Your stop", text: "Real arrivals—not a guess from yesterday’s schedule" },
+  { title: "Your commute", text: "Plan in and out of the city like a local" },
 ] as const;
 
-function BenefitIcon({ kind }: { kind: "map" | "clock" | "plan" }) {
-  const paths =
-    kind === "map" ? (
-      <>
-        <path d="M3 6.5 9 4l6 2.5v11L9 19l-6-2.5z" />
-        <path d="M9 4v15M15 6.5V17.5" />
-      </>
-    ) : kind === "clock" ? (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ) : (
-      <>
-        <path d="M4 19V5" />
-        <path d="M4 19h16" />
-        <path d="m7 15 4-6 3 4 5-7" />
-      </>
-    );
+function IosShareIcon() {
   return (
-    <span class="welcome-benefit__icon" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        {paths}
-      </svg>
-    </span>
+    <svg
+      class="welcome-install__share-icon"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <path d="M12 3v12M7 8l5-5 5 5" />
+      <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </svg>
   );
 }
 
 export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
-  const { canInstall, isIos, promptInstall } = usePwaInstall();
+  const { isIos, showInstallSection, canInstall, promptInstall } = usePwaInstall();
+  const liveBuses = useWelcomeLiveBuses();
 
   useEffect(() => {
     document.title = SITE_TITLE;
@@ -68,65 +51,71 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
   }, []);
 
   return (
-    <main class="welcome-page">
-      <div class="welcome-page__copy">
-        <header class="welcome-hero">
-          <h1 class="welcome-hero__brand">{SITE_BRAND}</h1>
-          <p class="welcome-hero__promise">Know exactly when your express bus is coming</p>
-          <p class="welcome-hero__sub">Live Staten Island express buses—for the wait at Eltingville, Hylan, or Midtown.</p>
+    <div class="welcome-shell">
+      <main class="welcome-page">
+        <header class="welcome-top">
+          <div class="welcome-brand">
+            <img
+              class="welcome-brand__icon"
+              src="/apple-touch-icon.png"
+              alt=""
+              width={60}
+              height={60}
+              decoding="async"
+            />
+            <p class="welcome-brand__name">{SITE_BRAND}</p>
+          </div>
+          <h1 class="welcome-headline">Know exactly when your express bus is coming</h1>
+          {liveBuses != null ? (
+            <p class="welcome-live-pill" role="status">
+              <span class="welcome-live-pill__dot" aria-hidden="true" />
+              {liveBuses} SIM {liveBuses === 1 ? "bus" : "buses"} running now
+            </p>
+          ) : null}
         </header>
 
-        <ul class="welcome-benefits" aria-label="Why SimBus">
-          {BENEFITS.map((row, i) => (
+        <figure class="welcome-app-preview">
+          <div class="welcome-app-preview__frame">
+            <img
+              src={WELCOME_APP_PREVIEW_PATH}
+              alt="SimBus map with live express buses and nearby arrival times"
+              width={375}
+              height={812}
+              decoding="async"
+              fetchpriority="high"
+            />
+          </div>
+        </figure>
+
+        <ul class="welcome-benefits" aria-label="What you get">
+          {BENEFITS.map((row) => (
             <li class="welcome-benefit" key={row.title}>
-              <BenefitIcon kind={i === 0 ? "map" : i === 1 ? "clock" : "plan"} />
-              <div>
-                <h2 class="welcome-benefit__title">{row.title}</h2>
-                <p class="welcome-benefit__text">{row.text}</p>
-              </div>
+              <span class="welcome-benefit__mark" aria-hidden="true" />
+              <span class="welcome-benefit__copy">
+                <strong>{row.title}</strong>
+                <span>{row.text}</span>
+              </span>
             </li>
           ))}
         </ul>
 
-        <div class="welcome-actions">
-          <Button type="button" onClick={() => onEnterApp({ withGps: true })}>
-            Show buses near me
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => onEnterApp()}>
-            Open the app
-          </Button>
-        </div>
-
-        <section class="welcome-install" aria-labelledby="welcome-install-title">
-          <h2 id="welcome-install-title" class="welcome-install__title">
-            Add to Home Screen
-          </h2>
-          {isIos ? (
-            <p class="welcome-install__text">
-              In Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Open
-              SimBus like any other app—no App Store, no account.
-            </p>
-          ) : canInstall ? (
-            <>
+        {showInstallSection ? (
+          <section class="welcome-install" aria-labelledby="welcome-install-title">
+            <h2 id="welcome-install-title" class="welcome-install__title">
+              Add to Home Screen
+            </h2>
+            {isIos ? (
               <p class="welcome-install__text">
-                Install SimBus on this phone for a full-screen shortcut from your home screen.
+                Tap <IosShareIcon /> <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+                Opens like any app—free, no account.
               </p>
-              <Button
-                type="button"
-                variant="secondary"
-                class="welcome-install__btn"
-                onClick={() => void promptInstall()}
-              >
-                Install app
+            ) : canInstall ? (
+              <Button type="button" variant="secondary" onClick={() => void promptInstall()}>
+                Install SimBus
               </Button>
-            </>
-          ) : (
-            <p class="welcome-install__text">
-              On Android, use your browser menu to install this site as an app. On iPhone, use
-              Safari Share → Add to Home Screen.
-            </p>
-          )}
-        </section>
+            ) : null}
+          </section>
+        ) : null}
 
         <footer class="welcome-footer">
           <p class="welcome-footer__trust">
@@ -137,24 +126,16 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
             <a href="/feedback">Feedback</a>
           </nav>
         </footer>
-      </div>
+      </main>
 
-      <div class="welcome-page__visual welcome-visual" aria-hidden="true">
-        <div class="welcome-phone">
-          <div class="welcome-phone__screen">
-            <img src={OG_IMAGE_PATH} alt="" width={390} height={844} decoding="async" />
-            <span class="welcome-phone__live">
-              <span class="welcome-phone__live-dot" />
-              Live now
-            </span>
-            <div class="welcome-phone__routes">
-              <RoutePill route="SIM8" size="chip" />
-              <RoutePill route="SIM3C" size="chip" />
-              <RoutePill route="SIM33" size="chip" />
-            </div>
-          </div>
-        </div>
+      <div class="welcome-cta-bar" role="group" aria-label="Get started">
+        <Button type="button" onClick={() => onEnterApp({ withGps: true })}>
+          Show buses near me
+        </Button>
+        <Button type="button" variant="secondary" onClick={() => onEnterApp()}>
+          Open the app
+        </Button>
       </div>
-    </main>
+    </div>
   );
 }

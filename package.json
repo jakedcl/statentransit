@@ -21,6 +21,7 @@
     "gtfs:check-streets": "node scripts/check-route-streets.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "welcome:preview-image": "node scripts/capture-welcome-app-preview.mjs",
     "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json"
   },
   "dependencies": {

@@ -1,25 +1,23 @@
 import { useEffect, useState } from "preact/hooks";
+import { isAndroidChrome, isIosSafari, isStandaloneDisplayMode } from "../lib/welcome-install";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-function isIosSafari(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent;
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!ios) return false;
-  return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
-}
-
 export function usePwaInstall(): {
   canInstall: boolean;
   isIos: boolean;
+  isAndroid: boolean;
+  isStandalone: boolean;
+  showInstallSection: boolean;
   promptInstall: () => Promise<void>;
 } {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos] = useState(isIosSafari);
+  const [isAndroid] = useState(isAndroidChrome);
+  const [isStandalone] = useState(isStandaloneDisplayMode);
 
   useEffect(() => {
     const onBip = (e: Event) => {
@@ -37,5 +35,9 @@ export function usePwaInstall(): {
     setDeferred(null);
   };
 
-  return { canInstall: deferred != null, isIos, promptInstall };
+  const canInstall = deferred != null;
+  const showInstallSection =
+    !isStandalone && (isIos || (isAndroid && canInstall));
+
+  return { canInstall, isIos, isAndroid, isStandalone, showInstallSection, promptInstall };
 }
