@@ -67,9 +67,7 @@ function DirectionPills({
 export function MapFilterBar() {
   const { showBuses, showInactiveLines, setScene } = useScene();
   const { filter: travelDirectionFilter, tapPill } = useTravelDirectionFilter();
-  const { desktop, snap } = useSheet();
-
-  if (!desktop && snap === "full") return null;
+  const { desktop } = useSheet();
 
   const hideBuses = (
     <MapFilterSwitch

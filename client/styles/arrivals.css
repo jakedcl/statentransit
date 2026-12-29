@@ -137,11 +137,6 @@
   z-index: 2;
 }
 
-.stop-card__refresh {
-  position: relative;
-  z-index: 3;
-}
-
 .arrivals-stop-list {
   list-style: none;
   margin: 0;
@@ -164,25 +159,15 @@
   padding: var(--s-4);
   border-radius: var(--r-card);
   background: var(--c-bg);
-  border: 1px solid var(--c-line);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-1);
 }
 
 .stop-card--arrivals.stop-card--detail {
-  padding: 0;
-  border: none;
-  box-shadow: none;
-  background: transparent;
+  padding: var(--s-1) var(--s-4) var(--s-3);
 }
 
 .stop-card--arrivals.stop-card--deferred {
   background: color-mix(in srgb, var(--c-bg) 92%, var(--c-text-muted));
-  border-color: color-mix(in srgb, var(--c-line) 80%, transparent);
-}
-
-.stop-card--arrivals.stop-card--detail.stop-card--deferred {
-  background: transparent;
-  border: none;
 }
 
 .stop-card--deferred .stop-card__title-link,
@@ -277,41 +262,6 @@
   padding: 0;
 }
 
-.stop-card--detail .stop-route-groups {
-  gap: var(--s-4);
-}
-
-.stop-card--detail .stop-route-group__list {
-  gap: 0;
-  border-top: var(--detail-row-divider);
-}
-
-.stop-card--detail .stop-route-group__row {
-  min-height: var(--detail-row-min-h);
-  padding: var(--detail-row-pad-y) 0;
-  border-bottom: var(--detail-row-divider);
-  box-sizing: border-box;
-}
-
-.stop-card--detail .stop-route-group__row:last-child {
-  border-bottom: none;
-}
-
-.stop-card--detail .arrival-row__asof {
-  padding-bottom: var(--s-1);
-}
-
-.arrival-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.arrival-row .arrival-time {
-  justify-self: end;
-}
-
 .arrival-row--scheduled .arrival-scheduled,
 .arrival-row--scheduled .arrival-row__dest {
   color: var(--c-text-muted);
@@ -383,14 +333,43 @@
   color: var(--c-text);
 }
 
-.arrival-time__number--inline {
-  white-space: normal;
-  text-align: right;
+.arrival-time__unit {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
 }
 
-.arrival-time__unit {
-  font-size: 12px;
+.arrival-time--stacked {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrival-time__next {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s-1);
+}
+
+.arrival-time__later {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
   color: var(--c-text-muted);
+}
+
+/* Green is a promise that the bus is reporting in, so only live times get it. */
+.arrival-time--live .arrival-time__number,
+.arrival-time--live .arrival-time__unit {
+  color: var(--c-live-text);
+}
+
+.arrival-time__pulse {
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-live);
 }
 
 .arrival-row__asof {
@@ -399,13 +378,17 @@
   color: var(--c-text-muted);
 }
 
-.stop-card--stale .arrival-time__number,
+.stop-card--stale .arrival-time .arrival-time__number,
 .stop-card--stale .arrival-row__dest {
   color: var(--c-text-muted);
 }
 
-.stop-card--stale .arrival-time__unit {
-  opacity: 0.85;
+.stop-card--stale .arrival-time .arrival-time__unit {
+  color: var(--c-text-muted);
+}
+
+.stop-card--stale .arrival-time__pulse {
+  display: none;
 }
 
 .arrival-row__dest {
@@ -417,17 +400,6 @@
   text-overflow: unset;
 }
 
-@media (max-width: 420px) {
-  .arrival-row {
-    gap: 6px;
-  }
-
-  .arrival-row .arrival-time__unit {
-    font-size: 11px;
-  }
-
-}
-
 .alert-chip {
   position: relative;
   display: inline-flex;
@@ -437,8 +409,9 @@
   padding: var(--s-1) var(--s-3);
   border: none;
   border-radius: var(--r-pill);
-  background: var(--c-accent-soft);
-  color: var(--c-accent);
+  background: var(--c-warn-soft);
+  color: var(--c-text);
+  align-self: flex-start;
   font-family: var(--font);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
@@ -521,81 +494,69 @@
   font-weight: var(--fw-regular);
 }
 
+/* Route pill on the left, where it goes beside it, when it comes on the right. */
 .stop-route-groups {
-  gap: var(--s-3);
+  gap: 0;
 }
 
 .stop-route-group {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--s-3);
+  padding: var(--s-2) 0;
+}
+
+.stop-route-group + .stop-route-group {
+  border-top: var(--detail-row-divider);
 }
 
 .stop-route-group__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
 
 .stop-route-group__row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s-2);
+  column-gap: var(--s-2);
+  row-gap: 2px;
   min-width: 0;
 }
 
-.stop-route-group__row.arrival-row {
-  grid-template-columns: minmax(0, 1fr) minmax(min-content, max-content);
-  align-items: center;
+/* Lines a one-line row up with the pill's tap target. */
+.stop-route-group__row:first-child {
+  min-height: var(--tap);
 }
 
 .stop-route-group__row.arrival-row--scheduled {
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  row-gap: 2px;
+  align-content: center;
 }
 
-.stop-route-group__row.arrival-row--scheduled .arrival-scheduled {
-  justify-self: start;
-  text-align: left;
-}
-
-/* The preceding live row already names the destination. Give every time
-   the full card width, including next-day labels. */
+/* The live row above already names the destination. */
 .arrival-row--dest-continued .stop-route-group__info {
   display: none;
 }
 
-.stop-route-group__row.arrival-row--dest-continued .arrival-scheduled {
+/* Flex, so long next-day labels wrap inside the row instead of running past it. */
+.arrival-row--dest-continued .arrival-scheduled {
   display: flex;
-  column-gap: 0.35em;
   align-items: baseline;
-  justify-self: end;
-  text-align: right;
-}
-
-.arrival-row--dest-continued .arrival-scheduled__times {
-  justify-content: flex-end;
+  column-gap: 0.35em;
 }
 
 .stop-route-group__dest {
+  text-wrap: balance;
   font-size: var(--fs-1);
   line-height: var(--lh-1);
-}
-
-.stop-route-group__list {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.stop-route-group__row.arrival-row--dest-continued {
-  min-height: 1.75rem;
+  color: var(--c-text);
 }
 
 /* "Nearby stops" heading over the stop cards (same look as the Saved title). */
@@ -606,14 +567,20 @@
   min-width: 0;
 }
 
+.nearby-stops__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  margin-right: calc(-1 * var(--s-3));
+}
+
 .section-title {
   margin: 0;
   font-size: var(--fs-section);
   line-height: var(--lh-section);
   font-weight: var(--fw-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-text-muted);
+  color: var(--c-text);
 }
 
 /* Nearby location note (hub, custom, out-of-area): stack inside the panel at every width. */
@@ -735,9 +702,7 @@
   font-size: var(--fs-section);
   line-height: var(--lh-section);
   font-weight: var(--fw-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--c-text-muted);
+  color: var(--c-text);
 }
 
 .saved-stops__list {
@@ -756,8 +721,8 @@
   min-height: var(--tap);
   padding: 0 var(--s-3);
   background: var(--c-bg);
-  border: 1px solid var(--c-line);
   border-radius: var(--r-md);
+  box-shadow: var(--elev-1);
   color: var(--c-text);
   text-decoration: none;
 }

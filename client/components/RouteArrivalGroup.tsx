@@ -73,6 +73,7 @@ export function RouteArrivalGroup({
               ) : (
                 <ArrivalTimesInline
                   minutesList={row.arrivals.map((a) => a.minutesAway)}
+                  live={row.arrivals.some((a) => a.trackingState === "live")}
                 />
               )}
               {variant === "compact" && asOf && index === 0 ? (

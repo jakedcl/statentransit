@@ -46,7 +46,8 @@ test.describe("walkthrough UI fixes", () => {
     const alsoPill = page.locator(".stop-also-routes .route-bullet-link .route-bullet").first();
     await expect(alsoPill).toBeVisible();
     const alsoBox = await alsoPill.boundingBox();
-    expect(alsoBox?.height ?? 0).toBeGreaterThanOrEqual(35);
+    expect(alsoBox?.height ?? 0).toBeGreaterThanOrEqual(30);
+    expect((await pill.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await page.screenshot({
       path: "/opt/cursor/artifacts/stop-card-also-routes-390x844.png",
       fullPage: false,

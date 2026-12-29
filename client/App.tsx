@@ -1,6 +1,7 @@
 import { useEffect } from "preact/hooks";
 import { lazy, Suspense } from "preact/compat";
 import { Redirect, Route, Switch, useSearch } from "wouter";
+import { preloadable } from "./lib/preloadable";
 import { HomeView } from "./views/HomeView";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { E2eThrowProbe } from "./components/E2eThrowProbe";
@@ -9,9 +10,9 @@ import { AppShell } from "./shell/AppShell";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 
 // Heavy pages load on demand so the first screen stays small.
-const StopView = lazy(() => import("./views/StopView").then((m) => ({ default: m.StopView })));
-const RouteView = lazy(() => import("./views/RouteView").then((m) => ({ default: m.RouteView })));
-const PlanView = lazy(() => import("./views/PlanView").then((m) => ({ default: m.PlanView })));
+const StopView = preloadable(() => import("./views/StopView").then((m) => m.StopView));
+const RouteView = preloadable(() => import("./views/RouteView").then((m) => m.RouteView));
+const PlanView = preloadable(() => import("./views/PlanView").then((m) => m.PlanView));
 const CaseStudyView = lazy(() =>
   import("./views/CaseStudyView").then((m) => ({ default: m.CaseStudyView })),
 );
@@ -42,7 +43,17 @@ function MapRedirect() {
   return <Redirect to={search ? `/?${search}` : "/"} replace />;
 }
 
+const PRELOAD_AFTER_MS = 1_500;
+
 function MainRoutes() {
+  // Once the first screen has settled, fetch the other pages so opening one is instant.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      for (const page of [StopView, RouteView, PlanView]) void page.preload();
+    }, PRELOAD_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+
   return (
     <Suspense fallback={<p class="state-friendly">Loading…</p>}>
       <Switch>

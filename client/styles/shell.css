@@ -1,7 +1,12 @@
 /* Map-first shell: full-bleed map, floating bar, bottom sheet (sidebar on desktop). */
 
+.shell button {
+  font-family: inherit;
+}
+
 .shell button,
 .shell a {
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -50,13 +55,12 @@ body:has(.shell) {
   z-index: 6;
   max-width: min(18rem, calc(100% - var(--pad-x) - var(--pad-x-right) - var(--tap) - var(--s-2)));
   pointer-events: none;
-  transition: bottom var(--dur-sheet) var(--ease-standard);
 }
 
 /* Planner mobile full sheet: status chip spans sheet header row 2 (map strip too tight). */
 .sheet__header:has(.shell-map__status--in-sheet) {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--s-2);
   row-gap: var(--s-2);
@@ -68,12 +72,12 @@ body:has(.shell) {
 }
 
 .sheet__header:has(.shell-map__status--in-sheet) .sheet-home-btn {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1;
 }
 
 .sheet__header:has(.shell-map__status--in-sheet) .sheet__header-tools {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1;
   justify-self: end;
 }
@@ -88,11 +92,6 @@ body:has(.shell) {
   text-align: left;
   white-space: nowrap;
   pointer-events: none;
-  transition: none;
-}
-
-.shell:has(.sheet--dragging) .shell-map__status {
-  transition: none;
 }
 
 /* --- Map filter bar (live buses, direction, inactive lines) ---------------- */
@@ -111,15 +110,28 @@ body:has(.shell) {
   top: auto;
   max-width: none;
   pointer-events: none;
-  transition: bottom var(--dur-sheet) var(--ease-standard);
+  transition: opacity var(--dur-fast) linear;
 }
 
-.shell:has(.sheet--dragging) .map-filter-bar {
-  transition: none;
-}
-
+/* Nothing to filter with the map covered; fades while the sheet travels to or from full. */
 .shell:has(.sheet--full) .map-filter-bar {
   display: none;
+  opacity: 0;
+}
+
+.shell[data-sheet-moving] .map-filter-bar {
+  display: block;
+}
+
+/* Everything sheet-motion.ts moves gets its own layer only while it moves. */
+.shell[data-sheet-moving] :is(
+    .sheet,
+    .map-filter-bar,
+    .shell-map__status,
+    .maplibregl-ctrl-bottom-right,
+    .maplibregl-ctrl-bottom-left
+  ) {
+  will-change: transform;
 }
 
 /* Line picker lives in .shell-map (z-index 0); lift the map above the filter bar while open. */
@@ -129,12 +141,11 @@ body:has(.shell) {
 
 .map-filter-bar__panel {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   width: 100%;
   pointer-events: auto;
-  padding: 6px 8px;
+  padding: 5px;
   border-radius: var(--r-md);
-  border: 1px solid color-mix(in srgb, var(--c-line) 65%, transparent);
   background: color-mix(in srgb, var(--c-bg) 86%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -161,6 +172,14 @@ body:has(.shell) {
   min-width: 0;
 }
 
+/* One track, two segments; tapping the lit one clears it. */
+.map-filter-bar__row--directions {
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-muted);
+}
+
 .map-filter-bar__row--directions .map-filter-pill {
   flex: 1 1 0;
   min-width: 0;
@@ -168,7 +187,7 @@ body:has(.shell) {
 
 .map-filter-bar__row--toggles {
   justify-content: space-between;
-  gap: var(--s-2);
+  gap: 0;
 }
 
 .map-filter-bar__row--toggles .map-filter-toggle {
@@ -187,14 +206,14 @@ body:has(.shell) {
   display: inline-flex;
   flex-shrink: 1;
   align-items: center;
-  gap: var(--s-1);
+  gap: 6px;
   min-height: 32px;
-  padding: 0 var(--s-2);
-  border: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c-surface) 92%, transparent);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.1;
   font-weight: var(--fw-strong);
   color: var(--c-text);
@@ -202,18 +221,11 @@ body:has(.shell) {
   white-space: nowrap;
 }
 
-@media (min-width: 390px) {
-  .map-filter-toggle {
-    font-size: var(--fs-2);
-    line-height: var(--lh-2);
-  }
-}
-
 .map-filter-toggle__track {
   position: relative;
   flex-shrink: 0;
-  width: 38px;
-  height: 22px;
+  width: 32px;
+  height: 20px;
   border-radius: var(--r-pill);
   background: #b9c4d8;
   transition: background var(--dur-fast);
@@ -223,8 +235,8 @@ body:has(.shell) {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #fff;
   box-shadow: var(--elev-card);
@@ -236,7 +248,7 @@ body:has(.shell) {
 }
 
 .map-filter-toggle[aria-checked="true"] .map-filter-toggle__thumb {
-  transform: translateX(16px);
+  transform: translateX(12px);
 }
 
 .map-filter-toggle:focus-visible,
@@ -253,32 +265,23 @@ body:has(.shell) {
 
 .map-filter-pill {
   flex-shrink: 1;
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 var(--s-2);
-  border-radius: var(--r-pill);
-  border: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
-  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   font: inherit;
-  font-size: 11px;
-  line-height: 1.1;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
   font-weight: var(--fw-strong);
   color: var(--c-text-muted);
   cursor: pointer;
   white-space: nowrap;
 }
 
-@media (min-width: 390px) {
-  .map-filter-pill {
-    font-size: var(--fs-2);
-    line-height: var(--lh-2);
-  }
-}
-
 .map-filter-pill--active {
-  border-color: var(--c-accent);
-  background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
-  color: var(--c-text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 35%, transparent);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
 }
 
 .map-filter-bar__panel--single {
@@ -294,7 +297,6 @@ body:has(.shell) {
 .map-filter-bar__panel--single .map-filter-bar__row--directions {
   flex: 0 0 auto;
   min-width: auto;
-  gap: var(--s-2);
 }
 
 .map-filter-bar__panel--single .map-filter-pill,
@@ -327,13 +329,6 @@ body:has(.shell) {
 .shell .maplibregl-ctrl-bottom-right,
 .shell .maplibregl-ctrl-bottom-left {
   margin-bottom: var(--sheet-h);
-  transition: margin-bottom var(--dur-sheet) var(--ease-standard);
-}
-
-.shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-right,
-.shell:has(.sheet--dragging) .maplibregl-ctrl-bottom-left,
-.shell:has(.sheet--dragging) .map-controls {
-  transition: none;
 }
 
 /* MapLibre attribution — mobile compact (i) by default; expanded panel is subtle. */
@@ -1191,16 +1186,14 @@ body:has(.shell) {
   background: var(--c-surface);
   border-radius: var(--r-sheet-top) var(--r-sheet-top) 0 0;
   box-shadow: var(--elev-sheet);
-  transition: height var(--dur-sheet) var(--ease-standard);
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.sheet--dragging {
-  transition: none;
-  user-select: none;
-  -webkit-user-select: none;
+/* Laid out taller than the screen and moved by transform; see sheet-motion.ts. */
+.shell[data-sheet-moving] .sheet {
+  max-height: none;
 }
 
 .sheet__handle {
@@ -1209,7 +1202,7 @@ body:has(.shell) {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: var(--tap);
+  min-height: 28px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1217,12 +1210,12 @@ body:has(.shell) {
   touch-action: none;
 }
 
-.sheet--dragging .sheet__handle {
+.shell[data-sheet-moving] .sheet__handle {
   cursor: grabbing;
 }
 
 .sheet__grabber {
-  width: 40px;
+  width: 36px;
   height: 5px;
   border-radius: var(--r-pill);
   background: #c3cde0;
@@ -1246,38 +1239,34 @@ body:has(.shell) {
 }
 
 .sheet-home-btn {
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0 var(--s-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: calc(-1 * var(--s-3));
+  padding: 0;
   border: none;
-  border-radius: var(--r-sm);
+  border-radius: 50%;
   background: transparent;
-  color: var(--c-accent);
-  font-family: var(--font);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-strong);
+  color: var(--c-text-muted);
   cursor: pointer;
   flex-shrink: 0;
-  text-decoration: none;
 }
 
-.sheet-home-btn:hover {
-  color: var(--c-accent-press);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.sheet__back + .sheet-home-btn {
+  margin-left: auto;
 }
 
 .sheet-home-btn:focus-visible {
   outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
-  text-decoration: none;
+  outline-offset: -2px;
 }
 
 .sheet__header-tools {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: 0;
   margin-left: auto;
   min-width: 0;
   flex-shrink: 0;
@@ -1286,7 +1275,7 @@ body:has(.shell) {
 .sheet-route-tools {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
 
 .sheet-route-tools .detail-meta--live {
@@ -1347,7 +1336,6 @@ body:has(.shell) {
     max-height: none;
     overflow-x: clip;
     border-radius: 0;
-    transition: none;
     box-shadow: var(--elev-overlay);
     touch-action: auto;
     user-select: auto;
@@ -1387,7 +1375,6 @@ body:has(.shell) {
     width: max-content;
     max-width: calc(100vw - var(--panel-w) - 2 * var(--s-4));
     overflow: visible;
-    transition: none;
   }
 
   .map-filter-bar__panel--single {
@@ -1401,15 +1388,16 @@ body:has(.shell) {
 
   .shell:has(.sheet--full) .map-filter-bar {
     display: block;
+    opacity: 1;
   }
 
   .map-filter-bar__panel {
-    padding: 8px 10px;
-    gap: 8px;
+    padding: 4px;
+    gap: 4px;
   }
 
   .map-filter-pill {
-    min-height: var(--tap-dense);
+    min-height: 32px;
     font-size: var(--fs-1);
     line-height: var(--lh-1);
     padding: 0 var(--s-3);
@@ -1527,11 +1515,8 @@ body:has(.shell) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .map-controls,
-  .map-controls__compass-needle,
-  .shell .maplibregl-ctrl-bottom-right,
-  .shell .maplibregl-ctrl-bottom-left {
+  .map-filter-bar,
+  .map-controls__compass-needle {
     transition: none;
   }
 }

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
-import { useCallback, useEffect, useRef } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { useLocation, useSearch } from "wouter";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { FavoritesModeStrip } from "../components/FavoritesModeStrip";
@@ -13,7 +13,9 @@ import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
 import { SceneProvider, useScene } from "./scene";
-import { IconArrowLeft } from "./shell-icons";
+import { IconArrowLeft, IconClose } from "./shell-icons";
+import { fetchRouteLayout } from "../lib/api";
+import { routeLabel } from "../lib/route-display";
 
 // MapLibre is big: the sheet paints first, the map streams in behind it.
 const MapCanvas = lazy(() => import("./MapCanvas"));
@@ -99,17 +101,82 @@ function SheetNavHeader({
       <IconButton label="Back" class="sheet__back" onClick={onBack}>
         <IconArrowLeft />
       </IconButton>
-      <button type="button" class="sheet-home-btn" onClick={onHome} aria-label="Go home">
-        Home
-      </button>
       <SheetHeaderToolsSlot />
+      <button
+        type="button"
+        class="sheet-home-btn"
+        onClick={onHome}
+        aria-label="Go home"
+        title="Go home"
+      >
+        <IconClose />
+      </button>
     </>
   );
+}
+
+/**
+ * Like a native stack: a new page opens at its top, and going back returns to where you were.
+ */
+function useScrollMemory(path: string): void {
+  const saved = useRef(new Map<number, number>());
+  const visits = useRef(0);
+  useLayoutEffect(() => {
+    const content = document.getElementById("main");
+    if (!content) return;
+    // A tagged history entry is one we have been on before, so this is Back or Forward. (A
+    // popstate flag would not do: the router may render the page before our listener runs.)
+    const state = window.history.state as { visit?: number } | null;
+    const known = state?.visit !== undefined && saved.current.has(state.visit);
+    const visit = known ? state!.visit! : ++visits.current;
+    if (!known) {
+      saved.current.set(visit, 0);
+      window.history.replaceState({ ...state, visit }, "");
+    }
+    const wanted = saved.current.get(visit) ?? 0;
+    content.scrollTop = wanted;
+
+    // The list can land a few frames after the page does; go to the old spot once it exists.
+    let restoring = content.scrollTop < wanted;
+    const grown = new ResizeObserver(() => {
+      if (!restoring) return;
+      content.scrollTop = wanted;
+      if (content.scrollTop >= wanted - 1) stopRestoring();
+    });
+    const stopRestoring = () => {
+      restoring = false;
+      grown.disconnect();
+    };
+    const timer = window.setTimeout(stopRestoring, 1500);
+    if (restoring && content.firstElementChild) grown.observe(content.firstElementChild);
+
+    const onScroll = () => {
+      if (!restoring) saved.current.set(visit, content.scrollTop);
+    };
+    content.addEventListener("scroll", onScroll, { passive: true });
+    content.addEventListener("pointerdown", stopRestoring, { passive: true });
+    content.addEventListener("wheel", stopRestoring, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      stopRestoring();
+      content.removeEventListener("scroll", onScroll);
+      content.removeEventListener("pointerdown", stopRestoring);
+      content.removeEventListener("wheel", stopRestoring);
+    };
+  }, [path]);
+}
+
+/** Start loading a route's stops on press, a beat before the click arrives. */
+function prefetchOnPress(e: PointerEvent): void {
+  const href = (e.target as Element | null)?.closest?.("a")?.getAttribute("href");
+  const route = href?.match(/^\/route\/([^/?#]+)/)?.[1];
+  if (route) void fetchRouteLayout(routeLabel(decodeURIComponent(route))).catch(() => undefined);
 }
 
 function Shell({ children }: { children: ComponentChildren }) {
   const [path, navigate] = useLocation();
   const search = useSearch();
+  useScrollMemory(path);
   const navigations = useRef(0);
   const first = useRef(true);
   useEffect(() => {
@@ -145,7 +212,7 @@ function Shell({ children }: { children: ComponentChildren }) {
   );
 
   return (
-    <div class="shell" onClick={onClick}>
+    <div class="shell" onClick={onClick} onPointerDown={prefetchOnPress}>
       <a
         href="#main"
         class="skip-link"

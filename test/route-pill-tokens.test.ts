@@ -14,7 +14,7 @@ function parsePx(css: string, varName: string): number | null {
 describe("route pill tokens stay below arrival minutes", () => {
   it("bullet font cap ratio is strictly less than 1", () => {
     expect(tokensCss).toMatch(
-      /--route-pill-bullet-font:\s*min\(1\.125rem,\s*calc\(var\(--route-pill-font-cap\)\s*\*\s*0\.68\)\)/,
+      /--route-pill-bullet-font:\s*min\(0\.9375rem,\s*calc\(var\(--route-pill-font-cap\)\s*\*\s*0\.68\)\)/,
     );
     const arrival = parsePx(tokensCss, "fs-num");
     expect(arrival).toBe(32);

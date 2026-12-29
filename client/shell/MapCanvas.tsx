@@ -116,6 +116,8 @@ function mapPaddingReady(pad: Required<import("maplibre-gl").PaddingOptions>): b
 ).__buildNetworkStopClusters = buildNetworkStopClusters;
 
 const ANIM_MS = 1000;
+/** Long enough to land with the sheet spring. */
+const SHEET_FOLLOW_MS = 320;
 /** Schedule status changes slowly (and the API caches it): refresh it far less than buses. */
 const ROUTE_STATUS_POLL_MS = 5 * 60_000;
 /** Retry quickly after a transient vehicles miss instead of waiting for the 30s poll. */
@@ -286,6 +288,8 @@ export default function MapCanvas() {
     ],
   );
   const sheet = useSheet();
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
   const [path, navigate] = useLocation();
   const [sheetHeaderHost, setSheetHeaderHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -356,7 +360,6 @@ export default function MapCanvas() {
   const [travelGeo, setTravelGeo] = useState<GtfsGeoBundle | null>(null);
   const [busFailures, setBusFailures] = useState(0);
   /** Bumps when map zoom/center changes so screen-space bus offsets recompute. */
-  const [busLayoutEpoch, setBusLayoutEpoch] = useState(0);
   const pendingVehicles = useRef<Promise<void> | null>(null);
   const refreshVehiclesRef = useRef<() => void>(() => undefined);
 
@@ -848,10 +851,8 @@ export default function MapCanvas() {
     };
 
     const sizeMap = () => map.resize();
-    const onMapViewForBuses = () => {
-      applyBusMarkerHostVars(host, map.getZoom());
-      setBusLayoutEpoch((n) => n + 1);
-    };
+    // Runs on every frame of a pinch: touch CSS only, never component state.
+    const onMapViewForBuses = () => applyBusMarkerHostVars(host, map.getZoom());
     if (map.loaded()) sizeMap();
     else map.once("load", sizeMap);
     onMapViewForBuses();
@@ -1316,13 +1317,21 @@ export default function MapCanvas() {
       }
     };
     resizeBurst();
-    window.addEventListener("statentransit:sheet-snap", resizeBurst);
-    window.addEventListener("statentransit:pick-chrome-resize", resizeBurst);
-    const sheet = host.closest(".shell")?.querySelector(".sheet");
-    const onTransitionEnd = (e: Event) => {
-      if (e instanceof TransitionEvent && e.propertyName === "height") resize();
+    // The map runs under the whole sheet, so a snap never resizes it: only glide the
+    // center to the part that will still be visible.
+    const followSheet = () => {
+      if (sceneRef.current.trip || sheetRef.current.desktop || sheetRef.current.snap === "full") return;
+      if (map.isMoving()) {
+        map.once("moveend", followSheet);
+        return;
+      }
+      cameraRef.current?.easeTo({
+        paddingOnly: true,
+        duration: reduceMotionPreferred() ? 0 : SHEET_FOLLOW_MS,
+      });
     };
-    sheet?.addEventListener("transitionend", onTransitionEnd);
+    window.addEventListener("statentransit:sheet-snap", followSheet);
+    window.addEventListener("statentransit:pick-chrome-resize", resizeBurst);
     const shell = host.closest(".shell");
     let shellRo: ResizeObserver | null = null;
     if (shell && typeof ResizeObserver !== "undefined") {
@@ -1330,12 +1339,12 @@ export default function MapCanvas() {
       shellRo.observe(shell);
     }
     return () => {
-      window.removeEventListener("statentransit:sheet-snap", resizeBurst);
+      window.removeEventListener("statentransit:sheet-snap", followSheet);
+      map.off("moveend", followSheet);
       window.removeEventListener("statentransit:pick-chrome-resize", resizeBurst);
-      sheet?.removeEventListener("transitionend", onTransitionEnd);
       shellRo?.disconnect();
     };
-  }, [scene.locationPick, mapReady, viewReady, sheet.height, sheet.snap]);
+  }, [scene.locationPick, mapReady, viewReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1439,6 +1448,7 @@ export default function MapCanvas() {
       isFavoriteRoute: (route: string) => favoriteSet.has(route),
     };
     let tripBusesShown = 0;
+    const glides: { entry: BusEntry; from: [number, number]; to: [number, number] }[] = [];
 
     const visibleBuses: CompactNetworkVehicle[] = [];
     for (const v of distinctVehicles(busFeed)) {
@@ -1504,28 +1514,29 @@ export default function MapCanvas() {
         el.style.marginLeft = "";
         el.style.marginTop = "";
       }
-      const from: [number, number] = [entry.lon, entry.lat];
       const to: [number, number] = [v.lon, v.lat];
-      if (from[0] === to[0] && from[1] === to[1]) continue;
+      if (entry.lon === to[0] && entry.lat === to[1]) continue;
       if (reduceMotion) {
         entry.marker.setLngLat(to);
         entry.lat = v.lat;
         entry.lon = v.lon;
         continue;
       }
+      glides.push({ entry, from: [entry.lon, entry.lat], to });
+    }
+
+    // One loop for all buses. `entry` tracks where each marker is drawn, so a run that is cut
+    // short by new data continues from there.
+    if (glides.length) {
       const start = performance.now();
       const step = (t: number) => {
-        const p = Math.min(1, (t - start) / ANIM_MS);
-        entry.marker.setLngLat([
-          from[0] + (to[0] - from[0]) * p,
-          from[1] + (to[1] - from[1]) * p,
-        ]);
-        if (p < 1) {
-          animRef.current = requestAnimationFrame(step);
-        } else {
-          entry.lat = v.lat;
-          entry.lon = v.lon;
+        const p = Math.min(1, Math.max(0, (t - start) / ANIM_MS));
+        for (const { entry, from, to } of glides) {
+          entry.lon = p === 1 ? to[0] : from[0] + (to[0] - from[0]) * p;
+          entry.lat = p === 1 ? to[1] : from[1] + (to[1] - from[1]) * p;
+          entry.marker.setLngLat([entry.lon, entry.lat]);
         }
+        animRef.current = p < 1 ? requestAnimationFrame(step) : null;
       };
       animRef.current = requestAnimationFrame(step);
     }
@@ -1553,7 +1564,6 @@ export default function MapCanvas() {
     scene.showInactiveLines,
     scene.showFavoritesOnly,
     favoriteSet,
-    busLayoutEpoch,
     mapReady,
     lineDisplay,
   ]);

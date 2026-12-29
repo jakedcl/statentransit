@@ -5,7 +5,9 @@
   --c-accent-soft: #e8eef9;
   --c-on-accent: #ffffff;
   --c-live: #00933c;
+  --c-live-text: #007a33;
   --c-warn: #fccc0a;
+  --c-warn-soft: #fff3c4;
   --c-danger: #c8102e;
 
   /* Color — surfaces (elevation 0 = flat on parent) */
@@ -39,8 +41,8 @@
   --lh-title: var(--lh-3);
   --fs-headline: 20px;
   --lh-headline: 26px;
-  --fs-section: 12px;
-  --lh-section: 16px;
+  --fs-section: 15px;
+  --lh-section: 20px;
   --fs-caption: 12px;
   --lh-caption: 16px;
   --fs-num: 32px;
@@ -124,7 +126,6 @@
   --dur-fast: 0.15s;
   --dur-press: 0.12s;
   --dur-panel: 0.22s;
-  --dur-sheet: 0.28s;
   --press-scale: 0.97;
   --press-opacity: 0.88;
 
@@ -155,10 +156,10 @@
   --route-pill-header-h: 42px;
   --route-pill-header-min-w: 5.25rem;
   --route-pill-header-font: min(1.18rem, calc(var(--route-pill-font-cap) * 0.56));
-  --route-pill-bullet-h: 37px;
-  --route-pill-bullet-min-w: 48px;
-  --route-pill-bullet-pad-x: var(--s-3);
-  --route-pill-bullet-font: min(1.125rem, calc(var(--route-pill-font-cap) * 0.68));
+  --route-pill-bullet-h: 30px;
+  --route-pill-bullet-min-w: 62px;
+  --route-pill-bullet-pad-x: 10px;
+  --route-pill-bullet-font: min(0.9375rem, calc(var(--route-pill-font-cap) * 0.68));
   --route-pill-chip-font: 14px;
   --legend-chip-max: 38px;
   --legend-chip-font: var(--route-pill-chip-font);

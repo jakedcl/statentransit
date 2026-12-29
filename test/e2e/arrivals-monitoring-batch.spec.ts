@@ -72,7 +72,7 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
   expect(batches).toBe(1);
   expect(singles).toBe(0);
 
-  await page.getByRole("button", { name: "Refresh arrivals" }).nth(1).click();
+  await page.getByRole("button", { name: "Refresh arrivals" }).click();
   await expect(page.locator(".arrival-row")).toHaveCount(10);
   expect(batches).toBe(2);
   expect(singles).toBe(0);

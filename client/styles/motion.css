@@ -1,5 +1,14 @@
 /* Shared motion: sheet/panel entry and iOS-style control press feedback */
 
+/* Rows and cards tint instead of shrinking. The short wait keeps a scroll from flashing them. */
+.stop-card--arrivals:has(.stop-card__overlay:active),
+.saved-stop:active,
+.plan-suggestion:active,
+.route-timeline__link:active {
+  background-color: var(--c-surface-muted);
+  transition: background-color 0s 50ms;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .layers-panel {
     animation: st-panel-in var(--dur-panel) var(--ease-standard) both;
@@ -31,11 +40,7 @@
   .route-direction__btn,
   .alert-chip,
   .stop-also-routes .route-bullet-link,
-  .saved-stop,
   .saved-stops__more,
-  .stop-card--arrivals,
-  .plan-suggestion,
-  .arrival-row,
   .search-field {
     transition:
       transform var(--dur-press) var(--ease-press),
@@ -57,14 +62,10 @@
   .route-direction__btn:active:not(:disabled),
   .alert-chip:active:not(:disabled),
   .stop-also-routes .route-bullet-link:active,
-  .saved-stop:active,
-  .saved-stops__more:active,
-  .stop-card--arrivals:active,
-  .plan-suggestion:active,
-  .arrival-row:active {
+  .saved-stops__more:active {
     transform: scale(var(--press-scale));
     opacity: var(--press-opacity);
-    filter: brightness(0.96);
+    transition-duration: 0s;
   }
 }
 
@@ -121,13 +122,8 @@
   .route-direction__btn:active:not(:disabled),
   .alert-chip:active:not(:disabled),
   .stop-also-routes .route-bullet-link:active,
-  .saved-stop:active,
-  .saved-stops__more:active,
-  .stop-card--arrivals:active,
-  .plan-suggestion:active,
-  .arrival-row:active {
+  .saved-stops__more:active {
     transform: none;
     opacity: 1;
-    filter: none;
   }
 }

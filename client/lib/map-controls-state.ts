@@ -8,10 +8,9 @@ export function mapNeedsCompassControl(bearing: number, pitch: number): boolean 
   return Math.abs(bearing) > BEARING_EPS_DEG || Math.abs(pitch) > PITCH_EPS_DEG;
 }
 
-/** Mobile: home and planner full sheet host the layers toggle in sheet chrome, not the map column. */
+/** Mobile: home hosts the layers toggle in its search row, and at full there is no map to layer. */
 export function layersOnMapColumn(pathname: string, desktop: boolean, snap: SheetSnap): boolean {
   if (desktop) return true;
   if (pathname === "/") return false;
-  if (pathname === "/plan" && snap === "full") return false;
-  return true;
+  return snap !== "full";
 }

@@ -11,6 +11,7 @@ import {
   fetchGtfsGeoBundle,
   fetchHealth,
   fetchStopsMonitoring,
+  loadedGtfsGeoBundle,
 } from "../lib/api";
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
@@ -31,6 +32,29 @@ import { useVisiblePolling } from "./useVisiblePolling";
 
 const NEARBY_POLL_MS = 30_000;
 const LOCATION_STALE_MS = 2 * 60_000;
+
+type NearbySnapshot = {
+  /** Place and filters the list was built for. */
+  key: string;
+  at: number;
+  commute: CommuteDirection | null;
+  stops: NearbySimStop[];
+  beyondRange: boolean;
+  monitoring: Partial<Record<string, StopMonitoringPayload | null>>;
+  lastFetchedAt: string | null;
+};
+
+/** The last list, kept while another page is open so coming back is instant. */
+let lastNearby: NearbySnapshot | null = null;
+const NEARBY_SNAPSHOT_MS = 60_000;
+
+function nearbyKey(
+  coords: { lat: number; lon: number } | null,
+  direction: TravelDirectionFilter,
+  lineFilterKey: string,
+): string {
+  return coords ? [coords.lat, coords.lon, direction, lineFilterKey].join("|") : "";
+}
 
 export type ArrivalsGeoPhase =
   | "locating"
@@ -60,7 +84,7 @@ export function useArrivalsFeed() {
   customLocationRef.current = userLocationIsCustom;
   const [fixtureMode, setFixtureMode] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
-  const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
+  const [geo, setGeo] = useState<GtfsGeoBundle | null>(loadedGtfsGeoBundle);
   const initial = readUserLocation();
   const initialCoords =
     initial && isInSimServiceArea(initial.lat, initial.lon)
@@ -69,12 +93,21 @@ export function useArrivalsFeed() {
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(initialCoords);
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
-  const [commute, setCommute] = useState<CommuteDirection | null>(null);
-  const [stops, setStops] = useState<NearbySimStop[]>([]);
-  const [monitoring, setMonitoring] = useState<Partial<Record<string, StopMonitoringPayload | null>>>({});
+  const [snapshot] = useState(() =>
+    lastNearby &&
+    Date.now() - lastNearby.at < NEARBY_SNAPSHOT_MS &&
+    lastNearby.key === nearbyKey(coords, travelDirectionFilter, lineFilterKey)
+      ? lastNearby
+      : null,
+  );
+  const [commute, setCommute] = useState<CommuteDirection | null>(snapshot?.commute ?? null);
+  const [stops, setStops] = useState<NearbySimStop[]>(snapshot?.stops ?? []);
+  const [monitoring, setMonitoring] = useState<Partial<Record<string, StopMonitoringPayload | null>>>(
+    snapshot?.monitoring ?? {},
+  );
   const [monitoringLoading, setMonitoringLoading] = useState(false);
-  const [beyondRange, setBeyondRange] = useState(false);
-  const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(null);
+  const [beyondRange, setBeyondRange] = useState(snapshot?.beyondRange ?? false);
+  const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(snapshot?.lastFetchedAt ?? null);
   const latestNearbyRequest = useRef(0);
   const [nearestMode, setNearestMode] = useState(false);
   const offline = useOnlineStatus();
@@ -254,6 +287,20 @@ export function useArrivalsFeed() {
     if (wasOffline.current && !offline) refresh();
     wasOffline.current = offline;
   }, [offline, refresh]);
+
+  useEffect(() => {
+    // "Show nearest" is a one-off view, and a list still loading is not worth keeping.
+    if (nearestMode || !lastFetchedAt || !stops.length) return;
+    lastNearby = {
+      key: nearbyKey(coords, travelDirectionFilter, lineFilterKey),
+      at: Date.parse(lastFetchedAt),
+      commute,
+      stops,
+      beyondRange,
+      monitoring,
+      lastFetchedAt,
+    };
+  }, [monitoring]);
 
   const requestLocation = useCallback(() => {
     setGeoPhase("locating");

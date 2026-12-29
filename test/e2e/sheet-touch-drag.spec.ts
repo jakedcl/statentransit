@@ -97,6 +97,71 @@ test.describe("sheet touch drag", () => {
     });
   }
 
+  test("follows the finger by transform alone, then rests as a plain box", async ({ page }) => {
+    const sheet = page.locator(".sheet");
+    const read = () =>
+      page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>(".sheet")!;
+        const shell = document.querySelector<HTMLElement>(".shell")!;
+        return {
+          top: el.getBoundingClientRect().top,
+          sheetH: shell.style.getPropertyValue("--sheet-h"),
+          transform: el.style.transform,
+          moving: "sheetMoving" in shell.dataset,
+        };
+      });
+    await expect.poll(async () => (await read()).moving).toBe(false);
+    const before = await read();
+
+    const box = (await page.locator(".sheet__handle").boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", ty?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: ty === undefined ? [] : [{ x, y: ty }],
+      });
+    await touch("touchStart", y);
+    for (let d = 20; d <= 200; d += 20) await touch("touchMove", y - d);
+
+    // The first step only decides that this is a drag, so the sheet trails by at most that.
+    await expect.poll(async () => before.top - (await read()).top).toBeGreaterThan(175);
+    const during = await read();
+    expect(before.top - during.top).toBeLessThanOrEqual(201);
+    // Writing --sheet-h restyles every bus on the map, so it must wait for the landing.
+    expect(during.sheetH).toBe(before.sheetH);
+
+    await touch("touchMove", y - 260);
+    await touch("touchEnd");
+    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await expect.poll(async () => (await read()).moving).toBe(false);
+    const after = await read();
+    expect(after.transform).toBe("");
+    expect(after.sheetH).not.toBe(before.sheetH);
+  });
+
+  test("going back returns to where the list was", async ({ page }) => {
+    await page.locator(".sheet__handle").click();
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+    const content = page.locator("#main");
+    await content.evaluate((el) => {
+      // Two short cards do not fill the sheet; make sure there is something to scroll.
+      const style = document.createElement("style");
+      style.textContent = ".stop-card--arrivals { min-height: 700px }";
+      document.head.append(style);
+      el.scrollTop = 240;
+    });
+    const top = () => content.evaluate((el) => el.scrollTop);
+    await expect.poll(top).toBeGreaterThan(235);
+    await page.locator(".stop-card__title-link").nth(1).evaluate((el) => (el as HTMLElement).click());
+    await expect(page).toHaveURL(/\/stop\//);
+    expect(await top()).toBe(0);
+    await page.goBack();
+    await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
+    await expect.poll(top).toBeGreaterThan(235);
+  });
+
   test("flick down from handle snaps to peek", async ({ page }) => {
     const sheet = page.locator(".sheet");
     const handle = page.locator(".sheet__handle");
@@ -112,7 +177,7 @@ test.describe("sheet touch drag", () => {
   test("drag on refresh control does not trigger refresh", async ({ page }) => {
     const sheet = page.locator(".sheet");
     const refresh = page
-      .locator(".stop-card--arrivals button[aria-label='Refresh arrivals']")
+      .locator(".nearby-stops button[aria-label='Refresh arrivals']")
       .first();
     const box = (await refresh.boundingBox())!;
     const x = box.x + box.width / 2;

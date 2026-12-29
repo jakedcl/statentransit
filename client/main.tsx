@@ -2,4 +2,7 @@ import "./fonts.css";
 import { render } from "preact";
 import { App } from "./App";
 
+// iOS Safari only applies :active styles when the page listens for touches.
+document.addEventListener("touchstart", () => undefined, { passive: true });
+
 render(<App />, document.getElementById("app")!);

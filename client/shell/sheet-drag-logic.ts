@@ -3,6 +3,20 @@ export type SheetSnap = "peek" | "half" | "full";
 export const SHEET_SNAPS: SheetSnap[] = ["peek", "half", "full"];
 
 export const SHEET_DRAG_THRESHOLD_PX = 10;
+/** The handle and header never scroll, so a drag there can start sooner. */
+export const SHEET_HANDLE_THRESHOLD_PX = 4;
+
+/** Only the last moments of a drag decide the flick; a pause before letting go kills it. */
+const RELEASE_WINDOW_MS = 100;
+
+/** Speed at release in px/ms. Positive = finger moving up = sheet growing. */
+export function releaseVelocity(samples: { t: number; y: number }[], now: number): number {
+  const recent = samples.filter((s) => now - s.t <= RELEASE_WINDOW_MS);
+  if (recent.length < 2) return 0;
+  const a = recent[0];
+  const b = recent[recent.length - 1];
+  return b.t > a.t ? (a.y - b.y) / (b.t - a.t) : 0;
+}
 
 /** Rubber-band resistance when dragging past peek/full. */
 export function rubberBandHeight(height: number, min: number, max: number): number {
