@@ -22,6 +22,7 @@ import {
 import { applyOutOfAreaGpsFallback } from "../lib/service-area-fallback";
 import { useScene } from "./scene";
 import { useSheetCollapsedWhile } from "./BottomSheet";
+import { MAP_FILTER_BAR_ID } from "./MapFilterBar";
 
 const PICK_SUGGESTIONS_ID = "locate-pick-suggestions";
 export const LOCATION_MENU_ID = "location-menu";
@@ -58,9 +59,12 @@ function anchorMenuStyle(
       menuEl?.getBoundingClientRect().height ?? menuEl?.offsetHeight ?? menuRoot?.offsetHeight ?? 0;
     const menuHeight = measured > 0 ? measured : 190;
     const status = document.querySelector(".shell-map__status");
-    const maxBottom = status
-      ? Math.min(rect.top - gap, status.getBoundingClientRect().top - gap)
-      : rect.top - gap;
+    const filterBar = document.getElementById(MAP_FILTER_BAR_ID);
+    const filterTop = filterBar?.getBoundingClientRect().top ?? Infinity;
+    const statusTop = status
+      ? status.getBoundingClientRect().top - gap
+      : Infinity;
+    const maxBottom = Math.min(rect.top - gap, statusTop, filterTop - gap);
     const insetTop = 8;
     let menuTop = maxBottom - menuHeight;
     if (menuTop < insetTop) menuTop = insetTop;
@@ -109,6 +113,7 @@ function ChromeMenuPortal({
   useLayoutEffect(() => {
     const shell = document.querySelector(".shell");
     let observedStatus: Element | null = null;
+    let observedFilter: Element | null = null;
     let ro: ResizeObserver | null = null;
 
     const ensureStatusObserved = () => {
@@ -118,6 +123,11 @@ function ChromeMenuPortal({
       if (observedStatus) ro.unobserve(observedStatus);
       observedStatus = status;
       if (status) ro.observe(status);
+      const filter = document.getElementById(MAP_FILTER_BAR_ID);
+      if (filter === observedFilter) return;
+      if (observedFilter) ro.unobserve(observedFilter);
+      observedFilter = filter;
+      if (filter) ro.observe(filter);
     };
 
     const relayout = () => {

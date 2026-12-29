@@ -155,7 +155,15 @@ async function scrollArrivalsList(page: import("@playwright/test").Page, width: 
     el.scrollTop = Math.min(260, max);
   });
   if (width < 1024) {
-    await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(100);
+    await expect
+      .poll(() =>
+        content.evaluate((el) => {
+          const max = Math.max(0, el.scrollHeight - el.clientHeight);
+          const target = Math.min(260, max);
+          return el.scrollTop >= target - 2;
+        }),
+      )
+      .toBe(true);
   }
 }
 

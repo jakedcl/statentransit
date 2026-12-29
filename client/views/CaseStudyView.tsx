@@ -151,9 +151,18 @@ export function CaseStudyView() {
     document.documentElement.classList.add("casestudy-doc");
     const prevTitle = document.title;
     document.title = "Bus history research · SimBus";
+    let robots = document.querySelector('meta[name="robots"][data-casestudy]');
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.setAttribute("name", "robots");
+      robots.setAttribute("content", "noindex");
+      robots.setAttribute("data-casestudy", "1");
+      document.head.appendChild(robots);
+    }
     return () => {
       document.documentElement.classList.remove("casestudy-doc");
       document.title = prevTitle;
+      robots?.remove();
     };
   }, []);
 

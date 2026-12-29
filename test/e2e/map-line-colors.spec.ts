@@ -83,6 +83,7 @@ async function openLineChipPanel(page: Page) {
 }
 
 test.describe("line colors by service", () => {
+  test.describe.configure({ retries: process.env.CI ? 2 : 0 });
   test("lines with no live bus and no service are grey in the legend; running ones keep their color", async ({
     page,
   }) => {

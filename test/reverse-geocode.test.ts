@@ -13,4 +13,16 @@ describe("formatNominatimLabel", () => {
   it("returns null when address is empty", () => {
     expect(formatNominatimLabel({})).toBeNull();
   });
+
+  it("prefers a street over a community board label", () => {
+    expect(
+      formatNominatimLabel({
+        address: {
+          city_district: "Manhattan Community Board 5",
+          road: "West 34th Street",
+          borough: "Manhattan",
+        },
+      }),
+    ).toBe("West 34th Street, Manhattan");
+  });
 });
