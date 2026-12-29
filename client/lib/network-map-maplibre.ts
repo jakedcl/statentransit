@@ -6,14 +6,15 @@ import maplibregl, {
   type Map as MlMap,
   type PaddingOptions,
   type PointLike,
-  type SourceSpecification,
   type StyleSpecification,
+  type VectorSourceSpecification,
 } from "maplibre-gl";
 import {
   NETWORK_MAP_INITIAL_BOUNDS,
   NETWORK_MAP_MAX_BOUNDS,
 } from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
+import { BASEMAP_LAYERS, LAST_STOP_LAYER, MAP_COLORS, basemapSources } from "./basemap-style";
 import { ensureMaplibreCss } from "./maplibre-css";
 import {
   MAX_STRIPES,
@@ -26,8 +27,8 @@ import { routeDisplayContext } from "./route-line-display";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
 
-/** OpenFreeMap vector basemap (OpenMapTiles schema): stays sharp when overzoomed. */
-const BASEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+/** OpenFreeMap vector tiles (OpenMapTiles schema), drawn with our own style in basemap-style.ts. */
+const BASEMAP_TILES_URL = "https://tiles.openfreemap.org/planet";
 const BASEMAP_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 const BASEMAP_TIMEOUT_MS = 6_000;
 const ESRI_BASE =
@@ -36,21 +37,16 @@ const ESRI_LABELS =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
 
 const LINE_SOURCE = "network-lines";
-/** Stretches shared by several routes, drawn as alternating colored dashes. */
+/** Stretches shared by several routes, drawn as side-by-side colored lines. */
 const OVERLAP_SOURCE = "network-overlaps";
 const STOP_SOURCE = "network-stops";
 export const NETWORK_LINE_BASE_LAYER = "network-line-base";
 export const NETWORK_LINE_HIGHLIGHT_LAYER = "network-line-highlight";
 const OVERLAP_SOLID_LAYER = "network-overlap-solid";
-const OVERLAP_DASH_BASE_LAYER = "network-overlap-dash-base";
-const overlapDashLayer = (n: number, k: number) => `network-overlap-n${n}-k${k}`;
 const overlapBundleLayer = (n: number, k: number) => `network-overlap-bundle-n${n}-k${k}`;
-/**
- * At and above this zoom shared streets switch from alternating dash stripes to side-by-side
- * colored lines (a bundle, like a subway map). Stripes read best at normal zoom; bundles
- * separate colors when zoomed all the way in.
- */
-const OVERLAP_BUNDLE_MIN_ZOOM = 16;
+/** White edge under every line, so routes stand off the streets. */
+const LINE_EDGE_LAYER = "network-line-edge";
+const OVERLAP_EDGE_LAYER = "network-overlap-edge";
 const NETWORK_LINE_CASING_LAYER = "network-line-highlight-casing";
 export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
@@ -114,54 +110,19 @@ const NO_ROUTE = "";
  */
 const lineColor = (muted: boolean, k?: number): ExpressionSpecification =>
   ["get", k === undefined ? (muted ? "lm" : "lc") : `${muted ? "m" : "c"}${k}`];
-/**
- * One stripe's length, in line widths, by zoom. Lines get thinner on screen as you zoom
- * out, so the stripes grow (in widths) to stay chunky instead of turning into noise.
- */
-const STRIPE_DASH_BY_ZOOM: ReadonlyArray<readonly [minZoom: number, dash: number]> = [
-  [0, 18],
-  [9, 14],
-  [11, 10],
-  [13, 9],
-  [15, 7],
-];
-
-/**
- * Stripe `k` of `n` on a shared stretch: a dash of one stripe length every `n` stripes,
- * shifted by `k` stripes via a leading zero-length dash. Stripe 0 is the solid layer
- * underneath, so the gaps between the others always show a real color.
- */
-export function stripeDasharray(n: number, k: number, d: number = 5): number[] {
-  return k === n - 1 ? [0, k * d, d, 0] : [0, k * d, d, (n - 1 - k) * d];
-}
-
-/** Zoom-stepped version of `stripeDasharray` for the map style. */
-function stripeDasharrayByZoom(n: number, k: number): ExpressionSpecification {
-  const [[, first], ...rest] = STRIPE_DASH_BY_ZOOM;
-  return [
-    "step",
-    ["zoom"],
-    ["literal", stripeDasharray(n, k, first)],
-    ...rest.flatMap(([z, d]) => [z, ["literal", stripeDasharray(n, k, d)]]),
-  ] as ExpressionSpecification;
-}
-
 const mutedWidth: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], 10, 1.25, 13, 2, 16, 3.5, 19, 5,
+  "interpolate", ["linear"], ["zoom"], 9, 1.7, 11, 2.5, 13, 3.4, 16, 5, 19, 7,
 ];
 /** Other routes stay readable while one line is highlighted (trip or route view). */
 const mutedWidthWhileSelected: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 8, 2, 10, 2.4, 13, 3, 16, 4.5, 19, 6,
 ];
-/** Shared streets are a touch wider than single lines so the stripes stay legible. */
-const overlapWidth: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], 8, 2.4, 10, 3, 13, 3.6, 16, 5.2, 19, 7,
-];
 /** One line of a bundle on a shared street (n of them sit side by side). */
 const BUNDLE_STOPS: ReadonlyArray<readonly [number, number]> = [
-  [16, 2.4],
-  [17, 2.8],
-  [18, 3.2],
+  [9, 1.5],
+  [11, 2.1],
+  [13, 2.8],
+  [16, 3.1],
   [19, 3.6],
 ];
 const bundleWidth: ExpressionSpecification = [
@@ -173,6 +134,21 @@ const bundleOffset = (n: number, k: number): ExpressionSpecification =>
     "interpolate", ["linear"], ["zoom"],
     ...BUNDLE_STOPS.flatMap(([z, w]) => [z, (k - (n - 1) / 2) * w]),
   ] as ExpressionSpecification;
+
+/** White edge width around lines, by zoom. */
+const EDGE_STOPS: ReadonlyArray<readonly [zoom: number, line: number, bundled: number, edge: number]> = [
+  [9, 1.7, 1.5, 1.7],
+  [13, 3.4, 2.8, 2.4],
+  [19, 7, 3.6, 4.8],
+];
+const lineEdgeWidth = [
+  "interpolate", ["linear"], ["zoom"],
+  ...EDGE_STOPS.flatMap(([z, line, , edge]) => [z, line + edge]),
+] as ExpressionSpecification;
+const overlapEdgeWidth = [
+  "interpolate", ["linear"], ["zoom"],
+  ...EDGE_STOPS.flatMap(([z, , bundled, edge]) => [z, ["+", ["*", ["get", "n"], bundled], edge]]),
+] as ExpressionSpecification;
 
 const highlightWidth: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 10, 3, 13, 4.5, 16, 7, 19, 10,
@@ -297,57 +273,49 @@ export function recordMapView(host: HTMLElement, map: MlMap) {
   host.dataset.mapZoom = String(Math.round(map.getZoom() * 10) / 10);
 }
 
-let basemapStylePromise: Promise<StyleSpecification | null> | null = null;
+let basemapTilesPromise: Promise<VectorSourceSpecification | null> | null = null;
 
-function loadBasemapStyle(): Promise<StyleSpecification | null> {
-  basemapStylePromise ??= (async () => {
+/** The tile service's description of itself; null when it is down, so the Esri raster steps in. */
+function loadBasemapTiles(): Promise<VectorSourceSpecification | null> {
+  basemapTilesPromise ??= (async () => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), BASEMAP_TIMEOUT_MS);
     try {
-      const res = await fetch(BASEMAP_STYLE_URL, { signal: ctrl.signal });
+      const res = await fetch(BASEMAP_TILES_URL, { signal: ctrl.signal });
       if (!res.ok) return null;
-      return (await res.json()) as StyleSpecification;
+      const { tiles, minzoom, maxzoom, bounds, attribution } =
+        (await res.json()) as Omit<VectorSourceSpecification, "type">;
+      if (!tiles?.length) return null;
+      return {
+        type: "vector" as const,
+        tiles,
+        ...(minzoom !== undefined && { minzoom }),
+        ...(maxzoom !== undefined && { maxzoom }),
+        ...(bounds && { bounds }),
+        ...(attribution && { attribution }),
+      };
     } catch {
       return null;
     } finally {
       clearTimeout(timer);
     }
   })();
-  return basemapStylePromise.then((style) => {
-    if (!style) basemapStylePromise = null;
-    return style;
+  return basemapTilesPromise.then((tiles) => {
+    if (!tiles) basemapTilesPromise = null;
+    return tiles;
   });
 }
 
 /** Basemap fills go under the route lines; its labels sit between faded and highlighted lines. */
-function installVectorBasemap(map: MlMap, style: StyleSpecification) {
-  if (typeof style.sprite === "string") map.setSprite(style.sprite);
-  for (const [id, source] of Object.entries(style.sources)) {
-    if (!map.getSource(id)) map.addSource(id, source as SourceSpecification);
+function installVectorBasemap(map: MlMap, tiles: VectorSourceSpecification) {
+  for (const [id, source] of Object.entries(basemapSources(tiles))) {
+    if (!map.getSource(id)) map.addSource(id, source);
   }
-  for (const layer of style.layers) {
-    if (layer.type === "background" || map.getLayer(layer.id)) continue;
-    const before =
-      layer.type === "symbol" ? NETWORK_LINE_CASING_LAYER : NETWORK_LINE_BASE_LAYER;
-    map.addLayer(layer as LayerSpecification, before);
+  if (!map.getLayer(LAST_STOP_LAYER.id)) map.addLayer(LAST_STOP_LAYER, NETWORK_LINE_CASING_LAYER);
+  for (const layer of BASEMAP_LAYERS) {
+    if (map.getLayer(layer.id)) continue;
+    map.addLayer(layer, layer.type === "symbol" ? NETWORK_LINE_CASING_LAYER : LINE_EDGE_LAYER);
   }
-}
-
-/** Standalone style for maps without network lines (trip planner): vector basemap, Esri raster if it's down. */
-export async function loadStandaloneBasemapStyle(): Promise<StyleSpecification> {
-  const style = await loadBasemapStyle();
-  if (style) return style;
-  return {
-    version: 8,
-    sources: {
-      "esri-base": { type: "raster", tiles: [ESRI_BASE], tileSize: 256, maxzoom: 16, attribution: "Tiles © Esri" },
-      "esri-labels": { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 16 },
-    },
-    layers: [
-      { id: "esri-base", type: "raster", source: "esri-base" },
-      { id: "esri-labels", type: "raster", source: "esri-labels" },
-    ],
-  };
 }
 
 function installRasterBasemap(map: MlMap) {
@@ -359,40 +327,22 @@ function installRasterBasemap(map: MlMap) {
     attribution: "Tiles © Esri",
   });
   map.addSource("esri-labels", { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 16 });
-  map.addLayer({ id: "esri-base", type: "raster", source: "esri-base" }, NETWORK_LINE_BASE_LAYER);
+  map.addLayer({ id: "esri-base", type: "raster", source: "esri-base" }, LINE_EDGE_LAYER);
   map.addLayer(
     { id: "esri-labels", type: "raster", source: "esri-labels" },
     NETWORK_LINE_CASING_LAYER,
   );
 }
 
-function overlapDashLayers(): LayerSpecification[] {
+/** One offset line per color on shared streets. */
+function overlapBundleLayers(): LayerSpecification[] {
   const layers: LayerSpecification[] = [];
-  for (let n = 2; n <= MAX_STRIPES; n++) {
-    for (let k = 1; k < n; k++) {
-      layers.push({
-        id: overlapDashLayer(n, k),
-        type: "line",
-        source: OVERLAP_SOURCE,
-        maxzoom: OVERLAP_BUNDLE_MIN_ZOOM,
-        filter: ["==", ["get", "n"], n],
-        layout: { "line-join": "round", "line-cap": "butt" },
-        paint: {
-          "line-color": lineColor(false, k),
-          "line-width": overlapWidth,
-          "line-dasharray": stripeDasharrayByZoom(n, k),
-        },
-      });
-    }
-  }
-  // Zoomed out: one offset line per color.
   for (let n = 2; n <= MAX_STRIPES; n++) {
     for (let k = 0; k < n; k++) {
       layers.push({
         id: overlapBundleLayer(n, k),
         type: "line",
         source: OVERLAP_SOURCE,
-        minzoom: OVERLAP_BUNDLE_MIN_ZOOM,
         filter: ["==", ["get", "n"], n],
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
@@ -417,7 +367,21 @@ function initialStyle(): StyleSpecification {
       [STOP_SOURCE]: { type: "geojson", data: empty },
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#f2f3f0" } },
+      { id: "background", type: "background", paint: { "background-color": MAP_COLORS.land } },
+      {
+        id: LINE_EDGE_LAYER,
+        type: "line",
+        source: LINE_SOURCE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#ffffff", "line-width": lineEdgeWidth },
+      },
+      {
+        id: OVERLAP_EDGE_LAYER,
+        type: "line",
+        source: OVERLAP_SOURCE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#ffffff", "line-width": overlapEdgeWidth },
+      },
       {
         id: NETWORK_LINE_BASE_LAYER,
         type: "line",
@@ -431,18 +395,9 @@ function initialStyle(): StyleSpecification {
         source: OVERLAP_SOURCE,
         filter: ["==", ["get", "n"], 1],
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
+        paint: { "line-color": lineColor(false, 0), "line-width": mutedWidth },
       },
-      {
-        id: OVERLAP_DASH_BASE_LAYER,
-        type: "line",
-        source: OVERLAP_SOURCE,
-        maxzoom: OVERLAP_BUNDLE_MIN_ZOOM,
-        filter: [">=", ["get", "n"], 2],
-        layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": lineColor(false, 0), "line-width": overlapWidth },
-      },
-      ...overlapDashLayers(),
+      ...overlapBundleLayers(),
       {
         id: NETWORK_LINE_CASING_LAYER,
         type: "line",
@@ -613,11 +568,11 @@ export function createNetworkMaplibre(
   map.on("load", () => {
     container.dataset.mapLines = "maplibre";
     map.resize();
-    void loadBasemapStyle().then((style) => {
+    void loadBasemapTiles().then((tiles) => {
       if (destroyed) return;
-      if (style) installVectorBasemap(map, style);
+      if (tiles) installVectorBasemap(map, tiles);
       else installRasterBasemap(map);
-      container.dataset.basemap = style ? "openfreemap" : "esri";
+      container.dataset.basemap = tiles ? "openfreemap" : "esri";
     });
   });
 
@@ -687,11 +642,7 @@ export function createNetworkMaplibre(
     mutedState = muted;
     map.setPaintProperty(NETWORK_LINE_BASE_LAYER, "line-color", lineColor(muted));
     map.setPaintProperty(OVERLAP_SOLID_LAYER, "line-color", lineColor(muted, 0));
-    map.setPaintProperty(OVERLAP_DASH_BASE_LAYER, "line-color", lineColor(muted, 0));
     for (let n = 2; n <= MAX_STRIPES; n++) {
-      for (let k = 1; k < n; k++) {
-        map.setPaintProperty(overlapDashLayer(n, k), "line-color", lineColor(muted, k));
-      }
       for (let k = 0; k < n; k++) {
         map.setPaintProperty(overlapBundleLayer(n, k), "line-color", lineColor(muted, k));
       }
@@ -712,9 +663,11 @@ export function createNetworkMaplibre(
       "line-width",
       muted ? mutedWidthWhileSelected : mutedWidth,
     );
-    const overlapW = muted ? mutedWidthWhileSelected : overlapWidth;
-    map.setPaintProperty(OVERLAP_SOLID_LAYER, "line-width", overlapW);
-    map.setPaintProperty(OVERLAP_DASH_BASE_LAYER, "line-width", overlapW);
+    map.setPaintProperty(
+      OVERLAP_SOLID_LAYER,
+      "line-width",
+      muted ? mutedWidthWhileSelected : mutedWidth,
+    );
     map.setPaintProperty(
       NETWORK_LINE_BASE_LAYER,
       "line-opacity",
