@@ -1,4 +1,5 @@
 import { haversineMeters } from "@config/geo";
+import { matchLandmarks } from "@config/landmarks";
 import {
   plannerSuggestionSortScore,
   type PlannerSuggestionContext,
@@ -49,9 +50,17 @@ export function mergeTripSuggestions(
     kind: "address",
   }));
 
+  const landmarks: TripAddressSuggestion[] = matchLandmarks(query).map((place) => ({
+    kind: "address",
+    label: place.name,
+    lat: place.lat,
+    lon: place.lon,
+  }));
+  const landmarkItems = new Set<TripPlannerSuggestion>(landmarks);
+
   const ordered = addressFirst
-    ? [...addressItems, ...stopItems]
-    : [...stopItems, ...addressItems];
+    ? [...landmarks, ...addressItems, ...stopItems]
+    : [...landmarks, ...stopItems, ...addressItems];
 
   const labels = new Set<string>();
   const stopIds = new Set<string>();
@@ -69,6 +78,8 @@ export function mergeTripSuggestions(
   }
 
   pool.sort((a, b) => {
+    // The place itself comes before addresses and stops that share its name.
+    if (landmarkItems.has(a) !== landmarkItems.has(b)) return landmarkItems.has(a) ? -1 : 1;
     if (addressFirst && a.kind !== b.kind) {
       return a.kind === "address" ? -1 : 1;
     }

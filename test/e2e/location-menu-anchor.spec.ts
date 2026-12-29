@@ -48,7 +48,7 @@ async function waitForMenuAlignedToButton(page: Page) {
 async function expectMenuItemsHitTest(page: Page) {
   const menu = page.locator("#location-menu");
   await expect(menu).toBeVisible();
-  for (const name of [/^(Use my location|Reset to my location)$/, /Downtown hub/, "Set custom location"]) {
+  for (const name of ["Use my location", /Downtown Manhattan/, "Pick another spot"]) {
     const item = menu.getByRole("menuitem", { name });
     await expect(item).toBeVisible();
     const box = (await item.boundingBox())!;
@@ -113,7 +113,7 @@ async function expectMenuClearOfLocationHeading(page: Page) {
   await expectMenuClearOfSelector(
     page,
     ".arrivals-panel-body .state-block__msg",
-    "the Location is off heading",
+    'the "Find your bus" heading',
   );
 }
 
@@ -121,7 +121,7 @@ async function expectMenuClearOfLocationDetail(page: Page) {
   await expectMenuClearOfSelector(
     page,
     ".arrivals-panel-body .state-block__detail",
-    'the "Turn it on to see buses near you…" sentence',
+    'the "See live times…" sentence',
   );
 }
 
@@ -195,9 +195,9 @@ async function openHomeMenuLocationOff(page: Page) {
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
     timeout: 20_000,
   });
-  await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
   await expect(
-    page.getByText("Turn it on to see buses near you, or browse every line on the map."),
+    page.getByText("See live times at the stops around you."),
   ).toBeVisible();
   await homeLocationButton(page).click();
   await expect(page.locator("#location-menu")).toBeVisible();
@@ -246,7 +246,7 @@ test.describe("location menu opens beside the home button", () => {
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
-    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
     const status = page.locator(".shell-map__status");
@@ -312,7 +312,7 @@ test.describe("location menu opens beside the home button", () => {
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
-    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
     await expect(page.locator(".shell-map__status")).toContainText("Buses aren't on the map yet.");
@@ -397,7 +397,7 @@ test.describe("location menu opens beside the home button", () => {
     });
 
     await homeLocationButton(page).click();
-    await expect(page.getByRole("menuitem", { name: "Reset to my location" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Use my location" })).toBeVisible();
     await expect(page.locator(".locate-menu__sub")).toHaveCSS("white-space", "nowrap");
     await waitForMenuAlignedToButton(page);
     await expectMenuAnchoredToButton(page);

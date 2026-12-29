@@ -21,7 +21,6 @@ export function WhereToBar({
           <IconSearch />
         </span>
         <span class="search-field__body">
-          <span class="search-field__label">To</span>
           <span class="where-to-bar__prompt">Where to?</span>
         </span>
       </span>

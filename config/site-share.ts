@@ -9,6 +9,9 @@ export const SITE_TITLE = "Staten Transit: live SIM express buses";
 export const SITE_DESCRIPTION =
   "Live Staten Island SIM express bus arrivals and map.";
 
+/** One line under the name on the home screen: what this covers, for first-time visitors. */
+export const SITE_TAGLINE = "Live Staten Island express buses";
+
 /** Short brand for in-app document.title suffixes and og:site_name. */
 export const SITE_BRAND = "Staten Transit";
 

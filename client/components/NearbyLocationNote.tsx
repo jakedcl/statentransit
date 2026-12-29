@@ -96,7 +96,7 @@ export function NearbyLocationNote({
               class="hub-note__action hub-note__action--secondary"
               onClick={onSetCustomLocation}
             >
-              Custom location
+              Pick another spot
             </button>
             <button
               type="button"

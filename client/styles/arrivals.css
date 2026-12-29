@@ -76,6 +76,21 @@
   box-shadow: var(--elev-focus);
 }
 
+.home-intro {
+  margin: 0 0 var(--s-2);
+  overflow: hidden;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-intro__brand {
+  margin-right: var(--s-1);
+  color: var(--c-accent);
+}
+
 .where-to-row {
   display: flex;
   align-items: stretch;

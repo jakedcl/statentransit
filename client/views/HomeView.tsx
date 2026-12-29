@@ -17,12 +17,19 @@ import { stopPageHref } from "../lib/route-hrefs";
 import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
-import { type LatLon, shouldFocusHomeMap } from "../lib/home-map-focus";
+import { haversineMeters } from "@config/geo";
+import { SITE_BRAND, SITE_TAGLINE } from "@config/site-share";
+import {
+  focusOnFarStop,
+  type LatLon,
+  shouldFocusHomeMap,
+  STATEN_ISLAND_VIEW,
+} from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
-import { applyDowntownHubLocation, DOWNTOWN_HUB_LABEL } from "../lib/downtown-hub";
+import { applyDowntownHubLocation } from "../lib/downtown-hub";
 import { NearbyLocationNote } from "../components/NearbyLocationNote";
 
 const SAVED_COLLAPSED = 2;
@@ -83,7 +90,7 @@ function SavedStops({
 export function HomeView() {
   const { desktop } = useSheet();
   useSheetScrollAtHalf();
-  const { setFocus, setLayersOpen, setScene, userLocationIsCustom, travelDirectionFilter } =
+  const { setFocus, setScene, userLocationIsCustom, travelDirectionFilter } =
     useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
@@ -115,16 +122,31 @@ export function HomeView() {
   // Point the map at you when the page opens or your location really changes. GPS updates
   // arrive every few seconds with a little drift; those must not drag the map back after you pan.
   const focusedAt = useRef<LatLon | null>(null);
+  const framedNearby = useRef(false);
   useEffect(() => {
     if (geoPhase !== "ready" || !coords) return;
     if (consumeSuppressHomeMapFocus()) {
       focusedAt.current = coords;
+      framedNearby.current = true;
       return;
     }
     if (!shouldFocusHomeMap(focusedAt.current, coords)) return;
     focusedAt.current = coords;
+    framedNearby.current = false;
     setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
   }, [geoPhase, coords, setFocus]);
+
+  // The first list for a place decides the framing: with nothing within walking distance, zoom
+  // out to include the nearest stop. Later filter changes must not move the map.
+  useEffect(() => {
+    if (!coords || !stops.length || framedNearby.current) return;
+    const nearest = stops.reduce((a, b) => (b.distanceMeters < a.distanceMeters ? b : a));
+    // The list can still be the previous place's for a moment after you move.
+    const away = haversineMeters(coords.lat, coords.lon, nearest.lat, nearest.lon);
+    if (Math.abs(away - nearest.distanceMeters) > 100) return;
+    framedNearby.current = true;
+    if (beyondRange) setFocus(focusOnFarStop(coords, nearest));
+  }, [beyondRange, coords, stops, setFocus]);
 
   const showingSkeletons =
     geoPhase === "locating" ||
@@ -136,6 +158,15 @@ export function HomeView() {
       geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable",
     [geoPhase],
   );
+
+  const framedIsland = useRef(false);
+  useEffect(() => {
+    if (!locationOffState || coords || framedIsland.current) return;
+    framedIsland.current = true;
+    // A link with its own zoom or line, or a map tap that led back here, already chose the view.
+    if (window.location.search || consumeSuppressHomeMapFocus()) return;
+    setFocus(STATEN_ISLAND_VIEW);
+  }, [locationOffState, coords, setFocus]);
 
   const chromeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -153,6 +184,10 @@ export function HomeView() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" data-sheet-header ref={chromeRef}>
+        <p class="home-intro">
+          <strong class="home-intro__brand">{SITE_BRAND}</strong>{" "}
+          <span class="home-intro__what">{SITE_TAGLINE}</span>
+        </p>
         <div class="where-to-row where-to-row--home">
           <WhereToBar />
           <div class="where-to-row__tools" aria-label="Map shortcuts">
@@ -217,33 +252,33 @@ export function HomeView() {
             class="state-block--location-off"
             message={
               geoPhase === "denied"
-                ? "Location is off."
+                ? "Find your bus."
                 : geoPhase === "failed"
                   ? "Couldn’t find you."
                   : (geoMessage ?? "This browser can’t share location.")
             }
             detail={
               geoPhase === "denied"
-                ? "Turn it on to see buses near you, or browse every line on the map."
+                ? geoMessage
                 : geoPhase === "failed"
                   ? "Your phone didn’t answer in time. Check your signal and try again, or pick a spot instead."
-                  : "Browse every line on the map, or search for a stop above."
+                  : "Tell us where you are to see buses."
             }
             action={
               <div class="state-block__actions state-block__actions--location-off">
                 {geoPhase === "denied" || geoPhase === "failed" ? (
                   <Button variant="primary" onClick={requestLocation}>
-                    {geoPhase === "failed" ? "Try again" : "Use my location"}
+                    {geoPhase === "failed" ? "Try again" : "Show buses near me"}
                   </Button>
                 ) : null}
                 <Button variant="secondary" onClick={() => applyDowntownHubLocation(setScene)}>
-                  {DOWNTOWN_HUB_LABEL}
+                  I’m in Manhattan
                 </Button>
-                <a href="/plan" class="ui-btn ui-btn--secondary">
-                  Plan a trip
-                </a>
-                <Button variant="secondary" onClick={() => setLayersOpen(true)}>
-                  All lines
+                <Button
+                  variant="secondary"
+                  onClick={() => setScene({ locateCustomPickerOpen: true })}
+                >
+                  Search for a place
                 </Button>
               </div>
             }

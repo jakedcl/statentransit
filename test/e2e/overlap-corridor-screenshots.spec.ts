@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
+import { setShowIdleLines } from "./helpers/layers-panel";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
 import { readE2eMapPadding } from "./helpers/map-viewport-padding";
@@ -52,11 +53,7 @@ async function setupMap(page: Page, pillOn: boolean) {
     }
   }
 
-  const toggle = page.getByRole("switch", { name: "Show inactive lines" });
-  const checked = await toggle.getAttribute("aria-checked");
-  if (pillOn && checked !== "true") await toggle.click();
-  if (!pillOn && checked === "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", pillOn ? "true" : "false");
+  await setShowIdleLines(page, pillOn);
 }
 
 async function shot(

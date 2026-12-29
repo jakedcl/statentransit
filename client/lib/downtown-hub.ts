@@ -5,7 +5,7 @@ import { saveHubUserLocation } from "./user-location";
 
 export { DOWNTOWN_HUB };
 
-export const DOWNTOWN_HUB_LABEL = "Downtown hub";
+export const DOWNTOWN_HUB_LABEL = "Downtown Manhattan";
 
 /** "Broadway/Barclay St": the closest Staten Island-bound stop, for labels. */
 export const DOWNTOWN_HUB_NEAR_STOP = titleCaseMtaLabel(DOWNTOWN_HUB.nearStopName);

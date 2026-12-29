@@ -22,7 +22,7 @@ test.describe("layers panel", () => {
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
     const toggle = page.locator("#layers-toggle");
-    const panel = page.getByRole("group", { name: "Map layers" });
+    const panel = page.getByRole("group", { name: "Choose lines" });
 
     await expect(panel).toHaveCount(0);
     await toggle.click();
@@ -60,7 +60,7 @@ test.describe("layers panel", () => {
       timeout: 20_000,
     });
     await page.locator("#layers-toggle").click();
-    const panel = page.getByRole("group", { name: "Map layers" });
+    const panel = page.getByRole("group", { name: "Choose lines" });
     await panel.getByRole("button", { name: "Close layers" }).click();
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/\/stop\/200535$/);
@@ -75,13 +75,14 @@ test.describe("layers panel", () => {
     await expect(panel).toHaveCount(0);
   });
 
-  test("Hide buses toggle hides and restores the bus markers", async ({ page }) => {
+  test("Show buses switch hides and restores the bus markers", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".bus-marker")).toHaveCount(1, { timeout: 20_000 });
-    const toggle = page.getByRole("switch", { name: "Hide buses" });
-    await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await toggle.click();
+    await page.locator("#layers-toggle").click();
+    const toggle = page.getByRole("switch", { name: "Show buses" });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
     await expect(page.locator(".bus-marker")).toHaveCount(0);
     await toggle.click();
     await expect(page.locator(".bus-marker")).toHaveCount(1);
@@ -107,7 +108,7 @@ test.describe("layers panel", () => {
     });
     const tools = page.locator(".where-to-row__tools");
     const locate = tools.getByRole("button", { name: "Location options" });
-    const layers = tools.getByRole("button", { name: "Map layers" });
+    const layers = tools.getByRole("button", { name: "Choose lines" });
     const sheet = page.locator(".sheet");
     for (const snap of ["half", "full"] as const) {
       if (snap === "full") {

@@ -240,8 +240,6 @@ export function LocationMenuControl({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPortalRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLSpanElement>(null);
-  const hasStoredLocation = userLocation !== null;
-  const resetMenuLabel = hasStoredLocation ? "Reset to my location" : LOCATION_USE_MY_LABEL;
 
   const pickSuggestions = useLocationPickerSuggestions(pickQuery, customOpen);
   const pickPoint = locationPick ?? userLocation;
@@ -386,9 +384,9 @@ export function LocationMenuControl({
   };
 
   const customPicker = customOpen ? (
-    <div class="locate-custom" role="dialog" aria-label="Set custom location">
+    <div class="locate-custom" role="dialog" aria-label="Pick another spot">
       <div class="locate-custom__head">
-        <h2 class="locate-custom__title">Custom location</h2>
+        <h2 class="locate-custom__title">Pick another spot</h2>
         <IconButton label="Close" onClick={closeCustomPicker}>
           <IconClose />
         </IconButton>
@@ -440,7 +438,7 @@ export function LocationMenuControl({
   const menuBlock = menuOpen ? (
     <div id={LOCATION_MENU_ID} class="locate-menu" role="menu">
       <button type="button" class="locate-menu__item" role="menuitem" onClick={resetToGps}>
-        {resetMenuLabel}
+        {LOCATION_USE_MY_LABEL}
       </button>
       <button
         type="button"
@@ -450,10 +448,10 @@ export function LocationMenuControl({
         onClick={goToHub}
       >
         {DOWNTOWN_HUB_LABEL}
-        <span class="locate-menu__sub">{DOWNTOWN_HUB.routes.length} SIM lines to Staten Island</span>
+        <span class="locate-menu__sub">{DOWNTOWN_HUB.routes.length} lines to Staten Island</span>
       </button>
       <button type="button" class="locate-menu__item" role="menuitem" onClick={openCustomPicker}>
-        Set custom location
+        Pick another spot
       </button>
     </div>
   ) : null;

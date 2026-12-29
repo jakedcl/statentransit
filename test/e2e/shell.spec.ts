@@ -36,7 +36,7 @@ test.describe("map-first shell", () => {
     await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
     await expect(page.locator(".nav-pill")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Staten Transit home" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible();
     await expect(
       page.locator(".where-to-row__tools").getByRole("button", {
         name: "Location options",
@@ -104,7 +104,7 @@ test.describe("map-first shell", () => {
 
   test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Map layers" })).toBeVisible({
+    await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible({
       timeout: 20_000,
     });
     const sheet = page.locator(".sheet");
@@ -137,7 +137,7 @@ test.describe("map-first shell", () => {
     await page.locator(".sheet__handle").click();
     await expect(sheet).toHaveAttribute("data-snap", "full");
     const layersBtn = page.locator(".where-to-row__tools").getByRole("button", {
-      name: "Map layers",
+      name: "Choose lines",
       exact: true,
     });
     await layersBtn.click();
@@ -196,7 +196,7 @@ test.describe("map-first shell", () => {
     });
     const locate = (await homeLocationButton(page).boundingBox())!;
     const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
-    const layers = (await page.getByRole("button", { name: "Map layers" }).boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Choose lines" }).boundingBox())!;
     const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
     for (const b of [zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
     expect(locate.x).toBeLessThan(500);

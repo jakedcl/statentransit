@@ -169,8 +169,8 @@ export function useArrivalsFeed() {
               setGeoPhase("denied");
               setGeoMessage(
                 opts.fresh
-                  ? "Location is off."
-                  : "Location is off. Turn it on in settings to see nearby stops.",
+                  ? "Your browser is blocking location for this site. Allow it in your browser’s settings, then try again."
+                  : "See live times at the stops around you.",
               );
             } else if (failure === "unsupported") {
               setGeoPhase("unavailable");

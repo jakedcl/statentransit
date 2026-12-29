@@ -275,7 +275,7 @@
   gap: var(--s-3);
 }
 
-/* Location-off empty state: four actions in a balanced 2×2 (odd count centers the last pill). */
+/* Location-off empty state: one main action, two ways around it underneath. */
 .state-block__actions--location-off {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -283,14 +283,11 @@
   max-width: 22.5rem;
 }
 
-.state-block__actions--location-off > :last-child:nth-child(odd) {
+.state-block__actions--location-off > .ui-btn--primary {
   grid-column: 1 / -1;
-  justify-self: center;
-  width: calc(50% - var(--s-3) / 2);
-  max-width: 100%;
 }
 
-/* Home location-off: less vertical padding so four actions fit in a half sheet. */
+/* Home location-off: less vertical padding so the actions fit in a half sheet. */
 .state-block--location-off {
   gap: var(--s-2);
   padding: var(--s-3) 0 var(--s-1);
@@ -333,4 +330,54 @@
 
 .detail-list__row:last-child {
   border-bottom: none;
+}
+
+/* Labelled on/off row */
+.ui-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--tap-dense);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-switch__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: #b9c4d8;
+  transition: background var(--dur-fast);
+}
+
+.ui-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--elev-card);
+  transition: transform var(--dur-fast);
+}
+
+.ui-switch[aria-checked="true"] .ui-switch__track {
+  background: var(--c-accent);
+}
+
+.ui-switch[aria-checked="true"] .ui-switch__thumb {
+  transform: translateX(12px);
 }

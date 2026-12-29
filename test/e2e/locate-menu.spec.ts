@@ -26,8 +26,8 @@ test("locate menu and custom location indicator", async ({ page }) => {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.getByRole("button", { name: "Location options" }).click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Reset to my location" })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Set custom location" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Use my location" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Pick another spot" })).toBeVisible();
   await page.screenshot({
     path: `${ARTIFACT_DIR}/locate-menu.png`,
     fullPage: false,

@@ -30,12 +30,12 @@ async function clickButton(page: Page, locator: ReturnType<Page["getByRole"]>) {
 async function openCustomPicker(page: Page) {
   await homeLocationButton(page).click();
   await expect(page.getByRole("menu")).toBeVisible();
-  await clickButton(page, page.getByRole("menuitem", { name: "Set custom location" }));
-  await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
+  await clickButton(page, page.getByRole("menuitem", { name: "Pick another spot" }));
+  await expect(page.getByRole("dialog", { name: "Pick another spot" })).toBeVisible();
 }
 
 function customPickerDialog(page: Page) {
-  return page.getByRole("dialog", { name: "Set custom location" });
+  return page.getByRole("dialog", { name: "Pick another spot" });
 }
 
 /** Screen point -> map coordinates, as MapLibre would place a tap there. */
@@ -90,11 +90,11 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     await expect(page).toHaveURL(/\/$/);
 
     await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
-    await expect(page.getByRole("dialog", { name: "Set custom location" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Pick another spot" })).toHaveCount(0);
     await expect(sheet).toHaveAttribute("data-snap", "half");
     const note = page.getByTestId("hub-note");
     await expect(note).toBeVisible();
-    await expect(note).toContainText("Custom location");
+    await expect(note).toContainText("Picked spot");
     await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
 

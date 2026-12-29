@@ -16,7 +16,7 @@ export function travelDirectionFilterLabel(
 ): string {
   if (filter === "to_manhattan") return "To Manhattan";
   if (filter === "to_staten_island") return "To Staten Island";
-  return "All";
+  return "Both";
 }
 
 /** Layers direction filter is narrowing the map and Nearby lists. */

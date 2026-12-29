@@ -71,8 +71,8 @@ test("network map loads shapes and mocked buses behind the sheet", async ({
       .getByRole("button", { name: "Location options" }),
   ).toBeVisible();
 
-  const panel = page.getByRole("group", { name: "Map layers" });
-  await page.getByRole("button", { name: "Map layers" }).click();
+  const panel = page.getByRole("group", { name: "Choose lines" });
+  await page.getByRole("button", { name: "Choose lines" }).click();
   await expect(panel).toBeVisible();
   const chip = panel.locator(".layers-line").first();
   await expect(chip).toBeVisible();

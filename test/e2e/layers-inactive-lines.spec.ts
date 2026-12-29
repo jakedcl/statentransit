@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Show inactive lines toggle persists and idle lines stay pickable in layers", async ({
+test("Show lines not running now switch persists and idle lines stay pickable in layers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -31,7 +31,9 @@ test("Show inactive lines toggle persists and idle lines stay pickable in layers
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
     timeout: 20_000,
   });
-  const inactiveToggle = page.getByRole("switch", { name: "Show inactive lines" });
+  await page.getByRole("button", { name: "Choose lines" }).click();
+  const panel = page.getByRole("group", { name: "Choose lines" });
+  const inactiveToggle = panel.getByRole("switch", { name: "Show lines not running now" });
   await expect(inactiveToggle).toHaveAttribute("aria-checked", "false");
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
@@ -39,17 +41,12 @@ test("Show inactive lines toggle persists and idle lines stay pickable in layers
     fullPage: false,
   });
 
-  await page.getByRole("button", { name: "Map layers" }).click();
-  const panel = page.getByRole("group", { name: "Map layers" });
-  await expect(panel.getByRole("switch", { name: "Show inactive lines" })).toHaveCount(0);
-
   const idle = panel.getByRole("button", { name: "SIM1", exact: true });
   await expect(idle).toHaveClass(/layers-line--idle/);
   await idle.click();
   await expect(idle).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Show all lines" }).click();
   await expect(idle).toHaveAttribute("aria-pressed", "false");
-  await panel.getByRole("button", { name: "Close layers" }).click();
 
   await inactiveToggle.click();
   await expect(inactiveToggle).toHaveAttribute("aria-checked", "true");

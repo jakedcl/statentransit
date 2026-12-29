@@ -9,7 +9,7 @@ export function homeLocationButton(page: Page) {
 export async function chooseMyLocation(page: Page) {
   await homeLocationButton(page).click();
   const item = page.getByRole("menuitem", {
-    name: /^(Use my location|Reset to my location)$/,
+    name: "Use my location",
   });
   await expect(item).toBeVisible();
   await item.click();

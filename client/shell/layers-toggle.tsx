@@ -21,7 +21,7 @@ export function LayersToggleButton({
 
   return (
     <MapControlButton
-      label="Map layers"
+      label="Choose lines"
       class={layersOpen ? "map-controls__btn--active" : undefined}
       expanded={layersOpen}
       controls={LAYERS_PANEL_ID}

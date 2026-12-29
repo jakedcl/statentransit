@@ -44,7 +44,7 @@ describe("nearby location note copy", () => {
   });
 
   it("hub title and subline", () => {
-    expect(nearbyLocationNoteTitle(true)).toBe("Downtown hub");
+    expect(nearbyLocationNoteTitle(true)).toBe("Downtown Manhattan");
     expect(nearbyLocationNoteSubline(true, "to_manhattan", "to_city")).toBe(
       "To Staten Island · soonest first",
     );
@@ -65,8 +65,8 @@ describe("nearby location note copy", () => {
   });
 
   it("out-of-area fallback copy", () => {
-    expect(OUT_OF_SIM_SERVICE_AREA_HEADLINE).toContain("outside the SIM service area");
-    expect(outOfAreaFallbackSubline(true)).toBe("Showing Downtown hub");
+    expect(OUT_OF_SIM_SERVICE_AREA_HEADLINE).toContain("outside the area these buses serve");
+    expect(outOfAreaFallbackSubline(true)).toBe("Showing Downtown Manhattan");
     expect(outOfAreaFallbackSubline(false)).toBe("Showing Staten Island");
   });
 
