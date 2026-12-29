@@ -206,7 +206,8 @@ body:has(.shell) {
   );
 }
 
-.shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
+/* The (i) sits in the corner beside the direction bar; opened on a phone, it needs the row above. */
+.shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show),
 .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-left {
   margin-bottom: calc(
     var(--sheet-h) + var(--s-2) + var(--map-filter-bar-h) + env(safe-area-inset-bottom, 0px)
@@ -243,7 +244,7 @@ body:has(.shell) {
 @media (max-width: 1023px) {
   .shell .maplibregl-ctrl-bottom-left,
   .shell .maplibregl-ctrl-bottom-right {
-    margin-bottom: calc(var(--sheet-h) + var(--s-2));
+    margin-bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
   }
 
   .shell .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
@@ -1310,6 +1311,12 @@ body:has(.shell) {
   }
 
   .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
+  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) {
+    right: var(--s-4);
+    bottom: var(--s-4);
+    margin-bottom: 0;
+  }
+
   .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-left {
     bottom: calc(var(--map-filter-bar-h) + var(--s-4) + var(--s-3));
     margin-bottom: 0;
@@ -1646,5 +1653,13 @@ body:has(.shell) {
 
   .line-choice__head {
     margin-bottom: var(--s-2);
+  }
+}
+
+/* Too narrow for the map credit beside the direction bar: one row up. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
+  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) {
+    bottom: calc(var(--map-filter-bar-h) + var(--s-4) + var(--s-3));
   }
 }

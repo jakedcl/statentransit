@@ -125,6 +125,21 @@
   pointer-events: none;
 }
 
+/* While you pick a new spot, the old one stays for reference: gray and under the new pin. */
+.shell:has(.network-location-pick) .map-marker-custom-location {
+  z-index: 4999999;
+  filter: grayscale(1) opacity(0.55);
+}
+
+/* A tap on a bus sets the spot too, instead of opening the bus and losing the pick. */
+.shell:has(.network-location-pick) .bus-marker {
+  pointer-events: none;
+}
+
+.maplibregl-marker.network-location-pick {
+  z-index: 5000000;
+}
+
 .network-user-location {
   position: relative;
   width: 22px;

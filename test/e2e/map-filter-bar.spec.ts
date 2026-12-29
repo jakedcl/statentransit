@@ -180,6 +180,10 @@ test.describe("map filter bar layout desktop", () => {
       ".maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib",
       "attribution strip",
     );
+    // In the corner, level with the bar.
+    const credit = (await page.locator(".maplibregl-ctrl-attrib").boundingBox())!;
+    expect(1280 - (credit.x + credit.width)).toBeLessThanOrEqual(16);
+    expect(800 - (credit.y + credit.height)).toBeLessThanOrEqual(16);
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({ path: `${ARTIFACT_DIR}/map-filter-bar-desktop-1280x800.png` });
   });

@@ -106,6 +106,41 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     expect(stored.lon).toBeCloseTo(expected.lon, 4);
   });
 
+  test("the old spot goes gray while picking a new one, and is back to normal after", async ({
+    page,
+  }) => {
+    await setup(page);
+    const pick = async () => {
+      await openCustomPicker(page);
+      await expect(page.locator(".network-location-pick")).toBeVisible();
+      await page.waitForTimeout(800);
+    };
+    const useSpot = () =>
+      clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
+    const old = page.locator(".map-marker-custom-location");
+
+    await pick();
+    await expect(old).toHaveCount(0);
+    await page.mouse.click(90, 520);
+    await useSpot();
+    await expect(old).toHaveCSS("filter", "none");
+
+    await pick();
+    await expect(old).toHaveCSS("filter", /grayscale/);
+    // Buses let the tap through to the map while picking.
+    await page.evaluate(() => {
+      const bus = document.createElement("div");
+      bus.className = "bus-marker bus-marker--clickable probe";
+      document.querySelector(".network-map-host .maplibregl-canvas-container")!.append(bus);
+    });
+    await expect(page.locator(".bus-marker.probe")).toHaveCSS("pointer-events", "none");
+    await page.mouse.click(260, 420);
+    await expect(old).toHaveCount(1);
+    await useSpot();
+    await expect(page.locator(".network-location-pick")).toHaveCount(0);
+    await expect(old).toHaveCSS("filter", "none");
+  });
+
   test("cancel puts the sheet back where it was", async ({ page }) => {
     await setup(page);
     const sheet = page.locator(".sheet");
