@@ -6,6 +6,7 @@ import { useLocation } from "wouter";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import { isInSimServiceArea } from "@config/sim-service-area";
+import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
 import {
   filterPlanApproachingBuses,
@@ -114,6 +115,18 @@ function mapPaddingReady(
   if (host?.closest(".shell--embed")) return pad.left >= 250;
   if (window.matchMedia(DESKTOP_QUERY).matches) return pad.left >= 300;
   return pad.bottom >= 350;
+}
+
+/** Downtown hub preset and embed showcase: frame the hub, not the whole corridor. */
+function homeShouldFrameHub(s: SceneState): boolean {
+  if (!s.userLocation) return false;
+  if (s.embedShowcase) return true;
+  if (s.userLocationAtHub) return true;
+  return false;
+}
+
+function homeHubRadiusMiles(): number {
+  return DOWNTOWN_HUB.radiusMiles;
 }
 
 (
@@ -350,9 +363,24 @@ export default function MapCanvas() {
     [],
   );
 
-  const applyHomeNetworkRefit = useCallback(
+  const applyHomeMapRefit = useCallback(
     (camera: NonNullable<typeof cameraRef.current>, pad: Required<import("maplibre-gl").PaddingOptions>) => {
-      camera.fitNetwork({ margin: 12, maxZoom: 13 });
+      const s = sceneRef.current;
+      if (homeShouldFrameHub(s)) {
+        const { lat, lon } = s.userLocation!;
+        camera.fitLocalArea(lat, lon, homeHubRadiusMiles(), {
+          margin: 16,
+          maxZoom: s.embedShowcase ? 13.25 : 14,
+        });
+      } else {
+        const desktop =
+          typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
+        const embed = s.embedShowcase;
+        camera.fitNetwork({
+          margin: desktop ? 12 : 20,
+          maxZoom: embed ? 12 : desktop ? 13 : 10.85,
+        });
+      }
       lastHomeFitPadRef.current = { top: pad.top, bottom: pad.bottom };
     },
     [],
@@ -932,7 +960,7 @@ export default function MapCanvas() {
         ) {
           const pad = readMapPadding(host);
           if (!homePadNeedsNetworkRefit(pad)) return;
-          applyHomeNetworkRefit(camera, pad);
+          applyHomeMapRefit(camera, pad);
           return;
         }
         if (s.selectedRoute && currentPath.startsWith("/route")) {
@@ -963,7 +991,7 @@ export default function MapCanvas() {
       cancelAnimationFrame(refitFrame);
       observeMapViewport(host, sync)();
     };
-  }, [mapReady, linesData, applyHomeNetworkRefit, homePadNeedsNetworkRefit]);
+  }, [mapReady, linesData, applyHomeMapRefit, homePadNeedsNetworkRefit]);
 
   useEffect(() => {
     viewReadyRef.current = viewReady;
@@ -1010,7 +1038,7 @@ export default function MapCanvas() {
       if (!hostEl || !mapPaddingReady(readMapPadding(hostEl), hostEl)) return;
       const pad = readMapPadding(hostEl);
       if (!homePadNeedsNetworkRefit(pad)) return;
-      applyHomeNetworkRefit(camera, pad);
+      applyHomeMapRefit(camera, pad);
     };
     refit();
     const t1 = window.setTimeout(refit, 50);
@@ -1022,7 +1050,7 @@ export default function MapCanvas() {
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, [viewReady, mapReady, path, scene.selectedRoute, applyHomeNetworkRefit, homePadNeedsNetworkRefit]);
+  }, [viewReady, mapReady, path, scene.selectedRoute, applyHomeMapRefit, homePadNeedsNetworkRefit]);
 
   useEffect(() => {
     if (sceneRef.current.trip) tripRef.current?.refit();
@@ -1098,10 +1126,17 @@ export default function MapCanvas() {
           zoom: urlZoom ?? 13,
         });
         mode = "saved";
+      } else if (homeShouldFrameHub(s)) {
+        const pad = readMapPadding(host);
+        if (homePadNeedsNetworkRefit(pad)) {
+          applyHomeMapRefit(camera, pad);
+        }
+        if (urlZoom !== null) map.setZoom(urlZoom);
+        mode = "hub";
       } else {
         const pad = readMapPadding(host);
         if (homePadNeedsNetworkRefit(pad)) {
-          applyHomeNetworkRefit(camera, pad);
+          applyHomeMapRefit(camera, pad);
         }
         if (urlZoom !== null) map.setZoom(urlZoom);
         mode = urlZoom !== null ? "url" : "fit";

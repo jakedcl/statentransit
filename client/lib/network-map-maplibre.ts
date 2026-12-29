@@ -12,6 +12,7 @@ import maplibregl, {
 import {
   NETWORK_MAP_INITIAL_BOUNDS,
   NETWORK_MAP_MAX_BOUNDS,
+  NETWORK_MAP_MIN_ZOOM,
 } from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
 import { BASEMAP_LAYERS, LAST_STOP_LAYER, MAP_COLORS, basemapSources } from "./basemap-style";
@@ -540,8 +541,8 @@ export function createNetworkMaplibre(
     container,
     style: initialStyle(),
     center,
-    zoom: 11,
-    minZoom: 9,
+    zoom: 10.4,
+    minZoom: NETWORK_MAP_MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     maxBounds: networkMapMaxBoundsLngLat(),
     interactive: options?.interactive !== false,

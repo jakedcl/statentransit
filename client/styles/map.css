@@ -220,6 +220,10 @@
 }
 
 /* Sizing: --bus-marker-hit, --bus-marker-visual, --bus-marker-zoom-scale from config/bus-marker.ts */
+.network-map-host:not([data-map-init]) .maplibregl-canvas {
+  visibility: hidden;
+}
+
 .network-map-host {
   --bus-marker-hit: 44px;
   --bus-marker-visual: 29px;
