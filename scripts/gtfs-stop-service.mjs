@@ -47,3 +47,20 @@ export function filterStopsForDropoff(dropoffByCombo, stopIds, routeShortName, d
     comboAllowsDropoff(dropoffByCombo, id, routeShortName, directionId),
   );
 }
+
+/**
+ * Express buses heading to Staten Island only drop off once they reach the island, but the
+ * MTA feed marks the odd stop as boardable (SIM33C at North Gannon Av/Bradley Av). Remove
+ * Staten Island stops from the boarding list of every direction that ends on the island.
+ * @param {string[]} boardStopIds
+ * @param {Array<{stopIds:string[]}>} patterns Trip patterns for this route + direction.
+ * @param {(stopId:string)=>boolean} isIslandStop
+ */
+export function dropHomeboundIslandPickups(boardStopIds, patterns, isIslandStop) {
+  let longest = [];
+  for (const p of patterns) {
+    if (p.stopIds.length > longest.length) longest = p.stopIds;
+  }
+  if (!longest.length || !isIslandStop(longest.at(-1))) return boardStopIds;
+  return boardStopIds.filter((id) => !isIslandStop(id));
+}

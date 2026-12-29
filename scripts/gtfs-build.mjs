@@ -19,9 +19,11 @@ import {
   buildComboServiceFlags,
   comboAllowsDropoff,
   comboAllowsPickup,
+  dropHomeboundIslandPickups,
   filterStopsForDropoff,
   filterStopsForPickup,
 } from "./gtfs-stop-service.mjs";
+import { isOnStatenIsland } from "../config/borough.ts";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 /** Commute-anchor stops for first/last departure windows in stopDepartures. */
@@ -406,17 +408,25 @@ async function main() {
     }
   }
 
+  const isIslandStop = (id) => {
+    const stop = stopIndex[id];
+    return Boolean(stop) && isOnStatenIsland(stop.lat, stop.lon);
+  };
   const routeDirectionBoardStops = {};
   const routeDirectionAlightStops = {};
   for (const short of scheduleRouteShorts) {
     routeDirectionBoardStops[short] = { 0: [], 1: [] };
     routeDirectionAlightStops[short] = { 0: [], 1: [] };
     for (const d of [0, 1]) {
-      routeDirectionBoardStops[short][d] = filterStopsForPickup(
-        pickupByCombo,
-        routeDirectionStops[short][d],
-        short,
-        d,
+      routeDirectionBoardStops[short][d] = dropHomeboundIslandPickups(
+        filterStopsForPickup(
+          pickupByCombo,
+          routeDirectionStops[short][d],
+          short,
+          d,
+        ),
+        patternsOut[short][d],
+        isIslandStop,
       );
       routeDirectionAlightStops[short][d] = filterStopsForDropoff(
         dropoffByCombo,
@@ -619,6 +629,7 @@ async function main() {
         maxPoints: 200,
       });
       const allowsPickupAt = (id) =>
+        routeDirectionBoardStops[short]?.[directionId]?.includes(id) ??
         comboAllowsPickup(pickupByCombo, id, short, directionId);
       const allowsDropoffAt = (id) =>
         comboAllowsDropoff(dropoffByCombo, id, short, directionId);
