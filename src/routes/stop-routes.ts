@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { cachedFetch, matchCachedResponse } from "../mta/cache";
+import { BROWSER_CACHE_LIVE, cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
   buildStopInfoUrl,
   buildStopMonitoringUrl,
@@ -31,7 +31,9 @@ function cachedStopMonitoring(
   const fixtureKey = `${url.pathname}:${monitoringRef}`;
 
   // Same canonical key for the single-stop and batch routes.
-  return cachedFetch(new Request(stopMonitoringCacheKey(stopId, useV2)), async () => {
+  return cachedFetch(
+    new Request(stopMonitoringCacheKey(stopId, useV2)),
+    async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(env, url, fixtureKey, loadFixture);
     const parsed = parseStopMonitoringResponse(data, stopId);
     const merged = mergeStopArrivalsWithSchedule(
@@ -50,7 +52,10 @@ function cachedStopMonitoring(
       alerts: parsed.alerts,
     };
     return jsonResponse(payload, { "X-Data-Source": source });
-  });
+    },
+    25,
+    { browserCacheControl: BROWSER_CACHE_LIVE },
+  );
 }
 
 export async function stopsMonitoringBatchHandler(c: StopCtx) {

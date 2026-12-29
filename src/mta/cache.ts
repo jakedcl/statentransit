@@ -1,5 +1,8 @@
 const DEFAULT_TTL_SECONDS = 25;
 
+/** Sent to browsers for live MTA-backed JSON (edge cache TTL stays on stored responses). */
+export const BROWSER_CACHE_LIVE = "private, no-store";
+
 export type CachedFetchOptions = {
   /**
    * Seconds to keep serving a cached body after `ttlSeconds` while a refresh runs
@@ -10,7 +13,19 @@ export type CachedFetchOptions = {
   /** An isolate can already have a stale copy even if the edge evicted it. */
   staleFallback?: Response;
   onStore?: (response: Response, body: ArrayBuffer) => void;
+  /** Overrides Cache-Control on responses returned to the client. */
+  browserCacheControl?: string;
 };
+
+function withBrowserCacheControl(
+  response: Response,
+  browserCacheControl?: string,
+): Response {
+  if (!browserCacheControl) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", browserCacheControl);
+  return new Response(response.body, { status: response.status, headers });
+}
 
 function maxAgeFromCacheControl(header: string | null): number | null {
   if (!header) return null;
@@ -66,7 +81,10 @@ export async function cachedFetch(
   if (cached) {
     const headers = new Headers(cached.headers);
     headers.set("X-Cache", "HIT");
-    return new Response(cached.body, { status: cached.status, headers });
+  return withBrowserCacheControl(
+      new Response(cached.body, { status: cached.status, headers }),
+      options?.browserCacheControl,
+    );
   }
 
   const stale = options?.staleFallback ?? (swr > 0 ? await cache.match(staleKey) : undefined);
@@ -98,7 +116,9 @@ export async function cachedFetch(
     work = refresh().finally(() => inflight.delete(key));
     inflight.set(key, work);
   }
-  if (!stale) return (await work).clone();
+  if (!stale) {
+    return withBrowserCacheControl((await work).clone(), options?.browserCacheControl);
+  }
 
   const background = work.catch(() => undefined);
   if (options?.waitUntil) options.waitUntil(background);
@@ -106,5 +126,8 @@ export async function cachedFetch(
   const headers = new Headers(stale.headers);
   if (!options?.staleFallback) headers.set("X-Cache", "STALE");
   headers.set("Cache-Control", "no-store");
-  return new Response(stale.body, { status: stale.status, headers });
+  return withBrowserCacheControl(
+    new Response(stale.body, { status: stale.status, headers }),
+    options?.browserCacheControl,
+  );
 }
