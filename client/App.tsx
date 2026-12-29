@@ -1,8 +1,10 @@
 import { useEffect } from "preact/hooks";
 import { lazy, Suspense } from "preact/compat";
-import { Redirect, Route, Switch, useSearch } from "wouter";
+import { Redirect, Route, Switch, useLocation, useSearch } from "wouter";
 import { preloadable } from "./lib/preloadable";
 import { HomeView } from "./views/HomeView";
+import { EmbedHomeView } from "./views/EmbedHomeView";
+import { isEmbedSearch } from "./lib/embed-mode";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { E2eThrowProbe } from "./components/E2eThrowProbe";
 import { StateBlock } from "./components/ui/StateBlock";
@@ -51,6 +53,11 @@ function MapRedirect() {
 
 const PRELOAD_AFTER_MS = 1_500;
 
+function HomeRoute() {
+  const search = useSearch();
+  return isEmbedSearch(search) ? <EmbedHomeView /> : <HomeView />;
+}
+
 function MainRoutes() {
   // Once the first screen has settled, fetch the other pages so opening one is instant.
   useEffect(() => {
@@ -63,7 +70,7 @@ function MainRoutes() {
   return (
     <Suspense fallback={<p class="state-friendly">Loading…</p>}>
       <Switch>
-        <Route path="/" component={HomeView} />
+        <Route path="/" component={HomeRoute} />
         <Route path="/plan" component={PlanView} />
         <Route path="/feedback" component={FeedbackView} />
         <Route path="/privacy" component={PrivacyView} />
@@ -73,6 +80,17 @@ function MainRoutes() {
         <Route component={NotFoundPage} />
       </Switch>
     </Suspense>
+  );
+}
+
+function EmbedAwareShell() {
+  const [path] = useLocation();
+  const search = useSearch();
+  const embedShowcase = path === "/" && isEmbedSearch(search);
+  return (
+    <AppShell embedShowcase={embedShowcase}>
+      <MainRoutes />
+    </AppShell>
   );
 }
 
@@ -87,9 +105,7 @@ export function App() {
           </Suspense>
         </Route>
         <Route>
-          <AppShell>
-            <MainRoutes />
-          </AppShell>
+          <EmbedAwareShell />
         </Route>
       </Switch>
     </ErrorBoundary>

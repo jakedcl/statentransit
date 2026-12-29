@@ -72,6 +72,7 @@ export function useArrivalsFeed() {
     userLocationIsCustom,
     userLocationAtHub,
     gpsOutsideServiceArea,
+    embedShowcase,
     setScene,
   } = useScene();
   // The Downtown hub is for catching a bus home: always Staten Island-bound there.
@@ -85,11 +86,16 @@ export function useArrivalsFeed() {
   const [fixtureMode, setFixtureMode] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const [geo, setGeo] = useState<GtfsGeoBundle | null>(loadedGtfsGeoBundle);
+  const hubCoords =
+    embedShowcase && userLocation
+      ? { lat: userLocation.lat, lon: userLocation.lon }
+      : null;
   const initial = readUserLocation();
   const initialCoords =
-    initial && isInSimServiceArea(initial.lat, initial.lon)
+    hubCoords ??
+    (initial && isInSimServiceArea(initial.lat, initial.lon)
       ? { lat: initial.lat, lon: initial.lon }
-      : null;
+      : null);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(initialCoords);
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
@@ -188,9 +194,9 @@ export function useArrivalsFeed() {
   );
 
   useEffect(() => {
-    if (coords) return;
+    if (embedShowcase || coords) return;
     locate({ fresh: false });
-  }, [coords, locate]);
+  }, [coords, locate, embedShowcase]);
 
   const loadNearby = useCallback(async () => {
     if (!coords || !geo) return;

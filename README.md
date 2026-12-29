@@ -103,6 +103,7 @@ The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/
 One full-screen map (MapLibre, OpenFreeMap) with a card on top: a bottom sheet on phones (peek / half / full, opens at half), a 400px left sidebar on desktop. Tapping a stop, bus or line on the map changes the card and URL; the map never reloads.
 
 - `/` — Where to?, saved stops, arrivals near you (direction from your location)
+- `/?embed=1` — **SimBus Lite** for portfolio iframes: the real desktop UI (400px sidebar + map) scaled uniformly to fit the frame; Downtown Manhattan nearby stop cards, full-color SIM network map with live buses, no search/filters/controls. Framing allowed for `jakedcl.com` and `*.vercel.app` via CSP `frame-ancestors`.
 - `/plan` — trip planner (SIM express, origin/destination search); the trip is drawn on the map
 - `/stop/:id` — any stop, e.g. `/stop/200535` (`?stops=a,b` for merged stops)
 - `/route/:id` — live buses and stop list, e.g. `/route/SIM3C` (`?bus=<id>` highlights one bus)

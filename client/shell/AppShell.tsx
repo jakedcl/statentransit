@@ -9,9 +9,17 @@ import { LayersPanel } from "../views/LayersPanel";
 import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
 import { MapControls } from "./MapControls";
 import { MapFilterBar } from "./MapFilterBar";
-import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
+import {
+  BottomSheet,
+  MapStripHit,
+  SheetProvider,
+  useSheet,
+  type SheetSnap,
+} from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
+import { EmbedScaleRoot } from "./EmbedScaleRoot";
+import { isEmbedSearch } from "../lib/embed-mode";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
@@ -119,8 +127,15 @@ function SheetNavHeader({
 /**
  * Like a native stack: a new page opens at its top, and going back returns to where you were.
  */
-function useScrollMemory(path: string): void {
-  const saved = useRef(new Map<number, number>());
+function useNavigationStackMemory(
+  path: string,
+  snap: SheetSnap,
+  setSnap: (next: SheetSnap) => void,
+): void {
+  const savedScroll = useRef(new Map<number, number>());
+  const savedSnap = useRef(new Map<number, SheetSnap>());
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
   const visits = useRef(0);
   useLayoutEffect(() => {
     const content = document.getElementById("main");
@@ -128,17 +143,18 @@ function useScrollMemory(path: string): void {
     // A tagged history entry is one we have been on before, so this is Back or Forward. (A
     // popstate flag would not do: the router may render the page before our listener runs.)
     const state = window.history.state as { visit?: number } | null;
-    const known = state?.visit !== undefined && saved.current.has(state.visit);
+    const known =
+      state?.visit !== undefined && savedScroll.current.has(state.visit);
     const visit = known ? state!.visit! : ++visits.current;
     if (!known) {
-      saved.current.set(visit, 0);
+      savedScroll.current.set(visit, 0);
       window.history.replaceState({ ...state, visit }, "");
     }
-    const wanted = saved.current.get(visit) ?? 0;
-    content.scrollTop = wanted;
+    const rememberedSnap = savedSnap.current.get(visit);
+    if (known && rememberedSnap) setSnap(rememberedSnap);
 
-    // The list can land a few frames after the page does; go to the old spot once it exists.
-    let restoring = content.scrollTop < wanted;
+    const wanted = savedScroll.current.get(visit) ?? 0;
+    let restoring = wanted > 0;
     const grown = new ResizeObserver(() => {
       if (!restoring) return;
       content.scrollTop = wanted;
@@ -148,25 +164,40 @@ function useScrollMemory(path: string): void {
       restoring = false;
       grown.disconnect();
     };
+    const tryScroll = () => {
+      if (wanted <= 0) return;
+      content.scrollTop = wanted;
+      if (content.scrollTop >= wanted - 1) stopRestoring();
+    };
     const timer = window.setTimeout(stopRestoring, 1500);
+    // The list or sheet height can land a few frames after the route; retry until it sticks.
+    tryScroll();
+    if (rememberedSnap) {
+      requestAnimationFrame(() => {
+        tryScroll();
+        requestAnimationFrame(tryScroll);
+      });
+    }
     if (restoring && content.firstElementChild) grown.observe(content.firstElementChild);
 
     const onScroll = () => {
-      if (!restoring) saved.current.set(visit, content.scrollTop);
+      if (!restoring) savedScroll.current.set(visit, content.scrollTop);
     };
     content.addEventListener("scroll", onScroll, { passive: true });
     content.addEventListener("pointerdown", stopRestoring, { passive: true });
     content.addEventListener("wheel", stopRestoring, { passive: true });
     return () => {
-      // Leaving the page: persist scroll even if the last move did not emit `scroll`.
-      saved.current.set(visit, content.scrollTop);
+      // The routed view may already be swapped before this runs; keep the last in-page values.
+      const prevScroll = savedScroll.current.get(visit) ?? 0;
+      savedScroll.current.set(visit, Math.max(prevScroll, content.scrollTop));
+      savedSnap.current.set(visit, snapRef.current);
       window.clearTimeout(timer);
       stopRestoring();
       content.removeEventListener("scroll", onScroll);
       content.removeEventListener("pointerdown", stopRestoring);
       content.removeEventListener("wheel", stopRestoring);
     };
-  }, [path]);
+  }, [path, setSnap]);
 }
 
 /** Start loading a route's stops on press, a beat before the click arrives. */
@@ -176,10 +207,19 @@ function prefetchOnPress(e: PointerEvent): void {
   if (route) void fetchRouteLayout(routeLabel(decodeURIComponent(route))).catch(() => undefined);
 }
 
-function Shell({ children }: { children: ComponentChildren }) {
+function Shell({
+  children,
+  embedShowcase,
+}: {
+  children: ComponentChildren;
+  embedShowcase: boolean;
+}) {
   const [path, navigate] = useLocation();
   const search = useSearch();
-  useScrollMemory(path);
+  const { embedShowcase: sceneEmbed } = useScene();
+  const lite = embedShowcase || sceneEmbed;
+  const { snap, setSnap } = useSheet();
+  useNavigationStackMemory(path, snap, setSnap);
   const navigations = useRef(0);
   const first = useRef(true);
   useEffect(() => {
@@ -208,14 +248,22 @@ function Shell({ children }: { children: ComponentChildren }) {
       if ((target && target !== "_self") || anchor.hasAttribute("download")) return;
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin || !isClientPath(url.pathname)) return;
+      if (lite && (url.pathname !== "/" || !isEmbedSearch(url.search))) {
+        e.preventDefault();
+        return;
+      }
       e.preventDefault();
       navigate(url.pathname + url.search + url.hash);
     },
-    [navigate],
+    [navigate, lite],
   );
 
   return (
-    <div class="shell" onClick={onClick} onPointerDown={prefetchOnPress}>
+    <div
+      class={`shell${lite ? " shell--embed" : ""}`}
+      onClick={onClick}
+      onPointerDown={prefetchOnPress}
+    >
       <a
         href="#main"
         class="skip-link"
@@ -238,12 +286,16 @@ function Shell({ children }: { children: ComponentChildren }) {
       >
         <div class="sheet__inner">{children}</div>
       </BottomSheet>
-      <FloatingBar />
-      <MapStripHit />
-      <MapFilterBar />
-      <MapControls />
-      <LayersPanelBackdrop />
-      <LayersPanel />
+      {lite ? null : (
+        <>
+          <FloatingBar />
+          <MapStripHit />
+          <MapFilterBar />
+          <MapControls />
+          <LayersPanelBackdrop />
+          <LayersPanel />
+        </>
+      )}
       <SceneUrlSync />
       <SheetOpenOnNavigate />
     </div>
@@ -256,15 +308,25 @@ function DeviceGpsSync() {
 }
 
 /** Full-bleed map + the routed view in a bottom sheet (left sidebar on desktop). */
-export function AppShell({ children }: { children: ComponentChildren }) {
-  return (
+export function AppShell({
+  children,
+  embedShowcase = false,
+}: {
+  children: ComponentChildren;
+  embedShowcase?: boolean;
+}) {
+  const inner = (
     <SceneProvider>
-      <DeviceGpsSync />
-      <SheetProvider>
+      {embedShowcase ? null : <DeviceGpsSync />}
+      <SheetProvider forceDesktop={embedShowcase}>
         <SheetHeaderToolsProvider>
-          <Shell>{children}</Shell>
+          <Shell embedShowcase={embedShowcase}>{children}</Shell>
         </SheetHeaderToolsProvider>
       </SheetProvider>
     </SceneProvider>
   );
+  if (embedShowcase) {
+    return <EmbedScaleRoot>{inner}</EmbedScaleRoot>;
+  }
+  return inner;
 }
