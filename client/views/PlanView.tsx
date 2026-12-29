@@ -160,7 +160,7 @@ export function PlanView() {
     const stored = readUserLocation();
     const storedTripStart = storedLocationPrefillsTripStart(stored) ? stored : null;
     if (storedTripStart) {
-      const label = storedTripStart.label?.trim() || "Custom location";
+      const label = storedTripStart.label?.trim() || "Picked spot";
       setStart({ label, lat: storedTripStart.lat, lon: storedTripStart.lon });
       setStartQuery(label);
       return () => {
@@ -462,7 +462,7 @@ export function PlanView() {
             id="trip-end"
             label="To"
             value={endQuery}
-            placeholder="Where to?"
+            placeholder="Address or place"
             icon={<IconSearch />}
             focused={activeField === "end"}
             listbox={listboxFor("end")}

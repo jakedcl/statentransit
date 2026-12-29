@@ -30,7 +30,7 @@ test.describe("custom location banner (mobile)", () => {
     await expect(page.locator(".locate-dock__custom")).toHaveCount(0);
     const note = page.getByTestId("hub-note");
     await expect(note).toBeVisible();
-    await expect(note).toContainText("Custom location");
+    await expect(note).toContainText("Picked spot");
     await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
     const tools = page.locator(".where-to-row__tools");
     const locateBtn = tools.getByRole("button", { name: "Location options" });
@@ -49,7 +49,7 @@ test.describe("custom location banner (desktop)", () => {
     await seedCustom(page);
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Custom location");
+    await expect(note).toContainText("Picked spot");
     const bar = page.locator(".where-to-row--home");
     const search = bar.locator(".search-field");
     const locate = bar.getByRole("button", { name: "Location options" });

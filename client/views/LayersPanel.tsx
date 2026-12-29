@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
+import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import { legendRouteOrder } from "@config/route-palette";
 import { LineChip } from "../components/LinePicker";
+import { Switch } from "../components/ui/Switch";
 import { routeDisplayContext } from "../lib/route-line-display";
 import { useLineFilter } from "../lib/line-filter";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
@@ -19,8 +21,8 @@ export function lineFilterSummary(filter: readonly string[]): string {
 }
 
 /**
- * Map layers: a compact card floating over the map (not a route). It only edits the
- * shared line filter only, so it never navigates and closing it
+ * Choose lines: a compact card floating over the map (not a route). It only edits what the
+ * map shows (lines, buses), so it never navigates and closing it
  * leaves the current view exactly as it was. Each SIM line chip toggles the shared line
  * filter in place (no second picker).
  */
@@ -32,6 +34,8 @@ export function LayersPanel() {
     activeRoutes,
     showInactiveLines,
     showFavoritesOnly,
+    showBuses,
+    setScene,
   } = useScene();
   const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
   const { filter, active: filterActive, toggle, clear: clearFilter } = useLineFilter();
@@ -70,11 +74,11 @@ export function LayersPanel() {
       ref={panelRef}
       class="layers-panel"
       role="group"
-      aria-label="Map layers"
+      aria-label="Choose lines"
       tabIndex={-1}
     >
       <div class="layers-panel__head">
-        <h2 class="layers-panel__title">Map layers</h2>
+        <h2 class="layers-panel__title">Choose lines</h2>
         <button
           type="button"
           class="icon-btn layers-panel__close"
@@ -91,7 +95,7 @@ export function LayersPanel() {
       <div class="layers-panel__lines">
         <div class="layers-panel__subhead">
           <h3 class="layers-panel__label" id={`${LINES_LEGEND_ID}-label`}>
-            SIM lines
+            Tap lines to show only those. Gray ones aren’t running now.
           </h3>
           {filterActive ? (
             <button type="button" class="layers-panel__clear" onClick={clearFilter}>
@@ -105,7 +109,7 @@ export function LayersPanel() {
             class="layers-panel__routes"
             role="group"
             aria-labelledby={`${LINES_LEGEND_ID}-label`}
-            aria-label={`SIM lines, ${lineFilterSummary(filter).toLowerCase()} shown`}
+            aria-label={`Lines, ${lineFilterSummary(filter).toLowerCase()} shown`}
           >
             {routes.map((route) => (
               <LineChip
@@ -124,6 +128,23 @@ export function LayersPanel() {
         ) : (
           <p class="layers-panel__hint">Loading lines…</p>
         )}
+      </div>
+
+      <div class="layers-panel__switches">
+        <Switch
+          label="Show buses"
+          checked={showBuses}
+          onToggle={() => setScene({ showBuses: !showBuses })}
+        />
+        <Switch
+          label="Show lines not running now"
+          checked={showInactiveLines}
+          onToggle={() => {
+            const next = !showInactiveLines;
+            persistShowInactiveLines(next);
+            setScene({ showInactiveLines: next });
+          }}
+        />
       </div>
     </section>
   );

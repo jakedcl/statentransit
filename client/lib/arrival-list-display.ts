@@ -79,61 +79,33 @@ export function formatInlineLiveMinutes(minutesList: Array<number | null>): {
   return { text, ariaLabel, hasUnit };
 }
 
-type ClockParts = { body: string; meridiem: string | null };
-
-function parseNyClock(clock: string): ClockParts {
-  const match = clock.match(/^(.+?)\s+(AM|PM)$/i);
-  if (!match) return { body: clock, meridiem: null };
-  return { body: match[1], meridiem: match[2].toUpperCase() };
+/** "Tomorrow 5:27 AM" -> day "Tomorrow", clock "5:27", meridiem "AM"; day is "" for today. */
+function scheduledParts(iso: string | null, now: Date) {
+  const label = formatScheduledAt(iso, now);
+  const time = formatNyTime(iso);
+  const day = label.slice(0, label.length - time.length).trim();
+  const [clock, meridiem = ""] = time.split(/\s+/);
+  return { label, day, clock, meridiem };
 }
 
-/** Non-breaking space before meridiem so `5:21` never splits from `PM`. */
-function clockNoBreak(clock: string): string {
-  return clock.replace(/\s+(AM|PM)$/i, "\u00a0$1");
-}
-
-const SCHEDULED_DAY_PREFIX =
-  /^(Tomorrow|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
-
+/**
+ * Times for one "Scheduled …" line. The day is said once and AM/PM only where it changes:
+ * "Tomorrow 5:27", "5:43", "6:02 AM". No-break spaces keep each segment on one line.
+ */
 export function formatInlineScheduledTimes(
   isos: Array<string | null>,
   now: Date = new Date(),
 ): { ariaLabel: string; timeSegments: string[] } {
-  const fullLabels = isos.map((iso) => formatScheduledAt(iso, now));
-  const ariaLabel = `Scheduled ${fullLabels.join(", ")}`;
-
-  if (fullLabels.length === 1) {
-    const segment = clockNoBreak(fullLabels[0]);
-    return { ariaLabel, timeSegments: [segment] };
-  }
-  if (fullLabels.some((label) => SCHEDULED_DAY_PREFIX.test(label))) {
-    return {
-      ariaLabel,
-      timeSegments: fullLabels.map((label) => clockNoBreak(label)),
-    };
-  }
-
-  const clocks = isos.map((iso) => formatNyTime(iso));
-  const parsed = clocks.map(parseNyClock);
-  const meridiems = new Set(
-    parsed.map((p) => p.meridiem).filter((m): m is string => m != null),
-  );
-
-  let timeSegments: string[];
-
-  if (meridiems.size === 1) {
-    const meridiem = [...meridiems][0];
-    if (parsed.length === 1) {
-      timeSegments = [clockNoBreak(`${parsed[0].body}\u00a0${meridiem}`)];
-    } else {
-      timeSegments = [
-        ...parsed.slice(0, -1).map((p) => p.body),
-        clockNoBreak(`${parsed[parsed.length - 1].body}\u00a0${meridiem}`),
-      ];
-    }
-  } else {
-    timeSegments = clocks.map(clockNoBreak);
-  }
-
-  return { ariaLabel, timeSegments };
+  const parts = isos.map((iso) => scheduledParts(iso, now));
+  const timeSegments = parts.map((part, i) => {
+    const next = parts[i + 1];
+    const sameDayAsNext = next?.day === part.day;
+    const day = part.day !== (parts[i - 1]?.day ?? "") ? part.day : "";
+    const meridiem = sameDayAsNext && next.meridiem === part.meridiem ? "" : part.meridiem;
+    return [day, part.clock, meridiem].filter(Boolean).join("\u00a0").replace(/ /g, "\u00a0");
+  });
+  return {
+    ariaLabel: `Scheduled ${parts.map((part) => part.label).join(", ")}`,
+    timeSegments,
+  };
 }

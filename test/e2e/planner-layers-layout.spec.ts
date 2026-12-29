@@ -44,7 +44,7 @@ test.describe("planner layers control", () => {
       await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
 
       const layers = page.locator(".sheet__header-tools").getByRole("button", {
-        name: "Map layers",
+        name: "Choose lines",
         exact: true,
       });
       await expect(layers).toBeVisible();
@@ -83,7 +83,7 @@ test.describe("planner layers control", () => {
     const status = page.locator(".sheet__header .shell-map__status--in-sheet");
     await expect(status).toContainText("Buses aren't on the map yet.");
     const layers = page.locator(".sheet__header-tools").getByRole("button", {
-      name: "Map layers",
+      name: "Choose lines",
       exact: true,
     });
     const statusBox = (await status.boundingBox())!;

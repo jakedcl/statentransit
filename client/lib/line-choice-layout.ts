@@ -1,5 +1,5 @@
 /** Space reserved under the map for the floating filter bar (see `--map-filter-bar-h`). */
-export const MAP_FILTER_BAR_LAYOUT_PX = 76;
+export const MAP_FILTER_BAR_LAYOUT_PX = 44;
 
 /** Desktop popover: keep the anchor inside the visible map strip above the sheet. */
 export function anchoredLineChoicePosition(

@@ -33,10 +33,10 @@ test.describe("mobile custom pick screenshots", () => {
     );
     await page.goto("/");
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByTestId("hub-note")).toContainText("outside the SIM service area");
+    await expect(page.getByTestId("hub-note")).toContainText("outside the area these buses serve");
 
-    await page.getByRole("button", { name: "Custom location" }).click();
-    await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
+    await page.getByRole("button", { name: "Pick another spot" }).click();
+    await expect(page.getByRole("dialog", { name: "Pick another spot" })).toBeVisible();
     await page.screenshot({
       path: "/opt/cursor/artifacts/mobile-custom-open.png",
       fullPage: true,

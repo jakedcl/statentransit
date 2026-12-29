@@ -1,4 +1,4 @@
-const NOMINATIM_USER_AGENT = "StatenTransit/1.0 (https://statentransit.dcldev.com)";
+const NOMINATIM_USER_AGENT = "SimBus/1.0 (https://simbus.app)";
 
 type NominatimAddress = {
   neighbourhood?: string;

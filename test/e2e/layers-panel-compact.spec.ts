@@ -72,7 +72,7 @@ for (const { width, height, label } of [
         panel.getByRole("button", { name: "Favorites", exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByRole("button", { name: "Favorites mode", exact: true }),
+        page.getByRole("button", { name: "Show only my favorite lines", exact: true }),
       ).toBeVisible();
       const metrics = await panel.evaluate((el) => {
         const routes = el.querySelectorAll(".layers-panel__routes .layers-line");

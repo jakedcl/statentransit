@@ -39,7 +39,7 @@ test.describe("install to home screen", () => {
       display: string;
       icons: ManifestIcon[];
     };
-    expect(manifest.name).toBe("Staten Transit");
+    expect(manifest.name).toBe("SimBus");
     expect(manifest.start_url).toBe("/");
     expect(manifest.display).toBe("standalone");
     const purposes = manifest.icons.map((i) => i.purpose ?? "any");

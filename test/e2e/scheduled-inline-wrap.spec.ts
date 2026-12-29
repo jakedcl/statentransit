@@ -70,11 +70,16 @@ test.describe("scheduled inline wrap (mobile)", () => {
     const box = await scheduled.boundingBox();
     expect(box).not.toBeNull();
     const overflow = await scheduled.evaluate((el) => {
-      const times = el.querySelector(".arrival-scheduled__times");
-      if (!times) return { scrollW: 0, clientW: 0 };
-      return { scrollW: times.scrollWidth, clientW: times.clientWidth };
+      const card = el.closest(".stop-card")!.getBoundingClientRect();
+      const times = [...el.querySelectorAll(".arrival-scheduled__time")];
+      return {
+        count: times.length,
+        right: Math.max(...times.map((t) => t.getBoundingClientRect().right)),
+        cardRight: card.right,
+      };
     });
-    expect(overflow.scrollW).toBeLessThanOrEqual(overflow.clientW + 2);
+    expect(overflow.count).toBe(2);
+    expect(overflow.right).toBeLessThanOrEqual(overflow.cardRight);
     const text = (await scheduled.innerText()).replace(/\u00a0/g, " ");
     expect(text).toMatch(/^Scheduled /);
     expect(text).toContain(",");

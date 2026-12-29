@@ -116,7 +116,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
     await scriptDevice(page, { quick: { ms: 50, error: 3 }, precise: { ms: 50, error: 3 } });
     await openMap(page);
     await homeLocationButton(page).click();
-    await page.getByRole("menuitem", { name: "Reset to my location" }).click();
+    await page.getByRole("menuitem", { name: "Use my location" }).click();
     await expect(page.getByText(/Couldn’t find you yet/)).toBeVisible({ timeout: 8_000 });
     await expect(page.getByText(/Turn on location/)).toHaveCount(0);
     const saved = await page.evaluate(() => localStorage.getItem("statentransit.userLocation"));
@@ -144,7 +144,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
     await scriptDevice(page, { quick: { ms: 50, error: 3 }, precise: { ms: 50, error: 3 } });
     await openMap(page);
     await expect(page.getByText("Couldn’t find you.")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Location is off.")).toHaveCount(0);
+    await expect(page.getByText("Find your bus.")).toHaveCount(0);
 
     await setDevice(page, { quick: { ms: 50, fix: SI }, precise: { ms: 50, fix: SI } });
     await page.getByRole("button", { name: "Try again" }).click();

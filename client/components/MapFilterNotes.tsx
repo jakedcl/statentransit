@@ -10,18 +10,20 @@ function FilterNote({
   label,
   detail,
   onClear,
+  clearLabel = MAP_FILTER_SHOW_ALL_LABEL,
 }: {
   testId: string;
   label: string;
   detail: ComponentChildren;
   onClear: () => void;
+  clearLabel?: string;
 }) {
   return (
     <div class="line-filter-note" role="status" data-testid={testId}>
       <span class="line-filter-note__label">{label}</span>
       <span class="line-filter-note__routes">{detail}</span>
       <button type="button" class="line-filter-note__clear" onClick={onClear}>
-        {MAP_FILTER_SHOW_ALL_LABEL}
+        {clearLabel}
       </button>
     </div>
   );
@@ -36,6 +38,7 @@ function TravelDirectionFilterNote() {
       label="Direction"
       detail={label}
       onClear={clear}
+      clearLabel="Show both"
     />
   );
 }

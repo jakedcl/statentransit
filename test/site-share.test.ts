@@ -27,7 +27,7 @@ function tagContent(
 
 describe("site-share", () => {
   it("defines title and description in one place", () => {
-    expect(SITE_TITLE).toMatch(/Staten Transit/i);
+    expect(SITE_TITLE).toMatch(/SimBus/);
     expect(SITE_DESCRIPTION.toLowerCase()).toContain("staten island");
     expect(SITE_DESCRIPTION.toLowerCase()).toContain("sim");
   });
@@ -39,7 +39,7 @@ describe("site-share", () => {
     expect(tagContent(tags, "property", "og:description")).toBe(SITE_DESCRIPTION);
     expect(tagContent(tags, "property", "og:url")).toBe(CANONICAL_URL);
     expect(tagContent(tags, "property", "og:type")).toBe("website");
-    expect(tagContent(tags, "property", "og:site_name")).toBe("Staten Transit");
+    expect(tagContent(tags, "property", "og:site_name")).toBe("SimBus");
     expect(tagContent(tags, "property", "og:image")).toBe(OG_IMAGE_URL);
     expect(tagContent(tags, "name", "twitter:card")).toBe("summary_large_image");
     expect(tagContent(tags, "name", "twitter:title")).toBe(SITE_TITLE);

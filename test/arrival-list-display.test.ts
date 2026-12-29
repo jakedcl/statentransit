@@ -164,4 +164,37 @@ describe("formatInlineScheduledTimes", () => {
     );
     expect(timeSegments).toEqual(["7:31", "7:49", "8:08\u00a0PM"]);
   });
+
+  const texts = (isos: string[]) =>
+    formatInlineScheduledTimes(isos, nyAfternoon).timeSegments.map((s) => s.replace(/\u00a0/g, " "));
+
+  it("says Tomorrow and AM once when every time shares them", () => {
+    expect(
+      texts([
+        "2026-12-17T05:27:00.000-05:00",
+        "2026-12-17T05:43:00.000-05:00",
+        "2026-12-17T06:02:00.000-05:00",
+      ]),
+    ).toEqual(["Tomorrow 5:27", "5:43", "6:02 AM"]);
+  });
+
+  it("names the day again only when it changes", () => {
+    expect(
+      texts([
+        "2026-12-16T23:50:00.000-05:00",
+        "2026-12-17T05:27:00.000-05:00",
+        "2026-12-17T05:43:00.000-05:00",
+        "2026-12-18T05:27:00.000-05:00",
+      ]),
+    ).toEqual(["11:50 PM", "Tomorrow 5:27", "5:43 AM", "Fri 5:27 AM"]);
+  });
+
+  it("reads out every day in full", () => {
+    expect(
+      formatInlineScheduledTimes(
+        ["2026-12-17T05:27:00.000-05:00", "2026-12-17T05:43:00.000-05:00"],
+        nyAfternoon,
+      ).ariaLabel,
+    ).toBe("Scheduled Tomorrow 5:27 AM, Tomorrow 5:43 AM");
+  });
 });

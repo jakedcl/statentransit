@@ -100,7 +100,7 @@ test.describe("favorites mode on the map", () => {
     await expect(page.locator(".bus-marker")).toHaveCount(4);
     await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
 
-    const button = page.getByRole("button", { name: "Favorites mode", exact: true });
+    const button = page.getByRole("button", { name: "Show only my favorite lines", exact: true });
     await expect(button).toHaveAttribute("aria-pressed", "false");
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -183,12 +183,18 @@ test.describe("favorites mode on the map", () => {
     expect(colors["SIM8"]).not.toBe(IDLE_LINE);
   });
 
-  test("with no favorites saved the button explains how to add one", async ({ page }) => {
+  test("with no favorites saved there is no button, unless the mode was left on", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("st.favoriteRoutes", "[]");
     });
     await page.goto("/");
-    await page.getByRole("button", { name: "Favorites mode", exact: true }).click();
+    const button = page.getByRole("button", { name: "Show only my favorite lines", exact: true });
+    await expect(page.locator(".bus-marker")).toHaveCount(4, { timeout: 20_000 });
+    await expect(button).toHaveCount(0);
+
+    await page.evaluate(() => localStorage.setItem("statentransit.showFavoritesOnly", "true"));
+    await page.reload();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".favorites-strip--empty")).toContainText(
       FAVORITES_MODE_EMPTY_LINES,
     );

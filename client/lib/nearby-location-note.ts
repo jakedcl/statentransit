@@ -13,13 +13,13 @@ import {
 } from "./downtown-hub";
 import { STATEN_ISLAND_EXPLORE_LABEL } from "./service-area-fallback";
 
-export const CUSTOM_LOCATION_LABEL = "Custom location";
+export const CUSTOM_LOCATION_LABEL = "Picked spot";
 
 export const OUT_OF_SIM_SERVICE_AREA_HEADLINE =
-  "You're outside the SIM service area.";
+  "You're outside the area these buses serve.";
 
 export function outOfAreaFallbackSubline(atHub: boolean): string {
-  if (atHub) return "Showing Downtown hub";
+  if (atHub) return `Showing ${DOWNTOWN_HUB_LABEL}`;
   return `Showing ${STATEN_ISLAND_EXPLORE_LABEL}`;
 }
 

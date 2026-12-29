@@ -30,12 +30,12 @@ async function clickButton(page: Page, locator: ReturnType<Page["getByRole"]>) {
 async function openCustomPicker(page: Page) {
   await homeLocationButton(page).click();
   await expect(page.getByRole("menu")).toBeVisible();
-  await clickButton(page, page.getByRole("menuitem", { name: "Set custom location" }));
-  await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
+  await clickButton(page, page.getByRole("menuitem", { name: "Pick another spot" }));
+  await expect(page.getByRole("dialog", { name: "Pick another spot" })).toBeVisible();
 }
 
 function customPickerDialog(page: Page) {
-  return page.getByRole("dialog", { name: "Set custom location" });
+  return page.getByRole("dialog", { name: "Pick another spot" });
 }
 
 /** Screen point -> map coordinates, as MapLibre would place a tap there. */
@@ -90,11 +90,11 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     await expect(page).toHaveURL(/\/$/);
 
     await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
-    await expect(page.getByRole("dialog", { name: "Set custom location" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Pick another spot" })).toHaveCount(0);
     await expect(sheet).toHaveAttribute("data-snap", "half");
     const note = page.getByTestId("hub-note");
     await expect(note).toBeVisible();
-    await expect(note).toContainText("Custom location");
+    await expect(note).toContainText("Picked spot");
     await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
 
@@ -104,6 +104,41 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     expect(stored.source).toBe("custom");
     expect(stored.lat).toBeCloseTo(expected.lat, 4);
     expect(stored.lon).toBeCloseTo(expected.lon, 4);
+  });
+
+  test("the old spot goes gray while picking a new one, and is back to normal after", async ({
+    page,
+  }) => {
+    await setup(page);
+    const pick = async () => {
+      await openCustomPicker(page);
+      await expect(page.locator(".network-location-pick")).toBeVisible();
+      await page.waitForTimeout(800);
+    };
+    const useSpot = () =>
+      clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
+    const old = page.locator(".map-marker-custom-location");
+
+    await pick();
+    await expect(old).toHaveCount(0);
+    await page.mouse.click(90, 520);
+    await useSpot();
+    await expect(old).toHaveCSS("filter", "none");
+
+    await pick();
+    await expect(old).toHaveCSS("filter", /grayscale/);
+    // Buses let the tap through to the map while picking.
+    await page.evaluate(() => {
+      const bus = document.createElement("div");
+      bus.className = "bus-marker bus-marker--clickable probe";
+      document.querySelector(".network-map-host .maplibregl-canvas-container")!.append(bus);
+    });
+    await expect(page.locator(".bus-marker.probe")).toHaveCSS("pointer-events", "none");
+    await page.mouse.click(260, 420);
+    await expect(old).toHaveCount(1);
+    await useSpot();
+    await expect(page.locator(".network-location-pick")).toHaveCount(0);
+    await expect(old).toHaveCSS("filter", "none");
   });
 
   test("cancel puts the sheet back where it was", async ({ page }) => {

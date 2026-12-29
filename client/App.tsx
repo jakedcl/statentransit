@@ -13,6 +13,9 @@ import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 const StopView = preloadable(() => import("./views/StopView").then((m) => m.StopView));
 const RouteView = preloadable(() => import("./views/RouteView").then((m) => m.RouteView));
 const PlanView = preloadable(() => import("./views/PlanView").then((m) => m.PlanView));
+const FeedbackView = preloadable(() =>
+  import("./views/FeedbackView").then((m) => m.FeedbackView),
+);
 const CaseStudyView = lazy(() =>
   import("./views/CaseStudyView").then((m) => ({ default: m.CaseStudyView })),
 );
@@ -59,6 +62,7 @@ function MainRoutes() {
       <Switch>
         <Route path="/" component={HomeView} />
         <Route path="/plan" component={PlanView} />
+        <Route path="/feedback" component={FeedbackView} />
         <Route path="/map" component={MapRedirect} />
         <Route path="/stop/:id" component={StopView} />
         <Route path="/route/:id" component={RouteView} />

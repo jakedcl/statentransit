@@ -33,7 +33,7 @@ async function openOutOfArea(page: Page) {
   await page.addInitScript(() => localStorage.removeItem("statentransit.userLocation"));
   await mockNetworkMapApi(page);
   await page.goto("/");
-  await expect(page.getByTestId("hub-note")).toContainText("outside the SIM service area", {
+  await expect(page.getByTestId("hub-note")).toContainText("outside the area these buses serve", {
     timeout: 25_000,
   });
 }
@@ -58,7 +58,7 @@ for (const [label, viewport, isMobile] of [
     test("out-of-area explanation survives reload", async ({ page }) => {
       await openOutOfArea(page);
       await page.reload();
-      await expect(page.getByTestId("hub-note")).toContainText("outside the SIM service area", {
+      await expect(page.getByTestId("hub-note")).toContainText("outside the area these buses serve", {
         timeout: 25_000,
       });
       const stored = await page.evaluate(() =>
@@ -107,8 +107,8 @@ for (const [label, viewport, isMobile] of [
         timeout: 20_000,
       });
       await homeLocationButton(page).click();
-      await page.getByRole("menuitem", { name: "Set custom location" }).click();
-      await expect(page.getByRole("dialog", { name: "Set custom location" })).toBeVisible();
+      await page.getByRole("menuitem", { name: "Pick another spot" }).click();
+      await expect(page.getByRole("dialog", { name: "Pick another spot" })).toBeVisible();
       if (label === "mobile") {
         await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "peek");
       }

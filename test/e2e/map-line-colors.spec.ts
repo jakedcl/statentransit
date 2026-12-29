@@ -72,8 +72,8 @@ async function openLayers(page: Page) {
   await page.goto("/");
   const host = page.locator(".network-map-host");
   await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-  await page.getByRole("button", { name: "Map layers" }).click();
-  return { host, panel: page.getByRole("group", { name: "Map layers" }) };
+  await page.getByRole("button", { name: "Choose lines" }).click();
+  return { host, panel: page.getByRole("group", { name: "Choose lines" }) };
 }
 
 /** Layers panel with inline line chips (same color states as the old nested picker). */

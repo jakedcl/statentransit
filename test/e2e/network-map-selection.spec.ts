@@ -163,8 +163,8 @@ test.describe("faded network selection", () => {
   test("the line filter hides other lines but never the route you opened", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
-    await page.getByRole("button", { name: "Map layers" }).click();
-    const panel = page.getByRole("group", { name: "Map layers" });
+    await page.getByRole("button", { name: "Choose lines" }).click();
+    const panel = page.getByRole("group", { name: "Choose lines" });
     await panel.getByRole("button", { name: "SIM8", exact: true }).click();
     await expect(host).toHaveAttribute("data-line-filter", "SIM8");
     const routesDrawn = () =>

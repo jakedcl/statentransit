@@ -8,7 +8,7 @@ test.describe("map controls column", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("map chrome has no Staten Transit wordmark pill", async ({ page }) => {
+  test("map chrome has no SimBus wordmark pill", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
     await expect(page.locator(".floating-bar__brand")).toHaveCount(0);
@@ -20,7 +20,8 @@ test.describe("map controls column", () => {
     await expect(page.locator(".floating-bar__home")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Go home" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Favorites mode", exact: true })).toBeVisible();
+    // Nothing starred yet, so there is nothing for the favorites button to do.
+    await expect(page.getByRole("button", { name: "Show only my favorite lines" })).toHaveCount(0);
   });
 
   test("location-off home keeps actions in the sheet viewport", async ({ page, context }) => {
@@ -38,15 +39,14 @@ test.describe("map controls column", () => {
       };
     });
     await page.goto("/");
-    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     const actions = page.locator(".state-block");
-    await expect(actions.getByRole("button", { name: "Use my location" })).toBeInViewport();
-    await expect(actions.getByRole("button", { name: "Downtown hub" })).toBeInViewport();
-    await expect(actions.getByRole("button", { name: "All lines" })).toBeInViewport();
-    await expect(actions.getByRole("link", { name: "Plan a trip", exact: true })).toBeInViewport();
+    await expect(actions.getByRole("button", { name: "Show buses near me" })).toBeInViewport();
+    await expect(actions.getByRole("button", { name: "I’m in Manhattan" })).toBeInViewport();
+    await expect(actions.getByRole("button", { name: "Search for a place" })).toBeInViewport();
   });
 
-  test("location-off with favorites mode scrolls to all four actions", async ({ page, context }) => {
+  test("location-off with favorites mode scrolls to every action", async ({ page, context }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await context.clearPermissions();
     await page.addInitScript(() => {
@@ -61,18 +61,14 @@ test.describe("map controls column", () => {
       };
     });
     await page.goto("/");
-    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("favorites-only-filter-note")).toBeVisible();
     await expect(page.locator(".sheet__content.sheet__content--scroll")).toBeVisible();
-    const plan = page.locator(".state-block").getByRole("link", {
-      name: "Plan a trip",
-      exact: true,
+    const search = page.locator(".state-block").getByRole("button", {
+      name: "Search for a place",
     });
-    await plan.scrollIntoViewIfNeeded();
-    await expect(plan).toBeInViewport();
-    await expect(
-      page.locator(".state-block").getByRole("button", { name: "All lines" }),
-    ).toBeInViewport();
+    await search.scrollIntoViewIfNeeded();
+    await expect(search).toBeInViewport();
   });
 
   test("zoom pill visible on desktop, hidden on mobile", async ({ page }) => {
@@ -122,6 +118,7 @@ test.describe("map controls column", () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript(() => {
+      localStorage.setItem("st.favoriteRoutes", JSON.stringify(["SIM8"]));
       localStorage.setItem(
         "statentransit.userLocation",
         JSON.stringify({
@@ -137,12 +134,12 @@ test.describe("map controls column", () => {
       timeout: 20_000,
     });
     const sheet = page.locator(".sheet");
-    const favorites = page.getByRole("button", { name: "Favorites mode", exact: true });
+    const favorites = page.getByRole("button", { name: "Show only my favorite lines", exact: true });
     const location = page.getByTestId("home-location-control").getByRole("button", {
       name: "Location options",
     });
     const layers = page.locator(".where-to-row__tools").getByRole("button", {
-      name: "Map layers",
+      name: "Choose lines",
       exact: true,
     });
 

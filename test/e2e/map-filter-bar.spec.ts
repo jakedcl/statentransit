@@ -16,42 +16,26 @@ async function rectsOverlap(
   );
 }
 
-/** Every interactive control must fit inside the bar box with no clipped label/switch. */
+/** Every interactive control must fit inside the bar box with no clipped label. */
 async function expectMapFilterBarControlsUnclipped(page: Page) {
   const bar = page.getByTestId("map-filter-bar");
   await expect(bar).toBeVisible({ timeout: 20_000 });
   const barBox = (await bar.boundingBox())!;
 
-  const items: { locator: Locator; fullLabel?: string }[] = [
-    { locator: bar.getByRole("switch", { name: "Hide buses" }) },
-    { locator: bar.getByRole("switch", { name: "Show inactive lines" }), fullLabel: "Show inactive lines" },
-    { locator: bar.getByRole("button", { name: "To Manhattan", exact: true }) },
-    { locator: bar.getByRole("button", { name: "To Staten Island", exact: true }) },
+  const items: Locator[] = [
+    bar.getByRole("button", { name: "Both", exact: true }),
+    bar.getByRole("button", { name: "To Manhattan", exact: true }),
+    bar.getByRole("button", { name: "To Staten Island", exact: true }),
   ];
 
-  for (const { locator, fullLabel } of items) {
+  for (const locator of items) {
     await expect(locator).toBeVisible();
     const itemBox = (await locator.boundingBox())!;
     expect(itemBox.x).toBeGreaterThanOrEqual(barBox.x - 1);
     expect(itemBox.x + itemBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
     expect(itemBox.y).toBeGreaterThanOrEqual(barBox.y - 1);
     expect(itemBox.y + itemBox.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
-
-    const role = await locator.getAttribute("role");
-    if (role === "switch") {
-      const label = locator.locator(".map-filter-toggle__label");
-      if (fullLabel) await expect(label).toHaveText(fullLabel);
-      expect(
-        await label.evaluate(
-          (el, expected) =>
-            el.scrollWidth <= el.clientWidth + 1 && (!expected || el.textContent === expected),
-          fullLabel,
-        ),
-      ).toBe(true);
-      const track = locator.locator(".map-filter-toggle__track");
-      const trackBox = (await track.boundingBox())!;
-      expect(trackBox.x + trackBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
-    }
+    expect(await locator.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }
 }
 
@@ -85,7 +69,7 @@ test.describe("map filter bar", () => {
     );
   });
 
-  test("375×812 shows all four controls without horizontal clipping", async ({ page }) => {
+  test("375×812 shows every direction without horizontal clipping", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
     await expectMapFilterBarControlsUnclipped(page);
@@ -93,45 +77,36 @@ test.describe("map filter bar", () => {
     expect(barBox.width).toBeGreaterThanOrEqual(375 - 12 - 16 - 36 - 8 - 2);
   });
 
-  test("direction pills are mutually exclusive and clear to all", async ({ page }) => {
+  test("exactly one direction is lit, starting with both", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await expect(page.getByTestId("map-filter-bar")).toBeVisible({ timeout: 20_000 });
-    const manhattan = page.getByRole("button", { name: "To Manhattan", exact: true });
-    const statenIsland = page.getByRole("button", { name: "To Staten Island", exact: true });
-    await expect(page.getByRole("button", { name: "All", exact: true })).toHaveCount(0);
+    const bar = page.getByTestId("map-filter-bar");
+    await expect(bar).toBeVisible({ timeout: 20_000 });
+    const lit = bar.locator('[aria-pressed="true"]');
+    const stored = () =>
+      page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"));
 
-    await expect(manhattan).toHaveAttribute("aria-pressed", "false");
-    await expect(statenIsland).toHaveAttribute("aria-pressed", "false");
+    await expect(lit).toHaveText(["Both"]);
+    await bar.getByRole("button", { name: "To Manhattan", exact: true }).click();
+    await expect(lit).toHaveText(["To Manhattan"]);
+    expect(await stored()).toBe("to_manhattan");
 
-    await manhattan.click();
-    await expect(manhattan).toHaveAttribute("aria-pressed", "true");
-    await expect(statenIsland).toHaveAttribute("aria-pressed", "false");
-    expect(await page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"))).toBe(
-      "to_manhattan",
-    );
+    await bar.getByRole("button", { name: "To Staten Island", exact: true }).click();
+    await expect(lit).toHaveText(["To Staten Island"]);
 
-    await statenIsland.click();
-    await expect(manhattan).toHaveAttribute("aria-pressed", "false");
-    await expect(statenIsland).toHaveAttribute("aria-pressed", "true");
-
-    await statenIsland.click();
-    await expect(manhattan).toHaveAttribute("aria-pressed", "false");
-    await expect(statenIsland).toHaveAttribute("aria-pressed", "false");
-    expect(await page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"))).toBe(
-      "all",
-    );
+    await bar.getByRole("button", { name: "Both", exact: true }).click();
+    await expect(lit).toHaveText(["Both"]);
+    expect(await stored()).toBe("all");
   });
 
-  test("layers panel has SIM lines only", async ({ page }) => {
+  test("bus and idle-line switches live with the lines, not on the map", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await page.locator("#layers-toggle").click();
-    const panel = page.getByRole("group", { name: "Map layers" });
-    await expect(panel.getByRole("switch", { name: "Hide buses" })).toHaveCount(0);
-    await expect(panel.getByRole("switch", { name: "Show inactive lines" })).toHaveCount(0);
-    await expect(panel.getByRole("button", { name: "To Manhattan", exact: true })).toHaveCount(0);
-    await expect(panel.getByRole("heading", { name: "SIM lines" })).toBeVisible();
+    const panel = page.getByRole("group", { name: "Choose lines" });
+    await expect(page.getByTestId("map-filter-bar").getByRole("switch")).toHaveCount(0);
+    await expect(panel.getByRole("switch", { name: "Show buses" })).toBeVisible();
+    await expect(panel.getByRole("switch", { name: "Show lines not running now" })).toBeVisible();
   });
 });
 
@@ -198,7 +173,6 @@ test.describe("map filter bar layout desktop", () => {
     await page.route("**/api/vehicles", (r) => r.fulfill({ json: VEHICLES }));
     await page.goto("/");
     await expect(page.getByTestId("map-filter-bar")).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".map-filter-bar__panel--single")).toBeVisible();
     await expectMapFilterBarControlsUnclipped(page);
     await expectNoOverlap(
       page,
@@ -206,6 +180,10 @@ test.describe("map filter bar layout desktop", () => {
       ".maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib",
       "attribution strip",
     );
+    // In the corner, level with the bar.
+    const credit = (await page.locator(".maplibregl-ctrl-attrib").boundingBox())!;
+    expect(1280 - (credit.x + credit.width)).toBeLessThanOrEqual(16);
+    expect(800 - (credit.y + credit.height)).toBeLessThanOrEqual(16);
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     await page.screenshot({ path: `${ARTIFACT_DIR}/map-filter-bar-desktop-1280x800.png` });
   });

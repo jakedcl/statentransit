@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import {
   formatInlineLiveMinutes,
   formatInlineScheduledTimes,
@@ -44,15 +45,16 @@ export function ScheduledTimesInline({
   const { ariaLabel, timeSegments } = formatInlineScheduledTimes(aimedTimes);
   return (
     <span class="arrival-scheduled" role="img" aria-label={ariaLabel}>
-      <span class="arrival-scheduled__lead" aria-hidden="true">
+      <span aria-hidden="true">
         Scheduled{" "}
-      </span>
-      <span class="arrival-scheduled__times" aria-hidden="true">
         {timeSegments.map((segment, index) => (
-          <span class="arrival-scheduled__time" key={`${segment}-${index}`}>
-            {segment}
-            {index < timeSegments.length - 1 ? "," : null}
-          </span>
+          <Fragment key={`${segment}-${index}`}>
+            {index > 0 ? " " : null}
+            <span class="arrival-scheduled__time">
+              {segment}
+              {index < timeSegments.length - 1 ? "," : null}
+            </span>
+          </Fragment>
         ))}
       </span>
     </span>

@@ -6,7 +6,7 @@ test.describe("404 and error boundary", () => {
     await page.setViewportSize({ width: 390, height: 844 });
   await mockGtfsGeoApi(page);
     await page.goto("/nope");
-    await expect(page).toHaveTitle(/Not found · Staten Transit/);
+    await expect(page).toHaveTitle(/Not found · SimBus/);
     await expect(page.getByText("That page isn't here.")).toBeVisible();
     const arrivals = page.getByRole("link", { name: "Go to Arrivals" });
     await expect(arrivals).toHaveClass(/ui-btn--secondary/);
@@ -52,7 +52,7 @@ test.describe("stop and route views", () => {
       route.fulfill({ json: { routes: [] } }),
     );
     await page.goto("/stop/203608");
-    await expect(page).toHaveTitle(/South Gannon Av.*Staten Transit/);
+    await expect(page).toHaveTitle(/South Gannon Av.*SimBus/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       /South Gannon/i,
     );

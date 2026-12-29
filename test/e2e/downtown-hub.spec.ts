@@ -123,8 +123,8 @@ test.describe("Downtown hub preset", () => {
       .locator(".where-to-row__tools")
       .getByRole("button", { name: "Location options" })
       .click();
-    const hubItem = page.getByRole("menuitem", { name: /Downtown hub/ });
-    await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} SIM lines to Staten Island`);
+    const hubItem = page.getByRole("menuitem", { name: /Downtown Manhattan/ });
+    await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} lines to Staten Island`);
     const monitoringAfterHub = page.waitForResponse(
       (r) => r.url().includes("/api/stops/monitoring") && r.ok(),
     );
@@ -133,7 +133,7 @@ test.describe("Downtown hub preset", () => {
 
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Downtown hub");
+    await expect(note).toContainText("Downtown Manhattan");
     await expect(note).toContainText("Broadway / Barclay St");
     await expect(note).toContainText("To Staten Island · soonest first");
     const stored = await page.evaluate(() =>
@@ -211,8 +211,8 @@ test.describe("Downtown hub preset", () => {
     });
     await mockMonitoring(page);
     await page.goto("/");
-    await expect(page.getByText("Location is off.")).toBeVisible({ timeout: 10_000 });
-    await page.getByRole("button", { name: "Downtown hub", exact: true }).click();
+    await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "I’m in Manhattan", exact: true }).click();
     await expect(page.getByTestId("hub-note")).toBeVisible();
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
   });

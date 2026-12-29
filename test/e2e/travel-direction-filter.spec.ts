@@ -38,7 +38,7 @@ test.describe("travel direction filter (mobile)", () => {
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText("To Staten Island");
 
-    await note.getByRole("button", { name: "Show all lines" }).click();
+    await note.getByRole("button", { name: "Show both" }).click();
     await expect(note).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"))).toBe(
       "all",

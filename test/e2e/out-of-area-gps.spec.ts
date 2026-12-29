@@ -28,9 +28,9 @@ async function openHomeFresh(page: Page) {
 async function assertOutOfAreaExperience(page: Page, label: string) {
   const note = page.getByTestId("hub-note");
   await expect(note).toBeVisible();
-  await expect(note).toContainText("outside the SIM service area");
-  await expect(note).toContainText("Showing Downtown hub");
-  await expect(note.getByRole("button", { name: "Custom location" })).toBeVisible();
+  await expect(note).toContainText("outside the area these buses serve");
+  await expect(note).toContainText("Showing Downtown Manhattan");
+  await expect(note.getByRole("button", { name: "Pick another spot" })).toBeVisible();
   const panel = page.locator(".arrivals-panel-body");
   const panelBox = await panel.boundingBox();
   const noteBox = await note.boundingBox();

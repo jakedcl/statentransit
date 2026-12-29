@@ -5,6 +5,7 @@ const SI = { lat: 40.6149, lon: -74.1345 };
 
 async function open(page: import("@playwright/test").Page) {
   await page.addInitScript((loc) => {
+    localStorage.setItem("st.favoriteRoutes", JSON.stringify(["SIM8"]));
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({ ...loc, at: new Date().toISOString(), source: "gps" }),
@@ -26,7 +27,7 @@ test.describe("mobile", () => {
     const labels = await page
       .locator(".map-controls .map-controls__btn:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    expect(labels).toEqual(["Favorites mode"]);
+    expect(labels).toEqual(["Show only my favorite lines"]);
   });
 
   test("attribution (i) has no block behind it and lines up with the control column", async ({
@@ -41,7 +42,7 @@ test.describe("mobile", () => {
     expect(shadow).toBe("none");
 
     const attrib = (await page.locator(".maplibregl-ctrl-attrib").boundingBox())!;
-    const column = (await page.getByRole("button", { name: "Favorites mode" }).boundingBox())!;
+    const column = (await page.getByRole("button", { name: "Show only my favorite lines" }).boundingBox())!;
     expect(Math.abs(attrib.x + attrib.width - (column.x + column.width))).toBeLessThanOrEqual(1);
   });
 });
@@ -54,7 +55,7 @@ test.describe("desktop", () => {
     const labels = await page
       .locator(".map-controls .map-controls__btn:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    expect(labels).toEqual(["Zoom in", "Zoom out", "Favorites mode", "Map layers"]);
+    expect(labels).toEqual(["Zoom in", "Zoom out", "Show only my favorite lines", "Choose lines"]);
     await expect(
       page
         .locator(".where-to-row__tools")

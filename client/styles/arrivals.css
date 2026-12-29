@@ -76,6 +76,21 @@
   box-shadow: var(--elev-focus);
 }
 
+.home-intro {
+  margin: 0 0 var(--s-2);
+  overflow: hidden;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-intro__brand {
+  margin-right: var(--s-1);
+  color: var(--c-accent);
+}
+
 .where-to-row {
   display: flex;
   align-items: stretch;
@@ -274,21 +289,6 @@
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   white-space: normal;
-}
-
-.arrival-scheduled__lead {
-  white-space: nowrap;
-}
-
-.arrival-scheduled__times {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.35em;
-  row-gap: 0.15em;
-  white-space: normal;
-  min-width: 0;
-  max-width: 100%;
 }
 
 .arrival-scheduled__time {
@@ -545,13 +545,6 @@
   display: none;
 }
 
-/* Flex, so long next-day labels wrap inside the row instead of running past it. */
-.arrival-row--dest-continued .arrival-scheduled {
-  display: flex;
-  align-items: baseline;
-  column-gap: 0.35em;
-}
-
 .stop-route-group__dest {
   text-wrap: balance;
   font-size: var(--fs-1);
@@ -573,6 +566,29 @@
   justify-content: space-between;
   min-height: var(--tap);
   margin-right: calc(-1 * var(--s-3));
+}
+
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--s-4);
+  margin-top: var(--s-4);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.home-footer p {
+  margin: 0;
+}
+
+.home-footer__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: var(--fw-strong);
 }
 
 .section-title {

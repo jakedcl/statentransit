@@ -26,6 +26,7 @@ function isClientPath(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/plan" ||
     pathname === "/map" ||
+    pathname === "/feedback" ||
     pathname.startsWith("/stop/") ||
     pathname.startsWith("/route/")
   );

@@ -33,6 +33,6 @@ test("location-off home frames Staten Island above the sheet", async ({ page }) 
     };
   });
   expect(camera, JSON.stringify(camera)).not.toBeNull();
-  expect(camera!.lat).toBeCloseTo(40.51, 2);
-  expect(camera!.zoom).toBeCloseTo(9.85, 1);
+  expect(camera!.lat).toBeCloseTo(40.585, 2);
+  expect(camera!.zoom).toBeCloseTo(10, 1);
 });

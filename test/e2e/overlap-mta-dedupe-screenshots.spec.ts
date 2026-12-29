@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
+import { setShowIdleLines } from "./helpers/layers-panel";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
 import { readE2eMapPadding } from "./helpers/map-viewport-padding";
@@ -37,9 +38,7 @@ test("PR proof: MTA overlap dedupe with Inactive lines pill on", async ({ page }
   await page.goto("/map");
   await waitForNetworkMapLines(page);
 
-  const toggle = page.getByRole("switch", { name: "Show inactive lines" });
-  if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await setShowIdleLines(page, true);
 
   const padding = await readE2eMapPadding(page);
 

@@ -3,6 +3,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { useLocation } from "wouter";
 import { MapControlButton } from "../components/ui/MapControlButton";
 import { IconStar } from "../components/ui/Icons";
+import { useRouteFavorites } from "../lib/favorites";
 import { useFavoritesOnly } from "../lib/favorites-only";
 import { layersOnMapColumn, mapNeedsCompassControl } from "../lib/map-controls-state";
 import { useSheet } from "./BottomSheet";
@@ -43,6 +44,7 @@ function useNetworkMap(): MlMap | null {
 function MapControlColumn() {
   const [path] = useLocation();
   const { active: showFavoritesOnly, toggle: toggleFavoritesMode } = useFavoritesOnly();
+  const { favorites } = useRouteFavorites();
   const { desktop, snap } = useSheet();
   const layersOnMap = layersOnMapColumn(path, desktop, snap);
   const locateOnMap = path !== "/";
@@ -123,14 +125,17 @@ function MapControlColumn() {
         </MapControlButton>
       </div>
 
-      <MapControlButton
-        label="Favorites mode"
-        class={`map-controls__favorites${showFavoritesOnly ? " map-controls__btn--active" : ""}`}
-        pressed={showFavoritesOnly}
-        onClick={toggleFavoritesMode}
-      >
-        <IconStar filled={showFavoritesOnly} />
-      </MapControlButton>
+      {/* Useless with nothing starred, unless it is already on and needs a way off. */}
+      {favorites.length > 0 || showFavoritesOnly ? (
+        <MapControlButton
+          label="Show only my favorite lines"
+          class={`map-controls__favorites${showFavoritesOnly ? " map-controls__btn--active" : ""}`}
+          pressed={showFavoritesOnly}
+          onClick={toggleFavoritesMode}
+        >
+          <IconStar filled={showFavoritesOnly} />
+        </MapControlButton>
+      ) : null}
 
       {layersOnMap ? <LayersToggleButton /> : null}
     </nav>
