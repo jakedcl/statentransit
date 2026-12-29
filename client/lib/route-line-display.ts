@@ -18,6 +18,8 @@ export type RouteLineDisplayContext = {
   favoriteRoutes: ReadonlySet<string>;
   /** The route the user opened: never greyed by favorites mode (like the line filter). */
   focusRoute: string | null;
+  /** Embed showcase: every SIM line uses full route color (no idle grey). */
+  embedShowcase?: boolean;
 };
 
 export function routeDisplayContext(
@@ -26,6 +28,7 @@ export function routeDisplayContext(
   showFavoritesOnly = false,
   favoriteRoutes: ReadonlySet<string> = new Set(),
   focusRoute: string | null = null,
+  embedShowcase = false,
 ): RouteLineDisplayContext {
   return {
     activeRoutes,
@@ -33,6 +36,7 @@ export function routeDisplayContext(
     showFavoritesOnly,
     favoriteRoutes,
     focusRoute,
+    embedShowcase,
   };
 }
 
@@ -101,6 +105,7 @@ export function routeLineDisplayKind(
   ctx: RouteLineDisplayContext,
 ): RouteLineDisplayKind {
   if (routeMutedByFavorites(route, ctx)) return "idle-grey";
+  if (ctx.embedShowcase) return "running";
   if (!ctx.activeRoutes) return "unknown";
   if (ctx.activeRoutes.has(route)) return "running";
   // An idle favorite keeps its own (faded) hue so it reads as "no service", not "not a favorite".

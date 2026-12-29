@@ -12,6 +12,8 @@ import { MapFilterBar } from "./MapFilterBar";
 import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
+import { EmbedScaleRoot } from "./EmbedScaleRoot";
+import { isEmbedSearch } from "../lib/embed-mode";
 import { SceneProvider, useScene } from "./scene";
 import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
@@ -174,9 +176,17 @@ function prefetchOnPress(e: PointerEvent): void {
   if (route) void fetchRouteLayout(routeLabel(decodeURIComponent(route))).catch(() => undefined);
 }
 
-function Shell({ children }: { children: ComponentChildren }) {
+function Shell({
+  children,
+  embedShowcase,
+}: {
+  children: ComponentChildren;
+  embedShowcase: boolean;
+}) {
   const [path, navigate] = useLocation();
   const search = useSearch();
+  const { embedShowcase: sceneEmbed } = useScene();
+  const lite = embedShowcase || sceneEmbed;
   useScrollMemory(path);
   const navigations = useRef(0);
   const first = useRef(true);
@@ -206,14 +216,22 @@ function Shell({ children }: { children: ComponentChildren }) {
       if ((target && target !== "_self") || anchor.hasAttribute("download")) return;
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin || !isClientPath(url.pathname)) return;
+      if (lite && (url.pathname !== "/" || !isEmbedSearch(url.search))) {
+        e.preventDefault();
+        return;
+      }
       e.preventDefault();
       navigate(url.pathname + url.search + url.hash);
     },
-    [navigate],
+    [navigate, lite],
   );
 
   return (
-    <div class="shell" onClick={onClick} onPointerDown={prefetchOnPress}>
+    <div
+      class={`shell${lite ? " shell--embed" : ""}`}
+      onClick={onClick}
+      onPointerDown={prefetchOnPress}
+    >
       <a
         href="#main"
         class="skip-link"
@@ -236,12 +254,16 @@ function Shell({ children }: { children: ComponentChildren }) {
       >
         <div class="sheet__inner">{children}</div>
       </BottomSheet>
-      <FloatingBar />
-      <MapStripHit />
-      <MapFilterBar />
-      <MapControls />
-      <LayersPanelBackdrop />
-      <LayersPanel />
+      {lite ? null : (
+        <>
+          <FloatingBar />
+          <MapStripHit />
+          <MapFilterBar />
+          <MapControls />
+          <LayersPanelBackdrop />
+          <LayersPanel />
+        </>
+      )}
       <SceneUrlSync />
       <SheetOpenOnNavigate />
     </div>
@@ -254,15 +276,25 @@ function DeviceGpsSync() {
 }
 
 /** Full-bleed map + the routed view in a bottom sheet (left sidebar on desktop). */
-export function AppShell({ children }: { children: ComponentChildren }) {
-  return (
+export function AppShell({
+  children,
+  embedShowcase = false,
+}: {
+  children: ComponentChildren;
+  embedShowcase?: boolean;
+}) {
+  const inner = (
     <SceneProvider>
-      <DeviceGpsSync />
-      <SheetProvider>
+      {embedShowcase ? null : <DeviceGpsSync />}
+      <SheetProvider forceDesktop={embedShowcase}>
         <SheetHeaderToolsProvider>
-          <Shell>{children}</Shell>
+          <Shell embedShowcase={embedShowcase}>{children}</Shell>
         </SheetHeaderToolsProvider>
       </SheetProvider>
     </SceneProvider>
   );
+  if (embedShowcase) {
+    return <EmbedScaleRoot>{inner}</EmbedScaleRoot>;
+  }
+  return inner;
 }
