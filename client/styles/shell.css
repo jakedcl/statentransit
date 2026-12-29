@@ -220,7 +220,7 @@ body:has(.shell) {
 }
 
 /* MapLibre attribution — mobile compact (i) by default; expanded panel is subtle. */
-.shell .maplibregl-ctrl-attrib {
+.shell .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
   margin: 0;
 }
 
