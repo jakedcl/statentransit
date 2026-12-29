@@ -1340,7 +1340,13 @@ export default function MapCanvas() {
     if (!mapReady || !map || !host) return;
     const resize = () => {
       requestAnimationFrame(() => {
-        map.resize();
+        // resize() cuts off a drag in progress, and letting go then counts as a tap on the
+        // map. So only call it when the size really changed.
+        const box = map.getContainer();
+        const canvas = map.getCanvas();
+        if (canvas.clientWidth !== box.clientWidth || canvas.clientHeight !== box.clientHeight) {
+          map.resize();
+        }
         cameraRef.current?.syncPadding();
         map.triggerRepaint();
       });
