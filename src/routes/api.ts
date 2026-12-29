@@ -40,6 +40,14 @@ export type AppEnv = {
 
 const api = new Hono<AppEnv>();
 
+// The Cache API is ours to manage; browsers must always ask again. Cloudflare's "Browser Cache
+// TTL" rewrites max-age=30 to 4 hours on anything read back from cache, and a browser that
+// keeps that shows this morning's buses until the afternoon, even after a reload.
+api.use("*", async (c, next) => {
+  await next();
+  if (c.res.headers.has("X-Cache")) c.header("Cache-Control", "no-store");
+});
+
 // Registration order matters (Hono matches in order): literal paths such as
 // /stops/nearby, /stops/monitoring and /routes/nearby must stay ahead of the
 // parameterised /stops/:stopId and /routes/:routeRef/... routes.

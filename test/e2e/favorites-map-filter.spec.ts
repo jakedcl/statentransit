@@ -118,7 +118,10 @@ test.describe("favorites mode on the map", () => {
       page.locator('.bus-marker-root:not(.bus-marker--idle) .bus-marker-disc[title="SIM8"]'),
     ).toHaveCount(1);
 
-    await expect.poll(async () => (await lineColors(page))["SIM3C"]).toBe(IDLE_LINE);
+    // toPass, not poll: the map and its layers can still be loading, and reading them then throws.
+    await expect(async () => {
+      expect((await lineColors(page))["SIM3C"]).toBe(IDLE_LINE);
+    }).toPass({ timeout: 20_000 });
     const colors = await lineColors(page);
     expect(colors["SIM8"]).not.toBe(IDLE_LINE);
     // The favorite with no service keeps a (faded) color of its own.
@@ -149,7 +152,11 @@ test.describe("favorites mode on the map", () => {
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "false");
     await expect(strip).toHaveCount(0);
-    await expect.poll(async () => (await mutedStops(page)).muted.length).toBe(0);
+    await expect(async () => {
+      const after = await mutedStops(page);
+      expect(after.total).toBeGreaterThan(0);
+      expect(after.muted).toHaveLength(0);
+    }).toPass({ timeout: 20_000 });
     await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
   });
 

@@ -19,25 +19,6 @@ function rectsOverlap(
   );
 }
 
-/** Resolves once the element has kept the same box for 300ms. */
-async function waitUntilStill(target: import("@playwright/test").Locator) {
-  let last = "";
-  let since = Date.now();
-  await expect
-    .poll(
-      async () => {
-        const box = JSON.stringify(await target.boundingBox());
-        if (box !== last) {
-          last = box;
-          since = Date.now();
-        }
-        return Date.now() - since;
-      },
-      { intervals: [50] },
-    )
-    .toBeGreaterThanOrEqual(300);
-}
-
 test.describe("planner layers control", () => {
   async function openPlanner(page: import("@playwright/test").Page, context: import("@playwright/test").BrowserContext) {
     await context.grantPermissions(["geolocation"]);
@@ -68,24 +49,29 @@ test.describe("planner layers control", () => {
       });
       await expect(layers).toBeVisible();
       await expect(page.locator(".map-controls #layers-toggle")).toHaveCount(0);
+      await expect(page.locator(".plan-locate-slot button")).toBeVisible();
 
-      // The sheet slides open and the fields move with it: measure once they stop.
-      await waitUntilStill(page.locator(".plan-field-from .search-field"));
-      await waitUntilStill(layers);
+      // One read for all four: the sheet is still sliding up, so boxes measured one at a
+      // time are from different moments and can look like they overlap.
+      const boxes = await layers.evaluate((button) => {
+        const rect = (el: Element | null) => {
+          if (!el) throw new Error("planner control missing");
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return { x, y, width, height };
+        };
+        return {
+          layers: rect(button),
+          from: rect(document.querySelector(".plan-field-from .search-field")),
+          to: rect(document.querySelector(".plan-field-to .search-field")),
+          locate: rect(document.querySelector(".plan-locate-slot button")),
+        };
+      });
+      expect(boxes.layers.height).toBeGreaterThanOrEqual(44);
+      expect(boxes.layers.width).toBeGreaterThanOrEqual(44);
 
-      const layersBox = (await layers.boundingBox())!;
-      expect(layersBox.height).toBeGreaterThanOrEqual(44);
-      expect(layersBox.width).toBeGreaterThanOrEqual(44);
-
-      const fromBox = (await page.locator(".plan-field-from .search-field").boundingBox())!;
-      const toBox = (await page.locator(".plan-field-to .search-field").boundingBox())!;
-      const locateBox = (await page
-        .locator(".plan-locate-slot button")
-        .boundingBox())!;
-
-      expect(rectsOverlap(layersBox, fromBox)).toBe(false);
-      expect(rectsOverlap(layersBox, toBox)).toBe(false);
-      expect(rectsOverlap(layersBox, locateBox)).toBe(false);
+      expect(rectsOverlap(boxes.layers, boxes.from)).toBe(false);
+      expect(rectsOverlap(boxes.layers, boxes.to)).toBe(false);
+      expect(rectsOverlap(boxes.layers, boxes.locate)).toBe(false);
     });
   }
 
