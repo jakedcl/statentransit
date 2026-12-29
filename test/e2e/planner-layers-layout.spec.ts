@@ -49,20 +49,29 @@ test.describe("planner layers control", () => {
       });
       await expect(layers).toBeVisible();
       await expect(page.locator(".map-controls #layers-toggle")).toHaveCount(0);
+      await expect(page.locator(".plan-locate-slot button")).toBeVisible();
 
-      const layersBox = (await layers.boundingBox())!;
-      expect(layersBox.height).toBeGreaterThanOrEqual(44);
-      expect(layersBox.width).toBeGreaterThanOrEqual(44);
+      // One read for all four: the sheet is still sliding up, so boxes measured one at a
+      // time are from different moments and can look like they overlap.
+      const boxes = await layers.evaluate((button) => {
+        const rect = (el: Element | null) => {
+          if (!el) throw new Error("planner control missing");
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return { x, y, width, height };
+        };
+        return {
+          layers: rect(button),
+          from: rect(document.querySelector(".plan-field-from .search-field")),
+          to: rect(document.querySelector(".plan-field-to .search-field")),
+          locate: rect(document.querySelector(".plan-locate-slot button")),
+        };
+      });
+      expect(boxes.layers.height).toBeGreaterThanOrEqual(44);
+      expect(boxes.layers.width).toBeGreaterThanOrEqual(44);
 
-      const fromBox = (await page.locator(".plan-field-from .search-field").boundingBox())!;
-      const toBox = (await page.locator(".plan-field-to .search-field").boundingBox())!;
-      const locateBox = (await page
-        .locator(".plan-locate-slot button")
-        .boundingBox())!;
-
-      expect(rectsOverlap(layersBox, fromBox)).toBe(false);
-      expect(rectsOverlap(layersBox, toBox)).toBe(false);
-      expect(rectsOverlap(layersBox, locateBox)).toBe(false);
+      expect(rectsOverlap(boxes.layers, boxes.from)).toBe(false);
+      expect(rectsOverlap(boxes.layers, boxes.to)).toBe(false);
+      expect(rectsOverlap(boxes.layers, boxes.locate)).toBe(false);
     });
   }
 
