@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { isSpaAppPath, isStaticAssetPath } from "../src/spa-routes";
+
+describe("spa route matching", () => {
+  it("knows app shell paths", () => {
+    expect(isSpaAppPath("/")).toBe(true);
+    expect(isSpaAppPath("/plan")).toBe(true);
+    expect(isSpaAppPath("/privacy")).toBe(true);
+    expect(isSpaAppPath("/stop/404197")).toBe(true);
+    expect(isSpaAppPath("/route/SIM3C")).toBe(true);
+    expect(isSpaAppPath("/nope")).toBe(false);
+  });
+
+  it("detects static asset URLs", () => {
+    expect(isStaticAssetPath("/favicon.svg")).toBe(true);
+    expect(isStaticAssetPath("/assets/index-abc.js")).toBe(true);
+    expect(isStaticAssetPath("/plan")).toBe(false);
+  });
+});

@@ -160,6 +160,8 @@ function useScrollMemory(path: string): void {
     content.addEventListener("pointerdown", stopRestoring, { passive: true });
     content.addEventListener("wheel", stopRestoring, { passive: true });
     return () => {
+      // Leaving the page: persist scroll even if the last move did not emit `scroll`.
+      saved.current.set(visit, content.scrollTop);
       window.clearTimeout(timer);
       stopRestoring();
       content.removeEventListener("scroll", onScroll);

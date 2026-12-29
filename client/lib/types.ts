@@ -347,6 +347,8 @@ export type TripPlanPayload = {
   reason?: "not_running" | "no_stops_nearby" | "schedule_unavailable";
   nextServiceAt?: string | null;
   message?: string;
+  noStopsNearbyEnd?: "start" | "destination" | "both";
+  nearestOriginStop?: NearestScopedStop | null;
   nearestDestinationStop?: NearestScopedStop | null;
   limits: {
     walkRadiusMiles?: number;

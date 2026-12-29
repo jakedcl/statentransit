@@ -58,11 +58,13 @@ test.describe("direction filter PR screenshots", () => {
       await page.waitForTimeout(200);
     }
 
-    const note = page.getByTestId("travel-direction-filter-note");
+    const bar = page.getByTestId("map-filter-bar");
+    await expect(bar).toBeVisible({ timeout: 20_000 });
     if (LABEL.startsWith("after")) {
-      await expect(note).toBeVisible({ timeout: 20_000 });
-    } else {
-      await expect(note).toHaveCount(0);
+      await expect(bar.getByRole("button", { name: "To Staten Island", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     }
 
     const path = join(OUT, `${LABEL}-375x812.png`);

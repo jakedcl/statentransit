@@ -2,7 +2,6 @@ import type { ComponentChildren } from "preact";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { IconStar } from "./ui/Icons";
 import { useFavoritesOnly } from "../lib/favorites-only";
-import { useTravelDirectionFilter } from "../lib/travel-direction-layer";
 import { LineFilterNote } from "./LineFilterNote";
 
 function FilterNote({
@@ -29,20 +28,6 @@ function FilterNote({
   );
 }
 
-function TravelDirectionFilterNote() {
-  const { active, label, clear } = useTravelDirectionFilter();
-  if (!active) return null;
-  return (
-    <FilterNote
-      testId="travel-direction-filter-note"
-      label="Direction"
-      detail={label}
-      onClear={clear}
-      clearLabel="Show both"
-    />
-  );
-}
-
 function FavoritesOnlyFilterNote() {
   const { active, clear } = useFavoritesOnly();
   if (!active) return null;
@@ -65,7 +50,6 @@ function FavoritesOnlyFilterNote() {
 export function MapFilterNotes() {
   return (
     <>
-      <TravelDirectionFilterNote />
       <FavoritesOnlyFilterNote />
       <LineFilterNote />
     </>

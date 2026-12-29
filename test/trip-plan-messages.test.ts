@@ -4,15 +4,15 @@ import { tripPlanNoRouteDetail } from "../config/trip-plan-messages";
 describe("tripPlanNoRouteDetail", () => {
   it("explains when service exists later", () => {
     expect(
-      tripPlanNoRouteDetail("not_running", null, "Next service 5:55 AM"),
+      tripPlanNoRouteDetail("not_running", undefined, null, null, "Next service 5:55 AM"),
     ).toContain("running on this trip right now");
     expect(
-      tripPlanNoRouteDetail("not_running", null, "Next service 5:55 AM"),
+      tripPlanNoRouteDetail("not_running", undefined, null, null, "Next service 5:55 AM"),
     ).toContain("Next service 5:55 AM");
   });
 
   it("names the nearest scoped stop when nothing is walkable", () => {
-    const detail = tripPlanNoRouteDetail("no_stops_nearby", {
+    const stop = {
       stopId: "404942",
       stopName: "E 23 ST / BROADWAY",
       lat: 40.74,
@@ -20,8 +20,36 @@ describe("tripPlanNoRouteDetail", () => {
       distanceMeters: 400,
       walkMinutes: 6,
       routes: ["SIM3"],
-    }, null);
-    expect(detail).toContain("Nearest SIM stop");
+    };
+    const detail = tripPlanNoRouteDetail(
+      "no_stops_nearby",
+      "destination",
+      null,
+      stop,
+      null,
+    );
+    expect(detail).toContain("destination");
     expect(detail).toContain("0.2 mi");
+  });
+
+  it("names the start when that end is too far from SIM", () => {
+    const start = {
+      stopId: "201236",
+      stopName: "CEBRA AV/SAINT PAULS AV",
+      lat: 40.63,
+      lon: -74.08,
+      distanceMeters: 1900,
+      walkMinutes: 26,
+      routes: ["SIM30"],
+    };
+    const detail = tripPlanNoRouteDetail(
+      "no_stops_nearby",
+      "start",
+      start,
+      null,
+      null,
+    );
+    expect(detail).toContain("starting");
+    expect(detail).toContain("CEBRA");
   });
 });

@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { cachedFetch, matchCachedResponse } from "../mta/cache";
+import { BROWSER_CACHE_LIVE, cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
   buildAgencyRoutesUrl,
   buildVehicleMonitoringUrl,
@@ -127,7 +127,7 @@ export async function routeVehiclesHandler(c: RouteVehiclesCtx) {
       };
       return jsonResponse(payload, { "X-Data-Source": "fixture-empty" });
     }
-  });
+  }, 25, { browserCacheControl: BROWSER_CACHE_LIVE });
 }
 
 export async function agencyRoutesHandler(c: AgencyRoutesCtx) {

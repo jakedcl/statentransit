@@ -382,6 +382,9 @@ export function HomeView() {
 
         <footer class="home-footer">
           <p>Unofficial app. Not run by the MTA.</p>
+          <a class="home-footer__link" href="/privacy">
+            Privacy
+          </a>
           <a class="home-footer__link" href="/feedback">
             Send feedback
           </a>

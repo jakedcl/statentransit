@@ -110,10 +110,14 @@ test.describe("map filter bar", () => {
   });
 });
 
-test.describe("map filter bar layout", () => {
-  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+] as const) {
+  test.describe(`map filter bar layout ${viewport.width}×${viewport.height}`, () => {
+  test.use({ viewport, isMobile: true, hasTouch: true });
 
-  test("375×812 clears status, attribution, and location menu", async ({ page }) => {
+  test("clears status, attribution, and location menu", async ({ page }) => {
     let vehicleRequests = 0;
     await mockNetworkMapApi(page);
     await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
@@ -160,9 +164,12 @@ test.describe("map filter bar layout", () => {
     await expectNoOverlap(page, "#location-menu", "#map-filter-bar", "map filter bar");
 
     mkdirSync(ARTIFACT_DIR, { recursive: true });
-    await page.screenshot({ path: `${ARTIFACT_DIR}/map-filter-bar-mobile-375x812.png` });
+    await page.screenshot({
+      path: `${ARTIFACT_DIR}/map-filter-bar-mobile-${viewport.width}x${viewport.height}.png`,
+    });
   });
-});
+  });
+}
 
 test.describe("map filter bar layout desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });

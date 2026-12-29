@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
   dropDominatedCandidates,
   findNearestScopedStopToPoint,
+  noStopsNearbyEnd,
   pickBoardStopsForMonitoring,
   rankTripCandidates,
   relaxDestWalkIfNeeded,
@@ -148,7 +149,20 @@ trip.get("/plan", async (c) => {
       scheduleReliable && allDayCandidates.length
         ? findNextTripService(gtfsSchedule, allDayCandidates, now)?.toISOString() ?? null
         : null;
-    const nearest = findNearestScopedStopToPoint(gtfsSchedule, endLat, endLon);
+    const nearestOrigin = findNearestScopedStopToPoint(
+      gtfsSchedule,
+      startLat,
+      startLon,
+    );
+    const nearestDestination = findNearestScopedStopToPoint(
+      gtfsSchedule,
+      endLat,
+      endLon,
+    );
+    const whichEnd =
+      scheduleReliable && reason === "no_stops_nearby"
+        ? noStopsNearbyEnd(gtfsSchedule, startLat, startLon, endLat, endLon)
+        : undefined;
     return c.json({
       asOf: now.toISOString(),
       scheduleBuiltAt: gtfsSchedule.builtAt,
@@ -158,7 +172,9 @@ trip.get("/plan", async (c) => {
       reason: scheduleReliable ? reason : "schedule_unavailable",
       nextServiceAt,
       message: NO_GOOD_ROUTE_MESSAGE,
-      nearestDestinationStop: nearest,
+      noStopsNearbyEnd: whichEnd,
+      nearestOriginStop: nearestOrigin,
+      nearestDestinationStop: nearestDestination,
       limits: {
         originWalkMaxMiles: TRIP_ORIGIN_WALK_MAX_MILES,
         destWalkMaxMiles: TRIP_DEST_WALK_MAX_MILES,
