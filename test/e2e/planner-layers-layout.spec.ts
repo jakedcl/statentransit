@@ -19,6 +19,25 @@ function rectsOverlap(
   );
 }
 
+/** Resolves once the element has kept the same box for 300ms. */
+async function waitUntilStill(target: import("@playwright/test").Locator) {
+  let last = "";
+  let since = Date.now();
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await target.boundingBox());
+        if (box !== last) {
+          last = box;
+          since = Date.now();
+        }
+        return Date.now() - since;
+      },
+      { intervals: [50] },
+    )
+    .toBeGreaterThanOrEqual(300);
+}
+
 test.describe("planner layers control", () => {
   async function openPlanner(page: import("@playwright/test").Page, context: import("@playwright/test").BrowserContext) {
     await context.grantPermissions(["geolocation"]);
@@ -49,6 +68,10 @@ test.describe("planner layers control", () => {
       });
       await expect(layers).toBeVisible();
       await expect(page.locator(".map-controls #layers-toggle")).toHaveCount(0);
+
+      // The sheet slides open and the fields move with it: measure once they stop.
+      await waitUntilStill(page.locator(".plan-field-from .search-field"));
+      await waitUntilStill(layers);
 
       const layersBox = (await layers.boundingBox())!;
       expect(layersBox.height).toBeGreaterThanOrEqual(44);
