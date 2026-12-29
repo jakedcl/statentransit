@@ -102,6 +102,8 @@ export type SceneState = {
   gpsOutsideServiceArea: boolean;
   /** Home banner asks to open the custom location picker (LocationMenuControl handles). */
   locateCustomPickerOpen: boolean;
+  /** Nearby stops header label asks to open the location menu (LocationMenuControl handles). */
+  locateMenuOpenRequest: boolean;
   /** Draggable pin while picking a custom location on the map. */
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
@@ -136,6 +138,7 @@ export const EMPTY_SCENE: SceneState = {
   userLocationAtHub: false,
   gpsOutsideServiceArea: false,
   locateCustomPickerOpen: false,
+  locateMenuOpenRequest: false,
   locationPick: null,
   deviceGps: null,
   arrivalsNearMiles: null,
