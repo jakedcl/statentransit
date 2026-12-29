@@ -29,6 +29,8 @@ import { trip } from "./trip-plan-routes";
 export type AppEnv = {
   Bindings: {
     MTA_BUSTIME_API_KEY?: string;
+    /** Local/load tests only: redirect MTA, Nominatim, geosearch, alerts HTTP to a mock. */
+    UPSTREAM_MOCK_ORIGIN?: string;
     ASSETS: Fetcher;
     /** Feedback form. Absent on previews and local dev, where the form says it isn't connected. */
     FEEDBACK_DB?: D1Database;

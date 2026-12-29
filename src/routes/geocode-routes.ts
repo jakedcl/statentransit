@@ -32,13 +32,14 @@ const ADDRESS_SEARCH_TIMEOUT_MS = 5_000;
 
 /** Named places from our own list, plus street addresses from the city's search when it is up. */
 async function resolveGeocodeResults(
+  env: AppEnv["Bindings"],
   query: string,
   focus?: { lat: number; lon: number },
 ): Promise<{ results: GeocodeFeature[]; complete: boolean }> {
   const places = searchPlaces(query, focus);
   try {
     const signal = AbortSignal.timeout(ADDRESS_SEARCH_TIMEOUT_MS);
-    const addresses = await fetchGeosearch(query, focus, signal);
+    const addresses = await fetchGeosearch(query, focus, signal, env);
     const results = [...places, ...addresses];
     return {
       results: results.length ? results : searchPlacesLoosely(query, focus),
@@ -96,7 +97,7 @@ async function geocodeSearchHandler(c: GeoCtx) {
     const response = await cachedFetch(
       cacheRequest,
       async () => {
-        const { results, complete } = await resolveGeocodeResults(q, focus);
+        const { results, complete } = await resolveGeocodeResults(c.env, q, focus);
         return new Response(JSON.stringify({ results }), {
           headers: {
             "Content-Type": "application/json; charset=utf-8",

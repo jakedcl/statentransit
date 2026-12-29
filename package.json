@@ -21,7 +21,10 @@
     "gtfs:check-streets": "node scripts/check-route-streets.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json"
+    "typecheck": "npm run cf-types && tsc --noEmit && tsc --noEmit -p client/tsconfig.json",
+    "load:mock": "node loadtest/mock-upstream-server.mjs",
+    "load:run": "node loadtest/run-local.mjs",
+    "load:model": "node loadtest/mta-call-model.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -41,6 +44,7 @@
     "@playwright/test": "^1.65.1",
     "@preact/preset-vite": "^2.10.2",
     "@types/geojson": "^7946.0.16",
+    "autocannon": "^8.0.0",
     "eslint": "^10.16.0",
     "globals": "^17.14.0",
     "playwright": "^1.65.1",

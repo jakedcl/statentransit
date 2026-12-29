@@ -1,4 +1,13 @@
+import {
+  maybeRewriteUpstreamUrl,
+  type UpstreamMockEnv,
+} from "../upstream/mock-origin";
+
+const NOMINATIM_ORIGIN = "https://nominatim.openstreetmap.org";
 const NOMINATIM_USER_AGENT = "SimBus/1.0 (https://simbus.app)";
+/** OSM usage policy: at most one request per second per app (best-effort per isolate). */
+const NOMINATIM_MIN_INTERVAL_MS = 1100;
+let nominatimNextSlotMs = 0;
 
 type NominatimAddress = {
   neighbourhood?: string;
@@ -45,19 +54,31 @@ export function formatNominatimLabel(body: NominatimReverse): string | null {
   return place;
 }
 
+async function waitNominatimSlot(): Promise<void> {
+  const now = Date.now();
+  const wait = nominatimNextSlotMs - now;
+  if (wait > 0) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  nominatimNextSlotMs = Math.max(nominatimNextSlotMs, Date.now()) + NOMINATIM_MIN_INTERVAL_MS;
+}
+
 export async function fetchNominatimPlaceLabel(
   lat: number,
   lon: number,
   signal?: AbortSignal,
+  env: UpstreamMockEnv = {},
 ): Promise<string | null> {
-  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  await waitNominatimSlot();
+  const url = new URL(`${NOMINATIM_ORIGIN}/reverse`);
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("lat", String(lat));
   url.searchParams.set("lon", String(lon));
   url.searchParams.set("zoom", "15");
   url.searchParams.set("addressdetails", "1");
 
-  const res = await fetch(url.toString(), {
+  const fetchUrl = maybeRewriteUpstreamUrl(url, env);
+  const res = await fetch(fetchUrl.toString(), {
     headers: {
       Accept: "application/json",
       "User-Agent": NOMINATIM_USER_AGENT,

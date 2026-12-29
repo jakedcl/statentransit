@@ -33,7 +33,11 @@ import type { AppEnv } from "./api";
 
 type NearbyCtx = Context<AppEnv>;
 
-async function cachedPlaceLabel(lat: number, lon: number): Promise<{
+async function cachedPlaceLabel(
+  env: AppEnv["Bindings"],
+  lat: number,
+  lon: number,
+): Promise<{
   label: string;
   source: "gtfs" | "nominatim";
 }> {
@@ -45,7 +49,7 @@ async function cachedPlaceLabel(lat: number, lon: number): Promise<{
         gtfsSchedule,
         lat,
         lon,
-        () => fetchNominatimPlaceLabel(lat, lon),
+        () => fetchNominatimPlaceLabel(lat, lon, undefined, env),
       );
       return new Response(JSON.stringify(resolved), {
         headers: {
@@ -128,7 +132,7 @@ export async function routesNearbyHandler(c: NearbyCtx) {
     parseCommuteDirection(c.req.query("direction")) ?? "to_city";
 
   const now = new Date();
-  const place = await cachedPlaceLabel(lat, lon);
+  const place = await cachedPlaceLabel(c.env, lat, lon);
   const hint = nearMeLocationHint(commute, lat, lon);
   if (hint) {
     return c.json({
