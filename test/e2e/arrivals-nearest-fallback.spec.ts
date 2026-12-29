@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 // Mocked API payloads: checks the display when no stop is within the normal near range.
 test("Arrivals lists the nearest stops with distance when beyond the near range", async ({ page }) => {
@@ -15,25 +15,12 @@ test("Arrivals lists the nearest stops with distance when beyond the near range"
     { stopId: "200536", name: "Victory Blvd / Stop B", lat: 40.62, lon: -74.1 },
   ]);
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
-    json: { "200535": { arrivals: [], alerts: [] }, "200536": { arrivals: [], alerts: [] } },
-  }));
+  await routeArrivalsPollBatchStatic(page, { "200535": { arrivals: [], alerts: [] }, "200536": { arrivals: [], alerts: [] } });
 
   await Promise.all([
-    page.waitForResponse((r) => r.url().includes("/api/gtfs/geo")),
+    page.waitForResponse(
+      (r) => r.url().includes("/data/gtfs-geo-") || r.url().includes("/api/gtfs/geo"),
+    ),
     page.goto("/"),
   ]);
   await expect(page.locator(".arrivals-far-note")).toContainText("No SIM stops within 0.75 mi.");

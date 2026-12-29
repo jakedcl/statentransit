@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { cdpTouchFlick, cdpTouchSwipe } from "./helpers/sheet-cdp-touch";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 
 const VIEWPORT = { width: 375, height: 812 };
 const NOW = () => new Date().toISOString();
@@ -109,29 +109,22 @@ async function mockHomeArrivals(page: Page) {
   }));
   await mockGtfsGeoNearbyStops(page, stops, "to_city",
     Object.fromEntries(stops.map((s, i) => [s.stopId, routes[i]])));
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: Object.fromEntries(stops.map((s, i) => [s.stopId, {
-        arrivals: [{
-          routeShortName: routes[i], destinationName: "MIDTOWN", minutesAway: 5,
-          vehicleRef: String(i), trackingState: "live",
-        }],
-        alerts: [],
-      }])),
-    }),
+  await routeArrivalsPollBatch(page, () =>
+    Object.fromEntries(
+      stops.map((s, i) => [
+        s.stopId,
+        {
+          arrivals: [{
+            routeShortName: routes[i],
+            destinationName: "MIDTOWN",
+            minutesAway: 5,
+            vehicleRef: String(i),
+            trackingState: "live",
+          }],
+          alerts: [],
+        },
+      ]),
+    ),
   );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),

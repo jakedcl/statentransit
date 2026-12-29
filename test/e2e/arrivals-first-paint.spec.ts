@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { gtfsGeoPayloadForNearbyStops } from "./helpers/mock-network-map-api";
+import { gtfsGeoPayloadForNearbyStops, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 test("Arrivals uses the saved spot and reserves two cards while stops load", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -19,42 +19,28 @@ test("Arrivals uses the saved spot and reserves two cards while stops load", asy
 
   let releaseGeo!: () => void;
   const geoReady = new Promise<void>((resolve) => { releaseGeo = resolve; });
-  await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
-  await page.route("**/api/gtfs/geo", async (route) => {
+  const geoPayload = gtfsGeoPayloadForNearbyStops(
+    [0, 1].map((i) => ({
+      stopId: String(200535 + i),
+      name: `Victory Blvd / Stop ${i}`,
+      lat: 40.6087,
+      lon: -74.153 + i * 0.0001,
+    })),
+  );
+  const fulfillGeo = async (route: import("@playwright/test").Route) => {
     await geoReady;
-    await route.fulfill({
-      json: gtfsGeoPayloadForNearbyStops(
-        [0, 1].map((i) => ({
-          stopId: String(200535 + i),
-          name: `Victory Blvd / Stop ${i}`,
-          lat: 40.6087,
-          lon: -74.153 + i * 0.0001,
-        })),
-      ),
-    });
-  });
+    await route.fulfill({ json: geoPayload });
+  };
+  await page.route("**/api/health", (route) => route.fulfill({ json: { fixtureMode: false } }));
+  await page.route("**/data/gtfs-geo-*.json", fulfillGeo);
+  await page.route("**/api/gtfs/geo", fulfillGeo);
   await page.route("**/api/stops/*/monitoring", (route) => route.fulfill({
     json: { arrivals: [], alerts: [] },
   }));
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
-    json: {
+  await routeArrivalsPollBatchStatic(page, {
       "200535": { arrivals: [], alerts: [] },
       "200536": { arrivals: [], alerts: [] },
-    },
-  }));
+    });
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
 
   await page.goto("/");

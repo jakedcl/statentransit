@@ -109,6 +109,39 @@ export function defaultLiveBoardJson(
 }
 
 /** Home arrivals poll (`/api/live/board`); still mocks legacy batch URL for older tests. */
+/** Override `/api/live/board` vehicles feed (home map uses live board, not `/api/vehicles`). */
+export async function stubLiveBoardVehicles(
+  page: Page,
+  options: {
+    vehicles?: unknown[];
+    feedStatus?: string;
+    delayMs?: number;
+    error?: string;
+  } = {},
+) {
+  let requests = 0;
+  await page.route("**/api/live/board?*", async (route) => {
+    requests++;
+    if (options.delayMs) {
+      await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+    }
+    const base = defaultLiveBoardJson();
+    await route.fulfill({
+      json: {
+        ...base,
+        vehicles: options.vehicles ?? base.vehicles,
+        feedStatus: options.feedStatus ?? base.feedStatus,
+        error: options.error,
+      },
+    });
+  });
+  return {
+    get requests() {
+      return requests;
+    },
+  };
+}
+
 export async function mockLiveBoardApi(
   page: Page,
   monitoring: Record<string, unknown> = {},
@@ -124,6 +157,33 @@ export async function mockLiveBoardApi(
       },
     }),
   );
+}
+
+/** Same batch monitoring JSON for legacy `/api/stops/monitoring` and `/api/live/board`. */
+export async function routeArrivalsPollBatchStatic(
+  page: Page,
+  monitoring: Record<string, unknown>,
+) {
+  await routeArrivalsPollBatch(page, () => monitoring);
+}
+
+export async function routeArrivalsPollBatch(
+  page: Page,
+  buildMonitoring: (stopIds: string[]) => Record<string, unknown>,
+  hooks?: { onLegacyBatch?: () => void; onLiveBoard?: () => void },
+) {
+  await page.route("**/api/stops/monitoring?*", (route) => {
+    hooks?.onLegacyBatch?.();
+    const ids =
+      new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    return route.fulfill({ json: buildMonitoring(ids) });
+  });
+  await page.route("**/api/live/board?*", (route) => {
+    hooks?.onLiveBoard?.();
+    const ids =
+      new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    return route.fulfill({ json: defaultLiveBoardJson(buildMonitoring(ids)) });
+  });
 }
 
 /** Mock slim /api/network/map + precomputed /api/network/lines for e2e. */

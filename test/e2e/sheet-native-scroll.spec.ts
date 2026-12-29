@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 import { touchSwipe } from "./helpers/sheet-touch";
 
 const VIEWPORT = { width: 375, height: 812 };
@@ -14,7 +15,6 @@ async function mockHomeArrivals(page: import("@playwright/test").Page) {
       }),
     );
   });
-  const { mockGtfsGeoNearbyStops } = await import("./helpers/mock-network-map-api");
   await mockGtfsGeoNearbyStops(page, [
     {
       stopId: "200535",
@@ -29,22 +29,7 @@ async function mockHomeArrivals(page: import("@playwright/test").Page) {
       lon: -74.135,
     },
   ]);
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [
             {
@@ -58,9 +43,7 @@ await page.route("**/api/stops/monitoring?*", (route) =>
           alerts: [],
         },
         "203614": { arrivals: [], alerts: [] },
-      },
-    }),
-  );
+      });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),
   );
@@ -75,7 +58,6 @@ test.describe("sheet native content scroll", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    const { mockNetworkMapApi } = await import("./helpers/mock-network-map-api");
     await mockNetworkMapApi(page);
     await mockHomeArrivals(page);
     await page.goto("/");

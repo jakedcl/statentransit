@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 const SI = { lat: 40.6149, lon: -74.1345 };
 const DEST = "PORT RICHMOND via WATCHOGUE";
@@ -22,22 +22,7 @@ test.describe("scheduled inline wrap (mobile)", () => {
       { "200535": "SIM3C" },
     );
     const iso = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
-      await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: {
+    await routeArrivalsPollBatchStatic(page, {
           "200535": {
             arrivals: [
               {
@@ -67,9 +52,7 @@ await page.route("**/api/stops/monitoring?*", (route) =>
             ],
             alerts: [],
           },
-        },
-      }),
-    );
+        });
     await page.route("**/api/vehicles", (route) =>
       route.fulfill({ json: { vehicles: [], routes: [] } }),
     );
@@ -119,9 +102,7 @@ test.describe("scheduled inline wrap (desktop)", () => {
       { "200535": "SIM3C" },
     );
     const iso = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: {
+    await routeArrivalsPollBatchStatic(page, {
           "200535": {
             arrivals: [
               {
@@ -151,9 +132,7 @@ test.describe("scheduled inline wrap (desktop)", () => {
             ],
             alerts: [],
           },
-        },
-      }),
-    );
+        });
     await page.goto("/");
     const scheduled = page.locator(".stop-card--arrivals .arrival-scheduled").first();
     await expect(scheduled).toBeVisible({ timeout: 15_000 });
@@ -173,8 +152,7 @@ for (const [width, height] of [[375, 812], [1280, 800]]) {
     await mockNetworkMapApi(page);
     await mockGtfsGeoNearbyStops(page, [{ stopId: "200535", name: "Victory Blvd", ...SI }]);
     const summary = "Buses are running with delays due to heavy traffic";
-    await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({
-      json: {
+    await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [5, 1440, 1450].map((minutesAway, i) => ({
             routeShortName: "SIM3C", lineRef: "MTA NYCT_SIM3C", directionId: 0,
@@ -184,8 +162,7 @@ for (const [width, height] of [[375, 812], [1280, 800]]) {
           })),
           alerts: [{ situationId: "a", summary, description: "", affectedLineRefs: ["SIM3C"] }],
         },
-      },
-    }));
+      });
     await page.goto("/");
     const card = page.locator(".stop-card--arrivals").first();
     await expect(card.locator(".arrival-row--dest-continued .arrival-scheduled__time")).toHaveCount(2);

@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import {
+  mockGtfsGeoNearbyStops,
+  mockNetworkMapApi,
+  routeArrivalsPollBatchStatic,
+} from "./helpers/mock-network-map-api";
 
 test.describe("travel direction filter (mobile)", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
@@ -19,32 +23,15 @@ test.describe("travel direction filter (mobile)", () => {
       "to_city",
       { "200535": ["SIM3C"] },
     );
-      await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
+    await routeArrivalsPollBatchStatic(page, {
+      "200535": {
+        stopCode: "200535",
+        responseTimestamp: new Date().toISOString(),
+        fetchedAt: new Date().toISOString(),
+        arrivals: [],
+        alerts: [],
       },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (r) =>
-      r.fulfill({
-        json: {
-          "200535": {
-            stopCode: "200535",
-            responseTimestamp: new Date().toISOString(),
-            fetchedAt: new Date().toISOString(),
-            arrivals: [],
-            alerts: [],
-          },
-        },
-      }),
-    );
+    });
 
     await page.goto("/");
     const bar = page.getByTestId("map-filter-bar");

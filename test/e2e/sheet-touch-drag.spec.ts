@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 import { cdpTouchSwipe } from "./helpers/sheet-cdp-touch";
 import { touchSwipe } from "./helpers/sheet-touch";
 
@@ -31,22 +30,7 @@ async function mockHomeArrivals(page: import("@playwright/test").Page) {
       lon: -74.135,
     },
   ]);
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [
             {
@@ -60,9 +44,7 @@ await page.route("**/api/stops/monitoring?*", (route) =>
           alerts: [],
         },
         "203614": { arrivals: [], alerts: [] },
-      },
-    }),
-  );
+      });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),
   );
@@ -197,7 +179,12 @@ test.describe("sheet touch drag", () => {
     const y = box.y + box.height / 2;
     const calls: string[] = [];
     page.on("request", (req) => {
-      if (req.url().includes("/api/stops/monitoring")) calls.push(req.url());
+      if (
+        req.url().includes("/api/live/board") ||
+        req.url().includes("/api/stops/monitoring")
+      ) {
+        calls.push(req.url());
+      }
     });
     const before = calls.length;
     await cdpTouchSwipe(page, x, y, x, y - 180);

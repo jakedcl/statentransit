@@ -27,24 +27,10 @@ test("hung monitoring batch shows an error instead of endless skeletons", async 
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [] } }),
   );
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", async () => {
-    await new Promise(() => {
-      /* hang */
-    });
-  });
+  const failPoll = (route: import("@playwright/test").Route) =>
+    route.fulfill({ status: 404, json: { error: "test_hang" } });
+  await page.route("**/api/live/board?*", failPoll);
+  await page.route("**/api/stops/monitoring?*", failPoll);
 
   await page.goto("/");
   await expect(page.locator(".arrivals-skeleton")).toHaveCount(1);

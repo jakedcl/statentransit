@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { chooseMyLocation, homeLocationButton } from "./helpers/home-location";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, stubLiveBoardVehicles } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
@@ -173,19 +173,20 @@ async function waitForMenuAboveStatusPill(page: Page) {
 }
 
 async function stubDelayedVehicleFailures(page: Page, delayMs: number) {
-  let requests = 0;
-  await page.route("**/api/vehicles", async (route) => {
-    requests++;
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-    await route.fulfill({
-      json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
-    });
+  return stubLiveBoardVehicles(page, {
+    delayMs,
+    feedStatus: "operator_failed",
+    error: "feed_unavailable",
+    vehicles: [],
   });
-  return {
-    get requests() {
-      return requests;
-    },
-  };
+}
+
+async function stubVehicleFeedFailures(page: Page) {
+  return stubLiveBoardVehicles(page, {
+    feedStatus: "operator_failed",
+    error: "feed_unavailable",
+    vehicles: [],
+  });
 }
 
 async function openHomeMenuLocationOff(page: Page) {
@@ -233,22 +234,16 @@ test.describe("location menu opens beside the home button", () => {
   });
 
   test("buses status pill stays readable with menu open (mobile 375x812)", async ({ page }) => {
-    let requests = 0;
-    await page.route("**/api/vehicles", (route) => {
-      requests++;
-      return route.fulfill({
-        json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
-      });
-    });
     await mockLocationDenied(page);
     await mockNetworkMapApi(page);
+    const vehicles = await stubVehicleFeedFailures(page);
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
     const status = page.locator(".shell-map__status");
     await expect(status).toContainText("Buses aren't on the map yet.");
     await homeLocationButton(page).click();
@@ -299,22 +294,16 @@ test.describe("location menu opens beside the home button", () => {
 
   test("buses status pill on short mobile 375x667", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    let requests = 0;
-    await page.route("**/api/vehicles", (route) => {
-      requests++;
-      return route.fulfill({
-        json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
-      });
-    });
     await mockLocationDenied(page);
     await mockNetworkMapApi(page);
+    const vehicles = await stubVehicleFeedFailures(page);
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
     await expect(page.locator(".shell-map__status")).toContainText("Buses aren't on the map yet.");
     await homeLocationButton(page).click();
     await expect(page.locator("#location-menu")).toBeVisible();

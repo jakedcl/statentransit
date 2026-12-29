@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { DOWNTOWN_HUB } from "../../config/downtown-hub.data";
 import { semanticDirectionForRouteGtfs } from "../../config/route-travel-semantic";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 
 const SI_HOME = { lat: 40.6149, lon: -74.1345 };
 
@@ -36,55 +36,39 @@ async function mockMonitoring(page: Page) {
     route.fulfill({ json: { ok: true, fixtureMode: false, scheduleReliable: true } }),
   );
   const requested: string[][] = [];
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) => {
-    const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+  await routeArrivalsPollBatch(page, (ids) => {
     requested.push(ids);
     const now = Date.now();
-    return route.fulfill({
-      json: Object.fromEntries(
-        ids.map((id) => {
-          const mins = minutesFor(id);
-          const { route: routeShortName, directionId } = siBoundRouteAt(id);
-          const iso = new Date(now + mins * 60_000).toISOString();
-          return [
-            id,
-            {
-              stopCode: id,
-              fetchedAt: new Date(now).toISOString(),
-              responseTimestamp: new Date(now).toISOString(),
-              alerts: [],
-              arrivals: [
-                {
-                  lineRef: `MTA NYCT_${routeShortName}`,
-                  routeShortName,
-                  directionId,
-                  destinationName: "Staten Island",
-                  expectedArrivalTime: iso,
-                  aimedArrivalTime: iso,
-                  minutesAway: mins,
-                  trackingState: "live",
-                  vehicleRef: `bus-${id}`,
-                  tripId: `trip-${id}`,
-                },
-              ],
-            },
-          ];
-        }),
-      ),
-    });
+    return Object.fromEntries(
+      ids.map((id) => {
+        const mins = minutesFor(id);
+        const { route: routeShortName, directionId } = siBoundRouteAt(id);
+        const iso = new Date(now + mins * 60_000).toISOString();
+        return [
+          id,
+          {
+            stopCode: id,
+            fetchedAt: new Date(now).toISOString(),
+            responseTimestamp: new Date(now).toISOString(),
+            alerts: [],
+            arrivals: [
+              {
+                lineRef: `MTA NYCT_${routeShortName}`,
+                routeShortName,
+                directionId,
+                destinationName: "Staten Island",
+                expectedArrivalTime: iso,
+                aimedArrivalTime: iso,
+                minutesAway: mins,
+                trackingState: "live",
+                vehicleRef: `bus-${id}`,
+                tripId: `trip-${id}`,
+              },
+            ],
+          },
+        ];
+      }),
+    );
   });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),
@@ -139,7 +123,9 @@ test.describe("Downtown hub preset", () => {
     const hubItem = page.getByRole("menuitem", { name: /Downtown Manhattan/ });
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} lines to Staten Island`);
     const monitoringAfterHub = page.waitForResponse(
-      (r) => r.url().includes("/api/stops/monitoring") && r.ok(),
+      (r) =>
+        (r.url().includes("/api/live/board") || r.url().includes("/api/stops/monitoring")) &&
+        r.ok(),
     );
     await hubItem.click();
     await monitoringAfterHub;

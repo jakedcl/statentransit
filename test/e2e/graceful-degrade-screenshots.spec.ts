@@ -45,22 +45,7 @@ test("capture mobile screenshots for graceful degradation PR", async ({ browser 
       "to_city",
       { "200535": "SIM3C" },
     );
-      await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: {
+    await routeArrivalsPollBatchStatic(page, {
           "200535": {
             stopCode: "200535",
             arrivals: [
@@ -75,9 +60,7 @@ await page.route("**/api/stops/monitoring?*", (route) =>
             ],
             alerts: [],
           },
-        },
-      }),
-    );
+        });
     await page.route("**/api/network/map", (route) =>
       route.fulfill({
         status: 200,
@@ -118,11 +101,15 @@ await page.route("**/api/stops/monitoring?*", (route) =>
       "to_city",
       { "200535": "SIM3C" },
     );
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({ status: 500, body: "fail" }),
-    );
-    await page.route("**/api/network/map", (route) => route.abort("failed"));
-    await page.route("**/api/network/lines", (route) => route.abort("failed"));
+    const failPoll = (route: import("@playwright/test").Route) =>
+      route.fulfill({ status: 500, body: "fail" });
+    await page.route("**/api/live/board?*", failPoll);
+    await page.route("**/api/stops/monitoring?*", failPoll);
+    const abortMap = (route: import("@playwright/test").Route) => route.abort("failed");
+    await page.route("**/api/network/map", abortMap);
+    await page.route("**/api/network/lines", abortMap);
+    await page.route("**/data/network-map-*.json", abortMap);
+    await page.route("**/data/network-lines-*.json", abortMap);
     await page.goto("/");
     await page.waitForSelector("text=Arrivals didn’t load.");
     await page.waitForSelector("text=Map lines didn’t load. Retry.");

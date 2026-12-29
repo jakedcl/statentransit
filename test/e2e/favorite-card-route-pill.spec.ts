@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 const SI = { lat: 40.6149, lon: -74.1345 };
 
@@ -20,22 +20,7 @@ test("home stop card route bullet opens the route page", async ({ page }) => {
     { "200535": "SIM3C" },
   );
   const at = new Date(Date.now() + 8 * 60_000).toISOString();
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           stopCode: "200535",
           responseTimestamp: new Date().toISOString(),
@@ -63,9 +48,7 @@ await page.route("**/api/stops/monitoring?*", (route) =>
           ],
           alerts: [],
         },
-      },
-    }),
-  );
+      });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),
   );

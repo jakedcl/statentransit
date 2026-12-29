@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 import type { NearbySimStop } from "../../client/lib/types";
 
 const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "/opt/cursor/artifacts";
@@ -88,25 +88,9 @@ async function mockArrivals(page: import("@playwright/test").Page) {
       lon: stop.lon,
     })),
   );
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
+  await routeArrivalsPollBatch(page, () =>
+    Object.fromEntries(manyStops().map((s) => [s.stopId, monitoringPayload()])),
   );
-
-await page.route("**/api/stops/monitoring?*", (route) => {
-    const payload = Object.fromEntries(
-      manyStops().map((s) => [s.stopId, monitoringPayload()]),
-    );
-    return route.fulfill({ json: payload });
-  });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       status: 200,

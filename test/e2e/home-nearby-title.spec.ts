@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 test("home titles the nearby stop cards 'Nearby stops'", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -24,22 +24,7 @@ test("home titles the nearby stop cards 'Nearby stops'", async ({ page }) => {
       lon: -74.135,
     },
   ]);
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({ json: { "200535": { stopCode: "200535", responseTimestamp: new Date().toISOString(), fetchedAt: new Date().toISOString(), arrivals: [], alerts: [] } } }),
-  );
+  await routeArrivalsPollBatchStatic(page, { "200535": { stopCode: "200535", responseTimestamp: new Date().toISOString(), fetchedAt: new Date().toISOString(), arrivals: [], alerts: [] } });
 
   await page.goto("/");
   const title = page.getByRole("heading", { name: "Nearby stops", level: 2 });

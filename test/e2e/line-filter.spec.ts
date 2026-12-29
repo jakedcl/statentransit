@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import {
+  defaultLiveBoardJson,
+  mockGtfsGeoNearbyStops,
+  mockNetworkMapApi,
+  routeArrivalsPollBatch,
+} from "./helpers/mock-network-map-api";
 import { openLayersPanel } from "./helpers/layers-panel";
 
 const NOW = () => new Date().toISOString();
@@ -47,23 +52,30 @@ async function setup(page: Page, vehicles: { id: string; route: string }[] = [])
     );
   });
   await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
-  await page.route("**/api/vehicles", (r) =>
+  const mappedVehicles = vehicles.map((v) => ({
+    ...v,
+    lat: 40.6149,
+    lon: -74.1345,
+    directionId: 0,
+    bearing: 90,
+  }));
+  const vehiclePayload = {
+    asOf: NOW(),
+    fetchedAt: NOW(),
+    source: "fixture",
+    routes: [...new Set(vehicles.map((v) => v.route))],
+    vehicles: mappedVehicles,
+  };
+  await page.route("**/api/live/board?*", (r) =>
     r.fulfill({
       json: {
-        asOf: NOW(),
-        fetchedAt: NOW(),
-        source: "fixture",
-        routes: [],
-        vehicles: vehicles.map((v) => ({
-          ...v,
-          lat: 40.6149,
-          lon: -74.1345,
-          directionId: 0,
-          bearing: 90,
-        })),
+        ...defaultLiveBoardJson(),
+        ...vehiclePayload,
+        activeRoutes: vehiclePayload.routes,
       },
     }),
   );
+  await page.route("**/api/vehicles", (r) => r.fulfill({ json: vehiclePayload }));
   // Stop A serves SIM3C and SIM34, stop B serves SIM33.
   await mockGtfsGeoNearbyStops(
     page,
@@ -74,27 +86,10 @@ async function setup(page: Page, vehicles: { id: string; route: string }[] = [])
     "to_city",
     { "200535": ["SIM3C", "SIM34"], "203614": ["SIM33"] },
   );
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (r) =>
-    r.fulfill({
-      json: {
-        "200535": monitoring("200535", ["SIM3C", "SIM34"]),
-        "203614": monitoring("203614", ["SIM33"]),
-      },
-    }),
-  );
+  await routeArrivalsPollBatch(page, () => ({
+    "200535": monitoring("200535", ["SIM3C", "SIM34"]),
+    "203614": monitoring("203614", ["SIM33"]),
+  }));
 }
 
 async function openPicker(page: Page) {

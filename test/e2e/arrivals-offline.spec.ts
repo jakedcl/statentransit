@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 
 // Mocked MTA payloads: this checks offline copy and reconnect behavior, not live data.
 test("offline Arrivals shows the last successful load time and refreshes on reconnect", async ({ page, context }) => {
@@ -26,39 +26,24 @@ test("offline Arrivals shows the last successful load time and refreshes on reco
     { "200535": "SIM3C" },
   );
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
-    await page.route("**/api/live/board?*", (route) =>
-    route.fulfill({
-      json: {
-        asOf: new Date().toISOString(),
-        vehicles: [],
-        vehiclesFetchedAt: new Date().toISOString(),
-        feedStatus: "ok",
-        monitoring: {},
-        activeRoutes: [],
-      },
-    }),
-  );
-
-await page.route("**/api/stops/monitoring?*", (route) => {
+  await routeArrivalsPollBatch(page, () => {
     batchCalls += 1;
-    return route.fulfill({
-      json: {
-        "200535": {
-          stopCode: "200535",
-          arrivals: [{
-            routeShortName: "SIM3C",
-            directionId: 0,
-            destinationName: "Manhattan",
-            minutesAway: 6,
-            aimedArrivalTime: new Date(Date.now() + 6 * 60_000).toISOString(),
-            expectedArrivalTime: null,
-            trackingState: "live",
-            vehicleRef: "v1",
-          }],
-          alerts: [],
-        },
+    return {
+      "200535": {
+        stopCode: "200535",
+        arrivals: [{
+          routeShortName: "SIM3C",
+          directionId: 0,
+          destinationName: "Manhattan",
+          minutesAway: 6,
+          aimedArrivalTime: new Date(Date.now() + 6 * 60_000).toISOString(),
+          expectedArrivalTime: null,
+          trackingState: "live",
+          vehicleRef: "v1",
+        }],
+        alerts: [],
       },
-    });
+    };
   });
 
   await page.goto("/");
