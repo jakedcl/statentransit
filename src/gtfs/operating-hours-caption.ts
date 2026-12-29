@@ -12,8 +12,11 @@ const PEAK_GAP_MINUTES = 120;
 /** Merge overlaps/adjacent direction windows closer than this (minutes). */
 const ADJACENT_MERGE_MINUTES = 20;
 
-/** Continuous span at least this long, starting early and past midnight, counts as 24h. */
-const MIN_24H_SPAN_MINUTES = 20 * 60;
+/**
+ * Overnight gap (last trip past midnight to first trip next morning) must be at most
+ * this long to label service as "24 hrs".
+ */
+const MAX_24H_OVERNIGHT_GAP_MINUTES = 60;
 
 const LABEL_24_HRS = "24 hrs";
 
@@ -121,13 +124,21 @@ function clusterForDisplay(intervals: TimeInterval[]): TimeInterval[] {
   return out;
 }
 
+/** Minutes between last departure after midnight and first departure the next morning. */
+function overnightGapMinutes(start: number, end: number): number {
+  const day = 24 * 60;
+  if (end - start >= day) return 0;
+  if (end < day) return Number.POSITIVE_INFINITY;
+  return start + day - end;
+}
+
 export function isContinuous24HourCoverage(intervals: TimeInterval[]): boolean {
   const merged = mergeAdjacentIntervals(intervals);
   if (merged.length !== 1) return false;
   const { start, end } = merged[0];
   if (start > 5 * 60) return false;
   if (end < 24 * 60) return false;
-  return end - start >= MIN_24H_SPAN_MINUTES;
+  return overnightGapMinutes(start, end) <= MAX_24H_OVERNIGHT_GAP_MINUTES;
 }
 
 function formatRangeCompact(start: number, end: number): string {

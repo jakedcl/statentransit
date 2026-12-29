@@ -277,6 +277,15 @@ describe("formatTimeIntervalsCaption", () => {
       "24 hrs",
     );
   });
+
+  it("rejects long overnight gaps even when span crosses midnight", () => {
+    expect(
+      isContinuous24HourCoverage([
+        { start: gtfsTimeToMinutes("04:00:00"), end: gtfsTimeToMinutes("20:46:00") },
+        { start: gtfsTimeToMinutes("10:20:00"), end: gtfsTimeToMinutes("25:25:00") },
+      ]),
+    ).toBe(false);
+  });
 });
 
 describe("formatRouteOperatingHoursCaption", () => {
@@ -354,7 +363,7 @@ describe("committed GTFS schedule captions", () => {
     expect(sim1).toBe("Weekdays · 5:01–9:39 AM & 2:50–8:30 PM");
     expect(formatRouteOperatingHoursCaption(gtfsSchedule, "SIM1C")).toBe("Daily · 24/7");
     expect(formatRouteOperatingHoursCaption(gtfsSchedule, "SIM4C")).toBe(
-      "Weekdays · 24 hrs · Sat · 4:30 AM–10:32 PM · Sun · 5:00 AM–10:07 PM",
+      "Weekdays · 4:00 AM–1:25 AM · Sat · 4:30 AM–10:32 PM · Sun · 5:00 AM–10:07 PM",
     );
     expect(formatRouteOperatingHoursCaption(gtfsSchedule, "SIM31")).toBe(
       "Weekdays · 5:00–10:16 AM & 3:40–8:39 PM",
