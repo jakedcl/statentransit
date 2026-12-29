@@ -12,11 +12,7 @@ import {
   MAP_VIA_STREETS,
   type LabelAnchor,
 } from "@config/map-places";
-/**
- * Outlines of Staten Island and Manhattan, pushed ~80 m past the shore and simplified (the
- * water layer draws over the excess). From NYC Open Data "Borough Boundaries" (gthc-hcne).
- */
-import focusLand from "./focus-land.json";
+import { MANHATTAN_LAND, STATEN_ISLAND_LAND } from "./focus-land";
 
 /** SimBus map colors: brand blues, with the two boroughs SIM buses serve in white. */
 export const MAP_COLORS = {
@@ -83,7 +79,7 @@ const MAP_LABELS: readonly Label[] = [
   { kind: "crossing", name: "Lincoln Tunnel", lon: -74.03, lat: 40.7685, anchor: "right" },
 ];
 
-const focusPolygons = [...focusLand["Staten Island"], ...focusLand.Manhattan];
+const focusPolygons = [...STATEN_ISLAND_LAND, ...MANHATTAN_LAND];
 
 /** Everything but the two boroughs: a big rectangle with their outlines cut out. */
 const dimLandData: GeoJSON.Feature = {
