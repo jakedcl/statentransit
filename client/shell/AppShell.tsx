@@ -9,7 +9,13 @@ import { LayersPanel } from "../views/LayersPanel";
 import { LayersPanelBackdrop } from "../views/LayersPanelBackdrop";
 import { MapControls } from "./MapControls";
 import { MapFilterBar } from "./MapFilterBar";
-import { BottomSheet, MapStripHit, SheetProvider, useSheet } from "./BottomSheet";
+import {
+  BottomSheet,
+  MapStripHit,
+  SheetProvider,
+  useSheet,
+  type SheetSnap,
+} from "./BottomSheet";
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
 import { EmbedScaleRoot } from "./EmbedScaleRoot";
@@ -121,8 +127,15 @@ function SheetNavHeader({
 /**
  * Like a native stack: a new page opens at its top, and going back returns to where you were.
  */
-function useScrollMemory(path: string): void {
-  const saved = useRef(new Map<number, number>());
+function useNavigationStackMemory(
+  path: string,
+  snap: SheetSnap,
+  setSnap: (next: SheetSnap) => void,
+): void {
+  const savedScroll = useRef(new Map<number, number>());
+  const savedSnap = useRef(new Map<number, SheetSnap>());
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
   const visits = useRef(0);
   useLayoutEffect(() => {
     const content = document.getElementById("main");
@@ -130,17 +143,18 @@ function useScrollMemory(path: string): void {
     // A tagged history entry is one we have been on before, so this is Back or Forward. (A
     // popstate flag would not do: the router may render the page before our listener runs.)
     const state = window.history.state as { visit?: number } | null;
-    const known = state?.visit !== undefined && saved.current.has(state.visit);
+    const known =
+      state?.visit !== undefined && savedScroll.current.has(state.visit);
     const visit = known ? state!.visit! : ++visits.current;
     if (!known) {
-      saved.current.set(visit, 0);
+      savedScroll.current.set(visit, 0);
       window.history.replaceState({ ...state, visit }, "");
     }
-    const wanted = saved.current.get(visit) ?? 0;
-    content.scrollTop = wanted;
+    const rememberedSnap = savedSnap.current.get(visit);
+    if (known && rememberedSnap) setSnap(rememberedSnap);
 
-    // The list can land a few frames after the page does; go to the old spot once it exists.
-    let restoring = content.scrollTop < wanted;
+    const wanted = savedScroll.current.get(visit) ?? 0;
+    let restoring = wanted > 0;
     const grown = new ResizeObserver(() => {
       if (!restoring) return;
       content.scrollTop = wanted;
@@ -150,25 +164,40 @@ function useScrollMemory(path: string): void {
       restoring = false;
       grown.disconnect();
     };
+    const tryScroll = () => {
+      if (wanted <= 0) return;
+      content.scrollTop = wanted;
+      if (content.scrollTop >= wanted - 1) stopRestoring();
+    };
     const timer = window.setTimeout(stopRestoring, 1500);
+    // The list or sheet height can land a few frames after the route; retry until it sticks.
+    tryScroll();
+    if (rememberedSnap) {
+      requestAnimationFrame(() => {
+        tryScroll();
+        requestAnimationFrame(tryScroll);
+      });
+    }
     if (restoring && content.firstElementChild) grown.observe(content.firstElementChild);
 
     const onScroll = () => {
-      if (!restoring) saved.current.set(visit, content.scrollTop);
+      if (!restoring) savedScroll.current.set(visit, content.scrollTop);
     };
     content.addEventListener("scroll", onScroll, { passive: true });
     content.addEventListener("pointerdown", stopRestoring, { passive: true });
     content.addEventListener("wheel", stopRestoring, { passive: true });
     return () => {
-      // Leaving the page: persist scroll even if the last move did not emit `scroll`.
-      saved.current.set(visit, content.scrollTop);
+      // The routed view may already be swapped before this runs; keep the last in-page values.
+      const prevScroll = savedScroll.current.get(visit) ?? 0;
+      savedScroll.current.set(visit, Math.max(prevScroll, content.scrollTop));
+      savedSnap.current.set(visit, snapRef.current);
       window.clearTimeout(timer);
       stopRestoring();
       content.removeEventListener("scroll", onScroll);
       content.removeEventListener("pointerdown", stopRestoring);
       content.removeEventListener("wheel", stopRestoring);
     };
-  }, [path]);
+  }, [path, setSnap]);
 }
 
 /** Start loading a route's stops on press, a beat before the click arrives. */
@@ -189,7 +218,8 @@ function Shell({
   const search = useSearch();
   const { embedShowcase: sceneEmbed } = useScene();
   const lite = embedShowcase || sceneEmbed;
-  useScrollMemory(path);
+  const { snap, setSnap } = useSheet();
+  useNavigationStackMemory(path, snap, setSnap);
   const navigations = useRef(0);
   const first = useRef(true);
   useEffect(() => {
