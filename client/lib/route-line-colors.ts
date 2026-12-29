@@ -1,5 +1,5 @@
-/** Routes that are not running (default map + legend): neutral grey. */
-export const INACTIVE_LINE_COLOR = "#b4bac4";
+/** Routes that are not running (default map + legend): cool grey, quiet on the white boroughs. */
+export const INACTIVE_LINE_COLOR = "#bcc7d8";
 
 function parseColor(color: string): [number, number, number] | null {
   if (color.startsWith("#") && color.length === 7) {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { FAVORITES_MODE_EMPTY_LINES } from "../../config/favorite-routes-messages.ts";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
-const IDLE_LINE = "#b4bac4";
+const IDLE_LINE = "#bcc7d8";
 const FAVORITES = ["SIM1", "SIM8", "SIM22"];
 
 function busAt(id: string, route: string) {
