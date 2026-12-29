@@ -125,6 +125,8 @@ const SHEET_FOLLOW_MS = 320;
 const ROUTE_STATUS_POLL_MS = 5 * 60_000;
 /** Retry quickly after a transient vehicles miss instead of waiting for the 30s poll. */
 const BUS_FAST_RETRY_MS = 2_500;
+/** Buses loaded longer ago than this (laptop asleep, feed down) come off the map. */
+const BUS_MAX_AGE_MS = 5 * 60_000;
 /** Ignore visibility/focus churn right after mount (it stacks with the initial fetch). */
 const BUS_MOUNT_VISIBILITY_GRACE_MS = 1_500;
 const STOP_FOCUS_ZOOM = 15;
@@ -528,6 +530,7 @@ export default function MapCanvas() {
     let intervalId = 0;
     let fastRetryId = 0;
     const mountedAt = Date.now();
+    let loadedAt: number | null = null;
 
     const loadVehicles = (): Promise<void> => {
       if (pendingVehicles.current) return pendingVehicles.current;
@@ -537,6 +540,7 @@ export default function MapCanvas() {
             throw new Error("Bus positions unavailable");
           }
           if (!cancelled) {
+            loadedAt = Date.now();
             setVehicles(payload.vehicles);
             setVehiclesKnown(true);
             setBusFailures(0);
@@ -564,6 +568,12 @@ export default function MapCanvas() {
     };
 
     const refresh = () => {
+      if (loadedAt !== null && Date.now() - loadedAt > BUS_MAX_AGE_MS) {
+        loadedAt = null;
+        setVehicles([]);
+        setVehiclesKnown(false);
+        sceneRef.current.setScene({ networkVehicles: null, networkVehiclesFetchedAt: null });
+      }
       void loadVehicles().catch(() => undefined);
     };
     refreshVehiclesRef.current = refresh;
