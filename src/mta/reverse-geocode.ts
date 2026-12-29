@@ -16,16 +16,24 @@ type NominatimReverse = {
   display_name?: string;
 };
 
+function isAdministrativeMicroarea(place: string): boolean {
+  return /community board|manhattan\s+community|cb\s*\d/i.test(place);
+}
+
 export function formatNominatimLabel(body: NominatimReverse): string | null {
   const a = body.address;
   if (!a) return null;
+  const district =
+    a.city_district && !isAdministrativeMicroarea(a.city_district)
+      ? a.city_district
+      : undefined;
   const place =
     a.neighbourhood ??
     a.suburb ??
     a.quarter ??
-    a.city_district ??
     a.pedestrian ??
-    a.road;
+    a.road ??
+    district;
   if (!place) return null;
   const borough =
     a.borough ??
