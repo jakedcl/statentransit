@@ -145,6 +145,7 @@ test.describe("favorites mode on the map", () => {
 
     // Persists across reloads, and turning it off restores everything.
     await page.reload();
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "false");
