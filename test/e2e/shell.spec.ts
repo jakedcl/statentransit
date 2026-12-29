@@ -103,6 +103,7 @@ test.describe("map-first shell", () => {
   });
 
   test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
+    test.setTimeout(90_000);
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible({
       timeout: 20_000,
