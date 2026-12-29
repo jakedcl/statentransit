@@ -82,6 +82,19 @@ body:has(.shell) {
   justify-self: end;
 }
 
+/* Planner full sheet: layers beside Back; home keeps the trailing edge (see
+   map-controls-state). Stops the header layers control stacking over the plan
+   locate column after the #169 nav reorder (Back | actions | home). */
+.shell:has(.plan-page):has(.sheet--full) .sheet__header-tools {
+  margin-left: 0;
+}
+
+.shell:has(.plan-page):has(.sheet--full)
+  .sheet__header:has(.shell-map__status--in-sheet)
+  .sheet__header-tools {
+  justify-self: start;
+}
+
 .sheet__header .shell-map__status--in-sheet {
   grid-column: 1 / -1;
   grid-row: 2;
