@@ -193,10 +193,17 @@ export function contrastRatio(
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** Pick white or near-black label text for route-colored pills (target WCAG AA 4.5:1). */
+/**
+ * White wins from this contrast up, even where black scores higher. Set for the MTA red
+ * (4.4:1), where white reads better; every other group color still meets WCAG AA (4.5:1).
+ */
+export const WHITE_LABEL_MIN_CONTRAST = 4.3;
+
+/** Pick white or near-black label text for route-colored pills and bus markers. */
 export function routeChipTextColor(routeColor: string): string {
   const bg = parseRouteColorRgb(routeColor);
   if (!bg) return "#ffffff";
+  if (contrastRatio(bg, [255, 255, 255]) >= WHITE_LABEL_MIN_CONTRAST) return "#ffffff";
   let best = PILL_TEXT[0].hex;
   let bestRatio = 0;
   for (const candidate of PILL_TEXT) {
