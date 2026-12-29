@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeActiveRoutes } from "../client/lib/active-routes.ts";
+import { filterNetworkVehicles } from "../client/lib/map-travel-direction.ts";
 import { activeRoutesSoonForTravelFilter } from "../src/gtfs/timetable-active-travel.ts";
 import { gtfsSchedule } from "../src/gtfs/schedule-data.ts";
 import { gtfsTimetable } from "../src/gtfs/timetable-data.ts";
@@ -32,6 +33,25 @@ describe("computeActiveRoutes with travel direction", () => {
       geoSource,
     )!;
     expect([...set]).toEqual(["SIM34"]);
+  });
+
+  it.each(["to_manhattan", "to_staten_island"] as const)(
+    "lights the line of a bus with no known direction in %s, since the map draws that bus",
+    (filter) => {
+      const bus = { route: "SIM26", directionId: null };
+      expect(filterNetworkVehicles([bus], filter, geoSource)).toEqual([bus]);
+      expect([...computeActiveRoutes([bus], [], filter, geoSource)!]).toEqual(["SIM26"]);
+    },
+  );
+
+  it("leaves a line grey when its only bus goes the other way", () => {
+    const set = computeActiveRoutes(
+      [{ route: "SIM26", directionId: 0 }],
+      [],
+      "to_staten_island",
+      geoSource,
+    )!;
+    expect([...set]).toEqual([]);
   });
 
   it("uses schedule routes already scoped to the filter", () => {

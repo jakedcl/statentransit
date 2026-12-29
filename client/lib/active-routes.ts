@@ -1,36 +1,16 @@
-import {
-  gtfsDirectionIdForTravelFilter,
-  type TravelDirectionFilter,
-} from "@config/travel-direction-filter";
-import {
-  semanticDirectionForRouteGtfs,
-  type RouteTravelSemanticSource,
-} from "@config/route-travel-semantic";
+import type { TravelDirectionFilter } from "@config/travel-direction-filter";
+import type { RouteTravelSemanticSource } from "@config/route-travel-semantic";
+import { filterNetworkVehicles } from "./map-travel-direction";
 import type { CompactNetworkVehicle } from "./types";
-
-function vehicleCountsForFilter(
-  vehicle: Pick<CompactNetworkVehicle, "route" | "directionId">,
-  filter: TravelDirectionFilter,
-  geo?: RouteTravelSemanticSource,
-): boolean {
-  if (filter === "all") return true;
-  const wanted = gtfsDirectionIdForTravelFilter(filter);
-  if (wanted === null) return true;
-  if (vehicle.directionId !== 0 && vehicle.directionId !== 1) return false;
-  if (geo?.routeDirectionPatterns?.[vehicle.route]) {
-    return (
-      semanticDirectionForRouteGtfs(geo, vehicle.route, vehicle.directionId) ===
-      wanted
-    );
-  }
-  return vehicle.directionId === wanted;
-}
 
 /**
  * Routes to draw in color: those with a live vehicle in the vehicles feed, plus those the
  * timetable says have a departure in the service window (server `/api/routes/active`, every
  * route). Either source may be unknown (`null`, not loaded or failed); with both unknown
  * there is no answer yet (`null`) and the map draws every line normally.
+ *
+ * Counts exactly the buses the map draws for `filter`, including ones with no known
+ * direction, so a bus on the map never has a grey line.
  */
 export function computeActiveRoutes(
   vehicles: ReadonlyArray<Pick<CompactNetworkVehicle, "route" | "directionId">> | null,
@@ -40,9 +20,7 @@ export function computeActiveRoutes(
 ): Set<string> | null {
   if (!vehicles && !scheduled) return null;
   const active = new Set<string>();
-  for (const v of vehicles ?? []) {
-    if (vehicleCountsForFilter(v, filter, geo)) active.add(v.route);
-  }
+  for (const v of filterNetworkVehicles([...(vehicles ?? [])], filter, geo)) active.add(v.route);
   for (const r of scheduled ?? []) active.add(r);
   return active;
 }

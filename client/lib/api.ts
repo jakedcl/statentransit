@@ -25,9 +25,10 @@ import type { FeedbackPayload } from "@config/feedback";
 /** Live arrivals and map bundles: fail fast instead of endless skeletons. */
 export const JSON_FETCH_TIMEOUT_MS = 15_000;
 
+/** Skips the browser's own cache unless told otherwise: an old copy of live data is wrong data. */
 async function getJson<T>(
   path: string,
-  cache?: RequestCache,
+  cache: RequestCache = "no-store",
   timeoutMs: number = JSON_FETCH_TIMEOUT_MS,
 ): Promise<T> {
   const response = await fetch(path, {
@@ -312,7 +313,7 @@ export async function fetchGtfsGeoBundle(): Promise<GtfsGeoBundle> {
   } catch {
     /* ignore */
   }
-  gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo").then(
+  gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo", "default").then(
     (bundle) => (gtfsGeoLoaded = bundle),
     (error: unknown) => {
       gtfsGeoPromise = null;
