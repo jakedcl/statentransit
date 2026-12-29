@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("welcome landing", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("first-time visitor at / sees the welcome screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "SimBus", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show buses near me" })).toBeVisible();
+    await expect(page.locator(".shell-map")).toHaveCount(0);
+  });
+
+  test("returning visitor with welcome seen goes straight to arrivals", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("st.welcomeSeen", "1");
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "SimBus", level: 1 })).toHaveCount(0);
+    await expect(page.locator(".home-intro__brand")).toBeVisible();
+  });
+
+  test("/welcome is always reachable", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("st.welcomeSeen", "1");
+    });
+    await page.goto("/welcome");
+    await expect(page.getByRole("heading", { name: "SimBus", level: 1 })).toBeVisible();
+    await expect(
+      page.getByText("Know exactly when your express bus is coming"),
+    ).toBeVisible();
+  });
+});

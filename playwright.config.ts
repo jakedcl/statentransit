@@ -9,6 +9,8 @@ export default defineConfig({
   use: {
     browserName: "chromium",
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4173",
+    /** Most specs expect the arrivals home; first-visit welcome overrides this. */
+    storageState: "test/e2e/fixtures/returning-user-storage.json",
   },
   webServer: {
     command: "npx vite preview --host 127.0.0.1 --port 4173",
