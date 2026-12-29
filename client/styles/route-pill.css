@@ -9,10 +9,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.04em;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
+  letter-spacing: -0.02em;
   max-width: 100%;
   text-align: center;
   white-space: nowrap;
@@ -36,12 +35,12 @@
 
 .route-pill--badge.route-pill__label {
   font-size: var(--route-pill-badge-font);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .route-pill--header.route-pill__label {
   font-size: var(--route-pill-header-font);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 
@@ -73,13 +72,12 @@
   height: var(--route-pill-bullet-h);
   min-height: var(--route-pill-bullet-h);
   padding: 0 var(--route-pill-bullet-pad-x);
-  box-shadow: var(--elev-1);
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 
 .route-pill--bullet.route-pill__label {
   font-size: var(--route-pill-bullet-font);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .route-pill--chip.layers-line {
@@ -94,10 +92,9 @@
 .route-pill--chip .route-pill__label.layers-line__label {
   display: block;
   font-size: var(--route-pill-chip-font);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.04em;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  letter-spacing: -0.02em;
   max-width: 100%;
   text-align: center;
   white-space: nowrap;
@@ -116,9 +113,4 @@
 .route-pill--chip .route-pill__label.bus-marker-code--mini {
   font-size: 0.8em;
   letter-spacing: -0.07em;
-}
-
-.route-pill--muted.route-pill__label,
-.route-pill--inactive .route-pill__label {
-  text-shadow: none;
 }

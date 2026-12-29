@@ -13,7 +13,13 @@ import { RoutePill } from "../components/ui/RoutePill";
 import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useCommuteDirection } from "../hooks/useCommuteDirection";
-import { fetchBusAlerts, fetchRouteLayout } from "../lib/api";
+import {
+  cachedRouteLayout,
+  fetchBusAlerts,
+  fetchGtfsGeoBundle,
+  fetchRouteLayout,
+  loadedGtfsGeoBundle,
+} from "../lib/api";
 import { useRouteVehicles } from "../hooks/useRouteVehicles";
 import { defaultDirectionId } from "../lib/route-timeline";
 import { mtaLabelForWrappedDisplay, titleCaseMtaLabel } from "../lib/mta-label";
@@ -22,8 +28,8 @@ import type {
   RouteLayoutPayload,
   ServiceAlert,
 } from "../lib/types";
-import { fetchGtfsGeoBundle } from "../lib/api";
 import { readUserLocation } from "../lib/user-location";
+import { RefreshButton } from "../components/ui/RefreshButton";
 import { useSheetHeaderTools } from "../shell/SheetHeaderTools";
 import { useScene } from "../shell/scene";
 import { useSheetScrollAtHalf, useSheetSnap } from "../shell/BottomSheet";
@@ -38,11 +44,11 @@ export function RouteView() {
   const routeId = routeLabel(decodeURIComponent(params?.id ?? ""));
   const [path, navigate] = useLocation();
   const selectedBusId = new URLSearchParams(useSearch()).get("bus");
-  const [layout, setLayout] = useState<RouteLayoutPayload | null>(null);
+  const [layout, setLayout] = useState<RouteLayoutPayload | null>(() => cachedRouteLayout(routeId));
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
-  const [geo, setGeo] = useState<Awaited<ReturnType<typeof fetchGtfsGeoBundle>> | null>(null);
+  const [geo, setGeo] = useState(loadedGtfsGeoBundle);
   const { userLocation: sceneUserLocation } = useScene();
   const userLocation = useMemo(() => {
     if (sceneUserLocation) return sceneUserLocation;
@@ -71,7 +77,7 @@ export function RouteView() {
 
   useEffect(() => {
     setRouteMissing(false);
-    setLayout(null);
+    setLayout(cachedRouteLayout(routeId));
     setLayoutSettled(false);
     void fetchRouteLayout(routeId)
       .then((payload) => {
@@ -112,16 +118,7 @@ export function RouteView() {
             <span>{liveCount} live</span>
           </p>
         ) : null}
-        <button
-          type="button"
-          class="icon-btn"
-          onClick={refresh}
-          disabled={loading}
-          aria-label="Refresh route"
-          title="Refresh route"
-        >
-          {loading ? "…" : "↻"}
-        </button>
+        <RefreshButton label="Refresh route" loading={loading} onClick={refresh} />
       </div>
     ),
     [liveCount, loading, refresh],

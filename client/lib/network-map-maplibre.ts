@@ -569,6 +569,8 @@ function attachMobileAttributionCollapse(map: MlMap) {
   map.on("resize", collapseIfAllowed);
 }
 
+const MAX_MAP_PIXEL_RATIO = 2;
+
 export function createNetworkMaplibre(
   container: HTMLElement,
   options?: CreateNetworkMaplibreOptions,
@@ -589,6 +591,8 @@ export function createNetworkMaplibre(
     interactive: options?.interactive !== false,
     attributionControl: options?.attributionControl === false ? false : { compact: true },
     fadeDuration: 0,
+    // 3x phones would draw 2.25 times the pixels of 2x for no visible gain, and drop frames.
+    pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_MAP_PIXEL_RATIO),
   });
 
   attachMobileAttributionCollapse(map);

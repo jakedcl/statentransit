@@ -3,10 +3,16 @@ import { useRoute, useSearch } from "wouter";
 import { DEFAULT_STOP_FAVORITES, buildFromCityStopFavorites } from "@config/favorites";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 import { SaveStopButton } from "../components/SaveStopButton";
+import { RefreshButton } from "../components/ui/RefreshButton";
 import { StopCard } from "../components/StopCard";
 import { StateBlock } from "../components/ui/StateBlock";
-import { fetchGtfsGeoBundle, fetchStopInfo, fetchStopMonitoring } from "../lib/api";
-import type { GtfsGeoBundle } from "../lib/types";
+import {
+  fetchGtfsGeoBundle,
+  fetchStopInfo,
+  fetchStopMonitoring,
+  loadedGtfsGeoBundle,
+  recentStopMonitoring,
+} from "../lib/api";
 import { mtaLabelForWrappedDisplay, stopCode, titleCaseMtaLabel } from "../lib/mta-label";
 import type {
   NearbySimStop,
@@ -36,6 +42,19 @@ function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPaylo
   return { ...payloads[0], arrivals, alerts: [...alerts.values()] };
 }
 
+type StopBasics = Pick<StopInfoPayload, "name" | "lat" | "lon">;
+
+/** Name and place from the stop catalog in memory, so the header never waits for a request. */
+function catalogStop(stopId: string): StopBasics | null {
+  return loadedGtfsGeoBundle()?.stops[stopId] ?? null;
+}
+
+/** What Nearby already showed for these stops; a cluster needs all of them. */
+function recentArrivals(stopIds: string[]): StopMonitoringPayload | null {
+  const payloads = stopIds.flatMap((id) => recentStopMonitoring(id) ?? []);
+  return payloads.length && payloads.length === stopIds.length ? mergeMonitoring(payloads) : null;
+}
+
 export function StopView() {
   const { travelDirectionFilter, lineFilter, userLocation } = useScene();
   const [, params] = useRoute("/stop/:id");
@@ -51,10 +70,10 @@ export function StopView() {
   }, [stopId, stopsParam]);
   const idsKey = stopIds.join(",");
 
-  const [info, setInfo] = useState<StopInfoPayload | null>(null);
+  const [info, setInfo] = useState<StopBasics | null>(() => catalogStop(stopId));
   const [notFound, setNotFound] = useState(false);
-  const [data, setData] = useState<StopMonitoringPayload | null>(null);
-  const [geo, setGeo] = useState<GtfsGeoBundle | null>(null);
+  const [data, setData] = useState<StopMonitoringPayload | null>(() => recentArrivals(stopIds));
+  const [geo, setGeo] = useState(loadedGtfsGeoBundle);
 
   useEffect(() => {
     void fetchGtfsGeoBundle()
@@ -63,9 +82,9 @@ export function StopView() {
   }, []);
 
   useEffect(() => {
-    setInfo(null);
+    setInfo(catalogStop(stopId));
     setNotFound(false);
-    setData(null);
+    setData(recentArrivals(stopIds));
     if (!stopId) return undefined;
     let cancelled = false;
     void fetchStopInfo(stopId)
@@ -78,7 +97,7 @@ export function StopView() {
     return () => {
       cancelled = true;
     };
-  }, [stopId]);
+  }, [stopId, idsKey]);
 
   const { loading, error, refresh } = usePolling(async () => {
     const results = await Promise.allSettled(stopIds.map((id) => fetchStopMonitoring(id)));
@@ -177,21 +196,12 @@ export function StopView() {
           </p>
         </div>
         <SaveStopButton stopId={stopId} name={name} />
-        <button
-          type="button"
-          class="icon-btn icon-btn--quiet"
-          onClick={refresh}
-          disabled={loading}
-          aria-label="Refresh arrivals"
-          title="Refresh arrivals"
-        >
-          {loading ? "…" : "↻"}
-        </button>
+        <RefreshButton label="Refresh arrivals" loading={loading} onClick={refresh} />
       </header>
       <MapFilterNotes />
       <StopCard
         nearby={nearby}
-        nearbyMonitoring={{ data: shownData, loading, error: Boolean(error), refresh }}
+        nearbyMonitoring={{ data: shownData, loading, error: Boolean(error) }}
         highlightRoute={highlightRoute}
         service={geo ?? undefined}
         travelDirectionFilter={travelDirectionFilter}

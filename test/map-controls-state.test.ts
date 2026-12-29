@@ -26,6 +26,11 @@ describe("layersOnMapColumn", () => {
     expect(layersOnMapColumn("/plan", false, "full")).toBe(false);
   });
 
+  it("does not float layers over a route page at full", () => {
+    expect(layersOnMapColumn("/route/SIM1C", false, "full")).toBe(false);
+    expect(layersOnMapColumn("/route/SIM1C", false, "half")).toBe(true);
+  });
+
   it("keeps home layers in sheet chrome on mobile", () => {
     expect(layersOnMapColumn("/", false, "full")).toBe(false);
   });

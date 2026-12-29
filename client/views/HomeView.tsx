@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
 import { LocationMenuControl } from "../shell/location-menu";
+import { RefreshButton } from "../components/ui/RefreshButton";
 import { LayersToggleButton } from "../shell/layers-toggle";
 import { useSheet, useSheetScrollAtHalf } from "../shell/BottomSheet";
 import { Banner } from "../components/ui/Banner";
@@ -186,9 +187,11 @@ export function HomeView() {
 
         {showingSkeletons ? (
           <section class="nearby-stops" aria-busy="true" aria-labelledby={NEARBY_TITLE_ID}>
-            <h2 id={NEARBY_TITLE_ID} class="section-title">
-              Nearby stops
-            </h2>
+            <div class="nearby-stops__head">
+              <h2 id={NEARBY_TITLE_ID} class="section-title">
+                Nearby stops
+              </h2>
+            </div>
             <ul
               class="arrivals-stop-list arrivals-skeleton--cards"
               aria-hidden="true"
@@ -292,9 +295,16 @@ export function HomeView() {
 
         {showingStops ? (
           <section class="nearby-stops" aria-labelledby={NEARBY_TITLE_ID}>
-            <h2 id={NEARBY_TITLE_ID} class="section-title">
-              Nearby stops
-            </h2>
+            <div class="nearby-stops__head">
+              <h2 id={NEARBY_TITLE_ID} class="section-title">
+                Nearby stops
+              </h2>
+              <RefreshButton
+                label="Refresh arrivals"
+                loading={monitoringLoading}
+                onClick={refresh}
+              />
+            </div>
             {gpsOutsideServiceArea || userLocationIsCustom ? (
               <NearbyLocationNote
                 variant={gpsOutsideServiceArea ? "out-of-area" : "custom"}
@@ -326,7 +336,6 @@ export function HomeView() {
                         monitoring[stop.stopId] === undefined &&
                         monitoringLoading,
                       error: monitoring[stop.stopId] === null,
-                      refresh,
                       asOf: offline && monitoring[stop.stopId] != null ? lastFetchedAt : null,
                     }}
                   />

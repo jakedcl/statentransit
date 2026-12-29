@@ -113,6 +113,18 @@
   opacity: 0.45;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .icon-refresh--loading {
+    animation: icon-spin 0.8s linear infinite;
+  }
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .search-field {
   display: flex;
   align-items: center;

@@ -3,22 +3,33 @@ import {
   formatInlineScheduledTimes,
 } from "../../lib/arrival-list-display";
 
+/** The next bus large, the ones after it in a small line underneath. */
 export function ArrivalTimesInline({
   minutesList,
+  live = false,
 }: {
   minutesList: Array<number | null>;
+  /** The next bus is reporting its position, not just expected. */
+  live?: boolean;
 }) {
-  const { text, ariaLabel, hasUnit } = formatInlineLiveMinutes(minutesList);
-  const numbers = hasUnit ? text.replace(/ min$/, "") : text;
+  const { text, ariaLabel } = formatInlineLiveMinutes(minutesList);
+  const [next, ...later] = text.replace(/ min$/, "").split(", ");
+  const known = /\d/.test(later.join(""));
 
   return (
-    <span class="arrival-time" role="img" aria-label={ariaLabel}>
-      <span class="arrival-time__number arrival-time__number--inline" aria-hidden="true">
-        {numbers}
+    <span
+      class={`arrival-time arrival-time--stacked${live ? " arrival-time--live" : ""}`}
+      role="img"
+      aria-label={ariaLabel}
+    >
+      <span class="arrival-time__next" aria-hidden="true">
+        {live ? <span class="arrival-time__pulse" /> : null}
+        <span class="arrival-time__number">{next}</span>
+        {/\d/.test(next) ? <span class="arrival-time__unit">min</span> : null}
       </span>
-      {hasUnit ? (
-        <span class="arrival-time__unit" aria-hidden="true">
-          min
+      {known ? (
+        <span class="arrival-time__later" aria-hidden="true">
+          then {later.join(", ")} min
         </span>
       ) : null}
     </span>

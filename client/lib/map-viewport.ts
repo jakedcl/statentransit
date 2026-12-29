@@ -130,18 +130,23 @@ function mobileBottomMapInset(mapHost: HTMLElement, map: ScreenRect): number {
   if (!shell) return 0;
 
   let bottom = 0;
-  const sheet = shell.querySelector(".sheet");
+  // Mid-spring, measure where the sheet will land; the chrome above it moves in step.
+  let travel = 0;
+  const sheet = shell.querySelector<HTMLElement>(".sheet");
   if (sheet) {
     const r = sheet.getBoundingClientRect();
-    if (r.top < map.bottom) {
-      bottom = Math.max(bottom, map.bottom - r.top);
+    const target = Number(sheet.dataset.targetHeight);
+    const top = target > 0 ? shell.getBoundingClientRect().bottom - target : r.top;
+    travel = top - r.top;
+    if (top < map.bottom) {
+      bottom = Math.max(bottom, map.bottom - top);
     }
   }
   const filterBar = shell.querySelector("#map-filter-bar");
   if (filterBar instanceof HTMLElement && filterBar.offsetParent !== null) {
     const r = filterBar.getBoundingClientRect();
-    if (r.top < map.bottom && r.bottom > map.top) {
-      bottom = Math.max(bottom, map.bottom - r.top);
+    if (r.top + travel < map.bottom && r.bottom + travel > map.top) {
+      bottom = Math.max(bottom, map.bottom - (r.top + travel));
     }
   }
   if (bottom > 0) return Math.round(bottom);
@@ -215,6 +220,11 @@ export type MapCamera = {
   ) => boolean;
 };
 
+function readPadding(map: MlMap): Required<PaddingOptions> {
+  const { top = 0, right = 0, bottom = 0, left = 0 } = map.getPadding();
+  return { top, right, bottom, left };
+}
+
 export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
   let padding = readMapPadding(mapHost);
 
@@ -225,14 +235,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
 
   const refresh = (): Required<PaddingOptions> => {
     const next = readMapPadding(mapHost);
-    const onMap = map.getPadding();
-    const onMapPad: Required<PaddingOptions> = {
-      top: onMap.top ?? 0,
-      right: onMap.right ?? 0,
-      bottom: onMap.bottom ?? 0,
-      left: onMap.left ?? 0,
-    };
-    if (paddingEqual(padding, next) && paddingEqual(onMapPad, next)) return next;
+    if (paddingEqual(padding, next) && paddingEqual(readPadding(map), next)) return next;
     applyPadding(next);
     return next;
   };
@@ -245,14 +248,16 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       map.jumpTo({ center, zoom });
     },
     easeTo({ center, zoom, duration, paddingOnly }) {
+      const next = readMapPadding(mapHost);
+      padding = next;
       if (paddingOnly) {
-        const next = readMapPadding(mapHost);
-        padding = next;
+        if (paddingEqual(readPadding(map), next)) return;
         map.easeTo({ padding: next, duration: duration ?? 0 });
         return;
       }
-      refresh();
+      // Padding travels with the camera; setting it first would jump the map, then ease it.
       map.easeTo({
+        padding: next,
         ...(center ? { center } : {}),
         ...(zoom !== undefined ? { zoom } : {}),
         duration: duration ?? 0,

@@ -34,7 +34,6 @@ type NearbyMonitoring = {
   data: StopMonitoringPayload | null;
   loading: boolean;
   error: boolean;
-  refresh: () => void;
   /** Set while offline: rows show "As of" instead of implying live data. */
   asOf?: string | null;
 };
@@ -103,7 +102,7 @@ function PollingNearbyStopCard({
   travelDirectionFilter?: TravelDirectionFilter;
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
-  const { loading, error, refresh } = usePolling(async () => {
+  const { loading, error } = usePolling(async () => {
     setData(await fetchStopMonitoring(stop.stopId));
   }, [stop.stopId]);
   return (
@@ -115,7 +114,6 @@ function PollingNearbyStopCard({
       data={data}
       loading={loading}
       error={Boolean(error)}
-      refresh={refresh}
     />
   );
 }
@@ -128,7 +126,6 @@ function NearbyStopCard({
   data,
   loading,
   error,
-  refresh,
   asOf,
   detail,
 }: {
@@ -207,15 +204,6 @@ function NearbyStopCard({
             ) : null}
           </p>
         </div>
-        <button
-          type="button"
-          class="icon-btn icon-btn--quiet stop-card__refresh"
-          onClick={refresh}
-          disabled={loading}
-          aria-label="Refresh arrivals"
-        >
-          {loading ? "…" : "↻"}
-        </button>
       </header>
       )}
 

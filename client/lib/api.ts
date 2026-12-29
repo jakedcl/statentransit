@@ -58,10 +58,28 @@ async function getJson<T>(
   return (await response.json()) as T;
 }
 
+/** How long arrivals seen on one screen may stand in on the next while fresh ones load. */
+const RECENT_ARRIVALS_MS = 45_000;
+const recentArrivals = new Map<string, { payload: StopMonitoringPayload; at: number }>();
+
+function rememberArrivals(stopId: string, payload: StopMonitoringPayload | null): void {
+  if (payload) recentArrivals.set(stopId, { payload, at: Date.now() });
+}
+
+/** Arrivals another screen just loaded, to draw at once. Callers still fetch. */
+export function recentStopMonitoring(stopId: string): StopMonitoringPayload | null {
+  const hit = recentArrivals.get(stopId);
+  return hit && Date.now() - hit.at < RECENT_ARRIVALS_MS ? hit.payload : null;
+}
+
 export async function fetchStopMonitoring(
   stopId: string,
 ): Promise<StopMonitoringPayload> {
-  return getJson(`/api/stops/${encodeURIComponent(stopId)}/monitoring`);
+  const payload = await getJson<StopMonitoringPayload>(
+    `/api/stops/${encodeURIComponent(stopId)}/monitoring`,
+  );
+  rememberArrivals(stopId, payload);
+  return payload;
 }
 
 export async function fetchStopInfo(stopId: string): Promise<StopInfoPayload> {
@@ -86,7 +104,9 @@ export async function fetchStopsMonitoring(
       return Object.fromEntries(batch.map((id) => [id, null]));
     }
   }));
-  return Object.assign({}, ...responses);
+  const merged: Record<string, StopMonitoringPayload | null> = Object.assign({}, ...responses);
+  for (const [id, payload] of Object.entries(merged)) rememberArrivals(id, payload);
+  return merged;
 }
 
 export async function fetchRouteVehicles(
@@ -95,10 +115,38 @@ export async function fetchRouteVehicles(
   return getJson(`/api/routes/${encodeURIComponent(routeRef)}/vehicles`);
 }
 
-export async function fetchRouteLayout(
-  routeRef: string,
-): Promise<RouteLayoutPayload> {
-  return getJson(`/api/routes/${encodeURIComponent(routeRef)}/layout`);
+/** Stop lists change with the schedule, not by the minute. */
+const ROUTE_LAYOUT_TTL_MS = 10 * 60_000;
+type CachedLayout = { at: number; request: Promise<RouteLayoutPayload>; value?: RouteLayoutPayload };
+const routeLayouts = new Map<string, CachedLayout>();
+
+function freshLayout(routeRef: string): CachedLayout | undefined {
+  const hit = routeLayouts.get(routeRef);
+  return hit && Date.now() - hit.at < ROUTE_LAYOUT_TTL_MS ? hit : undefined;
+}
+
+/** A layout already in memory, so a route can draw its stops on the first frame. */
+export function cachedRouteLayout(routeRef: string): RouteLayoutPayload | null {
+  return freshLayout(routeRef)?.value ?? null;
+}
+
+export function fetchRouteLayout(routeRef: string): Promise<RouteLayoutPayload> {
+  const hit = freshLayout(routeRef);
+  if (hit) return hit.request;
+  const entry: CachedLayout = {
+    at: Date.now(),
+    request: getJson<RouteLayoutPayload>(`/api/routes/${encodeURIComponent(routeRef)}/layout`),
+  };
+  routeLayouts.set(routeRef, entry);
+  entry.request.then(
+    (value) => {
+      entry.value = value;
+    },
+    () => {
+      if (routeLayouts.get(routeRef) === entry) routeLayouts.delete(routeRef);
+    },
+  );
+  return entry.request;
 }
 
 export type HealthPayload = {
@@ -244,6 +292,12 @@ export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
 }
 
 let gtfsGeoPromise: Promise<GtfsGeoBundle> | null = null;
+let gtfsGeoLoaded: GtfsGeoBundle | null = null;
+
+/** The stop catalog if it is already in memory. */
+export function loadedGtfsGeoBundle(): GtfsGeoBundle | null {
+  return gtfsGeoLoaded;
+}
 
 const RESET_GEO_CACHE_KEY = "statentransit.resetGeoCache";
 
@@ -251,15 +305,19 @@ export async function fetchGtfsGeoBundle(): Promise<GtfsGeoBundle> {
   try {
     if (typeof localStorage !== "undefined" && localStorage.getItem(RESET_GEO_CACHE_KEY) === "1") {
       gtfsGeoPromise = null;
+      gtfsGeoLoaded = null;
       localStorage.removeItem(RESET_GEO_CACHE_KEY);
     }
   } catch {
     /* ignore */
   }
-  gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo").catch((error: unknown) => {
-    gtfsGeoPromise = null;
-    throw error;
-  });
+  gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo").then(
+    (bundle) => (gtfsGeoLoaded = bundle),
+    (error: unknown) => {
+      gtfsGeoPromise = null;
+      throw error;
+    },
+  );
   return gtfsGeoPromise;
 }
 
