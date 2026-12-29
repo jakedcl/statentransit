@@ -2,18 +2,18 @@
  * Share / SEO copy and URLs — single source for the HTML head (Vite inject) and tests.
  */
 
-export const SITE_ORIGIN = "https://statentransit.dcldev.com";
+export const SITE_ORIGIN = "https://simbus.app";
 export const CANONICAL_URL = `${SITE_ORIGIN}/`;
 
-export const SITE_TITLE = "Staten Transit: live SIM express buses";
+export const SITE_TITLE = "SimBus: live Staten Island express buses";
 export const SITE_DESCRIPTION =
-  "Live Staten Island SIM express bus arrivals and map.";
+  "See when your Staten Island SIM bus is coming, live on a map. Unofficial, not run by the MTA.";
 
 /** One line under the name on the home screen: what this covers, for first-time visitors. */
 export const SITE_TAGLINE = "Live Staten Island express buses";
 
 /** Short brand for in-app document.title suffixes and og:site_name. */
-export const SITE_BRAND = "Staten Transit";
+export const SITE_BRAND = "SimBus";
 
 export const OG_IMAGE_PATH = "/og.png";
 export const OG_IMAGE_URL = `${SITE_ORIGIN}${OG_IMAGE_PATH}`;

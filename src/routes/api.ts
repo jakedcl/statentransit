@@ -4,6 +4,7 @@ import {
   geocodeSearchHandler,
   geocodeStopsHandler,
 } from "./geocode-routes";
+import { feedbackHandler } from "./feedback-routes";
 import { gtfsGeoHandler, healthHandler } from "./misc-routes";
 import {
   networkMapHandler,
@@ -29,6 +30,11 @@ export type AppEnv = {
   Bindings: {
     MTA_BUSTIME_API_KEY?: string;
     ASSETS: Fetcher;
+    /** Feedback form. Absent on previews and local dev, where the form says it isn't connected. */
+    FEEDBACK_DB?: D1Database;
+    FEEDBACK_EMAIL?: SendEmail;
+    EMAIL_FROM?: string;
+    INQUIRY_TO_EMAIL?: string;
   };
 };
 
@@ -59,5 +65,7 @@ api.get("/stops/:stopId/monitoring", stopMonitoringHandler);
 api.get("/stops/:stopId", stopInfoHandler);
 api.get("/routes/:routeRef/vehicles", routeVehiclesHandler);
 api.get("/agencies/:agencyId/routes", agencyRoutesHandler);
+
+api.post("/feedback", feedbackHandler);
 
 export { api };

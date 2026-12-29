@@ -264,7 +264,29 @@
   border-top: var(--detail-row-divider);
 }
 
-.stop-also-routes .section-title {
+.stop-also-routes .home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--s-4);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+}
+
+.home-footer p {
+  margin: 0;
+}
+
+.home-footer__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: var(--fw-strong);
+}
+
+.section-title {
   margin: 0 0 var(--s-2);
 }
 
@@ -289,21 +311,6 @@
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   white-space: normal;
-}
-
-.arrival-scheduled__lead {
-  white-space: nowrap;
-}
-
-.arrival-scheduled__times {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.35em;
-  row-gap: 0.15em;
-  white-space: normal;
-  min-width: 0;
-  max-width: 100%;
 }
 
 .arrival-scheduled__time {
@@ -558,13 +565,6 @@
 /* The live row above already names the destination. */
 .arrival-row--dest-continued .stop-route-group__info {
   display: none;
-}
-
-/* Flex, so long next-day labels wrap inside the row instead of running past it. */
-.arrival-row--dest-continued .arrival-scheduled {
-  display: flex;
-  align-items: baseline;
-  column-gap: 0.35em;
 }
 
 .stop-route-group__dest {

@@ -1,7 +1,7 @@
 import type { GeocodeFeature } from "./geosearch";
 
 const NOMINATIM_USER_AGENT =
-  "StatenTransit/1.0 (https://statentransit.dcldev.com)";
+  "SimBus/1.0 (https://simbus.app)";
 
 type NominatimRow = {
   lat?: string;

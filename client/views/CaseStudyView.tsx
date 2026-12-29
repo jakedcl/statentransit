@@ -150,7 +150,7 @@ export function CaseStudyView() {
   useEffect(() => {
     document.documentElement.classList.add("casestudy-doc");
     const prevTitle = document.title;
-    document.title = "Bus history research · Staten Transit";
+    document.title = "Bus history research · SimBus";
     return () => {
       document.documentElement.classList.remove("casestudy-doc");
       document.title = prevTitle;
@@ -162,7 +162,7 @@ export function CaseStudyView() {
       <header class="cs-hero">
         <p class="cs-eyebrow">Research case study</p>
         <h1 class="cs-title">SIM bus history at a glance</h1>
-        <p class="cs-lead">December 2026 archive work — nothing here ships in Staten Transit yet.</p>
+        <p class="cs-lead">December 2026 archive work — nothing here ships in SimBus yet.</p>
         <CsBox class="cs-stat-grid">
           <BigStat value="103.5M" label="SIM rows in archive" tone="accent" />
           <BigStat value="1,328" label="Daily files" />
@@ -182,12 +182,12 @@ export function CaseStudyView() {
         </h2>
         <CsBox class="cs-quote">
           <p class="cs-quote__text">
-            Do not build Staten Transit&apos;s own recorder just to attach passenger counts.
+            Do not build SimBus&apos;s own recorder just to attach passenger counts.
           </p>
           <p class="cs-quote__sub">Use the Cornell Tech Bus Observatory archive instead.</p>
         </CsBox>
         <CsBox class="cs-stat-grid cs-stat-grid--2">
-          <BigStat value="0" label="Historical runs stored in Staten Transit" />
+          <BigStat value="0" label="Historical runs stored in SimBus" />
           <BigStat
             value="Now"
             label="Planner only plans from now — it cannot pick a future day and time"
@@ -405,7 +405,7 @@ export function CaseStudyView() {
         </h2>
         <CsBox class="cs-verdict">
           <p class="cs-verdict__headline">Data case study + one real ML test</p>
-          <p class="cs-verdict__sub">Not an AI feature in Staten Transit yet.</p>
+          <p class="cs-verdict__sub">Not an AI feature in SimBus yet.</p>
         </CsBox>
         <CsBox class="cs-verdict-grid">
           <CsBox class="cs-verdict-card">

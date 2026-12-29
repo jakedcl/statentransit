@@ -31,7 +31,7 @@ test.describe("share and SEO metadata", () => {
     await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "website");
     await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
       "content",
-      "Staten Transit",
+      "SimBus",
     );
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", OG_IMAGE_URL);
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(

@@ -35,7 +35,7 @@ test.describe("map-first shell", () => {
 
     await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
     await expect(page.locator(".nav-pill")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Staten Transit home" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "SimBus home" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible();
     await expect(
       page.locator(".where-to-row__tools").getByRole("button", {

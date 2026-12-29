@@ -1,6 +1,6 @@
 const GEOSEARCH_AUTOCOMPLETE =
   "https://geosearch.planninglabs.nyc/v2/autocomplete";
-const USER_AGENT = "StatenTransit/1.0 (https://statentransit.dcldev.com)";
+const USER_AGENT = "SimBus/1.0 (https://simbus.app)";
 
 import {
   STATEN_ISLAND_GEOCODE_FOCUS,

@@ -1,4 +1,4 @@
-/** In-scope routes for Staten Transit today (SIM express); prefix keeps NYC expansion generic. */
+/** In-scope routes for SimBus today (SIM express); prefix keeps NYC expansion generic. */
 export const ROUTE_SCOPE_PREFIX = "SIM";
 
 export function isInRouteScope(routeShortName: string | null | undefined): boolean {

@@ -8,7 +8,7 @@ test.describe("map controls column", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("map chrome has no Staten Transit wordmark pill", async ({ page }) => {
+  test("map chrome has no SimBus wordmark pill", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
     await expect(page.locator(".floating-bar__brand")).toHaveCount(0);

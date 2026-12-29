@@ -1,4 +1,6 @@
-# Staten Transit
+# SimBus
+
+Live at https://simbus.app. The repo, Worker and saved-settings keys keep the original name, `statentransit`.
 
 Phone-friendly NYC bus arrivals on Cloudflare Workers. v1 targets Jake’s SIM commute stops; the `/api` layer accepts any MTA stop or route.
 
@@ -67,6 +69,8 @@ Never commit `.dev.vars`.
 
 ```bash
 wrangler secret put MTA_BUSTIME_API_KEY
+wrangler secret put INQUIRY_TO_EMAIL                       # inbox for the feedback form (must be a verified Cloudflare destination)
+wrangler d1 migrations apply simbus-feedback --remote       # only when migrations/ changes
 npx wrangler deploy
 ```
 
@@ -102,6 +106,7 @@ One full-screen map (MapLibre, OpenFreeMap) with a card on top: a bottom sheet o
 - `/plan` — trip planner (SIM express, origin/destination search); the trip is drawn on the map
 - `/stop/:id` — any stop, e.g. `/stop/200535` (`?stops=a,b` for merged stops)
 - `/route/:id` — live buses and stop list, e.g. `/route/SIM3C` (`?bus=<id>` highlights one bus)
+- `/feedback` — feedback form, emailed to the owner
 - `/map` — redirects to `/`; the layers button on the map toggles line highlight and buses
 
 Defaults live in `config/favorites.ts`, not in server logic. Routes in scope are set by `config/scope.ts` (currently the `SIM` prefix).
@@ -129,6 +134,7 @@ All under `/api`; the browser never sees the MTA key.
 | `GET /network/map`, `GET /network/lines` | Network map stops and line geometry |
 | `GET /geocode`, `GET /geocode/stops` | Address and stop search |
 | `GET /trip/plan` | Trip planner |
+| `POST /feedback` | Emails the feedback form (JSON only, same site only) |
 | `GET /agencies/:agencyId/routes` | Routes for an agency |
 
 Requests are origin-checked and rate-limited (`src/security/`).

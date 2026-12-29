@@ -1,4 +1,4 @@
-# Staten Transit
+# SimBus (repo and Worker: `statentransit`)
 
 Phone-friendly NYC bus arrivals on Cloudflare Workers. The browser only talks to this Worker’s `/api/*` routes; the MTA Bus Time key lives in `MTA_BUSTIME_API_KEY` (Wrangler secret / `.dev.vars`).
 

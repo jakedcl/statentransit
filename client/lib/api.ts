@@ -20,6 +20,7 @@ import type {
 } from "./types";
 import { directionShapesFromLines } from "./bus-route-bearing";
 import { ApiError } from "./api-errors";
+import type { FeedbackPayload } from "@config/feedback";
 
 /** Live arrivals and map bundles: fail fast instead of endless skeletons. */
 export const JSON_FETCH_TIMEOUT_MS = 15_000;
@@ -334,4 +335,22 @@ export async function fetchTripPlan(
     endLon: String(endLon),
   });
   return getJson(`/api/trip/plan?${params}`);
+}
+/** Sends the feedback form. Null means it was delivered; otherwise, what to tell the person. */
+export async function sendFeedback(payload: FeedbackPayload): Promise<string | null> {
+  try {
+    const response = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(JSON_FETCH_TIMEOUT_MS),
+    });
+    const body = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (response.ok && body?.ok) return null;
+    return body?.error ?? "That didn’t send. Try again in a minute.";
+  } catch {
+    return navigator.onLine
+      ? "That didn’t send. Try again in a minute."
+      : "You’re offline. Try again when you’re connected.";
+  }
 }

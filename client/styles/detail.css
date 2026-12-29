@@ -440,3 +440,50 @@
 .route-bus__stale {
   text-transform: capitalize;
 }
+
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.feedback-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.feedback-form__label {
+  font-weight: var(--fw-strong);
+}
+
+/* 16px: iOS zooms the page in on anything smaller. */
+.feedback-form__input {
+  width: 100%;
+  min-height: var(--field-h);
+  padding: var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-control);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 22px;
+  resize: vertical;
+}
+
+.feedback-form__input:focus {
+  border-color: var(--c-accent);
+  outline: 1px solid var(--c-accent);
+}
+
+.feedback-form__error {
+  margin: 0;
+  font-weight: var(--fw-strong);
+  color: var(--c-danger);
+}
+
+.feedback-form__trap {
+  position: absolute;
+  left: -9999px;
+}
