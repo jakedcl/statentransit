@@ -21,7 +21,6 @@ export const LANDMARKS: readonly Landmark[] = [
   { name: "New York Stock Exchange, Manhattan", lat: 40.70707, lon: -74.01118, aliases: ["NYSE"] },
   { name: "Brookfield Place, Manhattan", lat: 40.71298, lon: -74.01508 },
   { name: "Hudson Yards, Manhattan", lat: 40.75591, lon: -74.00053 },
-  { name: "St George Ferry Terminal, Staten Island", lat: 40.64243, lon: -74.07462, aliases: ["Staten Island Ferry", "Saint George Ferry", "St. George Ferry", "Ferry Terminal"] },
 ];
 
 const MIN_QUERY = 3;

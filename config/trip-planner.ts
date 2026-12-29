@@ -350,3 +350,33 @@ export function findNearestScopedStopToPoint(
   }
   return best;
 }
+
+export type NoStopsNearbyEnd = "start" | "destination" | "both";
+
+/** Which trip endpoint lacks a SIM stop within relaxed walk limits (for empty-plan copy). */
+export function noStopsNearbyEnd(
+  bundle: TripPlannerBundle,
+  startLat: number,
+  startLon: number,
+  endLat: number,
+  endLon: number,
+): NoStopsNearbyEnd {
+  const originNearest = findNearestScopedStopToPoint(bundle, startLat, startLon);
+  const destNearest = findNearestScopedStopToPoint(bundle, endLat, endLon);
+  const originLimit = milesToMeters(TRIP_ORIGIN_WALK_RELAX_MILES);
+  const destLimit = milesToMeters(TRIP_DEST_WALK_RELAX_MILES);
+  const startBad =
+    !originNearest || originNearest.distanceMeters > originLimit;
+  const destBad = !destNearest || destNearest.distanceMeters > destLimit;
+  if (startBad && destBad) return "both";
+  if (startBad) return "start";
+  return "destination";
+}
+
+/** Max walk (m) used when validating landmark coordinates against the trip planner. */
+export function landmarkMaxWalkMeters(): number {
+  return Math.max(
+    milesToMeters(TRIP_ORIGIN_WALK_RELAX_MILES),
+    milesToMeters(TRIP_DEST_WALK_RELAX_MILES),
+  );
+}
