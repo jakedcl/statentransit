@@ -22,8 +22,8 @@
   --c-text-muted: #4a6085;
 
   /* Color — map */
-  --c-map-water: #cfe0f3;
-  --c-map-land: #f4f6fa;
+  --c-map-water: #bcd5f0;
+  --c-map-land: #ffffff;
 
   /* Semantic surface roles */
   --c-surface-base: var(--c-bg);

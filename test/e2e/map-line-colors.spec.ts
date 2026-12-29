@@ -7,7 +7,7 @@ import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-view
 
 type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
-const IDLE_CHIP_BG = "rgb(180, 186, 196)";
+const IDLE_CHIP_BG = "rgb(188, 199, 216)";
 
 async function jumpToLineTap(page: Page, lon: number, lat: number, zoom = 16) {
   await waitE2eMapPaddingReady(page);

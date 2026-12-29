@@ -52,6 +52,17 @@ export function styledLineFeatures(
   return { type: "FeatureCollection", features: [...idle, ...live] };
 }
 
+/**
+ * Both directions of a shared street, drawn the same way (roughly west to east), so each
+ * color keeps its side of the bundle. The lean matches the island's roads: none of the
+ * shared ones run close to north-northwest, where the choice would flip back and forth.
+ */
+export function bundleDirection(coordinates: LonLat[]): LonLat[] {
+  const [x0, y0] = coordinates[0];
+  const [x1, y1] = coordinates[coordinates.length - 1];
+  return (x1 - x0) * 0.76 + (y1 - y0) * 0.3 < 0 ? [...coordinates].reverse() : coordinates;
+}
+
 /** Every `c{k}` / `m{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
 export function overlapStripeFeatures(
   segments: readonly OverlapSegment[],
@@ -69,7 +80,7 @@ export function overlapStripeFeatures(
     features.push({
       type: "Feature",
       properties: props,
-      geometry: { type: "LineString", coordinates: seg.coordinates as LonLat[] },
+      geometry: { type: "LineString", coordinates: bundleDirection(seg.coordinates) },
     });
   }
   return { type: "FeatureCollection", features };
