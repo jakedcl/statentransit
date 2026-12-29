@@ -123,6 +123,12 @@ export function segmentBearingDegrees(a: ShapeCoord, b: ShapeCoord): number {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+/** MTA's live bearing (0° = east, counterclockwise) as a compass heading (0° = north, clockwise). */
+export function compassFromMtaBearing(bearing: number | null | undefined): number | null {
+  if (bearing == null || !Number.isFinite(bearing)) return null;
+  return (((90 - bearing) % 360) + 360) % 360;
+}
+
 /**
  * Bearing for the bus heading chevron: exact route + DirectionRef shape only.
  * Returns null when DirectionRef is missing, shape is missing, or snap distance > 80 m.

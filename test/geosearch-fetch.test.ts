@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchGeosearch, geocodeCacheKey } from "../src/mta/geosearch";
 
 describe("geocodeCacheKey", () => {
-  it("uses v3 namespace", () => {
-    expect(geocodeCacheKey("pearl")).toContain("/geocode/v3/");
+  it("uses v4 namespace", () => {
+    expect(geocodeCacheKey("pearl")).toContain("/geocode/v4/");
   });
 });
 

@@ -115,6 +115,20 @@ export function nearbyStopDirectionLabel(
   return fallbackCommuteLabel;
 }
 
+/** First words of every Manhattan sign on the SIM lines; all other SIM signs are Staten Island. */
+const MANHATTAN_SIGN =
+  /^(?:MANHATTAN|MIDTOWN|DOWNTOWN|GREENWICH|SOHO|WALL|BATTERY|CHURCH|WORTH|WATER|HOUSTON|CENTRAL PARK|[EW] \d+)\b/;
+
+/**
+ * SIM `direction_id` from a bus's destination sign, for feeds that leave the direction out
+ * ("MIDTOWN via CHURCH ST via 6 AV" → 0). The street names after "via" say nothing.
+ */
+export function directionIdFromSign(sign: string | null | undefined): 0 | 1 | null {
+  const place = sign?.trim().toUpperCase().split(/\s+VIA\s+/)[0];
+  if (!place) return null;
+  return MANHATTAN_SIGN.test(place) ? 0 : 1;
+}
+
 const SI_HEADSIGN =
   /\b(?:STATEN\s+ISLAND|ST\s+GEORGE|FERRY|MARINERS\s+HARBOR|ELTINGVILLE|ANNADALE|TOTTENVILLE|BAYONNE|PORT\s+RICHMOND|GREAT\s+KILLS|GRANT\s+CITY|HUGUENOT)\b/;
 const CITY_HEADSIGN =

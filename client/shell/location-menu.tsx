@@ -9,7 +9,7 @@ import { IconSearch } from "../components/ui/Icons";
 import { IconClose } from "./shell-icons";
 import { SearchField } from "../components/ui/SearchField";
 import { useLocationPickerSuggestions } from "../lib/location-picker-suggestions";
-import { suggestionDisplayLabel } from "../lib/plan-labels";
+import { suggestionDetail, suggestionDisplayLabel } from "../lib/plan-labels";
 import type { TripPlannerSuggestion } from "../lib/trip-suggestions";
 import { applyDeviceGpsFix, deviceGpsFromCoords } from "../lib/device-gps";
 import { locateDevice } from "../lib/device-position";
@@ -394,7 +394,7 @@ export function LocationMenuControl({
       <SearchField
         id="locate-pick-search"
         value={pickQuery}
-        placeholder="Address or bus stop"
+        placeholder="Address, place or stop"
         icon={<IconSearch />}
         listbox={{
           id: PICK_SUGGESTIONS_ID,
@@ -422,6 +422,9 @@ export function LocationMenuControl({
             onClick={() => applyPickSuggestion(item)}
           >
             {suggestionDisplayLabel(item)}
+            {suggestionDetail(item) ? (
+              <span class="plan-suggestion__detail">{suggestionDetail(item)}</span>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -4,6 +4,7 @@ import { busMinutesLabel, passengerLabel, placeVehicles, vehicleNumber } from ".
 import { vehicleProximityLabel } from "../lib/format";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import type { StopRouteServiceSource } from "@config/stop-route-service";
+import { routeStopSections } from "../lib/route-stop-sections";
 import { closestBoardableStopIndex } from "../lib/timeline-you-are-here";
 import type { RouteLayoutDirection, VehiclePosition } from "../lib/types";
 import { CrowdingBadge } from "./CrowdingBadge";
@@ -38,7 +39,7 @@ export function RouteStopsList({
     () => placeVehicles(direction, directions, vehicles),
     [direction, directions, vehicles],
   );
-  const listRef = useRef<HTMLOListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const scrolledFor = useRef<string | null>(null);
 
   // Bring the selected bus into view once per selection (and again after switching direction).
@@ -65,10 +66,59 @@ export function RouteStopsList({
     [direction, routeId, service, userLocation],
   );
 
+  const sections = useMemo(
+    () => routeStopSections(direction, routeId, service),
+    [direction, routeId, service],
+  );
+
   if (!direction.stops.length) return null;
 
+  const busRows = (buses: VehiclePosition[]) => (
+    <ul class="route-timeline__buses">
+      {buses.map((v) => (
+        <TimelineBus
+          key={vehicleKey(v) || undefined}
+          vehicle={v}
+          selected={matchesVehicle(v, selectedBusId)}
+          onSelect={onSelectBus}
+        />
+      ))}
+    </ul>
+  );
+
+  const stopRows = (indexes: number[], dropOff = false) =>
+    indexes.map((index, position) => {
+      const stop = direction.stops[index]!;
+      const buses = byStop.get(index) ?? [];
+      return (
+        <li
+          key={stop.stopId}
+          class={`route-timeline__stop${buses.length ? " route-timeline__stop--has-bus" : ""}${
+            dropOff ? " route-timeline__stop--dropoff" : ""
+          }${position === 0 ? " route-timeline__stop--first" : ""}${
+            position === indexes.length - 1 ? " route-timeline__stop--last" : ""
+          }`}
+          data-stop-id={stop.stopId}
+        >
+          <a class="route-timeline__link" href={stopPageHref(stop.stopId)}>
+            <span class="route-timeline__name">{titleCaseMtaLabel(stop.name)}</span>
+            {youAreHereIndex === index ? (
+              <span class="route-timeline__you" aria-label="You are here">
+                <span class="route-timeline__you-dot" aria-hidden="true" />
+                You are here
+              </span>
+            ) : null}
+          </a>
+          {buses.length ? busRows(buses) : null}
+        </li>
+      );
+    });
+
+  const crossing = sections?.passing.flatMap((index) => byStop.get(index) ?? []) ?? [];
+  const toStatenIsland = direction.directionId === 1;
+
   return (
-    <div class="route-stops">
+    <div class="route-stops" ref={listRef}>
       {unplaced.length ? (
         <ul class="route-timeline__buses route-timeline__buses--loose" aria-label="Other buses">
           {unplaced.map((v) => (
@@ -81,42 +131,32 @@ export function RouteStopsList({
           ))}
         </ul>
       ) : null}
-      <ol class="route-timeline" ref={listRef}>
-        {direction.stops.map((stop, index) => {
-          const buses = byStop.get(index) ?? [];
-          return (
-            <li
-              key={stop.stopId}
-              class={`route-timeline__stop${buses.length ? " route-timeline__stop--has-bus" : ""}${
-                index === 0 ? " route-timeline__stop--first" : ""
-              }${index === direction.stops.length - 1 ? " route-timeline__stop--last" : ""}`}
-              data-stop-id={stop.stopId}
-            >
-              <a class="route-timeline__link" href={stopPageHref(stop.stopId)}>
-                <span class="route-timeline__name">{titleCaseMtaLabel(stop.name)}</span>
-                {youAreHereIndex === index ? (
-                  <span class="route-timeline__you" aria-label="You are here">
-                    <span class="route-timeline__you-dot" aria-hidden="true" />
-                    You are here
-                  </span>
-                ) : null}
-              </a>
-              {buses.length ? (
-                <ul class="route-timeline__buses">
-                  {buses.map((v) => (
-                    <TimelineBus
-                      key={vehicleKey(v) || undefined}
-                      vehicle={v}
-                      selected={matchesVehicle(v, selectedBusId)}
-                      onSelect={onSelectBus}
-                    />
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
+      {sections ? (
+        <>
+          <h2 class="route-stops__heading" id="route-pickup">
+            {toStatenIsland ? "Pick up in Manhattan" : "Pick up on Staten Island"}
+          </h2>
+          <ol class="route-timeline" aria-labelledby="route-pickup">
+            {stopRows(sections.pickup)}
+          </ol>
+          {crossing.length ? (
+            <section aria-labelledby="route-crossing">
+              <h2 class="route-stops__heading" id="route-crossing">
+                On the highway, no stops
+              </h2>
+              {busRows(crossing)}
+            </section>
+          ) : null}
+          <h2 class="route-stops__heading" id="route-dropoff">
+            {toStatenIsland ? "Drop off on Staten Island" : "Drop off in Manhattan"}
+          </h2>
+          <ol class="route-timeline" aria-labelledby="route-dropoff">
+            {stopRows(sections.dropoff, true)}
+          </ol>
+        </>
+      ) : (
+        <ol class="route-timeline">{stopRows(direction.stops.map((_, index) => index))}</ol>
+      )}
     </div>
   );
 }

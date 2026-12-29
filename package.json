@@ -16,6 +16,7 @@
     "gtfs:hub": "node --experimental-strip-types scripts/build-downtown-hub.mjs",
     "bench:map": "node --experimental-strip-types scripts/benchmark-map-perf.mjs",
     "gtfs:shapes": "node scripts/mta-route-shapes.mjs",
+    "places:build": "node --experimental-strip-types scripts/build-places.mjs",
     "gtfs:street-index": "node scripts/build-street-index.mjs",
     "gtfs:check-streets": "node scripts/check-route-streets.mjs",
     "test": "vitest run",

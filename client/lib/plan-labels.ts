@@ -32,8 +32,15 @@ export function locatedStartLabel(raw: string): string {
   return area && BOROUGH.test(area) ? place : label;
 }
 
+/** The line under a place's name: its street address, so two shops with one name can be told apart. */
+export function suggestionDetail(item: TripPlannerSuggestion): string | null {
+  return item.kind === "address" && item.address ? item.address : null;
+}
+
 export function suggestionDisplayLabel(item: TripPlannerSuggestion): string {
   if (item.kind === "stop") return titleCaseMtaLabel(item.name);
+  // Already written the way the place writes it ("MoMA", "Macy's").
+  if (item.source === "places") return item.label;
   return shortPlaceLabel(item.label);
 }
 
