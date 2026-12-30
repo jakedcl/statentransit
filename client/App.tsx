@@ -1,7 +1,7 @@
 import { useCallback, useState } from "preact/hooks";
 import { useEffect } from "preact/hooks";
 import { lazy, Suspense } from "preact/compat";
-import { Redirect, Route, Switch, useLocation, useSearch } from "wouter";
+import { Redirect, Route, Switch, useLocation, useRoute, useSearch } from "wouter";
 import { preloadable } from "./lib/preloadable";
 import { HomeView } from "./views/HomeView";
 import { EmbedHomeView } from "./views/EmbedHomeView";
@@ -16,6 +16,9 @@ import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 
 // Heavy pages load on demand so the first screen stays small.
 const StopView = preloadable(() => import("./views/StopView").then((m) => m.StopView));
+const FerryTerminalView = preloadable(() =>
+  import("./views/FerryTerminalView").then((m) => m.FerryTerminalView),
+);
 const RouteView = preloadable(() => import("./views/RouteView").then((m) => m.RouteView));
 const PlanView = preloadable(() => import("./views/PlanView").then((m) => m.PlanView));
 const FeedbackView = preloadable(() =>
@@ -100,10 +103,16 @@ function HomeRoute() {
   return isEmbedSearch(search) ? <EmbedHomeView /> : <HomeView />;
 }
 
+function StopRoute() {
+  const [, params] = useRoute("/stop/:id");
+  const stopId = decodeURIComponent(params?.id ?? "");
+  return stopId.startsWith("sif:") ? <FerryTerminalView /> : <StopView />;
+}
+
 function ShellRoutes() {
   useEffect(() => {
     const id = window.setTimeout(() => {
-      for (const page of [StopView, RouteView, PlanView]) void page.preload();
+      for (const page of [StopView, FerryTerminalView, RouteView, PlanView]) void page.preload();
     }, PRELOAD_AFTER_MS);
     return () => window.clearTimeout(id);
   }, []);
@@ -116,7 +125,7 @@ function ShellRoutes() {
         <Route path="/feedback" component={FeedbackView} />
         <Route path="/privacy" component={PrivacyView} />
         <Route path="/map" component={MapRedirect} />
-        <Route path="/stop/:id" component={StopView} />
+        <Route path="/stop/:id" component={StopRoute} />
         <Route path="/route/:id" component={RouteView} />
         <Route component={NotFoundPage} />
       </Switch>

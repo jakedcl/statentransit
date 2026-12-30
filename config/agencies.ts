@@ -82,7 +82,7 @@ const AGENCIES: AgencyDef[] = [
     attribution: "NYC DOT",
     defaultFareNote: "Free",
     liveRateLimitPerMinute: 60,
-    enabled: false,
+    enabled: true,
   },
   {
     id: "nyc-ferry",

@@ -57,6 +57,8 @@ export type SceneState = {
   layersOpen: boolean;
   /** Draw live buses (Layers panel toggle). Default true. */
   showBuses: boolean;
+  /** Draw the Staten Island Ferry line and terminals. Default true. */
+  showFerry: boolean;
   /** When true, idle lines use faded route colors; default grey via `route-line-display`. */
   showInactiveLines: boolean;
   /** When true, only favorite routes keep full line colors on the map and SIM grid. */
@@ -123,6 +125,7 @@ export const EMPTY_SCENE: SceneState = {
   focus: null,
   layersOpen: false,
   showBuses: true,
+  showFerry: true,
   showInactiveLines: false,
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
@@ -159,6 +162,7 @@ function embedShowcaseInitialScene(): SceneState {
     lineFilter: [],
     showInactiveLines: true,
     showFavoritesOnly: false,
+    showFerry: false,
     arrivalsNearMiles: ARRIVALS_NEAR_MILES,
   };
 }

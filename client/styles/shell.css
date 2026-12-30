@@ -981,7 +981,7 @@ body:has(.shell) {
     padding: 4px var(--s-2) var(--s-1);
     /* The raised half sheet leaves less map above it; keep the chooser on one screen. */
     max-height: calc(
-      100svh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 54px -
+      100svh - var(--sheet-h) - env(safe-area-inset-top, 0px) - 50px -
         env(safe-area-inset-bottom, 0px)
     );
   }
@@ -1062,6 +1062,23 @@ body:has(.shell) {
   display: grid;
   margin-top: var(--s-1);
   border-top: 1px solid var(--c-line);
+}
+
+/* A third switch (SI Ferry) needs a tighter panel so every line chip stays on screen. */
+@media (max-width: 1023px) {
+  .layers-panel {
+    gap: 2px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .layers-panel__switches {
+    margin-top: 0;
+  }
+
+  .layers-panel .ui-switch {
+    min-height: 28px;
+  }
 }
 
 .layers-panel__clear {

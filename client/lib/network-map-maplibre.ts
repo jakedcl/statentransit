@@ -32,6 +32,7 @@ import {
   sharedStreetSegments,
   styledLineFeatures,
 } from "./network-line-style";
+import { ferryTerminalAt } from "./ferry-layers";
 import { routeDisplayContext } from "./route-line-display";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
@@ -109,6 +110,7 @@ function stopFeaturesAt(
     .filter((row) => row.dist <= radius)
     .map((row) => row.feat);
 }
+
 const MAX_ZOOM = 19;
 
 const NO_ROUTE = "";
@@ -204,6 +206,8 @@ export type CreateNetworkMaplibreOptions = {
   attributionControl?: boolean;
   /** Return true when the stop was handled (opens card, etc.). */
   onStopKeyPick?: (key: string) => boolean;
+  /** Ferry terminal under the tap; return true when handled. Checked before bus stops. */
+  onFerryTerminalPick?: (stopId: string) => boolean;
   /** Routes under a tapped line (legend order); never called with an empty list. */
   onRouteLinePick?: (routes: string[], point: { x: number; y: number }) => void;
   onMapClick?: () => void;
@@ -607,6 +611,10 @@ export function createNetworkMaplibre(
 
   map.on("click", (e) => {
     if (options?.onPointPick?.({ lat: e.lngLat.lat, lon: e.lngLat.lng })) return;
+    if (options?.onFerryTerminalPick) {
+      const stopId = ferryTerminalAt(map, e.point);
+      if (stopId && options.onFerryTerminalPick(stopId)) return;
+    }
     if (options?.onStopKeyPick) {
       for (const feat of stopFeaturesAt(map, e.point)) {
         const key = feat.properties?.key;
@@ -630,6 +638,7 @@ export function createNetworkMaplibre(
   if (options?.interactive !== false) {
     map.on("mousemove", (e) => {
       const hit =
+        ferryTerminalAt(map, e.point) != null ||
         stopFeaturesAt(map, e.point).length > 0 ||
         lineHit(e.point).length > 0;
       map.getCanvas().style.cursor = hit ? "pointer" : "";

@@ -5,6 +5,7 @@ import { Switch } from "../components/ui/Switch";
 import { routeDisplayContext } from "../lib/route-line-display";
 import { useLineFilter } from "../lib/line-filter";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
+import { siferryEnabled } from "@config/multimodal-hubs";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
 
@@ -34,6 +35,8 @@ export function LayersPanel() {
     showInactiveLines,
     showFavoritesOnly,
     showBuses,
+    showFerry,
+    embedShowcase,
     setScene,
   } = useScene();
   const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
@@ -135,6 +138,13 @@ export function LayersPanel() {
           checked={showBuses}
           onToggle={() => setScene({ showBuses: !showBuses })}
         />
+        {siferryEnabled() && !embedShowcase ? (
+          <Switch
+            label="Show SI Ferry"
+            checked={showFerry}
+            onToggle={() => setScene({ showFerry: !showFerry })}
+          />
+        ) : null}
         <Switch
           label="Show lines not running now"
           checked={showInactiveLines}

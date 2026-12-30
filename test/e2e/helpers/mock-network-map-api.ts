@@ -217,6 +217,14 @@ export async function mockNetworkMapApi(page: Page, mapBody?: string) {
   await page.route("**/api/health", (route) =>
     route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
   );
+  // Location-off home asks which lines are scheduled. Preview has no Worker, so
+  // an unmocked 404 trips the busy banner and shifts the location menu.
+  await page.route("**/api/routes/active*", (route) =>
+    route.fulfill({ json: { routes: [] } }),
+  );
+  // Live board only covers the first 12 stops. Extra nearby stops fall through
+  // to this batch URL, and preview has no Worker to answer it.
+  await page.route("**/api/stops/monitoring?*", (route) => route.fulfill({ json: {} }));
   await mockLiveBoardApi(page);
   await page.route("**/api/network/lines", (route) =>
     route.fulfill({
