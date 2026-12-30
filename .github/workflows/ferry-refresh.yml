@@ -1,0 +1,47 @@
+name: Refresh SI Ferry GTFS
+
+# Weekly, offset from the Monday MTA SIM refresh.
+on:
+  schedule:
+    - cron: "0 14 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch and rebuild SI Ferry schedule
+        env:
+          SIFERRY_REFRESH_STRICT: "1"
+        run: npm run gtfs:build:ferries
+
+      - name: Detect schedule changes
+        id: diff
+        run: node scripts/siferry-refresh-diff.mjs
+
+      - name: Open or update refresh PR
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: refresh SI Ferry schedule"
+          branch: chores/siferry-data-refresh
+          delete-branch: false
+          title: Refresh Staten Island Ferry schedule
+          body: |
+            Weekly rebuild of `src/data/agencies/nyc-dot-siferry-schedule.json` from NYC DOT `siferry-gtfs.zip`.
+          labels: |
+            gtfs-refresh
