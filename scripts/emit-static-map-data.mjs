@@ -7,8 +7,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unpackLinesArtifact } from "../src/gtfs/lines-pack.ts";
-import { compactVehiclesWithDebug } from "../src/mta/compact-vehicles.ts";
-import { parseVehicleMonitoringResponse } from "../src/mta/parse-siri.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(root, "client", "public", "data");
@@ -61,8 +59,30 @@ function buildWelcomeLiveBoardSnapshot() {
       "utf8",
     ),
   );
-  const parsed = parseVehicleMonitoringResponse(mtaFixture);
-  const { vehicles } = compactVehiclesWithDebug(parsed.vehicles);
+  const deliveries =
+    mtaFixture?.Siri?.ServiceDelivery?.VehicleMonitoringDelivery ?? [];
+  const vehicles = [];
+  for (const delivery of deliveries) {
+    for (const activity of delivery?.VehicleActivity ?? []) {
+      const journey = activity?.MonitoredVehicleJourney;
+      const loc = journey?.VehicleLocation;
+      if (!journey || !loc) continue;
+      const route =
+        journey.PublishedLineName?.[0] ??
+        journey.LineRef?.split("_").pop() ??
+        "";
+      if (!String(route).startsWith("SIM")) continue;
+      vehicles.push({
+        route: String(route),
+        lat: loc.Latitude,
+        lon: loc.Longitude,
+        bearing: journey.Bearing ?? null,
+        vehicleRef: journey.VehicleRef ?? null,
+        lineRef: journey.LineRef ?? null,
+        occupancy: null,
+      });
+    }
+  }
   const fetchedAt = new Date().toISOString();
   return {
     asOf: fetchedAt,
