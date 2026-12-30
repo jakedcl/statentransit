@@ -78,14 +78,30 @@ async function readCamera(page: Page) {
   });
 }
 
+function cameraIsClose(
+  actual: { lat: number; lon: number; zoom: number; bearing: number },
+  expected: { lat: number; lon: number; zoom: number; bearing: number },
+) {
+  return (
+    Math.abs(actual.lat - expected.lat) < 0.0004 &&
+    Math.abs(actual.lon - expected.lon) < 0.0004 &&
+    Math.abs(actual.zoom - expected.zoom) < 0.08 &&
+    Math.abs(actual.bearing - expected.bearing) < 1
+  );
+}
+
 function expectCameraClose(
   actual: { lat: number; lon: number; zoom: number; bearing: number },
   expected: { lat: number; lon: number; zoom: number; bearing: number },
 ) {
-  expect(Math.abs(actual.lat - expected.lat)).toBeLessThan(0.0004);
-  expect(Math.abs(actual.lon - expected.lon)).toBeLessThan(0.0004);
-  expect(Math.abs(actual.zoom - expected.zoom)).toBeLessThan(0.08);
-  expect(Math.abs(actual.bearing - expected.bearing)).toBeLessThan(1);
+  expect(cameraIsClose(actual, expected)).toBe(true);
+}
+
+async function expectCameraRestored(
+  page: Page,
+  expected: { lat: number; lon: number; zoom: number; bearing: number },
+) {
+  await expect.poll(async () => cameraIsClose(await readCamera(page), expected)).toBe(true);
 }
 
 async function waitForFerryMap(page: Page) {
@@ -244,8 +260,7 @@ test.describe("Staten Island Ferry", () => {
 
     await page.locator(".sheet__back").click();
     await expect(page).toHaveURL(/\/$/);
-    await waitForMapSettled(page);
-    expectCameraClose(await readCamera(page), before);
+    await expectCameraRestored(page, before);
   });
 
   test("tapping a terminal under the sheet pans, and closing restores the camera", async ({
@@ -271,17 +286,19 @@ test.describe("Staten Island Ferry", () => {
     await expect(page.getByRole("heading", { name: "St. George Ferry Terminal" })).toBeVisible({
       timeout: 15_000,
     });
-    await waitForMapSettled(page);
-    const opened = await readCamera(page);
-    expect(
-      Math.abs(opened.lat - before.lat) > 0.0004 || Math.abs(opened.lon - before.lon) > 0.0004,
-    ).toBe(true);
+    await expect
+      .poll(async () => {
+        const opened = await readCamera(page);
+        return (
+          Math.abs(opened.lat - before.lat) > 0.0004 || Math.abs(opened.lon - before.lon) > 0.0004
+        );
+      })
+      .toBe(true);
     await expect.poll(() => terminalIsComfortablyVisible(page)).toBe(true);
 
     await page.locator(".sheet__back").click();
     await expect(page).toHaveURL(/\/$/);
-    await waitForMapSettled(page);
-    expectCameraClose(await readCamera(page), before);
+    await expectCameraRestored(page, before);
   });
 
   test("the layer toggle hides ferries", async ({ page }) => {
