@@ -50,6 +50,10 @@ export function gtfsGeoPayloadForNearbyStops(
   for (const row of rows) {
     stops[row.stopId] = { name: row.name, lat: row.lat, lon: row.lon };
   }
+  // The app reads a line's direction from where it ends, so every line gets a last stop there.
+  const terminal =
+    commute === "to_city" ? { lat: 40.7549, lon: -73.984 } : { lat: 40.5083, lon: -74.2355 };
+  stops["mock-terminal"] = { name: "LAST STOP", ...terminal };
   const dir = String(GTFS_DIRECTION_ID[commute]);
   const routeDirectionStops: Record<string, Record<string, string[]>> = {};
   rows.forEach((row, index) => {
@@ -67,7 +71,12 @@ export function gtfsGeoPayloadForNearbyStops(
     routeDirectionStops,
     routeDirectionBoardStops: routeDirectionStops,
     routeDirectionAlightStops: routeDirectionStops,
-    routeDirectionPatterns: {},
+    routeDirectionPatterns: Object.fromEntries(
+      Object.entries(routeDirectionStops).map(([route, byDir]) => [
+        route,
+        { [dir]: [{ patternId: "mock", stopIds: [...byDir[dir], "mock-terminal"] }] },
+      ]),
+    ),
   };
 }
 

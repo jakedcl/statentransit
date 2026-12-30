@@ -1,6 +1,5 @@
-import { isOnStatenIsland } from "./borough.ts";
+import { isInManhattan, isOnStatenIsland } from "./borough.ts";
 import { plainPlaceText } from "./place-text.ts";
-import { isInManhattan } from "./place-label.ts";
 
 /** Pelias focus when Staten Island riders search destinations (Manhattan core). */
 export const MANHATTAN_GEOCODE_FOCUS = { lat: 40.7527, lon: -73.9772 } as const;

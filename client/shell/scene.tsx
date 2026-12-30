@@ -9,6 +9,7 @@ import {
   useRef,
 } from "preact/hooks";
 import { isInSimServiceArea } from "@config/sim-service-area";
+import { followLocation, type DirectionByLocation } from "@config/direction-location";
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
@@ -60,8 +61,10 @@ export type SceneState = {
   showInactiveLines: boolean;
   /** When true, only favorite routes keep full line colors on the map and SIM grid. */
   showFavoritesOnly: boolean;
-  /** Map + nearby travel-direction filter (Layers panel). */
+  /** Map + nearby travel-direction filter. Starts from the rider's location (`followLocation`). */
   travelDirectionFilter: TravelDirectionFilter;
+  /** Kept by the reducer for `followLocation`; nothing else writes it. */
+  locationDirection: DirectionByLocation["locationDirection"];
   /**
    * Direction for the open page only; wins over the filter above, which stays untouched.
    * Set when one is picked on a line's page, or when the page itself is about one direction
@@ -123,6 +126,7 @@ export const EMPTY_SCENE: SceneState = {
   showInactiveLines: false,
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
+  locationDirection: null,
   pageDirection: null,
   lineFilter: [],
   networkRoutes: [],
@@ -159,7 +163,7 @@ function embedShowcaseInitialScene(): SceneState {
   };
 }
 
-/** Filters and map toggles are never stored: every visit opens on both directions, every line. */
+/** Filters and map toggles are never stored: every visit opens on every line, the way you head. */
 function initialScene(): SceneState {
   if (typeof window !== "undefined" && isEmbedSearch(window.location.search)) {
     return embedShowcaseInitialScene();
@@ -171,6 +175,7 @@ function initialScene(): SceneState {
       : null;
   return {
     ...EMPTY_SCENE,
+    ...followLocation(EMPTY_SCENE, userLocation),
     userLocation,
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     userLocationAtHub: stored ? isHubUserLocation(stored) : false,
@@ -182,6 +187,11 @@ type Action = { type: "patch"; patch: Partial<SceneState> };
 
 function reducer(state: SceneState, action: Action): SceneState {
   const next = { ...state, ...action.patch };
+  // The showcase map always draws both directions.
+  if (action.patch.userLocation && !next.embedShowcase) {
+    const { travelDirectionFilter, locationDirection } = followLocation(next, next.userLocation);
+    Object.assign(next, { travelDirectionFilter, locationDirection });
+  }
   for (const key of Object.keys(action.patch) as (keyof SceneState)[]) {
     if (next[key] !== state[key]) return next;
   }

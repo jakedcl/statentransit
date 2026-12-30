@@ -47,8 +47,9 @@ test.describe("travel direction filter (mobile)", () => {
     const badge = page.getByTestId("line-filter-badge");
     const idleSwitch = (panel: Locator) =>
       panel.getByRole("switch", { name: "Show lines not running now" });
+    // On Staten Island, so it starts to Manhattan.
     const expectClean = async () => {
-      await expect(directionButton(page)).toHaveAccessibleName("Travel direction: Both", {
+      await expect(directionButton(page)).toHaveAccessibleName("Travel direction: To Manhattan", {
         timeout: 20_000,
       });
       await expect(favorites).toHaveAttribute("aria-pressed", "false");

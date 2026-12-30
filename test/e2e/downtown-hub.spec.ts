@@ -199,7 +199,7 @@ test.describe("Downtown hub preset", () => {
       .toBe("gps");
     await expect(page.getByTestId("nearby-stops-location")).toHaveCount(0, { timeout: 20_000 });
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
-    await expect(direction).toHaveAccessibleName("Travel direction: Both");
+    await expect(direction).toHaveAccessibleName("Travel direction: To Manhattan");
   });
 
   test("offered when location is off", async ({ page, context }) => {
