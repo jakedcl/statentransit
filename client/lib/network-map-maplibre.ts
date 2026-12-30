@@ -32,7 +32,7 @@ import {
   sharedStreetSegments,
   styledLineFeatures,
 } from "./network-line-style";
-import { ferryTerminalAt } from "./ferry-layers";
+import { ferryTerminalAt, ferryVehicleAt } from "./ferry-layers";
 import { routeDisplayContext } from "./route-line-display";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
@@ -208,6 +208,8 @@ export type CreateNetworkMaplibreOptions = {
   onStopKeyPick?: (key: string) => boolean;
   /** Ferry terminal under the tap; return true when handled. Checked before bus stops. */
   onFerryTerminalPick?: (stopId: string) => boolean;
+  /** Live NYC Ferry boat under the tap; return true when handled. Checked before landings. */
+  onFerryVehiclePick?: (vehicleId: string) => boolean;
   /** Routes under a tapped line (legend order); never called with an empty list. */
   onRouteLinePick?: (routes: string[], point: { x: number; y: number }) => void;
   onMapClick?: () => void;
@@ -611,6 +613,10 @@ export function createNetworkMaplibre(
 
   map.on("click", (e) => {
     if (options?.onPointPick?.({ lat: e.lngLat.lat, lon: e.lngLat.lng })) return;
+    if (options?.onFerryVehiclePick) {
+      const vehicleId = ferryVehicleAt(map, e.point);
+      if (vehicleId && options.onFerryVehiclePick(vehicleId)) return;
+    }
     if (options?.onFerryTerminalPick) {
       const stopId = ferryTerminalAt(map, e.point);
       if (stopId && options.onFerryTerminalPick(stopId)) return;
@@ -638,6 +644,7 @@ export function createNetworkMaplibre(
   if (options?.interactive !== false) {
     map.on("mousemove", (e) => {
       const hit =
+        ferryVehicleAt(map, e.point) != null ||
         ferryTerminalAt(map, e.point) != null ||
         stopFeaturesAt(map, e.point).length > 0 ||
         lineHit(e.point).length > 0;

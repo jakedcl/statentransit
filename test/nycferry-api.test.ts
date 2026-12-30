@@ -113,6 +113,39 @@ describe("GET /api/schedule/departures NYC Ferry", () => {
   });
 });
 
+describe("GET /api/ferry/vehicles", () => {
+  beforeEach(() => {
+    stubCaches();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("returns cached NYC Ferry boat positions from the vehicle feed", async () => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("vehicleposition")) {
+        return new Response(pb("vehicleposition.pb"), {
+          headers: { "Content-Type": "application/x-protobuf" },
+        });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    const res = await app.request(
+      `${origin}/api/ferry/vehicles?agency=nyc-ferry`,
+      undefined,
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      agencyId: string;
+      vehicles: Array<{ vehicleId: string | null; lat: number; lon: number }>;
+    };
+    expect(body.agencyId).toBe("nyc-ferry");
+    expect(body.vehicles.length).toBeGreaterThan(5);
+    expect(body.vehicles[0]?.lat).toBeGreaterThan(40);
+    expect(body.vehicles.some((v) => v.vehicleId === "1")).toBe(true);
+  });
+});
+
 describe("NYC Ferry failure isolation", () => {
   beforeEach(() => {
     stubCaches();

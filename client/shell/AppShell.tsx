@@ -39,7 +39,8 @@ function isClientPath(pathname: string): boolean {
     pathname === "/map" ||
     pathname === "/feedback" ||
     pathname.startsWith("/stop/") ||
-    pathname.startsWith("/route/")
+    pathname.startsWith("/route/") ||
+    pathname.startsWith("/ferry/")
   );
 }
 
@@ -59,9 +60,11 @@ function SceneUrlSync() {
     const qs = new URLSearchParams(search);
     const routeMatch = /^\/route\/([^/]+)/.exec(path);
     const stopMatch = /^\/stop\/([^/]+)/.exec(path);
+    const ferryMatch = /^\/ferry\/([^/]+)/.exec(path);
     const patch: Parameters<typeof setScene>[0] = {
       selectedBusId: routeMatch ? qs.get("bus") || null : null,
       selectedStopKey: stopMatch ? decodeURIComponent(stopMatch[1]) : null,
+      selectedFerryVehicleId: ferryMatch ? decodeURIComponent(ferryMatch[1]) : null,
     };
     if (routeMatch) {
       patch.selectedRoute = decodeURIComponent(routeMatch[1]);

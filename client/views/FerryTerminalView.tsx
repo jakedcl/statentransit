@@ -1,27 +1,33 @@
 import { useEffect, useState } from "preact/hooks";
 import { useRoute } from "wouter";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
+import { getAgency } from "@config/agencies";
 import {
-  siferryEnabled,
-  siferryTerminalByStopId,
+  NYCFERRY_AGENCY_ID,
+  SIFERRY_AGENCY_ID,
+  ferryLandingByStopId,
 } from "@config/multimodal-hubs";
 import { FerryTerminalCard } from "../components/FerryCard";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useSheetSnap } from "../shell/BottomSheet";
+import { fetchBusAlerts } from "../lib/api";
 import {
-  fetchSiferryDepartures,
-  upcomingSiferryDepartures,
-  type SiferryDeparture,
-} from "../lib/siferry";
+  fetchFerryDepartures,
+  upcomingFerryDepartures,
+  type FerryDeparture,
+} from "../lib/ferry-schedule";
+import type { ServiceAlert } from "../lib/types";
 
 const CARD_LIMIT = 6;
+const LIVE_REFRESH_MS = 30_000;
 
 export function FerryTerminalView() {
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
-  const terminal = siferryTerminalByStopId(stopId);
-  const [fromHere, setFromHere] = useState<SiferryDeparture[]>([]);
-  const [fromOther, setFromOther] = useState<SiferryDeparture[]>([]);
+  const terminal = ferryLandingByStopId(stopId);
+  const [fromHere, setFromHere] = useState<FerryDeparture[]>([]);
+  const [fromOther, setFromOther] = useState<FerryDeparture[]>([]);
+  const [alerts, setAlerts] = useState<ServiceAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -36,27 +42,52 @@ export function FerryTerminalView() {
   }, [terminal]);
 
   useEffect(() => {
-    if (!terminal || !siferryEnabled()) return;
+    if (!terminal) return;
     let cancelled = false;
     setLoading(true);
     setError(false);
-    void Promise.all([
-      fetchSiferryDepartures(terminal.stopId),
-      fetchSiferryDepartures(terminal.destinationStopId),
-    ])
-      .then(([here, other]) => {
-        if (cancelled) return;
-        setFromHere(here.departures);
-        setFromOther(other.departures);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setError(true);
-        setLoading(false);
-      });
+
+    const load = () => {
+      const otherId =
+        terminal.agencyId === SIFERRY_AGENCY_ID ? terminal.destinationStopId : undefined;
+      const requests = [fetchFerryDepartures(terminal.stopId)];
+      if (otherId) requests.push(fetchFerryDepartures(otherId));
+      void Promise.all(requests)
+        .then(([here, other]) => {
+          if (cancelled) return;
+          setFromHere(here.departures);
+          setFromOther(other?.departures ?? []);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setError(true);
+          setLoading(false);
+        });
+    };
+
+    load();
+    const refreshId =
+      terminal.agencyId === NYCFERRY_AGENCY_ID
+        ? window.setInterval(load, LIVE_REFRESH_MS)
+        : 0;
+
+    if (terminal.agencyId === NYCFERRY_AGENCY_ID) {
+      void fetchBusAlerts([])
+        .then((payload) => {
+          if (cancelled) return;
+          setAlerts(payload.alerts.filter((alert) => alert.agencyId === NYCFERRY_AGENCY_ID));
+        })
+        .catch(() => {
+          if (!cancelled) setAlerts([]);
+        });
+    } else {
+      setAlerts([]);
+    }
+
     return () => {
       cancelled = true;
+      if (refreshId) window.clearInterval(refreshId);
     };
   }, [terminal]);
 
@@ -65,7 +96,7 @@ export function FerryTerminalView() {
     return () => window.clearInterval(id);
   }, []);
 
-  if (!siferryEnabled() || !terminal) {
+  if (!terminal) {
     return (
       <StateBlock
         message="We couldn't find that ferry terminal."
@@ -79,6 +110,8 @@ export function FerryTerminalView() {
   }
 
   const at = new Date(now);
+  const agency = getAgency(terminal.agencyId);
+  const live = fromHere.some((row) => row.status === "live");
   return (
     <section class="detail-page stop-view ferry-terminal-view" aria-labelledby="ferry-view-title">
       <header class="detail-header">
@@ -86,15 +119,19 @@ export function FerryTerminalView() {
           <h1 id="ferry-view-title" class="detail-title">
             {terminal.name}
           </h1>
-          <p class="detail-meta">Staten Island Ferry · Scheduled · Free</p>
+          <p class="detail-meta">
+            {agency.shortName} · {live ? "Live" : "Scheduled"}
+            {agency.defaultFareNote ? ` · ${agency.defaultFareNote}` : ""}
+          </p>
         </div>
       </header>
       <FerryTerminalCard
         terminal={terminal}
-        fromHere={upcomingSiferryDepartures(fromHere, at, CARD_LIMIT)}
-        fromOther={upcomingSiferryDepartures(fromOther, at, CARD_LIMIT)}
+        fromHere={upcomingFerryDepartures(fromHere, at, CARD_LIMIT)}
+        fromOther={upcomingFerryDepartures(fromOther, at, CARD_LIMIT)}
         loading={loading}
         error={error}
+        alerts={alerts}
       />
     </section>
   );

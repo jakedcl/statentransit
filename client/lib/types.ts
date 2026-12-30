@@ -55,6 +55,7 @@ export interface ServiceAlert {
   summary: string;
   description: string;
   affectedLineRefs: string[];
+  agencyId?: string;
 }
 
 export interface StopMonitoringPayload {

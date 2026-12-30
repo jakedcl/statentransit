@@ -644,6 +644,11 @@
   gap: var(--s-3);
 }
 
+.ferry-card__live,
+.ferry-card__scheduled {
+  font-weight: var(--fw-strong);
+}
+
 /* Nearby location note (hub, custom, out-of-area): stack inside the panel at every width. */
 .hub-note {
   display: flex;

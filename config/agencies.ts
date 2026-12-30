@@ -100,10 +100,10 @@ const AGENCIES: AgencyDef[] = [
     lineRefPrefix: "NYC_FERRY_",
     routeShortPrefix: "SG",
     stopIdPrefix: "nycf:",
-    attribution: "NYC Ferry",
+    attribution: "NYC Ferry / Connexionz",
     defaultFareNote: "$5.00",
     liveRateLimitPerMinute: 60,
-    enabled: false,
+    enabled: true,
   },
   {
     id: "njt-rail",

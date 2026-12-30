@@ -33,7 +33,11 @@ describe("GET /api/agencies", () => {
       agencies: Array<Record<string, unknown>>;
     };
     expect(body.agencies).toEqual(listEnabledPublicAgencies());
-    expect(body.agencies.map((a) => a.id)).toEqual([DEFAULT_AGENCY_ID, "nyc-dot-siferry"]);
+    expect(body.agencies.map((a) => a.id)).toEqual([
+      DEFAULT_AGENCY_ID,
+      "nyc-dot-siferry",
+      "nyc-ferry",
+    ]);
 
     const mta = getAgency(DEFAULT_AGENCY_ID);
     expect(body.agencies[0]).toEqual({
@@ -45,7 +49,8 @@ describe("GET /api/agencies", () => {
     });
     expect(body.agencies[0]).not.toHaveProperty("feedStaticUrl");
     expect(body.agencies[0]).not.toHaveProperty("enabled");
-    expect(JSON.stringify(body)).not.toMatch(/PATH|NJT|NYC Ferry/i);
+    expect(JSON.stringify(body)).not.toMatch(/PATH|NJT/i);
+    expect(JSON.stringify(body)).toMatch(/NYC Ferry/);
   });
 
   it("does not collide with /api/agencies/:agencyId/routes", async () => {

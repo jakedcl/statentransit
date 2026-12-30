@@ -1064,7 +1064,17 @@ body:has(.shell) {
   border-top: 1px solid var(--c-line);
 }
 
-/* A third switch (SI Ferry) needs a tighter panel so every line chip stays on screen. */
+.layers-panel__ferry-switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--s-2);
+}
+
+.layers-panel__ferry-switches .ui-switch__label {
+  font-size: var(--fs-2);
+}
+
+/* Ferry switches share one row so every line chip stays on screen. */
 @media (max-width: 1023px) {
   .layers-panel {
     gap: 2px;
