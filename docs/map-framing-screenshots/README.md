@@ -1,1 +1,0 @@
-After-map-framing screenshots for [PR #185](https://github.com/jakedcl/statentransit/pull/185) (desktop 1440×900, phone 390×844, embed 900×560 at 0s / 1s / 3s). Generated locally via Playwright; do not re-run in CI by default.

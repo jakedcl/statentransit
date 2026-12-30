@@ -112,15 +112,17 @@ function mapPaddingReady(
   host?: HTMLElement | null,
 ): boolean {
   if (typeof window === "undefined") return true;
-  if (host?.closest(".shell--embed")) return pad.left >= 250;
+  if (host?.closest(".shell--embed")) {
+    return host.clientWidth >= 480;
+  }
   if (window.matchMedia(DESKTOP_QUERY).matches) return pad.left >= 300;
   return pad.bottom >= 350;
 }
 
-/** Downtown hub preset and embed showcase: frame the hub, not the whole corridor. */
+/** Downtown hub preset: local radius fit (embed keeps full corridor fit with hub arrivals in sidebar). */
 function homeShouldFrameHub(s: SceneState): boolean {
+  if (s.embedShowcase) return false;
   if (!s.userLocation) return false;
-  if (s.embedShowcase) return true;
   if (s.userLocationAtHub) return true;
   return false;
 }
@@ -373,12 +375,13 @@ export default function MapCanvas() {
           maxZoom: s.embedShowcase ? 13.25 : 14,
         });
       } else {
-        const desktop =
-          typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
         const embed = s.embedShowcase;
+        const desktop =
+          embed ||
+          (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches);
         camera.fitNetwork({
           margin: desktop ? 12 : 20,
-          maxZoom: embed ? 12 : desktop ? 13 : 10.85,
+          maxZoom: desktop ? 13 : 10.85,
         });
       }
       lastHomeFitPadRef.current = { top: pad.top, bottom: pad.bottom };

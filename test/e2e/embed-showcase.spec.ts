@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { DOWNTOWN_HUB } from "../../config/downtown-hub.data";
 import { mockGtfsGeoApi, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { waitForNetworkMapLines } from "./helpers/network-map-ready";
 
 async function mockEmbedApis(page: import("@playwright/test").Page) {
   await mockNetworkMapApi(page);
@@ -75,8 +75,36 @@ test.describe("SimBus Lite embed", () => {
     await expect(page.locator(".arrivals-stop-list .stop-card--arrivals").first()).toBeVisible({
       timeout: 30_000,
     });
-    const mapLat = await page.locator(".network-map-host").getAttribute("data-map-lat");
-    expect(mapLat).toBeTruthy();
-    expect(Number(mapLat)).toBeCloseTo(DOWNTOWN_HUB.lat, 0);
+    await waitForNetworkMapLines(page);
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/);
+    await page.waitForTimeout(800);
+
+    const camera = await page.evaluate(() => {
+      const host = document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+        __readMapPadding?: () => { top: number; right: number; bottom: number; left: number };
+      };
+      const map = host?.__maplibreMap;
+      if (!map || !host) return null;
+      const pad = host.__readMapPadding?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      const nw = map.unproject([pad.left + 8, pad.top + 8]);
+      const se = map.unproject([w - pad.right - 8, h - pad.bottom - 8]);
+      return {
+        zoom: map.getZoom(),
+        north: nw.lat,
+        south: se.lat,
+        west: nw.lng,
+        east: se.lng,
+      };
+    });
+    expect(camera, JSON.stringify(camera)).not.toBeNull();
+    expect(camera!.zoom).toBeGreaterThanOrEqual(10);
+    expect(camera!.zoom).toBeLessThanOrEqual(13.5);
+    // Full SIM corridor in the map pane (not a downtown-only hub crop).
+    expect(camera!.south).toBeLessThan(40.58);
+    expect(camera!.north).toBeGreaterThan(40.65);
+    expect(camera!.east - camera!.west).toBeGreaterThan(0.12);
   });
 });

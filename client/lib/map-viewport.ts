@@ -169,8 +169,10 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   );
   const shell = mapHost.closest<HTMLElement>(".shell");
   const layersOpen = Boolean(shell?.querySelector("#layers-panel"));
+  const embedShell = Boolean(shell?.classList.contains("shell--embed"));
   const desktop =
-    typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
+    embedShell ||
+    (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches);
   const padding: Required<PaddingOptions> = {
     top: layersOpen ? measured.top : Math.min(measured.top, LEGACY_TOP_PAD_PX),
     right: measured.right,
