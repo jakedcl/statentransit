@@ -12,7 +12,7 @@ import {
 import { loadFixture } from "../mta/load-fixture";
 import { parseStopInfoResponse } from "../mta/route-shape";
 import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
-import { stopInfoCacheKey, stopMonitoringCacheKey } from "../mta/api-cache-keys";
+import { stopInfoCacheKey, stopMonitoringCacheKey } from "../upstream/cache-keys";
 import { gateMtaLiveTraffic } from "../security/upstream-gate";
 import {
   cachedStopMonitoring,

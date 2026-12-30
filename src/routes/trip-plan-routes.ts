@@ -32,6 +32,7 @@ import {
   parseOptionalAtParam,
 } from "../security/query-params";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
+import { tripPlanMonitoringCacheKey } from "../upstream/cache-keys";
 import type { StopArrival } from "../mta/types";
 import type { AppEnv } from "./api";
 
@@ -195,7 +196,7 @@ trip.get("/plan", async (c) => {
       const url = buildStopMonitoringUrl(monitoringRef, true);
       const fixtureKey = `${url.pathname}:${monitoringRef}`;
       const cacheRequest = new Request(
-        `https://statentransit.internal/trip-plan/monitoring/${stopId}`,
+        tripPlanMonitoringCacheKey(stopId),
       );
       try {
         const response = await cachedFetch(cacheRequest, async () => {

@@ -1,6 +1,6 @@
 import { filterArrivalsToScope } from "../../config/scope";
 import { BROWSER_CACHE_LIVE, cachedFetch, matchCachedResponse } from "../mta/cache";
-import { stopMonitoringCacheKey } from "../mta/api-cache-keys";
+import { stopMonitoringCacheKey } from "../upstream/cache-keys";
 import {
   buildStopMonitoringUrl,
   fetchMtaJson,

@@ -2,7 +2,7 @@
 
 Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the ferry and rail options Staten Island riders use to reach Manhattan, Brooklyn, and New Jersey—without breaking the Workers Free budget or the bus-first experience.
 
-**Status:** Phase 0 foundation merged (`config/agencies.ts`). SI Ferry backend (MM-10–13, MM-16) is in progress; agency stays `enabled: false` until the UI package.  
+**Status:** Phase 0 foundation merged (`config/agencies.ts`). SI Ferry backend (MM-10–13, MM-16) is on main with the agency still `enabled: false`. MM-02 (`GET /api/agencies`) and MM-03 (per-agency cache keys and live rate-limit buckets) land together; later phases still planned below.  
 **Repo:** `jakedcl/statentransit` (Worker `statentransit`).  
 **Last validated:** 2026-12-30 (feed URLs curl-tested from Cloud Agent VM).
 
@@ -47,7 +47,7 @@ Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the 
 | Server | `src/routes/live-board-routes.ts`, `src/mta/client.ts`, `src/mta/parse-siri.ts` |
 | Cache | `src/mta/cache.ts` (25s default TTL, SWR for vehicles) |
 | Batch | `config/arrivals.ts` `STOP_MONITORING_BATCH_SIZE = 12` |
-| Rate limit | `src/security/upstream-gate.ts` + `src/security/rate-limit.ts` (`mta-live` 180/min weighted) |
+| Rate limit | `src/security/upstream-gate.ts` + `src/security/rate-limit.ts` (bucket `live/{agency.id}`; MTA SIM 180/min weighted) |
 | Secret | `MTA_BUSTIME_API_KEY` |
 
 ### Visit / Free tier model
@@ -134,12 +134,16 @@ export type AgencyDef = {
   routeShortPrefix: string; // GTFS short_name filter (e.g. "SIM", "SIF", "SG" for NYC Ferry St. George)
   stopIdPrefix: string;  // e.g. "mta:", "sif:", "nycf:", "path:" (includes trailing colon)
   siriAgencyRef?: string; // OperatorRef for vehicle monitoring (MTA SIM: "MTA NYCT")
+  attribution: string;  // data-source credit, e.g. "MTA Bus Time"
   defaultFareNote?: string; // "Free", "$4.00", etc.
+  liveRateLimitPerMinute: number; // per-IP live upstream budget; bucket is live/{id}
   enabled: boolean;     // feature flags per phase
 };
 ```
 
 **Implementation note (Phase 0):** `config/agencies.ts` is the single registry. MTA SIM stop ids stay **bare numerics** in existing APIs; ferry/rail use `prefix:local` via `src/gtfs/agency-types.ts`. `config/scope.ts` and `config/network-map.ts` read `routeShortPrefix` / `siriAgencyRef` from the default agency — not duplicated literals.
+
+**Implementation note (MM-02 / MM-03):** `GET /api/agencies` lists **enabled** agencies only, with public fields `id`, `name` (from `shortName`), `mode`, `attribution`, and `fareNote`. Feed URLs stay off the response. The client does **not** fetch this on each visit. Cache API keys live in `src/upstream/cache-keys.ts` under `/agency/{agency.id}/…`, including SI Ferry schedule departures. Live rate-limit buckets are `live/{agency.id}` with the per-agency `liveRateLimitPerMinute` from the registry (MTA SIM remains 180/min). `gateMtaLiveTraffic` is a thin wrapper around `gateAgencyLiveTraffic` so existing MTA routes keep the same call shape.
 
 ### ID rules
 
@@ -238,14 +242,15 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 | `GET /api/terminals/nearby?lat=&lon=` | 1 | Ferry terminals within radius (hub logic) |
 | `GET /api/live/board` (extend) | 2 | Add `ferryStopIds` or hub keys; merge NYC Ferry RT |
 | `GET /api/alerts` (extend) | 2 | Union MTA bus + NYC Ferry alerts with `agencyId` |
-| `GET /api/agencies` | 0 | List enabled agencies/modes for client |
+| `GET /api/agencies` | MM-02 | List enabled agencies (`id`, `name`, `mode`, `attribution`, `fareNote`); HTTP-cached; no client visit fetch |
 | `GET /api/trip/plan` (extend) | 2+ | Multimodal legs: walk → bus → ferry → walk |
 
 ### Caching and rate limits
 
-- New cache namespace prefixes in `src/mta/api-cache-keys.ts` → rename to `src/upstream/cache-keys.ts`. SI Ferry schedule responses currently use self-contained keys in `src/ferry/cache-keys.ts` until that split lands. Next-N is clock-dependent, so the edge TTL is 60 seconds (minute-bucketed), not hours.
-- New rate limit bucket `ferry-live` (e.g. 60/min per IP) **independent** of `mta-live`.
-- `gateMtaLiveTraffic` pattern: `gateUpstreamTraffic(c, { bucket, cost })` with **per-feed failure**: catch errors, return `{ ferries: null, error: "upstream" }` without failing bus payload.
+- Cache keys live in `src/upstream/cache-keys.ts`, prefixed with `/agency/{agency.id}/` from the registry. SI Ferry schedule keys use `nyc-dot-siferry`. Next-N is clock-dependent, so the edge TTL is 60 seconds (minute-bucketed), not hours.
+- Live rate-limit buckets are `live/{agency.id}` (not a shared `mta-live` / hardcoded `ferry-live` name). Limits come from `AgencyDef.liveRateLimitPerMinute` (MTA SIM 180/min; ferry/rail default 60/min).
+- `gateAgencyLiveTraffic(c, agencyId, cost)` is the shared gate; `gateMtaLiveTraffic` delegates to the default agency so MTA routes stay unchanged.
+- Later ferry handlers must catch **per-feed** failure and return `{ ferries: null, error: "upstream" }` without failing the bus payload.
 
 ### GTFS-RT decoding
 
@@ -315,7 +320,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 | File | Change |
 |------|--------|
-| `config/agencies.ts` | **New** — agency registry |
+| `config/agencies.ts` | Agency registry (`attribution`, `liveRateLimitPerMinute`, public listing helpers) |
 | `config/scope.ts` | Generalize to per-agency route scope or deprecate single `SIM` prefix |
 | `config/network-map.ts` | Multi-prefix map routes; ferry poll intervals |
 | `config/static-data-manifest.ts` | Add `ferryShapes`, `ferrySchedule` hashed URLs |
@@ -339,7 +344,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Phase 0 — Multi-agency foundation (no user-visible change)
 
-**Scope:** Registry, ID namespacing, types, feature flags, `/api/agencies`, refactor scope helpers, tests.
+**Scope:** Registry, ID namespacing, types, feature flags, refactor scope helpers, tests. (`GET /api/agencies` shipped with MM-02.)
 
 **Acceptance criteria**
 
@@ -455,8 +460,8 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 |----|-------|---------|-----------|-----------------|---------------------|
 | **MM-00** | Agency registry + types | — | — | `config/agencies.ts`, `src/gtfs/agency-types.ts`, `test/agencies.test.ts` | Registry drives feature flags; tests pass |
 | **MM-01** | Scope refactor (SIM as default agency) | MM-00 | — | `config/scope.ts`, grep-driven call sites | No behavior change |
-| **MM-02** | `GET /api/agencies` | MM-00 | ✓ with MM-03 | `src/routes/agency-routes.ts`, `api.ts` | JSON list of enabled agencies |
-| **MM-03** | Cache keys + upstream gate split | MM-00 | ✓ with MM-02 | `src/security/upstream-gate.ts`, `api-cache-keys.ts` | Ferry bucket separate from MTA |
+| **MM-02** | `GET /api/agencies` | MM-00 | ✓ with MM-03 | `src/routes/agency-routes.ts`, `api.ts`, `config/agencies.ts` | JSON list of enabled agencies (`id`, `name`, `mode`, `attribution`, `fareNote`); cached; no new client visit request |
+| **MM-03** | Cache keys + upstream gate split | MM-00 | ✓ with MM-02 | `src/security/upstream-gate.ts`, `src/upstream/cache-keys.ts` | Cache keys and live buckets keyed by `agency.id`; ferry traffic cannot throttle MTA |
 | **MM-10** | SI Ferry fetch + build script | MM-00 | ✓ after MM-00 | `scripts/gtfs-fetch-siferry.mjs`, `src/data/agencies/` | Committed JSON from zip (explicit stop_times; frequencies expanded if present) |
 | **MM-11** | SI Ferry departure engine | MM-10 | — | `src/ferry/siferry-schedule.ts`, tests | Next departures match fixture; overnight uses the next calendar day |
 | **MM-12** | `GET /api/schedule/departures` | MM-11 | ✓ with MM-13 | `src/routes/schedule-routes.ts` | API returns SIF times for `sif:stgeorge` / `sif:whitehall` |
@@ -487,7 +492,7 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 
 **MM-22 — Combined live board**
 
-> Extend `GET /api/live/board` to accept optional ferry terminal IDs and merge NYC Ferry GTFS-RT trip updates from `src/ferry/nyc-ferry-rt.ts` with existing MTA payloads. Preserve backward-compatible JSON for bus-only clients. Add cache keys and rate limit bucket `ferry-live`. Prove failure isolation with a test that throws on ferry fetch but returns buses.
+> Extend `GET /api/live/board` to accept optional ferry terminal IDs and merge NYC Ferry GTFS-RT trip updates from `src/ferry/nyc-ferry-rt.ts` with existing MTA payloads. Preserve backward-compatible JSON for bus-only clients. Use `src/upstream/cache-keys.ts` and `gateAgencyLiveTraffic(c, "nyc-ferry", cost)` so ferry cache/rate-limit stay on `agency.id`. Prove failure isolation with a test that throws on ferry fetch but returns buses.
 
 ### Dependency graph (ASCII)
 

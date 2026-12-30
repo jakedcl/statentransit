@@ -56,7 +56,7 @@ describe("batched stop monitoring", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ "200535": oneStop, "999999": null });
-    const cachedStops = put.mock.calls.filter(([r]) => r.url.includes("/mta/stop-monitoring/"));
+    const cachedStops = put.mock.calls.filter(([r]) => r.url.includes("/stop-monitoring/"));
     expect(cachedStops).toHaveLength(1);
 
     const second = await app.request(origin + "/api/stops/200535/monitoring", undefined, env);
@@ -84,7 +84,7 @@ describe("batched stop monitoring", () => {
       return hit ? new Response(JSON.stringify(hit)) : stored.get(request.url)?.clone();
     });
     const quotaPut = vi.fn(async (request: Request, response: Response) => {
-      if (request.url.includes("/ratelimit/mta-live/")) {
+      if (request.url.includes("/ratelimit/live/mta-nyct-sim/")) {
         buckets.set(request.url, (await response.clone().json()) as { count: number });
       } else stored.set(request.url, response.clone());
     });
@@ -109,7 +109,7 @@ describe("batched stop monitoring", () => {
     const [key] = [...buckets.keys()];
     buckets.set(key, { count: 179 });
     for (const url of [...stored.keys()]) {
-      if (url.includes("/mta/stop-monitoring/")) stored.delete(url);
+      if (url.includes("/stop-monitoring/")) stored.delete(url);
     }
     const limited = await app.request(
       origin + "/api/stops/monitoring?ids=200535,203614",

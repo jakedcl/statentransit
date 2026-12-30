@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_AGENCY_ID } from "../config/agencies";
 import {
+  agencyCachePrefix,
   agencyRoutesCacheKey,
+  busAlertsCacheKey,
+  networkVehiclesCacheKey,
+  scheduleDeparturesCacheKey,
+  stopInfoCacheKey,
   stopMonitoringCacheKey,
+  tripPlanMonitoringCacheKey,
   vehicleMonitoringCacheKey,
-} from "../src/mta/api-cache-keys";
+} from "../src/upstream/cache-keys";
+import { siferryDeparturesCacheKey } from "../src/ferry/cache-keys";
 
 describe("API cache keys", () => {
   it("stop monitoring ignores unknown query params", () => {
@@ -22,5 +30,39 @@ describe("API cache keys", () => {
     expect(agencyRoutesCacheKey("MTA NYCT", "  SIM3 ")).toBe(
       agencyRoutesCacheKey("MTA NYCT", "sim3"),
     );
+  });
+
+  it("namespaces every live key by registry agency id", () => {
+    const mta = agencyCachePrefix(DEFAULT_AGENCY_ID);
+    expect(stopMonitoringCacheKey("200535", true).startsWith(mta)).toBe(true);
+    expect(stopInfoCacheKey("200535").startsWith(mta)).toBe(true);
+    expect(vehicleMonitoringCacheKey("SIM3C").startsWith(mta)).toBe(true);
+    expect(agencyRoutesCacheKey("MTA NYCT", undefined).startsWith(mta)).toBe(true);
+    expect(networkVehiclesCacheKey().startsWith(mta)).toBe(true);
+    expect(busAlertsCacheKey().startsWith(mta)).toBe(true);
+    expect(tripPlanMonitoringCacheKey("200535").startsWith(mta)).toBe(true);
+  });
+
+  it("does not collide the same resource path across agencies", () => {
+    const mtaStop = stopMonitoringCacheKey("200535", true, false, DEFAULT_AGENCY_ID);
+    const ferryStop = stopMonitoringCacheKey("200535", true, false, "nyc-ferry");
+    expect(mtaStop).not.toBe(ferryStop);
+    expect(networkVehiclesCacheKey(DEFAULT_AGENCY_ID)).not.toBe(
+      networkVehiclesCacheKey("nyc-ferry"),
+    );
+    expect(busAlertsCacheKey(DEFAULT_AGENCY_ID)).not.toBe(busAlertsCacheKey("nyc-ferry"));
+  });
+
+  it("puts SI Ferry schedule keys under the ferry agency id", () => {
+    const input = {
+      stopId: "sif:stgeorge",
+      limit: 6,
+      destinationStopId: "sif:whitehall",
+      atBucket: "2026-12-30T12:10:00.000Z",
+    };
+    const key = siferryDeparturesCacheKey(input);
+    expect(key.startsWith(agencyCachePrefix("nyc-dot-siferry"))).toBe(true);
+    expect(key).toBe(scheduleDeparturesCacheKey("nyc-dot-siferry", input));
+    expect(key).not.toContain("/agency/mta-nyct-sim/");
   });
 });
