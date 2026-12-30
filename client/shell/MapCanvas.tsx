@@ -1435,7 +1435,12 @@ export default function MapCanvas() {
           };
           map.once("moveend", clear);
           window.setTimeout(clear, cameraEaseMs() + 80);
+        } else {
+          // Pose can already match while detail chrome still owns map padding.
+          camera.syncPadding();
         }
+      } else {
+        camera.syncPadding();
       }
     } else {
       cameraPathRef.current = path;

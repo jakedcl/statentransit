@@ -69,19 +69,31 @@ async function readCamera(page: Page) {
     const host = document.querySelector(".network-map-host") as MapHost;
     const map = host.__maplibreMap!;
     const c = map.getCenter();
+    const pad = map.getPadding();
+    const projected = map.project([-74.072201, 40.644169]);
     return {
       lat: c.lat,
       lon: c.lng,
       zoom: map.getZoom(),
       bearing: map.getBearing(),
+      padRight: pad.right ?? 0,
+      x: projected.x,
+      y: projected.y,
     };
   });
 }
 
-function cameraIsClose(
-  actual: { lat: number; lon: number; zoom: number; bearing: number },
-  expected: { lat: number; lon: number; zoom: number; bearing: number },
-) {
+type CameraReading = {
+  lat: number;
+  lon: number;
+  zoom: number;
+  bearing: number;
+  padRight: number;
+  x: number;
+  y: number;
+};
+
+function cameraPoseIsClose(actual: CameraReading, expected: CameraReading) {
   return (
     Math.abs(actual.lat - expected.lat) < 0.0004 &&
     Math.abs(actual.lon - expected.lon) < 0.0004 &&
@@ -90,17 +102,20 @@ function cameraIsClose(
   );
 }
 
-function expectCameraClose(
-  actual: { lat: number; lon: number; zoom: number; bearing: number },
-  expected: { lat: number; lon: number; zoom: number; bearing: number },
-) {
-  expect(cameraIsClose(actual, expected)).toBe(true);
+function cameraIsClose(actual: CameraReading, expected: CameraReading) {
+  return (
+    cameraPoseIsClose(actual, expected) &&
+    Math.abs(actual.padRight - expected.padRight) < 1 &&
+    Math.abs(actual.x - expected.x) < 2 &&
+    Math.abs(actual.y - expected.y) < 2
+  );
 }
 
-async function expectCameraRestored(
-  page: Page,
-  expected: { lat: number; lon: number; zoom: number; bearing: number },
-) {
+function expectCameraClose(actual: CameraReading, expected: CameraReading) {
+  expect(cameraPoseIsClose(actual, expected)).toBe(true);
+}
+
+async function expectCameraRestored(page: Page, expected: CameraReading) {
   await expect.poll(async () => cameraIsClose(await readCamera(page), expected)).toBe(true);
 }
 
