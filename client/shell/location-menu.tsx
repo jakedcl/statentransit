@@ -237,8 +237,14 @@ export function LocationMenuControl({
 }: {
   placement: "map" | "chrome";
 }) {
-  const { setScene, userLocation, userLocationAtHub, locationPick, locateCustomPickerOpen } =
-    useScene();
+  const {
+    setScene,
+    userLocation,
+    userLocationAtHub,
+    locationPick,
+    locateCustomPickerOpen,
+    locateMenuOpenRequest,
+  } = useScene();
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -335,6 +341,12 @@ export function LocationMenuControl({
     openCustomPicker();
     setScene({ locateCustomPickerOpen: false });
   }, [locateCustomPickerOpen, openCustomPicker, setScene]);
+
+  useEffect(() => {
+    if (!locateMenuOpenRequest) return;
+    setMenuOpen(true);
+    setScene({ locateMenuOpenRequest: false });
+  }, [locateMenuOpenRequest, setScene]);
 
   const closeCustomPicker = () => {
     setCustomOpen(false);

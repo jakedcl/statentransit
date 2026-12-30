@@ -31,6 +31,7 @@ import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
 import { applyDowntownHubLocation } from "../lib/downtown-hub";
 import { NearbyLocationNote } from "../components/NearbyLocationNote";
+import { NearbyStopsLocationLabel } from "../components/NearbyStopsLocationLabel";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -90,8 +91,7 @@ function SavedStops({
 export function HomeView() {
   const { desktop } = useSheet();
   useSheetScrollAtHalf();
-  const { setFocus, setScene, userLocationIsCustom, travelDirectionFilter } =
-    useScene();
+  const { setFocus, setScene, userLocationIsCustom } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
   const {
@@ -334,18 +334,20 @@ export function HomeView() {
               <h2 id={NEARBY_TITLE_ID} class="section-title">
                 Nearby stops
               </h2>
-              <RefreshButton
-                label="Refresh arrivals"
-                loading={monitoringLoading}
-                onClick={refresh}
-              />
+              <div class="nearby-stops__head-actions">
+                {userLocationIsCustom && !gpsOutsideServiceArea ? (
+                  <NearbyStopsLocationLabel atHub={atHub} stops={stops} />
+                ) : null}
+                <RefreshButton
+                  label="Refresh arrivals"
+                  loading={monitoringLoading}
+                  onClick={refresh}
+                />
+              </div>
             </div>
-            {gpsOutsideServiceArea || userLocationIsCustom ? (
+            {gpsOutsideServiceArea ? (
               <NearbyLocationNote
-                variant={gpsOutsideServiceArea ? "out-of-area" : "custom"}
                 atHub={atHub}
-                travelDirectionFilter={travelDirectionFilter}
-                commute={commute}
                 stops={stops}
                 onUseMyLocation={requestLocation}
                 locating={locating}

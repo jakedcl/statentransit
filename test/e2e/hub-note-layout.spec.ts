@@ -71,7 +71,7 @@ for (const [label, viewport, isMobile] of [
       });
     });
 
-    test("custom location note fits the panel", async ({ page }) => {
+    test("custom location header label fits beside refresh", async ({ page }) => {
       await page.addInitScript((point) => {
         localStorage.setItem(
           "statentransit.userLocation",
@@ -86,7 +86,21 @@ for (const [label, viewport, isMobile] of [
       await mockNetworkMapApi(page);
       await page.goto("/");
       await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 20_000 });
-      await expectNoteInsidePanel(page);
+      const head = page.locator(".nearby-stops__head");
+      const label = page.getByTestId("nearby-stops-location");
+      await expect(label).toBeVisible();
+      const title = head.locator(".section-title");
+      const refresh = head.getByRole("button", { name: "Refresh arrivals" });
+      const [titleBox, labelBox, refreshBox] = await Promise.all([
+        title.boundingBox(),
+        label.boundingBox(),
+        refresh.boundingBox(),
+      ]);
+      expect(titleBox).not.toBeNull();
+      expect(labelBox).not.toBeNull();
+      expect(refreshBox).not.toBeNull();
+      expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(labelBox!.x + 4);
+      expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(refreshBox!.x + 2);
     });
 
     test("custom location picker keeps the map visible", async ({ page }) => {

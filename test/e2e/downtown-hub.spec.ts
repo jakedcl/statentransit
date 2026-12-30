@@ -131,10 +131,9 @@ test.describe("Downtown hub preset", () => {
     await monitoringAfterHub;
 
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
-    const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Downtown Manhattan");
-    await expect(note).toContainText("Broadway / Barclay St");
-    await expect(note).toContainText("To Staten Island · soonest first");
+    const label = page.getByTestId("nearby-stops-location");
+    await expect(label).toContainText("Downtown Manhattan");
+    await expect(page.getByTestId("hub-note")).toHaveCount(0);
     const stored = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),
     );
@@ -181,10 +180,11 @@ test.describe("Downtown hub preset", () => {
 
     // Survives a reload.
     await page.reload();
-    await expect(page.getByTestId("hub-note")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible({ timeout: 20_000 });
 
-    // One tap back to GPS (Nearby hides while locating; wait for storage to update).
-    await page.getByTestId("hub-note").getByRole("button", { name: "Use my location" }).click();
+    // One tap back to GPS via the header label menu.
+    await page.getByTestId("nearby-stops-location").click();
+    await page.getByRole("menuitem", { name: "Use my location" }).click();
     await expect
       .poll(async () => {
         const back = await page.evaluate(() =>
@@ -193,7 +193,7 @@ test.describe("Downtown hub preset", () => {
         return back?.source ?? null;
       })
       .toBe("gps");
-    await expect(page.getByTestId("hub-note")).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByTestId("nearby-stops-location")).toHaveCount(0, { timeout: 20_000 });
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
   });
 
@@ -212,12 +212,12 @@ test.describe("Downtown hub preset", () => {
     await page.goto("/");
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "I’m in Manhattan", exact: true }).click();
-    await expect(page.getByTestId("hub-note")).toBeVisible();
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible();
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
   });
 });
 
-test.describe("Downtown hub note layout", () => {
+test.describe("Downtown hub header label", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
   async function seedHub(page: Page) {
@@ -234,25 +234,20 @@ test.describe("Downtown hub note layout", () => {
     }, DOWNTOWN_HUB);
     await mockMonitoring(page);
     await page.goto("/");
-    await expect(page.getByTestId("hub-note")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible({ timeout: 20_000 });
   }
 
-  test("desktop: near-stop name stays readable above Use my location", async ({ page }) => {
+  test("desktop: hub label sits left of refresh", async ({ page }) => {
     await seedHub(page);
-    const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Broadway / Barclay St");
+    const head = page.locator(".nearby-stops__head");
+    const label = page.getByTestId("nearby-stops-location");
+    await expect(label).toContainText("Downtown Manhattan");
 
-    const text = note.locator(".hub-note__text");
-    const action = note.getByRole("button", { name: "Use my location" });
-    const textBox = await text.boundingBox();
-    const actionBox = await action.boundingBox();
-    expect(textBox).not.toBeNull();
-    expect(actionBox).not.toBeNull();
-    expect(actionBox!.y).toBeGreaterThanOrEqual(textBox!.y + textBox!.height - 2);
-
-    const barclay = text.getByText(/Barclay St/);
-    const barclayBox = await barclay.boundingBox();
-    expect(barclayBox).not.toBeNull();
-    expect(barclayBox!.x + barclayBox!.width).toBeLessThanOrEqual(textBox!.x + textBox!.width + 1);
+    const refresh = head.getByRole("button", { name: "Refresh arrivals" });
+    const labelBox = await label.boundingBox();
+    const refreshBox = await refresh.boundingBox();
+    expect(labelBox).not.toBeNull();
+    expect(refreshBox).not.toBeNull();
+    expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(refreshBox!.x + 2);
   });
 });
