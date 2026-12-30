@@ -1,4 +1,5 @@
 import { IconStar } from "./ui/Icons";
+import { pop } from "../lib/motion";
 import { useSavedStops } from "../lib/saved-stops";
 
 /** Star toggle that saves a stop to the Saved row on the home view. 44px tap target. */
@@ -17,6 +18,7 @@ export function SaveStopButton({ stopId, name }: { stopId: string; name: string 
         e.preventDefault();
         e.stopPropagation();
         toggle({ stopId, name });
+        if (!saved) pop(e.currentTarget.querySelector("svg"));
       }}
     >
       <IconStar filled={saved} />

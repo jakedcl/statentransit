@@ -211,7 +211,31 @@
   box-shadow: var(--elev-0);
 }
 
+/* The white thumb slides under the two buttons. */
+.route-direction::before {
+  content: "";
+  position: absolute;
+  top: var(--s-1);
+  bottom: var(--s-1);
+  left: var(--s-1);
+  width: calc((100% - 3 * var(--s-1)) / 2);
+  border-radius: var(--r-control-inner);
+  background: var(--c-surface-base);
+  box-shadow: var(--elev-1);
+}
+
+.route-direction:has(.route-direction__btn--active:last-child)::before {
+  transform: translateX(calc(100% + var(--s-1)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-direction::before {
+    transition: transform var(--dur-panel) var(--ease-standard);
+  }
+}
+
 .route-direction__btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -228,8 +252,6 @@
 }
 
 .route-direction__btn--active {
-  background: var(--c-surface-base);
-  box-shadow: var(--elev-1);
   color: var(--c-text);
 }
 

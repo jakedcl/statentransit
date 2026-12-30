@@ -104,6 +104,7 @@ import { fetchNycferryVehicles, type FerryVehicle } from "../lib/ferry-schedule"
 import type { DeviceGps } from "./scene";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
+import { pop, reduceMotionPreferred, useLingering } from "../lib/motion";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { useScene, type SceneState } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
@@ -172,10 +173,6 @@ const BUS_MAX_AGE_MS = 5 * 60_000;
 /** Ignore visibility/focus churn right after mount (it stacks with the initial fetch). */
 const BUS_MOUNT_VISIBILITY_GRACE_MS = 1_500;
 const STOP_FOCUS_ZOOM = 15;
-
-function reduceMotionPreferred(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function renderBusMarkerOnElement(
   el: HTMLElement,
@@ -1537,7 +1534,10 @@ export default function MapCanvas() {
       lastStopKeyRef.current = null;
       return;
     }
-    stopMarkerRef.current = new maplibregl.Marker({ element: stopMarkerEl(), anchor: "center" })
+    const stopEl = stopMarkerEl();
+    // Ring once per pick; this effect also re-runs when the map data under the stop changes.
+    if (lastStopKeyRef.current !== selectedCluster.key) stopEl.classList.add("scene-stop-marker--picked");
+    stopMarkerRef.current = new maplibregl.Marker({ element: stopEl, anchor: "center" })
       .setLngLat([selectedCluster.lon, selectedCluster.lat])
       .addTo(map);
     if (lastStopKeyRef.current !== selectedCluster.key) {
@@ -1828,6 +1828,7 @@ export default function MapCanvas() {
         entry.look !== look
       ) {
         renderBusMarkerOnElement(el, v, selected, pointerBearing, displayCtx, zIndex);
+        if (selected && !entry.selected) pop(el.firstElementChild);
         entry.route = v.route;
         entry.pointerBearing = pointerBearing;
         entry.selected = selected;
@@ -2056,11 +2057,13 @@ export default function MapCanvas() {
 
   const overlay = loadError ?? initError;
 
+  const linePicker = useLingering(lineChoice);
+  const shownLineChoice = linePicker.shown;
   const lineChoiceAnchorStyle = useMemo(() => {
-    if (!lineChoice || dockedLineChoice) return undefined;
+    if (!shownLineChoice || dockedLineChoice) return undefined;
     const host = hostRef.current;
     if (!host) {
-      return { left: lineChoice.x, top: lineChoice.y };
+      return { left: shownLineChoice.x, top: shownLineChoice.y };
     }
     const sheetH =
       parseFloat(
@@ -2069,14 +2072,14 @@ export default function MapCanvas() {
         ),
       ) || 0;
     const pos = anchoredLineChoicePosition(
-      lineChoice.x,
-      lineChoice.y,
+      shownLineChoice.x,
+      shownLineChoice.y,
       host.clientWidth,
       host.clientHeight,
       sheetH,
     );
     return { left: pos.left, top: pos.top };
-  }, [lineChoice, dockedLineChoice, sheet.snap, sheet.height]);
+  }, [shownLineChoice, dockedLineChoice, sheet.snap, sheet.height]);
 
   const statusMessage = overlay
     ? { text: overlay, role: "alert" as const, extraClass: "" }
@@ -2122,13 +2125,14 @@ export default function MapCanvas() {
         aria-label="SIM express network map"
         tabIndex={-1}
       />
-      {lineChoice ? (
+      {shownLineChoice ? (
         <LinePicker
           pickerRef={lineChoiceRef}
           title="Which line?"
           label="Lines on this street"
           mode="single"
-          routes={lineChoice.routes}
+          routes={shownLineChoice.routes}
+          closing={linePicker.closing}
           display={lineDisplay}
           isSelected={(route) => scene.selectedRoute === route}
           onChip={(route) => {

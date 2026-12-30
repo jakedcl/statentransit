@@ -34,6 +34,7 @@ import { NearbyLocationNote } from "../components/NearbyLocationNote";
 import { NearbyStopsLocationLabel } from "../components/NearbyStopsLocationLabel";
 import { FerryNearbyCard } from "../components/FerryCard";
 import { useFerryNearby } from "../hooks/useFerryNearby";
+import { useNewRowMotion } from "../lib/motion";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -179,6 +180,9 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
     geoPhase === "locating" ||
     (geoPhase === "ready" && nearbyLoading && stops.length === 0);
   const showingStops = geoPhase === "ready" && !showingSkeletons && stops.length > 0;
+
+  const stopListRef = useRef<HTMLUListElement>(null);
+  useNewRowMotion(stopListRef, showingStops ? stops.map((stop) => stop.stopId) : []);
 
   const locationOffState = useMemo(
     () =>
@@ -405,7 +409,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
                 {stops.length === 1 ? "stop" : "stops"}:
               </p>
             ) : null}
-            <ul class="arrivals-stop-list">
+            <ul class="arrivals-stop-list" ref={stopListRef}>
               {stops.map((stop) => (
                 <li key={stop.stopId}>
                   <StopCard

@@ -10,6 +10,7 @@ import type { RouteLayoutDirection, VehiclePosition } from "../lib/types";
 import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { stopPageHref } from "../lib/route-hrefs";
+import { useSlideOnChange } from "../lib/motion";
 
 /**
  * One direction of a route as an MTA-Bus-Time-style timeline: stops in order, and each live bus
@@ -46,6 +47,10 @@ export function RouteStopsList({
     [direction, directions, vehicles],
   );
   const listRef = useRef<HTMLDivElement>(null);
+  // Follows the direction toggle: the right-hand choice comes in from the right.
+  useSlideOnChange(listRef, direction.directionId, {
+    x: directions.indexOf(direction) > 0 ? 24 : -24,
+  });
   const scrolledFor = useRef<string | null>(null);
 
   // Bring the selected bus into view once per selection (and again after switching direction).

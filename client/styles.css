@@ -64,8 +64,17 @@ button:active:not(:disabled),
 .btn-chunky:active:not(:disabled),
 .bus-row-compact-btn:active,
 .route-at-stop-toggle:active {
-  transform: scale(0.98);
   opacity: 0.94;
+}
+
+/* `scale`, not `transform`: some of these are positioned with a transform. */
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled),
+  .btn-chunky:active:not(:disabled),
+  .bus-row-compact-btn:active,
+  .route-at-stop-toggle:active {
+    scale: 0.98;
+  }
 }
 
 a {

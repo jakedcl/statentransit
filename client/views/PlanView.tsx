@@ -25,6 +25,7 @@ import { geocodeFocusForPlanner } from "@config/planner-suggestions";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
 import { ferryPlannerHint } from "@config/multimodal-hubs";
+import { spin, tradePlaces } from "../lib/motion";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDetail, suggestionDisplayLabel } from "../lib/plan-labels";
 import {
@@ -387,6 +388,8 @@ export function PlanView() {
     setEnd(start);
     setStartQuery(end.label);
     setEndQuery(start.label);
+    tradePlaces(document.getElementById("trip-start"), document.getElementById("trip-end"));
+    spin(document.querySelector(".plan-swap-btn svg"), 180);
   };
 
   const mappedTrip = selected && isReady(start) && isReady(end) && phase === "results"
