@@ -8,9 +8,6 @@ import {
   nycferryDeparturesAtBucket,
   nycferryDeparturesCacheKey,
   NYCFERRY_DEPARTURES_TTL_SECONDS,
-  pathDeparturesAtBucket,
-  pathDeparturesCacheKey,
-  PATH_DEPARTURES_TTL_SECONDS,
   siferryDeparturesAtBucket,
   siferryDeparturesCacheKey,
   SIFERRY_DEPARTURES_TTL_SECONDS,
@@ -29,13 +26,6 @@ import {
   SIFERRY_AGENCY_ID,
   siferryTerminal,
 } from "../ferry/siferry-schedule";
-import { pathEngine, pathSchedule } from "../path/path-data";
-import {
-  nextPathDepartures,
-  PATH_AGENCY_ID,
-  pathStation,
-  resolvePathHeadsign,
-} from "../path/path-schedule";
 import { parseOptionalAtParam } from "../security/query-params";
 import { gateAgencyLiveTraffic } from "../security/upstream-gate";
 import type { AppEnv } from "./api";
@@ -315,131 +305,11 @@ async function nycferryDepartures(c: ScheduleCtx, stopRaw: string) {
   );
 }
 
-async function pathDepartures(c: ScheduleCtx, stopRaw: string) {
-  const parsedStop = tryParseNamespacedStopId(stopRaw);
-  if (!parsedStop || parsedStop.agencyId !== PATH_AGENCY_ID) {
-    return c.json(
-      {
-        error: "invalid_stop",
-        message: "stopId must be a namespaced PATH station (e.g. path:place_WTC or path:WTC).",
-      },
-      400,
-    );
-  }
-
-  const agencyRaw = c.req.query("agency");
-  if (agencyRaw && agencyRaw !== PATH_AGENCY_ID) {
-    return c.json(
-      { error: "unknown_agency", message: "agency does not match this PATH station." },
-      400,
-    );
-  }
-
-  const station = pathStation(pathSchedule, stopRaw);
-  if (!station) {
-    return c.json(
-      { error: "unknown_stop", message: `Unknown PATH station ${stopRaw}.` },
-      404,
-    );
-  }
-
-  const limit = parseLimit(c.req.query("limit"));
-  if (limit === null) {
-    return c.json(
-      { error: "invalid_limit", message: `limit must be an integer from 1 to ${MAX_LIMIT}.` },
-      400,
-    );
-  }
-
-  const destRaw = c.req.query("direction") ?? c.req.query("destinationStopId");
-  let destStopId: string | null = null;
-  if (destRaw) {
-    const destStation = pathStation(
-      pathSchedule,
-      destRaw.includes(":") ? destRaw : `path:${destRaw}`,
-    );
-    if (!destStation) {
-      return c.json(
-        {
-          error: "invalid_direction",
-          message: "direction must be a PATH station id (e.g. path:place_NWK or path:NWK).",
-        },
-        400,
-      );
-    }
-    destStopId = destStation.stopId;
-  }
-
-  const headsignRaw = c.req.query("headsign");
-  const headsign = resolvePathHeadsign(headsignRaw);
-  if (headsignRaw && !headsign) {
-    return c.json(
-      { error: "invalid_headsign", message: "headsign must be a PATH terminal name." },
-      400,
-    );
-  }
-
-  const atParsed = parseOptionalAtParam(c.req.query("at"));
-  if (!atParsed.ok) {
-    return c.json({ error: "invalid_at", message: atParsed.message }, 400);
-  }
-
-  const at = atParsed.date;
-  const cacheKey = pathDeparturesCacheKey({
-    stopId: station.stopId,
-    limit,
-    destinationStopId: destStopId ?? "",
-    headsign: headsign ?? "",
-    atBucket: pathDeparturesAtBucket(at),
-  });
-
-  return cachedFetch(
-    new Request(cacheKey),
-    async () => {
-      const departures = nextPathDepartures(
-        pathSchedule,
-        station.stopId,
-        at,
-        limit,
-        destStopId,
-        headsign,
-        pathEngine,
-      );
-      const destStation = destStopId ? pathStation(pathSchedule, destStopId) : null;
-      const routeIds = [...new Set(departures.map((d) => d.routeId).filter(Boolean))];
-      const body = {
-        agencyId: PATH_AGENCY_ID,
-        mode: "rail",
-        routeId: routeIds.length === 1 ? routeIds[0] : null,
-        stopId: station.stopId,
-        stopName: station.name,
-        destinationStopId: destStopId,
-        destinationName: destStation?.name ?? null,
-        headsign,
-        timezone: "America/New_York",
-        asOf: at.toISOString(),
-        scheduleBuiltAt: pathSchedule.builtAt,
-        departures: departures.map((row) => ({ ...row, status: "scheduled" as const })),
-      };
-      return new Response(JSON.stringify(body), {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": `public, max-age=${PATH_DEPARTURES_TTL_SECONDS}`,
-        },
-      });
-    },
-    PATH_DEPARTURES_TTL_SECONDS,
-  );
-}
-
 export async function scheduleDeparturesHandler(c: ScheduleCtx) {
   const stopRaw = c.req.query("stopId");
   if (!stopRaw?.trim()) {
     return c.json(
-      {
-        error: "invalid_stop",
-        message: "stopId required (e.g. sif:stgeorge, nycf:137, or path:place_WTC).",
-      },
+      { error: "invalid_stop", message: "stopId required (e.g. sif:stgeorge or nycf:137)." },
       400,
     );
   }
@@ -448,8 +318,7 @@ export async function scheduleDeparturesHandler(c: ScheduleCtx) {
     return c.json(
       {
         error: "invalid_stop",
-        message:
-          "stopId must be a namespaced ferry or PATH stop (sif:stgeorge, nycf:137, or path:place_WTC).",
+        message: "stopId must be a namespaced ferry stop (sif:stgeorge or nycf:137).",
       },
       400,
     );
@@ -460,13 +329,10 @@ export async function scheduleDeparturesHandler(c: ScheduleCtx) {
   if (parsedStop.agencyId === NYCFERRY_AGENCY_ID) {
     return nycferryDepartures(c, stopRaw);
   }
-  if (parsedStop.agencyId === PATH_AGENCY_ID) {
-    return pathDepartures(c, stopRaw);
-  }
   return c.json(
     {
       error: "invalid_stop",
-      message: "stopId must be a namespaced SI Ferry, NYC Ferry, or PATH stop.",
+      message: "stopId must be a namespaced SI Ferry or NYC Ferry stop.",
     },
     400,
   );

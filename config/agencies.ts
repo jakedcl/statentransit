@@ -106,18 +106,6 @@ const AGENCIES: AgencyDef[] = [
     enabled: false,
   },
   {
-    id: "path",
-    shortName: "PATH",
-    mode: "rail",
-    feedStaticUrl: "https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip",
-    lineRefPrefix: "PATH_",
-    routeShortPrefix: "PATH",
-    stopIdPrefix: "path:",
-    attribution: "Port Authority of NY & NJ",
-    liveRateLimitPerMinute: 60,
-    enabled: false,
-  },
-  {
     id: "njt-rail",
     shortName: "NJT",
     mode: "rail",

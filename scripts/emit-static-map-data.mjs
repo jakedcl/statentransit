@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import { unpackLinesArtifact } from "../src/gtfs/lines-pack.ts";
 import { siferryGeoPayload } from "../src/ferry/siferry-geo.ts";
 import { nycferryGeoPayload } from "../src/ferry/nyc-ferry-geo.ts";
-import { pathGeoPayload } from "../src/path/path-geo.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(root, "client", "public", "data");
@@ -31,9 +30,6 @@ const siferry = JSON.parse(
 const nycferry = JSON.parse(
   readFileSync(join(root, "src/data/agencies/nyc-ferry-schedule.json"), "utf8"),
 );
-const pathSchedule = JSON.parse(
-  readFileSync(join(root, "src/data/agencies/path-schedule.json"), "utf8"),
-);
 
 const linesEtag = lines.etag;
 const mapPublic = {
@@ -54,7 +50,6 @@ const geoPayload = {
   agencies: {
     ...siferryGeoPayload(siferry),
     ...nycferryGeoPayload(nycferry),
-    ...pathGeoPayload(pathSchedule),
   },
 };
 const geoHash = createHash("sha256")
