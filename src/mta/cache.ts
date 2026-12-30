@@ -42,7 +42,14 @@ function staleCacheUrl(freshUrl: string): string {
   return url.href;
 }
 
-const inflight = new Map<string, Promise<Response>>();
+/**
+ * When a background refresh started, per key. Times only, never the promise: Workers forbids one
+ * request from using another's fetch or response, and a promise left by a request that ended
+ * never settles, so sharing it returned 500s until the isolate was replaced.
+ */
+const refreshStartedAt = new Map<string, number>();
+/** Longer than any upstream timeout; after this a refresh is presumed dead and may be retried. */
+const REFRESH_CLAIM_MS = 30_000;
 
 export type MatchCachedOptions = {
   allowStale?: boolean;
@@ -110,19 +117,20 @@ export async function cachedFetch(
     return fresh;
   };
 
-  // A concurrent stale reader must never join a slow refresh on its response path.
-  let work = inflight.get(key);
-  if (!work) {
-    work = refresh().finally(() => inflight.delete(key));
-    inflight.set(key, work);
-  }
+  // Nothing to show yet: every request fetches for itself, even when another is already fetching.
   if (!stale) {
-    return withBrowserCacheControl((await work).clone(), options?.browserCacheControl);
+    return withBrowserCacheControl(await refresh(), options?.browserCacheControl);
   }
 
-  const background = work.catch(() => undefined);
-  if (options?.waitUntil) options.waitUntil(background);
-  else await background;
+  const startedAt = refreshStartedAt.get(key);
+  if (startedAt === undefined || Date.now() - startedAt >= REFRESH_CLAIM_MS) {
+    refreshStartedAt.set(key, Date.now());
+    const background = refresh()
+      .catch(() => undefined)
+      .finally(() => refreshStartedAt.delete(key));
+    if (options?.waitUntil) options.waitUntil(background);
+    else await background;
+  }
   const headers = new Headers(stale.headers);
   if (!options?.staleFallback) headers.set("X-Cache", "STALE");
   headers.set("Cache-Control", "no-store");

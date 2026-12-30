@@ -58,4 +58,33 @@ describe("matchCachedResponse", () => {
     expect(await stale.text()).toBe("v1");
     await vi.waitFor(() => expect(fetches).toBe(2), { timeout: 2000 });
   });
+
+  it("never waits on another request's fetch, which Workers may never settle", async () => {
+    const key = "https://statentransit.internal/cross-request-demo";
+    void cachedFetch(new Request(key), () => new Promise<Response>(() => undefined));
+    const mine = await cachedFetch(new Request(key), async () => new Response("mine"));
+    expect(await mine.text()).toBe("mine");
+  });
+
+  it("retries a background refresh whose request ended before it finished", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const key = "https://statentransit.internal/dead-refresh-demo";
+      const fetcher = vi.fn(() => new Promise<Response>(() => undefined));
+      const read = () =>
+        cachedFetch(new Request(key), fetcher, 1, {
+          staleWhileRevalidateSeconds: 60,
+          staleFallback: new Response("old"),
+          waitUntil: () => undefined,
+        });
+      expect(await (await read()).text()).toBe("old");
+      await read();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(Date.now() + 31_000);
+      await read();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
