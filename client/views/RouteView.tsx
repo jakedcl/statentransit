@@ -228,7 +228,13 @@ export function RouteView() {
 
       {mergedAlerts.length ? <AlertChip alerts={mergedAlerts} lineFilter={[routeId]} /> : null}
 
-      {error ? (
+      {error && data ? (
+        <p class="detail-meta" role="status">
+          Couldn’t update. Bus times may be old.
+        </p>
+      ) : null}
+
+      {error && !data ? (
         <StateBlock
           message="Couldn't load this route."
           action={
