@@ -78,7 +78,7 @@ test.describe("SIM route pill sizing", () => {
     await mockNetworkMapApi(page);
     await mockGtfsGeoNearbyStops(
       page,
-      [{ stopId: "200535", name: "Broadway / Vesey St", lat: 40.71, lon: -74.01 }],
+      [{ stopId: "200535", name: "Victory Blvd / Mountainview Av", lat: SI.lat, lon: SI.lon }],
       "to_city",
       { "200535": "SIM34" },
     );
@@ -105,7 +105,7 @@ test.describe("SIM route pill sizing", () => {
     await mockGtfsGeoNearbyStops(
       page,
       [{ stopId: "200535", name: "Broadway / Vesey St", lat: 40.71, lon: -74.01 }],
-      "to_city",
+      "from_city",
       { "200535": "SIM34" },
     );
     await routeArrivalsPollBatchStatic(page, {
@@ -113,7 +113,7 @@ test.describe("SIM route pill sizing", () => {
             arrivals: [8, 24, 33].map((minutesAway, i) => ({
               lineRef: "MTA NYCT_SIM34",
               routeShortName: "SIM34",
-              directionId: 0,
+              directionId: 1,
               destinationName: "MARINERS HARBOR",
               minutesAway,
               trackingState: "live",

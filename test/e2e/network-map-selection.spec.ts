@@ -6,6 +6,7 @@ import {
   jumpToWithMapPadding,
   waitE2eMapPaddingReady,
 } from "./helpers/map-viewport-padding";
+import { openInApp } from "./helpers/filters";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -179,7 +180,7 @@ test.describe("faded network selection", () => {
 
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-    await page.goto("/route/SIM22");
+    await openInApp(page, "/route/SIM22");
     await expect(host).toHaveAttribute("data-selected-route", "SIM22", { timeout: 20_000 });
     await expect(host).toHaveAttribute("data-line-filter", "SIM8,SIM22");
     await expect.poll(routesDrawn).toEqual(["SIM22", "SIM8"]);

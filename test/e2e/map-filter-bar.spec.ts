@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi, stubLiveBoardVehicles } from "./helpers/mock-network-map-api";
+import { directionButton } from "./helpers/filters";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
@@ -16,27 +17,15 @@ async function rectsOverlap(
   );
 }
 
-/** Every interactive control must fit inside the bar box with no clipped label. */
-async function expectMapFilterBarControlsUnclipped(page: Page) {
-  const bar = page.getByTestId("map-filter-bar");
-  await expect(bar).toBeVisible({ timeout: 20_000 });
-  const barBox = (await bar.boundingBox())!;
-
-  const items: Locator[] = [
-    bar.getByRole("button", { name: "Both", exact: true }),
-    bar.getByRole("button", { name: "To Manhattan", exact: true }),
-    bar.getByRole("button", { name: "To Staten Island", exact: true }),
-  ];
-
-  for (const locator of items) {
-    await expect(locator).toBeVisible();
-    const itemBox = (await locator.boundingBox())!;
-    expect(itemBox.x).toBeGreaterThanOrEqual(barBox.x - 1);
-    expect(itemBox.x + itemBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
-    expect(itemBox.y).toBeGreaterThanOrEqual(barBox.y - 1);
-    expect(itemBox.y + itemBox.height).toBeLessThanOrEqual(barBox.y + barBox.height + 1);
-    expect(await locator.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  }
+/** One compact, finger-sized button that holds its own drawing. */
+async function expectDirectionButtonFits(page: Page) {
+  const button = directionButton(page);
+  await expect(button).toBeVisible({ timeout: 20_000 });
+  const box = (await button.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeLessThanOrEqual(110);
+  expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }
 
 async function expectNoOverlap(page: Page, barSel: string, otherSel: string, label: string) {
@@ -69,34 +58,24 @@ test.describe("map filter bar", () => {
     );
   });
 
-  test("375×812 shows every direction without horizontal clipping", async ({ page }) => {
+  test("one small button at 375×812", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await expectMapFilterBarControlsUnclipped(page);
-    const barBox = (await page.getByTestId("map-filter-bar").boundingBox())!;
-    expect(barBox.width).toBeGreaterThanOrEqual(375 - 12 - 16 - 36 - 8 - 2);
+    await expectDirectionButtonFits(page);
+    await expect(page.getByTestId("map-filter-bar").getByRole("button")).toHaveCount(1);
   });
 
-  test("exactly one direction is lit, starting with both", async ({ page }) => {
+  test("tapping steps both ways, to Manhattan, to Staten Island", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    const bar = page.getByTestId("map-filter-bar");
-    await expect(bar).toBeVisible({ timeout: 20_000 });
-    const lit = bar.locator('[aria-pressed="true"]');
-    const stored = () =>
-      page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"));
-
-    await expect(lit).toHaveText(["Both"]);
-    await bar.getByRole("button", { name: "To Manhattan", exact: true }).click();
-    await expect(lit).toHaveText(["To Manhattan"]);
-    expect(await stored()).toBe("to_manhattan");
-
-    await bar.getByRole("button", { name: "To Staten Island", exact: true }).click();
-    await expect(lit).toHaveText(["To Staten Island"]);
-
-    await bar.getByRole("button", { name: "Both", exact: true }).click();
-    await expect(lit).toHaveText(["Both"]);
-    expect(await stored()).toBe("all");
+    const button = directionButton(page);
+    await expect(button).toHaveAccessibleName("Travel direction: Both", { timeout: 20_000 });
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Manhattan");
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Staten Island");
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: Both");
   });
 
   test("bus and idle-line switches live with the lines, not on the map", async ({ page }) => {
@@ -178,7 +157,7 @@ test.describe("map filter bar layout desktop", () => {
     await page.route("**/api/vehicles", (r) => r.fulfill({ json: VEHICLES }));
     await page.goto("/");
     await expect(page.getByTestId("map-filter-bar")).toBeVisible({ timeout: 20_000 });
-    await expectMapFilterBarControlsUnclipped(page);
+    await expectDirectionButtonFits(page);
     await expectNoOverlap(
       page,
       "#map-filter-bar",

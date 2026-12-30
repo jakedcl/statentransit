@@ -8,9 +8,6 @@ import {
 /** Map layers + nearby list filter (default: show both travel directions). */
 export type TravelDirectionFilter = "all" | "to_manhattan" | "to_staten_island";
 
-export const TRAVEL_DIRECTION_FILTER_STORAGE_KEY =
-  "statentransit.travelDirectionFilter";
-
 export function travelDirectionFilterLabel(
   filter: TravelDirectionFilter,
 ): string {
@@ -59,38 +56,6 @@ export function matchesTravelDirectionFilter(
   if (wanted === null) return true;
   if (directionId === 0 || directionId === 1) return directionId === wanted;
   return true;
-}
-
-function browserStorage(): { getItem(key: string): string | null; setItem(key: string, value: string): void } | null {
-  try {
-    const storage = (
-      globalThis as {
-        localStorage?: {
-          getItem(key: string): string | null;
-          setItem(key: string, value: string): void;
-        };
-      }
-    ).localStorage;
-    return storage ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export function readStoredTravelDirectionFilter(): TravelDirectionFilter {
-  const raw = browserStorage()?.getItem(TRAVEL_DIRECTION_FILTER_STORAGE_KEY);
-  if (raw === "all" || raw === "to_manhattan" || raw === "to_staten_island") {
-    return raw;
-  }
-  return "all";
-}
-
-export function persistTravelDirectionFilter(filter: TravelDirectionFilter): void {
-  try {
-    browserStorage()?.setItem(TRAVEL_DIRECTION_FILTER_STORAGE_KEY, filter);
-  } catch {
-    /* ignore */
-  }
 }
 
 export type RouteDirectionStops = Record<string, Record<string, string[]>>;

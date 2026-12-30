@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useRoute, useSearch } from "wouter";
 import { DEFAULT_STOP_FAVORITES, buildFromCityStopFavorites } from "@config/favorites";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
@@ -26,6 +26,10 @@ import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { directionLabelForSimStop } from "@config/nearby-sim-stops";
+import { semanticDirectionsAtStop } from "@config/route-travel-semantic";
+import { isInRouteScope } from "@config/scope";
+import { travelFilterFromGtfsDirectionId } from "@config/travel-direction-filter";
+import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 
 const STOP_FOCUS_ZOOM = 16;
@@ -56,7 +60,8 @@ function recentArrivals(stopIds: string[]): StopMonitoringPayload | null {
 }
 
 export function StopView() {
-  const { travelDirectionFilter, lineFilter, userLocation } = useScene();
+  const scene = useScene();
+  const { lineFilter, userLocation, setScene } = scene;
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
   const search = useSearch();
@@ -140,16 +145,35 @@ export function StopView() {
   useSceneFields({ focus });
   useSheetSnap("half");
 
+  // Set when every bus here goes one way. The page and the map then say that way, even if the
+  // direction filter is the other one; read once, so the map's button still works on this page.
+  const onlyDirection = useMemo(() => {
+    if (!geo) return null;
+    const ways = new Set(
+      stopIds.flatMap((id) => [...semanticDirectionsAtStop(id, geo, isInRouteScope)]),
+    );
+    return ways.size === 1 ? travelFilterFromGtfsDirectionId([...ways][0]!) : null;
+  }, [idsKey, geo]);
+  const filterDirection = useRef(scene.travelDirectionFilter);
+  filterDirection.current = scene.travelDirectionFilter;
+  useEffect(() => {
+    if (!onlyDirection) return;
+    if (filterDirection.current === "all" || filterDirection.current === onlyDirection) return;
+    setScene({ pageDirection: onlyDirection });
+    return () => setScene({ pageDirection: null });
+  }, [idsKey, onlyDirection, setScene]);
+  const stopDirection = onlyDirection ?? mapDirectionFilter(scene);
+
   const directionLabel = useMemo(() => {
     if (!geo || !info) return "";
     return directionLabelForSimStop(
       stopId,
-      travelDirectionFilter,
+      stopDirection,
       geo,
       { lat: info.lat, lon: info.lon },
       userLocation ?? undefined,
     );
-  }, [stopId, travelDirectionFilter, geo, info, userLocation]);
+  }, [stopId, stopDirection, geo, info, userLocation]);
 
   const nearby = useMemo<NearbySimStop>(
     () => ({
@@ -204,7 +228,7 @@ export function StopView() {
         nearbyMonitoring={{ data: shownData, loading, error: Boolean(error) }}
         highlightRoute={highlightRoute}
         service={geo ?? undefined}
-        travelDirectionFilter={travelDirectionFilter}
+        travelDirectionFilter={stopDirection}
         detail
       />
     </section>

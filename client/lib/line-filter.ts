@@ -1,5 +1,4 @@
 import { useCallback } from "preact/hooks";
-import { persistLineFilter } from "@config/map-layer-prefs";
 import {
   lineFilterActive,
   sameLineFilter,
@@ -7,7 +6,7 @@ import {
 } from "@config/line-filter";
 import { useScene } from "../shell/scene";
 
-/** The one way to read and change the line filter: scene + localStorage stay in step. */
+/** The one way to read and change the line filter. Lasts while the app is open. */
 export function useLineFilter(): {
   filter: string[];
   active: boolean;
@@ -18,7 +17,6 @@ export function useLineFilter(): {
   const { lineFilter, setScene } = useScene();
   const set = useCallback(
     (routes: string[]) => {
-      persistLineFilter(routes);
       setScene({ lineFilter: routes });
     },
     [setScene],

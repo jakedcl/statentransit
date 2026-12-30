@@ -122,7 +122,7 @@ body:has(.shell) {
   z-index: 12;
   left: var(--s-3);
   right: auto;
-  width: calc(100% - var(--s-3) - var(--pad-x-right) - var(--tap-dense) - var(--s-2));
+  width: max-content;
   bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
   top: auto;
   max-width: none;
@@ -156,68 +156,87 @@ body:has(.shell) {
   z-index: 14;
 }
 
-/* One track; the lit segment is the direction shown. */
-.map-filter-bar__panel {
-  display: flex;
-  gap: 2px;
-  width: 100%;
-  pointer-events: auto;
-  padding: 4px;
-  border-radius: var(--r-control);
-  background: var(--c-bg);
-  box-shadow: var(--elev-float);
+/* A planned trip has its own direction. (`nav` outranks the display rules below.) */
+.shell nav.map-filter-bar[hidden] {
+  display: none;
+}
+
+.shell:has(.map-filter-bar[hidden]) {
+  --map-filter-bar-h: 0px;
 }
 
 @media (max-width: 1023px) {
-  /* backdrop-filter repaints a huge opaque layer over the map after custom-pick search input updates. */
-  .map-filter-bar__panel {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
   body:has(.locate-dock__float--pick-mobile) .map-filter-bar {
     display: none;
   }
 }
 
-.map-filter-pill:focus-visible {
+/* Staten Island, arrow, Manhattan; the island buses are heading to is filled in. */
+.direction-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--map-filter-bar-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  color: var(--c-text-muted);
+  box-shadow: var(--elev-float);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.direction-pill:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
 }
 
-.map-filter-toggle__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.direction-pill svg {
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.map-filter-pill {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 36px;
-  padding: 0 var(--s-2);
-  border: 0;
-  border-radius: var(--r-control-inner);
-  background: transparent;
-  color: var(--c-text);
-  font: inherit;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-strong);
-  cursor: pointer;
-  white-space: nowrap;
+/* Both islands at the scale they were drawn. */
+.direction-pill .direction-pill__si {
+  width: 21.4px;
+  height: 21.2px;
 }
 
-@media (max-width: 359px) {
-  .map-filter-pill {
-    padding: 0 var(--s-1);
-    font-size: var(--fs-caption);
-  }
+.direction-pill .direction-pill__manhattan {
+  width: 12.8px;
+  height: 24.5px;
 }
 
-.map-filter-pill--active {
-  background: var(--c-accent);
-  color: var(--c-on-accent);
+.direction-pill .direction-pill__arrow {
+  width: 20px;
+  height: 12px;
+  color: var(--c-accent);
+  stroke-width: 2;
+}
+
+.direction-pill path {
+  transition:
+    fill var(--dur-fast) linear,
+    stroke var(--dur-fast) linear,
+    opacity var(--dur-fast) linear;
+}
+
+.direction-pill[data-direction="to_staten_island"] .direction-pill__si path,
+.direction-pill[data-direction="to_manhattan"] .direction-pill__manhattan path {
+  fill: var(--c-accent);
+  stroke: var(--c-accent);
+}
+
+.direction-pill[data-direction="to_staten_island"] .direction-pill__head-manhattan,
+.direction-pill[data-direction="to_manhattan"] .direction-pill__head-si {
+  opacity: 0;
 }
 
 .shell:has(.map-filter-bar) .shell-map__status {
@@ -1282,18 +1301,6 @@ body:has(.shell) {
     opacity: 1;
   }
 
-  .map-filter-bar__panel {
-    padding: 4px;
-    gap: 4px;
-  }
-
-  .map-filter-pill {
-    min-height: 32px;
-    font-size: var(--fs-1);
-    line-height: var(--lh-1);
-    padding: 0 var(--s-3);
-  }
-
   .shell:has(.map-filter-bar) .shell-map__status {
     bottom: calc(var(--s-4) + var(--map-filter-bar-h) + var(--s-3) + 2.75rem);
   }
@@ -1401,6 +1408,7 @@ body:has(.shell) {
 
 @media (prefers-reduced-motion: reduce) {
   .map-filter-bar,
+  .direction-pill path,
   .map-controls__compass-needle {
     transition: none;
   }
@@ -1656,13 +1664,5 @@ body:has(.shell) {
 
   .line-choice__head {
     margin-bottom: var(--s-2);
-  }
-}
-
-/* Too narrow for the map credit beside the direction bar: one row up. */
-@media (min-width: 1024px) and (max-width: 1199px) {
-  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
-  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) {
-    bottom: calc(var(--map-filter-bar-h) + var(--s-4) + var(--s-3));
   }
 }

@@ -63,7 +63,7 @@ function arrival(route, minutes, dest) {
 const vehicles = [
   { route: "SIM3C", directionId: 0, lat: 40.61601, lon: -74.1377, bearing: null, id: "w-preview-3c" },
   { route: "SIM3", directionId: 0, lat: 40.61553, lon: -74.13485, bearing: null, id: "w-preview-3" },
-  { route: "SIM34", directionId: 1, lat: 40.61341, lon: -74.13231, bearing: null, id: "w-preview-34" },
+  { route: "SIM34", directionId: 0, lat: 40.61341, lon: -74.13231, bearing: null, id: "w-preview-34" },
 ].map((v) => ({
   ...v,
   lineRef: `MTA NYCT_${v.route}`,

@@ -1,9 +1,4 @@
-import { isOnStatenIsland } from "./borough.ts";
-
-/** Rough Manhattan core (for borough fallback). */
-export function isInManhattan(lat: number, lon: number): boolean {
-  return lat >= 40.701 && lat <= 40.882 && lon >= -74.019 && lon <= -73.907;
-}
+import { isInManhattan, isOnStatenIsland } from "./borough.ts";
 
 /** Rough Brooklyn (SIM Gowanus / BQE corridor). */
 export function isInBrooklyn(lat: number, lon: number): boolean {
