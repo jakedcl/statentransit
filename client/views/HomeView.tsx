@@ -18,7 +18,7 @@ import { useSavedStops, type SavedStop } from "../lib/saved-stops";
 import type { StopMonitoringPayload } from "../lib/types";
 import { consumeSuppressHomeMapFocus } from "../lib/map-dismiss";
 import { haversineMeters } from "@config/geo";
-import { SITE_BRAND, SITE_TAGLINE } from "@config/site-share";
+import { BrandWordmark } from "../components/BrandWordmark";
 import {
   focusOnFarStop,
   type LatLon,
@@ -181,10 +181,9 @@ export function HomeView() {
   return (
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" data-sheet-header ref={chromeRef}>
-        <p class="home-intro">
-          <strong class="home-intro__brand">{SITE_BRAND}</strong>{" "}
-          <span class="home-intro__what">{SITE_TAGLINE}</span>
-        </p>
+        <div class="panel-brand-row">
+          <BrandWordmark tagline />
+        </div>
         <div class="where-to-row where-to-row--home">
           <WhereToBar />
           <div class="where-to-row__tools" aria-label="Map shortcuts">

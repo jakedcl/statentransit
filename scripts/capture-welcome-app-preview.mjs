@@ -59,12 +59,19 @@ function arrival(route, minutes, dest) {
   };
 }
 
+/** Positions on drawn SIM corridors near the saved user location (Watchogue); keeps badges on route lines. */
 const vehicles = [
-  { route: "SIM8", lat: 40.618, lon: -74.128, bearing: 220, vehicleRef: "w1" },
-  { route: "SIM3C", lat: 40.612, lon: -74.142, bearing: 35, vehicleRef: "w2" },
-  { route: "SIM33", lat: 40.605, lon: -74.15, bearing: 180, vehicleRef: "w3" },
-  { route: "SIM1", lat: 40.625, lon: -74.11, bearing: 90, vehicleRef: "w4" },
-].map((v) => ({ ...v, lineRef: `MTA NYCT_${v.route}`, occupancy: null }));
+  { route: "SIM3C", directionId: 0, lat: 40.61601, lon: -74.1377, bearing: null, id: "w-preview-3c" },
+  { route: "SIM3", directionId: 0, lat: 40.61553, lon: -74.13485, bearing: null, id: "w-preview-3" },
+  { route: "SIM34", directionId: 0, lat: 40.61341, lon: -74.13231, bearing: null, id: "w-preview-34" },
+].map((v) => ({
+  ...v,
+  lineRef: `MTA NYCT_${v.route}`,
+  occupancy: null,
+  vehicleRef: v.id,
+  direction: null,
+  nextStopId: null,
+}));
 
 function boardMonitoring(ids) {
   return Object.fromEntries(
@@ -120,7 +127,7 @@ async function wireMocks(page) {
         vehiclesFetchedAt: now,
         feedStatus: "ok",
         monitoring: boardMonitoring(ids),
-        activeRoutes: ["SIM8", "SIM3C"],
+        activeRoutes: ["SIM3", "SIM3C", "SIM34", "SIM8"],
       },
     });
   });
@@ -158,11 +165,32 @@ await page.goto(`${baseUrl}/`);
 await page.waitForSelector(".stop-card--arrivals", { timeout: 45_000 });
 await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 45_000 });
 await page.waitForFunction(
-  () => document.querySelectorAll(".bus-marker-root, .bus-marker").length >= 1,
+  () => document.querySelectorAll(".bus-marker-root").length >= 3,
+  { timeout: 25_000 },
+);
+await page.waitForFunction(
+  () => {
+    const pad = 40;
+    const map = document.querySelector(".shell-map");
+    if (!map) return false;
+    const mr = map.getBoundingClientRect();
+    const roots = [...document.querySelectorAll(".bus-marker-root")];
+    if (roots.length < 2) return false;
+    return roots.every((el) => {
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      return (
+        cx > mr.left + pad &&
+        cx < mr.right - pad &&
+        cy > mr.top + pad &&
+        cy < mr.bottom - pad
+      );
+    });
+  },
   { timeout: 20_000 },
-).catch(() => undefined);
-await page.getByText("3", { exact: false }).first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined);
-await page.waitForTimeout(800);
+);
+await page.waitForTimeout(1200);
 
 await page.screenshot({ path: OUT, fullPage: false, type: "png" });
 await browser.close();

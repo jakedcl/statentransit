@@ -10,6 +10,11 @@
   margin: 0 calc(-1 * var(--pad-x)) 0 calc(-1 * var(--pad-x-right));
 }
 
+/* Clear of the blue header, unless a banner is already in between. */
+.plan-search-surface:first-child {
+  margin-top: var(--s-3);
+}
+
 .plan-fields-bar {
   margin: 0 calc(-1 * var(--pad-x)) var(--s-3) calc(-1 * var(--pad-x-right));
   padding: 0 var(--pad-x) var(--s-2) var(--pad-x);
@@ -82,7 +87,6 @@
   );
   transform: translateY(-50%);
   z-index: 2;
-  border-radius: 50%;
   border: 1px solid var(--c-line);
   color: var(--c-accent);
   background: var(--c-surface-base);
@@ -158,7 +162,6 @@
   overflow: hidden;
   border: 1px solid var(--c-line);
   background: var(--c-bg);
-  box-shadow: var(--elev-card);
 }
 
 button.plan-result {
@@ -181,7 +184,6 @@ button.plan-result {
 
 .plan-result--selected {
   border: 2px solid var(--c-accent);
-  box-shadow: var(--elev-overlay);
 }
 
 .plan-result__hit {

@@ -41,7 +41,10 @@
 .route-pill--header.route-pill__label {
   font-size: var(--route-pill-header-font);
   font-weight: 700;
-  letter-spacing: -0.03em;
+}
+
+.route-pill--header.route-pill__label.route-pill {
+  letter-spacing: -0.02em;
 }
 
 /* Arrival / stop cards: compact colored pill, 44px tap target on the link wrapper. */
@@ -54,7 +57,7 @@
   min-height: var(--tap);
   padding: 0;
   border: none;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-route);
   text-decoration: none;
   vertical-align: top;
   box-sizing: border-box;
@@ -72,6 +75,8 @@
   height: var(--route-pill-bullet-h);
   min-height: var(--route-pill-bullet-h);
   padding: 0 var(--route-pill-bullet-pad-x);
+  border-radius: var(--r-route);
+  box-shadow: none;
   letter-spacing: -0.02em;
 }
 

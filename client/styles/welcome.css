@@ -15,7 +15,7 @@ html.welcome-doc body {
   max-height: none;
   overscroll-behavior: auto;
   touch-action: pan-y pinch-zoom;
-  background: linear-gradient(180deg, #f8faff 0%, var(--c-bg) 38%);
+  background: var(--c-surface);
 }
 
 html.welcome-doc #app {
@@ -23,183 +23,123 @@ html.welcome-doc #app {
 }
 
 .welcome-shell {
+  --welcome-dock-reserve: calc(
+    2 * var(--tap) + var(--s-2) + 2 * var(--s-3) + env(safe-area-inset-bottom, 0px)
+  );
+  /* How far the phone hangs below the blue. */
+  --welcome-overlap: 72px;
   min-height: 100dvh;
+  overflow-x: clip;
 }
 
 .welcome-page {
-  margin: 0 auto;
-  max-width: 26rem;
-  padding: max(var(--s-4), env(safe-area-inset-top, 0px)) var(--pad-x)
-    calc(var(--s-8) + 7.5rem + env(safe-area-inset-bottom, 0px));
-  padding-right: var(--pad-x-right);
+  padding-bottom: calc(var(--s-6) + var(--welcome-dock-reserve));
   color: var(--c-text);
 }
 
-@media (min-width: 768px) {
-  .welcome-page {
-    max-width: 36rem;
-    padding-bottom: max(var(--s-8), env(safe-area-inset-bottom, 0px));
-  }
-
-  .welcome-cta-bar {
-    position: static;
-    max-width: 26rem;
-    margin: 0 auto var(--s-6);
-    padding: 0 var(--pad-x);
-    padding-right: var(--pad-x-right);
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
+.welcome-hero__inner,
+.welcome-body {
+  margin: 0 auto;
+  max-width: 26rem;
+  padding-left: var(--pad-x);
+  padding-right: var(--pad-x-right);
 }
 
-.welcome-top {
-  text-align: center;
+/* Blue surface comes from brand.css; the wordmark sits where it does in the app. */
+.welcome-hero__inner {
+  display: grid;
+  gap: var(--s-6);
+  padding-top: max(var(--s-5), env(safe-area-inset-top, 0px));
 }
 
-.welcome-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s-2);
-}
-
-.welcome-brand__icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 14px;
-  box-shadow: var(--elev-2);
-}
-
-.welcome-brand__name {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: var(--fw-strong);
-  letter-spacing: 0.02em;
-  color: var(--c-accent);
+.welcome-body {
+  padding-top: calc(var(--welcome-overlap) + var(--s-6));
 }
 
 .welcome-headline {
-  margin: var(--s-4) 0 0;
-  font-size: clamp(1.65rem, 7vw, 2rem);
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--c-text);
+  margin: var(--s-6) 0 0;
+  font-size: clamp(1.75rem, 8vw, 2.125rem);
+  line-height: 1.12;
+  font-weight: var(--fw-num);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .welcome-live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: var(--s-3) 0 0;
-  padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-pill);
-  background: rgba(0, 147, 60, 0.1);
-  color: var(--c-live-text);
-  font-size: var(--text-small);
-  font-weight: var(--fw-strong);
+  margin: var(--s-4) 0 0;
 }
 
 .welcome-live-pill__dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--c-live);
-  box-shadow: 0 0 0 3px rgba(0, 147, 60, 0.2);
 }
 
 .welcome-app-preview {
-  margin: var(--s-4) 0 var(--s-5);
+  margin: 0 0 calc(-1 * var(--welcome-overlap));
   display: flex;
   justify-content: center;
 }
 
 .welcome-app-preview__frame {
   width: min(100%, 17.25rem);
-  border-radius: 1.35rem;
+  border: 5px solid var(--c-ink);
+  border-radius: 30px;
   overflow: hidden;
-  box-shadow:
-    0 0 0 1px rgba(11, 31, 61, 0.08),
-    0 16px 40px rgba(11, 31, 61, 0.14);
   background: var(--c-surface);
+  box-shadow: var(--elev-overlay);
 }
 
 .welcome-app-preview__frame img {
   display: block;
   width: 100%;
   height: auto;
-  vertical-align: top;
 }
 
 .welcome-benefits {
   list-style: none;
-  margin: 0 0 var(--s-5);
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-lg);
-  background: var(--c-bg);
-  border: 1px solid var(--c-line);
+  margin: 0;
+  padding: 0;
   display: grid;
-  gap: var(--s-3);
+  gap: var(--s-4);
 }
 
 .welcome-benefit {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
-  text-align: left;
-}
-
-.welcome-benefit__mark {
-  flex-shrink: 0;
-  width: 0.4rem;
-  height: 0.4rem;
-  margin-top: 0.45rem;
-  border-radius: 50%;
-  background: var(--c-accent);
-}
-
-.welcome-benefit__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  font-size: var(--text-small);
-  line-height: var(--text-small-line);
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
   color: var(--c-text-muted);
 }
 
-.welcome-benefit__copy strong {
-  font-size: var(--text-section);
-  line-height: var(--text-section-line);
+.welcome-benefit strong {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-strong);
   color: var(--c-text);
 }
 
 .welcome-install {
-  margin-bottom: var(--s-5);
+  margin-top: var(--s-6);
   padding: var(--s-4);
-  border-radius: var(--r-lg);
-  background: var(--c-surface);
   border: 1px solid var(--c-line);
-  text-align: center;
+  border-radius: var(--r-card);
+  background: var(--c-bg);
 }
 
 .welcome-install__title {
   margin: 0 0 var(--s-2);
-  font-size: var(--text-section);
+  font-size: var(--fs-section);
+  line-height: var(--lh-section);
   font-weight: var(--fw-strong);
 }
 
 .welcome-install__text {
   margin: 0;
-  font-size: var(--text-small);
+  font-size: var(--fs-2);
   line-height: 1.5;
   color: var(--c-text-muted);
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
 }
 
 .welcome-install__share-icon {
@@ -213,48 +153,150 @@ html.welcome-doc #app {
 }
 
 .welcome-footer {
+  margin-top: var(--s-6);
   padding-top: var(--s-4);
   border-top: 1px solid var(--c-line);
-  text-align: center;
+  font-size: var(--fs-2);
+  line-height: 1.5;
+  color: var(--c-text-muted);
 }
 
 .welcome-footer__trust {
   margin: 0;
-  font-size: var(--text-small);
-  line-height: 1.5;
-  color: var(--c-text-muted);
 }
 
 .welcome-footer__links {
   margin: var(--s-3) 0 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--s-3);
-  font-size: var(--text-small);
+  gap: var(--s-4);
   font-weight: var(--fw-strong);
 }
 
 .welcome-cta-bar {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.welcome-cta-bar .ui-btn {
+  width: 100%;
+}
+
+/* Phone: buttons live in the dock. Desktop: they sit in the hero. */
+.welcome-cta-bar--hero {
+  display: none;
+}
+
+.welcome-cta-bar--hero .ui-btn--primary,
+.welcome-cta-bar--hero .ui-btn--primary:active:not(:disabled) {
+  background: var(--c-on-chrome);
+  color: var(--c-accent);
+}
+
+.welcome-cta-bar--hero .ui-btn--secondary {
+  background: var(--c-chrome-control);
+  color: var(--c-on-chrome);
+}
+
+.welcome-cta-bar--dock {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 20;
-  display: grid;
-  gap: var(--s-2);
   padding: var(--s-3) var(--pad-x) max(var(--s-3), env(safe-area-inset-bottom, 0px));
   padding-right: var(--pad-x-right);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--c-bg);
   border-top: 1px solid var(--c-line);
-  box-shadow: 0 -4px 24px rgba(11, 31, 61, 0.08);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
-.welcome-cta-bar .ui-btn {
-  width: 100%;
-  min-height: var(--tap);
-  font-size: var(--text-section);
-  font-weight: var(--fw-strong);
+@media (min-width: 900px) {
+  .welcome-shell {
+    --welcome-overlap: 56px;
+    /* Sized off the height so the whole pitch fits one screen. */
+    --welcome-phone-w: clamp(15rem, 33vh, 19rem);
+  }
+
+  .welcome-page {
+    padding-bottom: var(--s-8);
+  }
+
+  .welcome-hero__inner,
+  .welcome-body {
+    max-width: 64rem;
+  }
+
+  .welcome-hero__inner {
+    grid-template-columns: minmax(0, 1fr) var(--welcome-phone-w);
+    gap: var(--s-8);
+    padding-top: clamp(var(--s-8), 6vh, 4rem);
+  }
+
+  /* Brand at the top of the column, pitch centred against the phone. */
+  .welcome-hero__copy {
+    display: grid;
+    align-content: center;
+    gap: var(--s-6);
+    position: relative;
+    padding-bottom: var(--s-8);
+  }
+
+  .welcome-brand {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .welcome-headline {
+    margin-top: 0;
+    max-width: 16ch;
+    font-size: clamp(2.5rem, 4vw, 3.5rem);
+    line-height: 1.06;
+  }
+
+  .welcome-cta-bar--hero {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: var(--s-3);
+  }
+
+  .welcome-cta-bar--hero .ui-btn {
+    min-height: 48px;
+    padding: 0 var(--s-6);
+  }
+
+  .welcome-cta-bar--dock {
+    display: none;
+  }
+
+  .welcome-app-preview__frame {
+    width: 100%;
+  }
+
+  /* Beside the phone's overhang, not under it. */
+  .welcome-body {
+    padding-top: var(--s-6);
+  }
+
+  .welcome-benefits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6);
+    margin-right: calc(var(--welcome-phone-w) + var(--s-8));
+  }
+
+  .welcome-install {
+    max-width: 32rem;
+  }
+
+  .welcome-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+
+  .welcome-footer__links {
+    margin: 0;
+  }
 }
