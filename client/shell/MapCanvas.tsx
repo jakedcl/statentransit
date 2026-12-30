@@ -91,6 +91,7 @@ import {
   filterNetworkLineFeatures,
   filterNetworkStopFeatures,
   filterNetworkVehicles,
+  withDirectionDropOffs,
   withRouteDropOffs,
 } from "../lib/map-travel-direction";
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
@@ -283,6 +284,24 @@ export function stopPath(stopIds: string[]): string {
     : `/stop/${first}`;
 }
 
+/** Drop-off stops are real map stops even when they are not in the boarding clusters. */
+function stopPlaceFromMap(
+  map: NetworkMapData | null,
+  key: string,
+): { key: string; lat: number; lon: number; stopIds: string[] } | undefined {
+  if (!map) return undefined;
+  const stopIds = key.split("+").filter((id) => map.stops[id]);
+  if (!stopIds.length) return undefined;
+  let lat = 0;
+  let lon = 0;
+  for (const id of stopIds) {
+    const row = map.stops[id]!;
+    lat += row[1];
+    lon += row[2];
+  }
+  return { key, lat: lat / stopIds.length, lon: lon / stopIds.length, stopIds };
+}
+
 type BusEntry = {
   marker: maplibregl.Marker;
   lat: number;
@@ -395,6 +414,8 @@ export default function MapCanvas() {
   );
 
   const [mapData, setMapData] = useState<NetworkMapData | null>(null);
+  const mapDataRef = useRef<NetworkMapData | null>(null);
+  mapDataRef.current = mapData;
   const [linesData, setLinesData] = useState<NetworkMapLinesPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
@@ -451,18 +472,22 @@ export default function MapCanvas() {
       ),
       mapRouteAllowed,
     );
-    const boardable = filterStopFeaturesByRoutes(
+    const directed = withDirectionDropOffs(
       filterNetworkStopFeatures(
         linesData,
         mapData,
         mapDirection,
         travelGeo ?? undefined,
       ),
-      mapRouteAllowed,
+      mapData,
+      travelGeo,
+      mapDirection,
     );
-    const stops = scene.selectedRoute
-      ? withRouteDropOffs(boardable, mapData, travelGeo, scene.selectedRoute, mapDirection)
-      : boardable;
+    const boardable = filterStopFeaturesByRoutes(directed, mapRouteAllowed);
+    const stops =
+      scene.selectedRoute && mapDirection !== "all"
+        ? withRouteDropOffs(boardable, mapData, travelGeo, scene.selectedRoute, mapDirection)
+        : boardable;
     const stopsShown = favoritesModeActive(stopMuteDisplay)
       ? {
           ...stops,
@@ -760,9 +785,9 @@ export default function MapCanvas() {
     const cluster =
       clusterByKeyRef.current.get(key) ??
       resolveStopClusterByKey(clustersRef.current, key);
-    // A drop-off stop on a line's page: not in the boardable clusters, still a real stop.
-    if (!cluster && !sceneRef.current.selectedRoute) return false;
-    navigateRef.current(stopPath(cluster?.stopIds ?? key.split("+")));
+    const dropOff = cluster ? undefined : stopPlaceFromMap(mapDataRef.current, key);
+    if (!cluster && !dropOff) return false;
+    navigateRef.current(stopPath(cluster?.stopIds ?? dropOff!.stopIds));
     return true;
   }, []);
 
@@ -891,6 +916,13 @@ export default function MapCanvas() {
     hostWithHooks.__maplibreMap = map;
     hostWithHooks.__readMapPadding = () => readMapPadding(host);
     hostWithHooks.__tapStopAt = (lat, lon) => {
+      if (
+        pickNetworkStopAt(map, lat, lon, (key) => {
+          pickRef.current.pickStopByKey(key);
+        })
+      ) {
+        return true;
+      }
       let best: NetworkStopCluster | null = null;
       let bestD = (40 / 111_000) ** 2;
       for (const c of clustersRef.current) {
@@ -904,9 +936,7 @@ export default function MapCanvas() {
         pickRef.current.pickStopByKey(best.key);
         return true;
       }
-      return pickNetworkStopAt(map, lat, lon, (key) => {
-        pickRef.current.pickStopByKey(key);
-      });
+      return false;
     };
 
     const sizeMap = () => map.resize();
@@ -1092,7 +1122,8 @@ export default function MapCanvas() {
       const urlZoom = readNetworkMapUrlZoom();
       const stopCluster = s.selectedStopKey
         ? (clusterByKeyRef.current.get(s.selectedStopKey) ??
-          resolveStopClusterByKey(clustersRef.current, s.selectedStopKey))
+          resolveStopClusterByKey(clustersRef.current, s.selectedStopKey) ??
+          stopPlaceFromMap(mapData, s.selectedStopKey))
         : undefined;
       let mode: string;
       if (s.focus) {
@@ -1283,11 +1314,15 @@ export default function MapCanvas() {
   // Selected stop: ring marker + camera.
   const selectedCluster = useMemo(() => {
     if (!scene.selectedStopKey) return undefined;
-    return (
+    const cluster =
       clusterByKey.get(scene.selectedStopKey) ??
-      resolveStopClusterByKey(clusters, scene.selectedStopKey)
-    );
-  }, [scene.selectedStopKey, clusterByKey, clusters]);
+      resolveStopClusterByKey(clusters, scene.selectedStopKey);
+    if (cluster) return cluster;
+    const dropOff = stopPlaceFromMap(mapData, scene.selectedStopKey);
+    return dropOff
+      ? { ...dropOff, name: "", routes: [], dropOffOnly: true }
+      : undefined;
+  }, [scene.selectedStopKey, clusterByKey, clusters, mapData]);
 
   const lastStopKeyRef = useRef<string | null>(null);
   useEffect(() => {

@@ -49,6 +49,7 @@ export function StopCard({
   detail,
   service,
   travelDirectionFilter = "all",
+  dropOff = false,
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
@@ -60,6 +61,7 @@ export function StopCard({
   detail?: boolean;
   service?: StopRouteServiceSource;
   travelDirectionFilter?: TravelDirectionFilter;
+  dropOff?: boolean;
 }) {
   if (nearby) {
     return nearbyMonitoring ? (
@@ -69,6 +71,7 @@ export function StopCard({
         detail={detail}
         service={service}
         travelDirectionFilter={travelDirectionFilter}
+        dropOff={dropOff}
         {...nearbyMonitoring}
       />
     ) : (
@@ -77,6 +80,7 @@ export function StopCard({
         highlightRoute={highlightRoute}
         service={service}
         travelDirectionFilter={travelDirectionFilter}
+        dropOff={dropOff}
       />
     );
   }
@@ -96,11 +100,13 @@ function PollingNearbyStopCard({
   highlightRoute,
   service,
   travelDirectionFilter,
+  dropOff,
 }: {
   stop: NearbySimStop;
   highlightRoute?: string;
   service?: StopRouteServiceSource;
   travelDirectionFilter?: TravelDirectionFilter;
+  dropOff?: boolean;
 }) {
   const [data, setData] = useState<StopMonitoringPayload | null>(null);
   const { loading, error } = usePolling(async () => {
@@ -112,6 +118,7 @@ function PollingNearbyStopCard({
       highlightRoute={highlightRoute}
       service={service}
       travelDirectionFilter={travelDirectionFilter}
+      dropOff={dropOff}
       data={data}
       loading={loading}
       error={Boolean(error)}
@@ -124,6 +131,7 @@ function NearbyStopCard({
   highlightRoute,
   service,
   travelDirectionFilter = "all",
+  dropOff = false,
   data,
   loading,
   error,
@@ -135,15 +143,18 @@ function NearbyStopCard({
   detail?: boolean;
   service?: StopRouteServiceSource;
   travelDirectionFilter?: TravelDirectionFilter;
+  dropOff?: boolean;
 } & NearbyMonitoring) {
   const { favoriteSet } = useRouteFavorites();
   const arrivals = useMemo(
     () =>
-      scopedStopArrivals(data, highlightRoute, {
-        stopId: stop.stopId,
-        ...service,
-      }),
-    [data, highlightRoute, stop.stopId, service],
+      scopedStopArrivals(
+        data,
+        highlightRoute,
+        { stopId: stop.stopId, ...service },
+        dropOff ? travelDirectionFilter : undefined,
+      ),
+    [data, highlightRoute, stop.stopId, service, dropOff, travelDirectionFilter],
   );
 
   const byRoute = useMemo(
@@ -167,12 +178,14 @@ function NearbyStopCard({
       ? stop.distanceMeters
       : walkDistanceMetersForStop(stop.stopId);
   const now = useContext(ScheduleClock);
+  // A drop-off can also be a boarding stop the other way; those buses don't count here.
+  const serviceData = data && dropOff ? { ...data, arrivals } : data;
   const hasSoonService =
-    data != null &&
-    stopHasServiceWithinMinutes(data, SERVICE_WINDOW_MINUTES, now, highlightRoute);
+    serviceData != null &&
+    stopHasServiceWithinMinutes(serviceData, SERVICE_WINDOW_MINUTES, now, highlightRoute);
   const deferred = Boolean(data && !loading && !hasSoonService);
   const nextBusIso = deferred
-    ? stopNextServiceIso(data, highlightRoute, now)
+    ? stopNextServiceIso(serviceData, highlightRoute, now)
     : null;
   const nextBusLine = nextBusIso ? formatNextBusAt(nextBusIso, now) : null;
 
@@ -225,7 +238,11 @@ function NearbyStopCard({
         nextBusLine ? (
           <p class="stop-card__next-bus">{nextBusLine}</p>
         ) : (
-          <p class="state-block__msg">No SIM service in the next day.</p>
+          <p class="state-block__msg">
+            {dropOff
+              ? "No buses due to drop off in the next day."
+              : "No SIM service in the next day."}
+          </p>
         )
       ) : null}
 
@@ -253,6 +270,7 @@ function NearbyStopCard({
           filter={travelDirectionFilter}
           source={service}
           presentRoutes={presentRoutes}
+          dropOff={dropOff}
         />
       ) : null}
 

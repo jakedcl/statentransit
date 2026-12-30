@@ -434,10 +434,11 @@ function initialStyle(): StyleSpecification {
         source: STOP_SOURCE,
         minzoom: 13,
         paint: {
-          "circle-radius": ["case", ["==", ["get", "dropOff"], 1], 2.5, 3.5],
-          "circle-color": "#ffffff",
-          "circle-stroke-color": "#7d8797",
-          "circle-stroke-width": 1.25,
+          "circle-radius": 3.5,
+          // White: get on here. Gray: get off here.
+          "circle-color": ["case", ["==", ["get", "dropOff"], 1], "#5b6675", "#ffffff"],
+          "circle-stroke-color": ["case", ["==", ["get", "dropOff"], 1], "#ffffff", "#7d8797"],
+          "circle-stroke-width": ["case", ["==", ["get", "dropOff"], 1], 1.5, 1.25],
           // Favorites mode: stops only non-favorite lines board at fade back.
           "circle-opacity": ["case", ["==", ["get", "muted"], 1], 0.4, 1],
           "circle-stroke-opacity": ["case", ["==", ["get", "muted"], 1], 0.35, 1],
@@ -450,9 +451,9 @@ function initialStyle(): StyleSpecification {
         minzoom: 11,
         filter: stopServesRoute(NO_ROUTE),
         paint: {
-          "circle-radius": ["case", ["==", ["get", "dropOff"], 1], 3.5, 4.5],
-          "circle-color": "#ffffff",
-          // Solid blue ring: get on here. Gray ring: get off here.
+          "circle-radius": 4.5,
+          "circle-color": ["case", ["==", ["get", "dropOff"], 1], "#5b6675", "#ffffff"],
+          // Solid blue ring: get on here. Gray fill: get off here.
           "circle-stroke-color": ["case", ["==", ["get", "dropOff"], 1], "#5b6675", "#1f5fbf"],
           "circle-stroke-width": 2,
         },

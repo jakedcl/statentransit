@@ -1,5 +1,8 @@
 import { isInRouteScope } from "./scope";
-import { boardRoutesAtStopForDirection } from "./stop-route-service";
+import {
+  boardRoutesAtStopForDirection,
+  dropOffRoutesAtStop,
+} from "./stop-route-service";
 import {
   gtfsDirectionIdForTravelFilter,
   type TravelDirectionFilter,
@@ -39,4 +42,16 @@ export function alsoRoutesAtStop(
     }
   }
   return [...routes].sort((a, b) => a.localeCompare(b));
+}
+
+/** Lines that drop off at `stopId` for the current filter and are not already listed. */
+export function alsoDropOffRoutesAtStop(
+  stopId: string,
+  filter: TravelDirectionFilter,
+  source: RouteTravelSemanticSource,
+  presentRoutes: ReadonlySet<string>,
+): string[] {
+  return dropOffRoutesAtStop(stopId, filter, source, isInRouteScope)
+    .filter((route) => !presentRoutes.has(route))
+    .sort((a, b) => a.localeCompare(b));
 }

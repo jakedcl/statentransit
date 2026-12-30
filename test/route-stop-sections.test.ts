@@ -78,4 +78,13 @@ describe("withRouteDropOffs", () => {
   it("marks a stop as drop-off when the line only drops off there", () => {
     expect(drawn("to_manhattan")).toEqual([["city", 1]]);
   });
+
+  it("leaves both ways boarding-only", () => {
+    expect(
+      withRouteDropOffs(boardable, map, geo, "SIM4", "all").features.map((f) => [
+        f.properties?.key,
+        f.properties?.dropOff,
+      ]),
+    ).toEqual([["city", 0]]);
+  });
 });

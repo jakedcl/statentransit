@@ -99,4 +99,36 @@ describe("scopedStopArrivals", () => {
     };
     expect(scopedStopArrivals(data, "SIM3C")).toHaveLength(MAX_ARRIVALS_PER_ROUTE);
   });
+
+  it("keeps drop-off visits at a stop where nobody can board", () => {
+    const data: StopMonitoringPayload = {
+      responseTimestamp: new Date().toISOString(),
+      fetchedAt: new Date().toISOString(),
+      arrivals: [
+        {
+          ...simArrival("SIM3C", 6, "drop-1"),
+          directionId: 1,
+          destinationName: "Port Richmond",
+        },
+      ],
+      alerts: [],
+    };
+    const rows = scopedStopArrivals(data, undefined, {
+      stopId: "200586",
+      routeDirectionBoardStops: { SIM3C: { "0": ["200537"], "1": [] } },
+      routeDirectionAlightStops: { SIM3C: { "0": [], "1": ["200586"] } },
+      routeDirectionPatterns: {
+        SIM3C: {
+          "0": [{ patternId: "a", stopIds: ["200537"] }],
+          "1": [{ patternId: "b", stopIds: ["200586"] }],
+        },
+      },
+      stops: {
+        "200537": { name: "BOARD", lat: 40.613, lon: -74.122 },
+        "200586": { name: "DROP", lat: 40.613, lon: -74.123 },
+      },
+    }, "all");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.routeShortName).toBe("SIM3C");
+  });
 });
