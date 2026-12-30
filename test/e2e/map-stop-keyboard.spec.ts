@@ -43,17 +43,29 @@ test("a Willowbrook stop opens its view from the map and the map press closes it
 
   await tapMapStop(page, 40.60887, -74.153);
   await expect(page).toHaveURL(/\/stop\/200535/);
-  // Tapping empty map on a detail view goes home.
+  // Tapping empty map on a detail view goes home. The camera stays put when the
+  // stop is already on screen, so pick a pixel that is not a line or a stop.
   await map.evaluate((el) => {
     const host = el as HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
     const m = host.__maplibreMap;
     if (!m) throw new Error("no map");
-    // The camera follows the picked stop, so press well away from it.
-    const point = new (m.project(m.getCenter()).constructor as new (x: number, y: number) => import("maplibre-gl").Point)(30, 110);
-    const lngLat = m.unproject(point);
+    const canvas = m.getCanvas();
+    let chosen: { x: number; y: number } | null = null;
+    for (let y = 72; y < canvas.clientHeight - 72 && !chosen; y += 20) {
+      for (let x = 20; x < canvas.clientWidth - 20; x += 20) {
+        if (m.queryRenderedFeatures([x, y]).length === 0) {
+          chosen = { x, y };
+          break;
+        }
+      }
+    }
+    if (!chosen) throw new Error("no empty map point");
+    const point = m.project(m.getCenter());
+    point.x = chosen.x;
+    point.y = chosen.y;
     m.fire("click", {
       point,
-      lngLat,
+      lngLat: m.unproject([chosen.x, chosen.y]),
       features: [],
       originalEvent: new MouseEvent("click"),
     });
