@@ -63,12 +63,184 @@ export function bundleDirection(coordinates: LonLat[]): LonLat[] {
   return (x1 - x0) * 0.76 + (y1 - y0) * 0.3 < 0 ? [...coordinates].reverse() : coordinates;
 }
 
+type StripeFeature = GeoJSON.Feature<GeoJSON.LineString>;
+
+const EARTH_R_M = 6_371_000;
+/** Join slices whose ends meet; GTFS vertices are shared, with a little slack for rounding. */
+const STITCH_END_M = 12;
+/** Drop a shorter reverse-direction copy that sits on the same street as a longer stripe. */
+const PARALLEL_M = 15;
+
+function haversineMeters(a: LonLat, b: LonLat): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b[1] - a[1]);
+  const dLon = toRad(b[0] - a[0]);
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_R_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function polylineLengthM(coords: readonly LonLat[]): number {
+  let m = 0;
+  for (let i = 1; i < coords.length; i++) m += haversineMeters(coords[i - 1]!, coords[i]!);
+  return m;
+}
+
+function pointToSegmentM(p: LonLat, a: LonLat, b: LonLat): number {
+  const lat0 = ((a[1] + b[1]) / 2) * (Math.PI / 180);
+  const mx = (lon: number) => lon * Math.cos(lat0) * 111_320;
+  const my = (lat: number) => lat * 110_540;
+  const ax = mx(a[0]);
+  const ay = my(a[1]);
+  const bx = mx(b[0]);
+  const by = my(b[1]);
+  const px = mx(p[0]);
+  const py = my(p[1]);
+  const dx = bx - ax;
+  const dy = by - ay;
+  const denom = dx * dx + dy * dy;
+  const t = denom === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / denom));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function stripeColorKey(props: GeoJSON.GeoJsonProperties): string {
+  const n = Number(props?.n ?? 1);
+  const parts = [String(n)];
+  for (let k = 0; k < n; k++) {
+    parts.push(String(props?.[`c${k}`] ?? ""), String(props?.[`m${k}`] ?? ""));
+  }
+  return parts.join("|");
+}
+
+function endsNearM(a: LonLat, b: LonLat, toleranceM: number): boolean {
+  return haversineMeters(a, b) <= toleranceM;
+}
+
+/**
+ * Shared streets are sliced wherever the route set changes, which leaves hundreds of
+ * short pieces. MapLibre `line-offset` breaks those pieces into dashes, so join touching
+ * slices that paint the same colors into one continuous stripe.
+ */
+export function stitchStripeFeatures(features: readonly StripeFeature[]): StripeFeature[] {
+  if (features.length <= 1) return [...features];
+  const byColor = new Map<string, StripeFeature[]>();
+  for (const feature of features) {
+    const key = stripeColorKey(feature.properties);
+    const list = byColor.get(key);
+    if (list) list.push(feature);
+    else byColor.set(key, [feature]);
+  }
+  const out: StripeFeature[] = [];
+  for (const group of byColor.values()) out.push(...stitchOneColor(group));
+  return out;
+}
+
+function stitchOneColor(group: StripeFeature[]): StripeFeature[] {
+  const unused = new Set(group.map((_, i) => i));
+  const chains: StripeFeature[] = [];
+  while (unused.size > 0) {
+    let seed = [...unused][0]!;
+    let bestLen = polylineLengthM(group[seed]!.geometry.coordinates as LonLat[]);
+    for (const i of unused) {
+      const len = polylineLengthM(group[i]!.geometry.coordinates as LonLat[]);
+      if (len > bestLen) {
+        bestLen = len;
+        seed = i;
+      }
+    }
+    unused.delete(seed);
+    let coords = (group[seed]!.geometry.coordinates as LonLat[]).slice();
+    const properties = group[seed]!.properties;
+    let extended = true;
+    while (extended) {
+      extended = false;
+      for (const i of [...unused]) {
+        const next = group[i]!.geometry.coordinates as LonLat[];
+        if (next.length < 2) {
+          unused.delete(i);
+          continue;
+        }
+        if (endsNearM(coords[0]!, next[next.length - 1]!, STITCH_END_M)) {
+          coords = [...next.slice(0, -1), ...coords];
+          unused.delete(i);
+          extended = true;
+          break;
+        }
+        if (endsNearM(coords[coords.length - 1]!, next[0]!, STITCH_END_M)) {
+          coords = [...coords, ...next.slice(1)];
+          unused.delete(i);
+          extended = true;
+          break;
+        }
+        if (endsNearM(coords[coords.length - 1]!, next[next.length - 1]!, STITCH_END_M)) {
+          coords = [...coords, ...next.slice(0, -1).reverse()];
+          unused.delete(i);
+          extended = true;
+          break;
+        }
+        if (endsNearM(coords[0]!, next[0]!, STITCH_END_M)) {
+          coords = [...next.slice(1).reverse(), ...coords];
+          unused.delete(i);
+          extended = true;
+          break;
+        }
+      }
+    }
+    if (coords.length >= 2) {
+      chains.push({
+        type: "Feature",
+        properties,
+        geometry: { type: "LineString", coordinates: coords },
+      });
+    }
+  }
+  return chains;
+}
+
+function chainLiesAlong(coords: readonly LonLat[], other: readonly LonLat[], maxM: number): boolean {
+  if (coords.length < 2 || other.length < 2) return false;
+  const samples = [coords[0]!, coords[Math.floor(coords.length / 2)]!, coords[coords.length - 1]!];
+  return samples.every((p) => {
+    let best = Infinity;
+    for (let i = 0; i < other.length - 1; i++) {
+      best = Math.min(best, pointToSegmentM(p, other[i]!, other[i + 1]!));
+    }
+    return best <= maxM;
+  });
+}
+
+/** Keep the longest stripe when the opposite direction drew the same colors on the same street. */
+export function dedupeParallelStripeFeatures(features: readonly StripeFeature[]): StripeFeature[] {
+  const scored = features
+    .map((feature) => ({
+      feature,
+      len: polylineLengthM(feature.geometry.coordinates as LonLat[]),
+    }))
+    .sort((a, b) => b.len - a.len);
+  const keep: StripeFeature[] = [];
+  for (const { feature, len } of scored) {
+    const key = stripeColorKey(feature.properties);
+    const coords = feature.geometry.coordinates as LonLat[];
+    const dominated = keep.some((other) => {
+      if (stripeColorKey(other.properties) !== key) return false;
+      const otherLen = polylineLengthM(other.geometry.coordinates as LonLat[]);
+      if (len > otherLen * 0.98) return false;
+      return chainLiesAlong(coords, other.geometry.coordinates as LonLat[], PARALLEL_M);
+    });
+    if (!dominated) keep.push(feature);
+  }
+  return keep;
+}
+
 /** Every `c{k}` / `m{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
 export function overlapStripeFeatures(
   segments: readonly OverlapSegment[],
   display: RouteLineDisplayContext = routeDisplayContext(null, false),
 ): GeoJSON.FeatureCollection {
-  const features: GeoJSON.Feature[] = [];
+  const features: StripeFeature[] = [];
   for (const seg of segments) {
     const list = distinctOverlapDisplayColors(seg.routes, display, MAX_STRIPES);
     if (!list.length) continue;
@@ -80,10 +252,19 @@ export function overlapStripeFeatures(
     features.push({
       type: "Feature",
       properties: props,
-      geometry: { type: "LineString", coordinates: bundleDirection(seg.coordinates) },
+      geometry: { type: "LineString", coordinates: seg.coordinates },
     });
   }
-  return { type: "FeatureCollection", features };
+  return {
+    type: "FeatureCollection",
+    features: dedupeParallelStripeFeatures(stitchStripeFeatures(features)).map((feature) => ({
+      ...feature,
+      geometry: {
+        type: "LineString",
+        coordinates: bundleDirection(feature.geometry.coordinates as LonLat[]),
+      },
+    })),
+  };
 }
 
 /** Shared-street stretches from the lines artifact (routes in legend order). */
