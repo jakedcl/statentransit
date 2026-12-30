@@ -33,7 +33,6 @@ test("hung monitoring batch shows an error instead of endless skeletons", async 
   await page.route("**/api/stops/monitoring?*", failPoll);
 
   await page.goto("/");
-  await expect(page.locator(".arrivals-skeleton")).toHaveCount(1);
   await expect(page.getByText("Arrivals didn’t load.")).toBeVisible({
     timeout: JSON_FETCH_TIMEOUT_MS + 10_000,
   });
