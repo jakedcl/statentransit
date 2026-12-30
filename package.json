@@ -10,7 +10,7 @@
     "cf-types": "wrangler types",
     "dev": "npm run build:client && wrangler dev",
     "lint": "eslint .",
-    "gtfs:build:ferries": "node --experimental-strip-types scripts/gtfs-fetch-siferry.mjs",
+    "gtfs:build:ferries": "node --experimental-strip-types scripts/gtfs-fetch-siferry.mjs && node --experimental-strip-types scripts/gtfs-fetch-nycferry.mjs",
     "gtfs:build": "node scripts/gtfs-build.mjs && npm run gtfs:build:ferries",
     "gtfs:refresh": "node scripts/gtfs-refresh.mjs",
     "gtfs:build:smoke": "node --experimental-strip-types scripts/smoke-gtfs-build-imports.mjs",

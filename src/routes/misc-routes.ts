@@ -4,6 +4,8 @@ import { gtfsSchedule } from "../gtfs/schedule-data";
 import { scheduleCoverageForApi } from "../gtfs/schedule-coverage";
 import { siferrySchedule } from "../ferry/siferry-data";
 import { siferryGeoPayload } from "../ferry/siferry-geo";
+import { nycferrySchedule } from "../ferry/nyc-ferry-data";
+import { nycferryGeoPayload } from "../ferry/nyc-ferry-geo";
 import type { AppEnv } from "./api";
 
 type MiscCtx = Context<AppEnv>;
@@ -24,6 +26,10 @@ export function healthHandler(c: MiscCtx) {
         ok: siferrySchedule.terminals.length === 2,
         builtAt: siferrySchedule.builtAt,
       },
+      nycferry: {
+        ok: nycferrySchedule.terminals.some((s) => s.localStopId === "137"),
+        builtAt: nycferrySchedule.builtAt,
+      },
     },
   });
 }
@@ -36,6 +42,9 @@ export function gtfsGeoHandler(c: MiscCtx) {
     routeDirectionBoardStops: gtfsSchedule.routeDirectionBoardStops ?? {},
     routeDirectionAlightStops: gtfsSchedule.routeDirectionAlightStops ?? {},
     routeDirectionPatterns: gtfsSchedule.routeDirectionPatterns ?? {},
-    agencies: siferryGeoPayload(siferrySchedule),
+    agencies: {
+      ...siferryGeoPayload(siferrySchedule),
+      ...nycferryGeoPayload(nycferrySchedule),
+    },
   });
 }

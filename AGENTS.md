@@ -6,8 +6,8 @@ Phone-friendly NYC bus arrivals on Cloudflare Workers. The browser only talks to
 
 - `npm ci` then `npm run dev` — fixture mode without a key (uses `test/fixtures/`)
 - `npm run lint` / `npm run typecheck` / `npm test` / `npm run build`
-- `npm run gtfs:build` — refresh committed GTFS + map artifacts from MTA `gtfs_si.zip` (schedule, timetable, shapes, lines) and NYC DOT SI Ferry GTFS
-- `npm run gtfs:build:ferries` — refresh `src/data/agencies/nyc-dot-siferry-schedule.json` from the SI Ferry zip
+- `npm run gtfs:build` — refresh committed GTFS + map artifacts from MTA `gtfs_si.zip` (schedule, timetable, shapes, lines) and ferry GTFS
+- `npm run gtfs:build:ferries` — refresh SI Ferry and NYC Ferry schedule JSON under `src/data/agencies/`
 - `npm run gtfs:refresh` — same pipeline with strict upstream fetch and safety validation (CI uses this)
 - Deploy (human): set `wrangler secret put MTA_BUSTIME_API_KEY`, then `npm run build && wrangler deploy`
 

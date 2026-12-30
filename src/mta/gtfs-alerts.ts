@@ -91,6 +91,7 @@ export function parseGtfsBusAlerts(body: unknown): ServiceAlert[] {
         : informed
             .map((row) => String(asRecord(row)?.agency_id ?? ""))
             .filter(Boolean),
+      agencyId: "mta-nyct-sim",
     });
   }
 
