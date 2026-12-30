@@ -100,7 +100,11 @@ async function mockHomeArrivals(page: Page) {
     );
   });
   const { mockGtfsGeoNearbyStops } = await import("./helpers/mock-network-map-api");
-  const routes = ["SIM3C", "SIM1", "SIM33", "SIM34", "SIM3", "SIM4", "SIM4X", "SIM22"];
+  const routes = [
+    "SIM3C", "SIM1", "SIM33", "SIM34", "SIM3", "SIM3X", "SIM4", "SIM4X", "SIM4C", "SIM22",
+    "SIM1C", "SIM33C", "SIM8", "SIM8X", "SIM9", "SIM10", "SIM11", "SIM15", "SIM16", "SIM17",
+    "SIM18", "SIM23", "SIM24", "SIM25",
+  ];
   const stops = routes.map((route, i) => ({
     stopId: String(200535 + i),
     name: `VICTORY BLVD / ${i + 1} AV`,

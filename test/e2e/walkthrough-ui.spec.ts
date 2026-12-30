@@ -78,11 +78,24 @@ test.describe("walkthrough UI fixes", () => {
       );
     });
 
-    await page.route("**/api/gtfs/geo", (route) =>
-      route.fulfill({
-        json: { stops: {} },
-      }),
-    );
+    const stopIds = stops.map((s) => s.stopId);
+    const geoJson = {
+      stops: Object.fromEntries(
+        stops.map((s) => [s.stopId, { name: s.name, lat: s.lat, lon: s.lon }]),
+      ),
+      routeDirectionStops: {
+        SIM1: { "0": stopIds, "1": [...stopIds].reverse() },
+      },
+      routeDirectionBoardStops: {
+        SIM1: { "0": stopIds, "1": [...stopIds].reverse() },
+      },
+      routeDirectionAlightStops: {
+        SIM1: { "0": stopIds, "1": [...stopIds].reverse() },
+      },
+      routeDirectionPatterns: {},
+    };
+    await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json: geoJson }));
+    await page.route("**/data/gtfs-geo-*.json", (route) => route.fulfill({ json: geoJson }));
 
     await page.route("**/api/routes/SIM1/layout", (route) =>
       route.fulfill({

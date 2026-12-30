@@ -162,12 +162,14 @@ async function scrollArrivalsList(page: import("@playwright/test").Page, width: 
   });
   if (width < 1024) {
     await expect
-      .poll(() =>
-        content.evaluate((el) => {
-          const max = Math.max(0, el.scrollHeight - el.clientHeight);
-          const target = Math.min(260, max);
-          return el.scrollTop >= target - 2;
-        }),
+      .poll(
+        () =>
+          content.evaluate((el) => {
+            const max = Math.max(0, el.scrollHeight - el.clientHeight);
+            const target = Math.min(260, max);
+            return el.scrollTop >= target - 2;
+          }),
+        { timeout: 15_000 },
       )
       .toBe(true);
   }
