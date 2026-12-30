@@ -13,6 +13,7 @@ import { E2eThrowProbe } from "./components/E2eThrowProbe";
 import { StateBlock } from "./components/ui/StateBlock";
 import { AppShell } from "./shell/AppShell";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
+import { isFerryStopId } from "@config/multimodal-hubs";
 
 // Heavy pages load on demand so the first screen stays small.
 const StopView = preloadable(() => import("./views/StopView").then((m) => m.StopView));
@@ -109,7 +110,7 @@ function HomeRoute() {
 function StopRoute() {
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
-  return stopId.startsWith("sif:") || stopId.startsWith("nycf:") ? (
+  return isFerryStopId(stopId) ? (
     <FerryTerminalView />
   ) : (
     <StopView />

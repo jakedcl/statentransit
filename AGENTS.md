@@ -1,6 +1,6 @@
 # SimBus (repo and Worker: `statentransit`)
 
-Phone-friendly NYC bus and ferry arrivals on Cloudflare Workers. The browser only talks to this Worker’s `/api/*` routes; the MTA Bus Time key lives in `MTA_BUSTIME_API_KEY` (Wrangler secret / `.dev.vars`).
+Phone-friendly Staten Island buses and ferries on Cloudflare Workers. The browser only talks to this Worker’s `/api/*` routes; the MTA Bus Time key lives in `MTA_BUSTIME_API_KEY` (Wrangler secret / `.dev.vars`). NYC Ferry live data is fetched by the Worker from Connexionz and cached.
 
 ## Commands
 

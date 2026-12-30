@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   NYCFERRY_AGENCY_ID,
+  ferryLandingByStopId,
   nearbyFerryLandings,
   type FerryLanding,
 } from "@config/multimodal-hubs";
@@ -67,7 +68,9 @@ export function useFerryNearby(
 
     for (const stopId of stopIds) load(stopId);
 
-    const liveIds = stopIds.filter((id) => id.startsWith("nycf:"));
+    const liveIds = stopIds.filter(
+      (id) => ferryLandingByStopId(id)?.agencyId === NYCFERRY_AGENCY_ID,
+    );
     const refreshId =
       liveIds.length === 0
         ? 0

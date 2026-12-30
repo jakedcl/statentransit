@@ -98,6 +98,8 @@ describe("NYC Ferry geo payload", () => {
     expect(ferry?.stops["nycf:136"]?.name).toMatch(/Battery Park City/);
     expect(ferry?.stops["nycf:138"]?.name).toMatch(/Pier 79/);
     expect(ferry?.lines.SG?.length).toBeGreaterThan(2);
+    expect(ferry?.stops["nycf:137"]?.routeIds).toEqual(["SG"]);
+    expect(ferry?.stops["nycf:87"]?.routeIds?.length).toBeGreaterThan(1);
     expect(ferry?.stops["200535"]).toBeUndefined();
   });
 });

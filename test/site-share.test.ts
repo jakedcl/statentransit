@@ -30,6 +30,7 @@ describe("site-share", () => {
     expect(SITE_TITLE).toMatch(/SimBus/);
     expect(SITE_DESCRIPTION.toLowerCase()).toContain("staten island");
     expect(SITE_DESCRIPTION.toLowerCase()).toContain("sim");
+    expect(SITE_DESCRIPTION.toLowerCase()).toContain("ferry");
   });
 
   it("emits canonical, Open Graph, and Twitter head tags", () => {

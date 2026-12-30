@@ -9,6 +9,7 @@ import {
   NYCFERRY_TERMINALS,
   SIFERRY_AGENCY_ID,
   SIFERRY_TERMINALS,
+  ferryLandingColor,
   ferryRouteColor,
   nycferryEnabled,
   siferryEnabled,
@@ -150,7 +151,7 @@ function landingsFromGeo(
         properties: {
           stopId: landing.stopId,
           name: landing.shortName,
-          color: ferryRouteColor(spec.agencyId === SIFERRY_AGENCY_ID ? "SIF" : "SG"),
+          color: ferryLandingColor(spec.agencyId, fromGeo?.routeIds),
         },
         geometry: {
           type: "Point" as const,
@@ -390,15 +391,6 @@ export function syncNycferryLayers(
     { ...options, enabled: nycferryEnabled() },
     lastNycGeoByMap,
   );
-}
-
-export function setSiferryVisible(map: MlMap, visible: boolean): void {
-  for (const id of SIFERRY_LAYERS) setLayerVisible(map, id, visible);
-  setOsmFerryVisible(map, !visible);
-}
-
-export function setNycferryVisible(map: MlMap, visible: boolean): void {
-  for (const id of NYCFERRY_LAYERS) setLayerVisible(map, id, visible);
 }
 
 const lastVehiclesByMap = new WeakMap<MlMap, string>();

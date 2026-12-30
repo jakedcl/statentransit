@@ -57,8 +57,11 @@ test.describe("welcome landing", () => {
     await expect(page.locator(".welcome-brand .brand-wordmark__live")).toHaveText("Live");
     await expect(
       page.getByRole("heading", {
-        name: "Know exactly when your express bus is coming",
+        name: "Know when your Staten Island bus or ferry is coming",
       }),
     ).toBeVisible();
+    await expect(page.locator(".welcome-footer__trust")).toContainText(
+      "not run by the MTA, NYC DOT, or NYC Ferry",
+    );
   });
 });

@@ -193,7 +193,10 @@ export type GtfsGeoBundle = {
     string,
     {
       agencyId: string;
-      stops: Record<string, { name: string; lat: number; lon: number }>;
+      stops: Record<
+        string,
+        { name: string; lat: number; lon: number; routeIds?: string[] }
+      >;
       lines: Record<string, Array<[number, number]>>;
     }
   >;

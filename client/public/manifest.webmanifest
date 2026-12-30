@@ -1,7 +1,7 @@
 {
   "name": "SimBus",
   "short_name": "SimBus",
-  "description": "Live Staten Island express bus arrivals, nearby stops and trip planning.",
+  "description": "Live Staten Island express bus arrivals, ferry times, nearby stops and trip planning.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

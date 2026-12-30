@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { matchesFerryVehicle, ferryVehicleKey } from "../config/ferry-identity";
 import {
+  ferryLandingColor,
   ferryPlannerHint,
   ferryRouteColor,
   nearbyNycferryLanding,
@@ -57,6 +58,14 @@ describe("shared ferry route colors and vehicle identity", () => {
   it("uses one color table for SI Ferry and NYC Ferry routes", () => {
     expect(ferryRouteColor("SIF")).toBe("#FF8330");
     expect(ferryRouteColor("SG")).toBe("#D0006F");
+    expect(ferryRouteColor("ER")).toBe("#00839C");
+  });
+
+  it("colors a landing by its only route, and uses the default on shared docks", () => {
+    expect(ferryLandingColor("nyc-dot-siferry")).toBe("#FF8330");
+    expect(ferryLandingColor("nyc-ferry", ["ER"])).toBe("#00839C");
+    expect(ferryLandingColor("nyc-ferry", ["SG"])).toBe("#D0006F");
+    expect(ferryLandingColor("nyc-ferry", ["AS", "ER", "RS", "SB", "SG"])).toBe("#D0006F");
   });
 
   it("matches the same boat by vehicle id or trip id", () => {

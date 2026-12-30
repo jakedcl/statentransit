@@ -5,6 +5,7 @@ import { useWelcomeLiveBuses } from "../hooks/useWelcomeLiveBuses";
 import { WELCOME_APP_PREVIEW_PATH } from "@config/welcome-assets";
 import { BrandWordmark } from "../components/BrandWordmark";
 import { SITE_TITLE } from "@config/site-share";
+import { WELCOME_TRUST_LINE } from "@config/site-copy";
 
 export type WelcomeEnterOptions = {
   withGps?: boolean;
@@ -15,8 +16,8 @@ type WelcomeViewProps = {
 };
 
 const BENEFITS = [
-  { title: "Live map", text: "Express buses on Staten Island and Manhattan" },
-  { title: "Your stop", text: "Real arrivals—not a guess from yesterday’s schedule" },
+  { title: "Live map", text: "Express buses on Staten Island and Manhattan, plus the ferries" },
+  { title: "Your stop", text: "Live bus arrivals, scheduled SI Ferry times, and NYC Ferry boats" },
   { title: "Your commute", text: "Plan in and out of the city like a local" },
 ] as const;
 
@@ -81,7 +82,7 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
                 <div class="welcome-brand">
                   <BrandWordmark />
                 </div>
-                <h1 class="welcome-headline">Know exactly when your express bus is coming</h1>
+                <h1 class="welcome-headline">Know when your Staten Island bus or ferry is coming</h1>
                 <div class="welcome-live" role="status">
                   {liveBuses != null ? (
                     <p class="welcome-live-pill">
@@ -98,7 +99,7 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
               <div class="welcome-app-preview__frame">
                 <img
                   src={WELCOME_APP_PREVIEW_PATH}
-                  alt="SimBus map with live express buses and nearby arrival times"
+                  alt="SimBus map with live express buses, ferries, and nearby arrival times"
                   width={375}
                   height={812}
                   decoding="async"
@@ -139,7 +140,7 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
 
           <footer class="welcome-footer">
             <p class="welcome-footer__trust">
-              Free. No ads. No account. Unofficial—not run by the MTA, NYC DOT, or NYC Ferry.
+              {WELCOME_TRUST_LINE}
             </p>
             <nav class="welcome-footer__links" aria-label="Legal and feedback">
               <a href="/privacy">Privacy</a>

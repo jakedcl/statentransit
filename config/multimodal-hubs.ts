@@ -14,9 +14,7 @@ import {
 export const SIFERRY_AGENCY_ID = "nyc-dot-siferry";
 export const NYCFERRY_AGENCY_ID = "nyc-ferry";
 export const FERRY_NEAR_MILES = 0.4;
-export const SIFERRY_NEAR_MILES = FERRY_NEAR_MILES;
 export const FERRY_NEAR_METERS = FERRY_NEAR_MILES * METERS_PER_MILE;
-export const SIFERRY_NEAR_METERS = FERRY_NEAR_METERS;
 export const SIFERRY_CROSSING_MINUTES = 25;
 export const SIFERRY_ROUTE_COLOR = "#FF8330";
 export const NYCFERRY_DEFAULT_ROUTE_COLOR = "#D0006F";
@@ -33,9 +31,6 @@ export type FerryLanding = {
   lon: number;
   destinationStopId?: string;
 };
-
-/** @deprecated Use FerryLanding. Kept so SI Ferry call sites stay readable. */
-export type FerryTerminal = FerryLanding;
 
 export const SIFERRY_TERMINALS: readonly FerryLanding[] = [
   {
@@ -107,6 +102,19 @@ export function ferryAgencyEnabled(agencyId: string): boolean {
 export function ferryRouteColor(routeId: string | null | undefined): string {
   if (!routeId) return NYCFERRY_DEFAULT_ROUTE_COLOR;
   return FERRY_ROUTE_COLORS[routeId] ?? NYCFERRY_DEFAULT_ROUTE_COLOR;
+}
+
+/**
+ * Landing marker color. One serving route uses that route's color; a shared
+ * landing (Pier 11, East 34th Street) uses the default NYC Ferry color.
+ */
+export function ferryLandingColor(
+  agencyId: string,
+  routeIds?: readonly string[] | null,
+): string {
+  if (agencyId === SIFERRY_AGENCY_ID) return ferryRouteColor("SIF");
+  if (routeIds?.length === 1) return ferryRouteColor(routeIds[0]);
+  return NYCFERRY_DEFAULT_ROUTE_COLOR;
 }
 
 export function ferryRouteName(routeId: string | null | undefined): string {
