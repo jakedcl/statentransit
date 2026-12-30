@@ -107,8 +107,12 @@ import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
 let suppressHomeNetworkRefit = false;
 
-function mapPaddingReady(pad: Required<import("maplibre-gl").PaddingOptions>): boolean {
+function mapPaddingReady(
+  pad: Required<import("maplibre-gl").PaddingOptions>,
+  host?: HTMLElement | null,
+): boolean {
   if (typeof window === "undefined") return true;
+  if (host?.closest(".shell--embed")) return pad.left >= 250;
   if (window.matchMedia(DESKTOP_QUERY).matches) return pad.left >= 300;
   return pad.bottom >= 350;
 }
@@ -230,7 +234,12 @@ function syncNearbyRadiusOverlay(
   if (!overlay) return;
   const onHome = path === "/";
   const loc = scene.userLocation;
-  const show = onHome && Boolean(loc) && !scene.locationPick && scene.trip == null;
+  const show =
+    onHome &&
+    Boolean(loc) &&
+    !scene.locationPick &&
+    scene.trip == null &&
+    !scene.embedShowcase;
   const center = loc
     ? scene.userLocationIsCustom
       ? { lat: loc.lat, lon: loc.lon }
@@ -284,6 +293,7 @@ export default function MapCanvas() {
         scene.showFavoritesOnly,
         favoriteSet,
         scene.selectedRoute,
+        scene.embedShowcase,
       ),
     [
       scene.activeRoutes,
@@ -291,6 +301,7 @@ export default function MapCanvas() {
       scene.showFavoritesOnly,
       favoriteSet,
       scene.selectedRoute,
+      scene.embedShowcase,
     ],
   );
   const sheet = useSheet();
@@ -329,7 +340,7 @@ export default function MapCanvas() {
 
   const homePadNeedsNetworkRefit = useCallback(
     (pad: Required<import("maplibre-gl").PaddingOptions>): boolean => {
-      if (!mapPaddingReady(pad)) return false;
+      if (!mapPaddingReady(pad, hostRef.current)) return false;
       const prev = lastHomeFitPadRef.current;
       if (!prev) return true;
       if (prev.bottom < 350 && pad.bottom >= 350) return true;
@@ -710,6 +721,7 @@ export default function MapCanvas() {
   // --- Picks -> navigation ---------------------------------------------------
 
   const pickStopByKey = useCallback((key: string): boolean => {
+    if (sceneRef.current.embedShowcase) return true;
     const cluster =
       clusterByKeyRef.current.get(key) ??
       resolveStopClusterByKey(clustersRef.current, key);
@@ -759,6 +771,7 @@ export default function MapCanvas() {
   }, []);
 
   const pickRoutes = useCallback((tapped: string[], point: { x: number; y: number }) => {
+    if (sceneRef.current.embedShowcase) return;
     if (tapped.length > 1) {
       setLineChoice({ routes: tapped, ...point });
       return;
@@ -770,6 +783,7 @@ export default function MapCanvas() {
   }, []);
 
   const pickBus = useCallback((v: CompactNetworkVehicle) => {
+    if (sceneRef.current.embedShowcase) return;
     const id = vehicleKey(v);
     const route = encodeURIComponent(v.route);
     navigateRef.current(
@@ -912,7 +926,7 @@ export default function MapCanvas() {
         }
         if (s.selectedRoute && currentPath.startsWith("/route")) {
           const host = hostRef.current;
-          if (!host || !mapPaddingReady(readMapPadding(host))) return;
+          if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
           const pad = readMapPadding(host);
           const routeKey = `${currentPath}:${s.selectedRoute}:${pad.bottom}`;
           if (lastRouteFitKeyRef.current === routeKey) return;
@@ -960,7 +974,7 @@ export default function MapCanvas() {
         suppressHomeNetworkRefit = true;
         if (!path.startsWith("/route")) return;
         const host = hostRef.current;
-        if (!host || !mapPaddingReady(readMapPadding(host))) return;
+        if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
         const pad = readMapPadding(host);
         const routeKey = `${path}:${s.selectedRoute}:${pad.bottom}`;
         if (postLayoutRouteFitRef.current === routeKey) return;
@@ -982,7 +996,7 @@ export default function MapCanvas() {
         return;
       }
       const hostEl = hostRef.current;
-      if (!hostEl || !mapPaddingReady(readMapPadding(hostEl))) return;
+      if (!hostEl || !mapPaddingReady(readMapPadding(hostEl), hostEl)) return;
       const pad = readMapPadding(hostEl);
       if (!homePadNeedsNetworkRefit(pad)) return;
       applyHomeNetworkRefit(camera, pad);
@@ -1781,9 +1795,11 @@ export default function MapCanvas() {
           }
         />
       ) : null}
-      {statusMessage && statusInSheetHeader && sheetHeaderHost
-        ? createPortal(renderMapStatus(true), sheetHeaderHost)
-        : renderMapStatus(false)}
+      {scene.embedShowcase
+        ? null
+        : statusMessage && statusInSheetHeader && sheetHeaderHost
+          ? createPortal(renderMapStatus(true), sheetHeaderHost)
+          : renderMapStatus(false)}
     </div>
   );
 }

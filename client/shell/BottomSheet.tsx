@@ -74,9 +74,16 @@ export function snapHeights(viewportH: number): Record<SheetSnap, number> {
   };
 }
 
-export function SheetProvider({ children }: { children: ComponentChildren }) {
+export function SheetProvider({
+  children,
+  forceDesktop = false,
+}: {
+  children: ComponentChildren;
+  forceDesktop?: boolean;
+}) {
   const [snap, setSnapState] = useState<SheetSnap>("half");
-  const desktop = useDesktop();
+  const detectedDesktop = useDesktop();
+  const desktop = forceDesktop || detectedDesktop;
   const viewportH = useViewportHeight();
   const [scrollAtHalf, setScrollAtHalf] = useState(false);
   const setSnap = useCallback((next: SheetSnap) => {

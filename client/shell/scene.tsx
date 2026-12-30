@@ -18,7 +18,10 @@ import {
   readStoredTravelDirectionFilter,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
+import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
+import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
 import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
+import { isEmbedSearch } from "../lib/embed-mode";
 import {
   isCustomUserLocation,
   isHubUserLocation,
@@ -91,6 +94,8 @@ export type SceneState = {
   networkVehiclesFeedFailed: boolean;
   /** Home arrivals feed drives `/api/live/board` (map skips its own vehicle poll). */
   liveBoardPolling: boolean;
+  /** `/?embed=1` portfolio showcase: full-color network map, no chrome, no deep links. */
+  embedShowcase: boolean;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
   userLocation: LatLon | null;
   /** True when `userLocation` came from a saved custom pin, not GPS. */
@@ -131,6 +136,7 @@ export const EMPTY_SCENE: SceneState = {
   networkVehiclesFetchedAt: null,
   networkVehiclesFeedFailed: false,
   liveBoardPolling: false,
+  embedShowcase: false,
   userLocation: null,
   userLocationIsCustom: false,
   userLocationAtHub: false,
@@ -141,7 +147,26 @@ export const EMPTY_SCENE: SceneState = {
   arrivalsNearMiles: null,
 };
 
+function embedShowcaseInitialScene(): SceneState {
+  const { lat, lon } = DOWNTOWN_HUB;
+  return {
+    ...EMPTY_SCENE,
+    embedShowcase: true,
+    userLocation: { lat, lon },
+    userLocationIsCustom: true,
+    userLocationAtHub: true,
+    travelDirectionFilter: "all",
+    lineFilter: [],
+    showInactiveLines: true,
+    showFavoritesOnly: false,
+    arrivalsNearMiles: ARRIVALS_NEAR_MILES,
+  };
+}
+
 function initialScene(): SceneState {
+  if (typeof window !== "undefined" && isEmbedSearch(window.location.search)) {
+    return embedShowcaseInitialScene();
+  }
   const stored = readUserLocation();
   const userLocation =
     stored && isInSimServiceArea(stored.lat, stored.lon)
