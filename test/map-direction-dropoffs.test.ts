@@ -75,4 +75,16 @@ describe("direction drop-off stops", () => {
     expect(at("to_manhattan")).toBe(false);
     expect(at("all")).toBe(false);
   });
+
+  it("draws every stop as a drop-off exactly when nobody can board there that way", () => {
+    for (const filter of ["all", "to_manhattan", "to_staten_island"] as const) {
+      const wrong = stopKeys(filter).filter(
+        (row) =>
+          row.dropOff !==
+          row.key.split("+").every((id) => stopIsDropOff(id, filter, geo, isInRouteScope)),
+      );
+      expect(wrong).toEqual([]);
+    }
+    expect(stopKeys("all").some((row) => row.dropOff)).toBe(false);
+  });
 });

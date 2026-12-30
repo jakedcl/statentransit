@@ -169,8 +169,15 @@ export function withDirectionDropOffs(
   geo: RouteTravelSemanticSource | null | undefined,
   filter: TravelDirectionFilter,
 ): GeoJSON.FeatureCollection {
+  // The map file lists only stops you can board at, but flags some that another line just drops
+  // off at. Here they are all boarding stops.
+  const boarding = stops.features.map((f) =>
+    f.properties?.dropOff === 1 ? { ...f, properties: { ...f.properties, dropOff: 0 } } : f,
+  );
   const wanted = gtfsDirectionIdForTravelFilter(filter);
-  if (wanted === null || !geo?.routeDirectionAlightStops) return stops;
+  if (wanted === null || !geo?.routeDirectionAlightStops) {
+    return { ...stops, features: boarding };
+  }
 
   const shown = shownStopIds(stops);
   const points: {
@@ -230,7 +237,7 @@ export function withDirectionDropOffs(
     }
   }
 
-  const features = [...stops.features];
+  const features = [...boarding];
   for (const cluster of clusters) {
     cluster.stopIds.sort();
     let latSum = 0;
