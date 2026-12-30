@@ -50,10 +50,26 @@ test("a Willowbrook stop opens its view from the map and the map press closes it
     const m = host.__maplibreMap;
     if (!m) throw new Error("no map");
     const canvas = m.getCanvas();
+    // Line and stop picks use a padded hit box, so a pixel with no feature under
+    // it can still open a nearby route. Search with that same padding.
+    const pad = 28;
+    const hitLayers = [
+      "network-line-highlight",
+      "network-line-base",
+      "network-stop-hit-circles",
+      "network-stop-circles-selected",
+    ].filter((id) => m.getLayer(id));
     let chosen: { x: number; y: number } | null = null;
-    for (let y = 72; y < canvas.clientHeight - 72 && !chosen; y += 20) {
-      for (let x = 20; x < canvas.clientWidth - 20; x += 20) {
-        if (m.queryRenderedFeatures([x, y]).length === 0) {
+    for (let y = 72; y < canvas.clientHeight - 72 && !chosen; y += 16) {
+      for (let x = 28; x < canvas.clientWidth - 28; x += 16) {
+        const hits = m.queryRenderedFeatures(
+          [
+            [x - pad, y - pad],
+            [x + pad, y + pad],
+          ],
+          { layers: hitLayers },
+        );
+        if (hits.length === 0) {
           chosen = { x, y };
           break;
         }
