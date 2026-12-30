@@ -25,7 +25,7 @@ test.describe("install to home screen", () => {
       "content",
       "yes",
     );
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0039A6");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#1F5FBF");
   });
 
   test("manifest is installable and every icon it names is served as an image", async ({

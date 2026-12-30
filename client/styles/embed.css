@@ -41,20 +41,18 @@ body:has(.embed-root) {
   z-index: 40;
   top: max(env(safe-area-inset-top, 0px), 8px);
   right: max(env(safe-area-inset-right, 0px), 10px);
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--c-text-muted);
+  --brand-wordmark-size: 13px;
+  padding: 6px 10px;
+  border-radius: var(--r-control);
   text-decoration: none;
-  background: rgb(255 255 255 / 0.82);
-  box-shadow: 0 1px 4px rgb(11 31 61 / 0.12);
+  background: var(--c-chrome);
+  color: var(--c-on-chrome);
+  box-shadow: var(--elev-float);
   pointer-events: auto;
 }
 
 .embed-wordmark:hover {
-  color: var(--c-text);
+  background: var(--c-accent-press);
 }
 
 .shell--embed .skip-link {

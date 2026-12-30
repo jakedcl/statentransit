@@ -87,7 +87,7 @@
 
 .map-page__map .maplibregl-ctrl-group {
   border: none;
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
 }
 
 .map-page__map .maplibregl-ctrl-group button {
@@ -116,6 +116,10 @@
   z-index: 460;
   margin: 0;
   text-align: center;
+}
+
+.maplibregl-marker {
+  overflow: visible;
 }
 
 .maplibregl-marker.map-marker-user-location,
@@ -190,7 +194,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50% 50% 50% 0;
-  background: #0039a6;
+  background: var(--c-accent);
   border: 3px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transform: rotate(-45deg);
@@ -235,8 +239,10 @@
   background: transparent;
   border: none;
   box-sizing: content-box;
+  overflow: visible;
+  /* Extra inset so bearing arrows are less likely to clip at the map edge */
   padding: calc(
-    (var(--bus-marker-hit) - var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1)) / 2
+    (var(--bus-marker-hit) - var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1)) / 2 + 6px
   );
 }
 
@@ -246,6 +252,7 @@
 
 .bus-marker-root {
   position: relative;
+  overflow: visible;
   width: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1));
   height: calc(var(--bus-marker-visual) * var(--bus-marker-zoom-scale, 1));
 }
@@ -334,6 +341,7 @@
   font-size: calc(1em * var(--bus-marker-suffix-em));
   font-weight: 800;
   letter-spacing: -0.02em;
+  text-transform: uppercase;
 }
 
 .bus-marker-bearing {
