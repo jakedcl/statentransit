@@ -28,6 +28,8 @@ import { useScene } from "./scene";
 
 export type { SheetSnap };
 export const SHEET_PEEK_PX = 120;
+/** Phone middle snap: 51% of the viewport, about 50px taller than the old 45% on an 844px screen. */
+export const SHEET_HALF_FRACTION = 0.51;
 export const DESKTOP_QUERY = "(min-width: 1024px)";
 export const DESKTOP_PANEL_PX = 400;
 const CLICK_SUPPRESS_MS = 400;
@@ -69,7 +71,7 @@ function useViewportHeight(): number {
 export function snapHeights(viewportH: number): Record<SheetSnap, number> {
   return {
     peek: SHEET_PEEK_PX,
-    half: Math.round(viewportH * 0.45),
+    half: Math.round(viewportH * SHEET_HALF_FRACTION),
     full: Math.round(viewportH * 0.92),
   };
 }

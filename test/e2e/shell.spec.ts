@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX } from "../../client/lib/map-viewport";
+import { snapHeights } from "../../client/shell/BottomSheet";
 import { homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
@@ -31,7 +32,7 @@ test.describe("map-first shell", () => {
     const sheet = page.locator(".sheet");
     await expect(sheet).toHaveAttribute("data-snap", "half");
     const box = await sheet.boundingBox();
-    expect(Math.round(box!.height)).toBe(Math.round(844 * 0.45));
+    expect(Math.round(box!.height)).toBe(snapHeights(844).half);
 
     await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
     await expect(page.locator(".nav-pill")).toHaveCount(0);
@@ -53,7 +54,7 @@ test.describe("map-first shell", () => {
       page.locator(".shell").evaluate((el) => el.style.getPropertyValue("--sheet-h"));
 
     await expect(sheet).toHaveAttribute("data-snap", "half");
-    expect(await sheetH()).toBe(`${Math.round(844 * 0.45)}px`);
+    expect(await sheetH()).toBe(`${snapHeights(844).half}px`);
     await handle.click();
     await expect(sheet).toHaveAttribute("data-snap", "full");
     await handle.click();

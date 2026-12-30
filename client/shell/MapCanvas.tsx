@@ -1,8 +1,8 @@
 import { distinctVehicles, matchesVehicle, vehicleKey } from "@config/arrival-identity";
 import { createPortal } from "preact/compat";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import { isInSimServiceArea } from "@config/sim-service-area";
@@ -54,9 +54,18 @@ import {
   createMapCamera,
   observeMapViewport,
   readMapPadding,
-  frameRouteBuses,
+  cameraEaseMs,
   type MapCamera,
 } from "../lib/map-viewport";
+import {
+  cameraPoseClose,
+  cameraVisitKey,
+  readCameraPose,
+  readHomeCameraPose,
+  saveCameraPose,
+  saveHomeCameraPose,
+} from "../lib/map-camera-memory";
+import { claimHistoryVisit } from "../lib/history-visit";
 import { nextRouteForLineTap } from "../lib/network-map-selection";
 import {
   buildNetworkStopClusters,
@@ -146,7 +155,6 @@ const BUS_MAX_AGE_MS = 5 * 60_000;
 /** Ignore visibility/focus churn right after mount (it stacks with the initial fetch). */
 const BUS_MOUNT_VISIBILITY_GRACE_MS = 1_500;
 const STOP_FOCUS_ZOOM = 15;
-const TARGET_MIN_ZOOM = 14;
 
 function reduceMotionPreferred(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -348,6 +356,7 @@ export default function MapCanvas() {
   const sheetRef = useRef(sheet);
   sheetRef.current = sheet;
   const [path, navigate] = useLocation();
+  const search = useSearch();
   const [sheetHeaderHost, setSheetHeaderHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setSheetHeaderHost(document.querySelector<HTMLElement>(".sheet__header"));
@@ -375,6 +384,10 @@ export default function MapCanvas() {
   const postLayoutRouteFitRef = useRef<string | null>(null);
   const lastHomeFitPadRef = useRef<{ top: number; bottom: number } | null>(null);
   const lastRouteFitKeyRef = useRef<string | null>(null);
+  const cameraKeyRef = useRef(cameraVisitKey(0));
+  const cameraPathRef = useRef(path);
+  const restoringCameraRef = useRef(false);
+  const holdRouteFitRef = useRef(false);
 
   const homePadNeedsNetworkRefit = useCallback(
     (pad: Required<import("maplibre-gl").PaddingOptions>): boolean => {
@@ -989,9 +1002,10 @@ export default function MapCanvas() {
           applyHomeMapRefit(camera, pad);
           return;
         }
-        if (s.selectedRoute && currentPath.startsWith("/route")) {
+        if (s.selectedRoute && currentPath.startsWith("/route") && !s.selectedBusId) {
           const host = hostRef.current;
           if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
+          if (restoringCameraRef.current || holdRouteFitRef.current) return;
           const pad = readMapPadding(host);
           const routeKey = `${currentPath}:${s.selectedRoute}:${pad.bottom}`;
           if (lastRouteFitKeyRef.current === routeKey) return;
@@ -1038,13 +1052,19 @@ export default function MapCanvas() {
       if (s.selectedRoute) {
         suppressHomeNetworkRefit = true;
         if (!path.startsWith("/route")) return;
+        if (s.selectedBusId || restoringCameraRef.current || holdRouteFitRef.current) return;
         const host = hostRef.current;
         if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
         const pad = readMapPadding(host);
         const routeKey = `${path}:${s.selectedRoute}:${pad.bottom}`;
         if (postLayoutRouteFitRef.current === routeKey) return;
-        camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
+        if (lastFitRouteRef.current === s.selectedRoute && lastRouteFitKeyRef.current === routeKey) {
+          postLayoutRouteFitRef.current = routeKey;
+          return;
+        }
+        camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: cameraEaseMs() });
         postLayoutRouteFitRef.current = routeKey;
+        lastFitRouteRef.current = s.selectedRoute;
         lastRouteFitKeyRef.current = routeKey;
         return;
       }
@@ -1202,14 +1222,19 @@ export default function MapCanvas() {
   // --- Scene -> map ----------------------------------------------------------
 
   const easeTarget = useCallback((center: [number, number], zoom?: number) => {
-    const map = mapRef.current;
     const camera = cameraRef.current;
-    if (!map || !camera) return;
+    if (!camera) return;
     camera.easeTo({
       center,
-      zoom: zoom ?? Math.max(map.getZoom(), TARGET_MIN_ZOOM),
-      duration: reduceMotionPreferred() ? 0 : 400,
+      zoom,
+      duration: cameraEaseMs(),
     });
+  }, []);
+
+  const framePointIfNeeded = useCallback((lon: number, lat: number, minZoom?: number) => {
+    const camera = cameraRef.current;
+    if (!camera || restoringCameraRef.current) return;
+    camera.framePoint(lon, lat, { minZoom, duration: cameraEaseMs() });
   }, []);
 
   // Selected route: draw it and frame it once per route.
@@ -1262,14 +1287,19 @@ export default function MapCanvas() {
       return;
     }
     if (lastFitRouteRef.current === route) return;
-    lastFitRouteRef.current = route;
     suppressHomeNetworkRefit = true;
     if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
+    if (restoringCameraRef.current || holdRouteFitRef.current) return;
+    const host = hostRef.current;
+    if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
+    lastFitRouteRef.current = route;
+    const pad = readMapPadding(host);
+    lastRouteFitKeyRef.current = `${path}:${route}:${pad.bottom}`;
     camera.fitRoute(route, linesData.directionShapes, {
       margin: 28,
-      duration: reduceMotionPreferred() ? 0 : 500,
+      duration: cameraEaseMs(),
     });
-  }, [scene.selectedRoute, viewReady, linesData]);
+  }, [scene.selectedRoute, viewReady, linesData, path]);
 
   // Check the first route feed once the initial geometry fit settles. Polls must
   // never undo a rider's pan or an explicit stop, trip or bus selection.
@@ -1282,34 +1312,120 @@ export default function MapCanvas() {
       if (isUserInitiatedMapEvent(event)) checkedRoute.current = scene.selectedRoute;
     };
     map.on("movestart", onMove);
-    return () => { map.off("movestart", onMove); };
+    return () => {
+      map.off("movestart", onMove);
+    };
   }, [scene.selectedRoute, viewReady]);
 
   useEffect(() => {
+    const camera = cameraRef.current;
     const map = mapRef.current;
-    const host = hostRef.current;
     const route = scene.selectedRoute;
-    if (!viewReady || !map || !host || !route || checkedRoute.current === route ||
-        !path.startsWith("/route/") || !scene.showBuses || scene.trip || scene.focus ||
-        scene.selectedBusId || scene.selectedStopKey || (!sheet.desktop && sheet.snap === "full")) return;
+    if (
+      !viewReady ||
+      !camera ||
+      !map ||
+      !route ||
+      checkedRoute.current === route ||
+      !path.startsWith("/route/") ||
+      !scene.showBuses ||
+      scene.trip ||
+      scene.focus ||
+      scene.selectedBusId ||
+      scene.selectedStopKey ||
+      restoringCameraRef.current ||
+      holdRouteFitRef.current ||
+      (!sheet.desktop && sheet.snap === "full")
+    ) {
+      return;
+    }
     const buses = mapVehicles.filter((v) => v.route === route);
     if (!buses.length || !routePageVehicles.some((v) => v.route === route)) return;
     const check = () => {
       if (checkedRoute.current === route) return;
+      if (restoringCameraRef.current || holdRouteFitRef.current) return;
       if (map.isMoving()) {
         map.once("moveend", check);
         return;
       }
       checkedRoute.current = route;
-      frameRouteBuses(map, host, buses);
+      camera.frameRouteBuses(buses);
     };
     const frame = requestAnimationFrame(check);
     return () => {
       cancelAnimationFrame(frame);
       map.off("moveend", check);
     };
-  }, [viewReady, path, scene.selectedRoute, scene.showBuses, scene.trip, scene.focus,
-    scene.selectedBusId, scene.selectedStopKey, sheet.desktop, sheet.snap, mapVehicles, routePageVehicles]);
+  }, [
+    viewReady,
+    path,
+    scene.selectedRoute,
+    scene.showBuses,
+    scene.trip,
+    scene.focus,
+    scene.selectedBusId,
+    scene.selectedStopKey,
+    sheet.desktop,
+    sheet.snap,
+    mapVehicles,
+    routePageVehicles,
+  ]);
+
+  // Save the camera for this view, and restore it when Back returns here.
+  useLayoutEffect(() => {
+    const camera = cameraRef.current;
+    const map = mapRef.current;
+    if (!viewReady || !camera || !map) return;
+    const { visit, returning } = claimHistoryVisit();
+    const nextKey = cameraVisitKey(visit);
+    const prevKey = cameraKeyRef.current;
+    const homeMap = path === "/" || path === "/map";
+    const leftHome = cameraPathRef.current === "/" || cameraPathRef.current === "/map";
+    if (prevKey !== nextKey) {
+      const leaving = camera.readPose();
+      saveCameraPose(prevKey, leaving);
+      if (leftHome) saveHomeCameraPose(leaving);
+      cameraKeyRef.current = nextKey;
+      cameraPathRef.current = path;
+      holdRouteFitRef.current = Boolean(returning && path.startsWith("/route"));
+      const savedVisit = returning ? readCameraPose(nextKey) : null;
+      const savedHome = !returning && homeMap ? readHomeCameraPose() : null;
+      const saved = savedVisit ?? savedHome;
+      if (saved) {
+        if (homeMap) suppressNextHomeMapFocus();
+        if (!cameraPoseClose(saved, camera.readPose())) {
+          restoringCameraRef.current = true;
+          camera.restorePose(saved);
+          const clear = () => {
+            restoringCameraRef.current = false;
+            if (cameraRef.current) {
+              const pose = cameraRef.current.readPose();
+              saveCameraPose(cameraKeyRef.current, pose);
+              if (homeMap) saveHomeCameraPose(pose);
+            }
+          };
+          map.once("moveend", clear);
+          window.setTimeout(clear, cameraEaseMs() + 80);
+        }
+      }
+    } else {
+      cameraPathRef.current = path;
+      if (!returning) holdRouteFitRef.current = false;
+    }
+    if (homeMap && !restoringCameraRef.current) saveHomeCameraPose(camera.readPose());
+    const persist = () => {
+      if (restoringCameraRef.current) return;
+      if (!cameraRef.current) return;
+      const pose = cameraRef.current.readPose();
+      saveCameraPose(cameraKeyRef.current, pose);
+      if (pathRef.current === "/" || pathRef.current === "/map") saveHomeCameraPose(pose);
+    };
+    map.on("moveend", persist);
+    if (!restoringCameraRef.current) persist();
+    return () => {
+      map.off("moveend", persist);
+    };
+  }, [path, search, viewReady]);
 
   // Selected stop: ring marker + camera.
   const selectedCluster = useMemo(() => {
@@ -1340,13 +1456,10 @@ export default function MapCanvas() {
     if (lastStopKeyRef.current !== selectedCluster.key) {
       lastStopKeyRef.current = selectedCluster.key;
       if (!sceneRef.current.focus) {
-        easeTarget(
-          [selectedCluster.lon, selectedCluster.lat],
-          Math.max(map.getZoom(), STOP_FOCUS_ZOOM),
-        );
+        framePointIfNeeded(selectedCluster.lon, selectedCluster.lat);
       }
     }
-  }, [selectedCluster, viewReady, easeTarget]);
+  }, [selectedCluster, viewReady, framePointIfNeeded]);
 
   // Explicit focus from a view.
   useEffect(() => {
@@ -1355,7 +1468,7 @@ export default function MapCanvas() {
     easeTarget([f.lon, f.lat], f.zoom);
   }, [scene.focus, viewReady, easeTarget]);
 
-  // Selected bus: center on it once per selection.
+  // Selected bus: frame it once if it would sit under the sheet. Polls must not drag the camera.
   useEffect(() => {
     if (!viewReady) return;
     const id = scene.selectedBusId;
@@ -1368,8 +1481,8 @@ export default function MapCanvas() {
     if (!v) return;
     lastBusFocusRef.current = id;
     if (sceneRef.current.focus) return;
-    easeTarget([v.lon, v.lat]);
-  }, [scene.selectedBusId, mapVehicles, viewReady, easeTarget]);
+    framePointIfNeeded(v.lon, v.lat);
+  }, [scene.selectedBusId, mapVehicles, viewReady, framePointIfNeeded]);
 
   // Custom location pick pin (draggable).
   useEffect(() => {
@@ -1426,6 +1539,7 @@ export default function MapCanvas() {
     // center to the part that will still be visible.
     const followSheet = () => {
       if (sceneRef.current.trip || sheetRef.current.desktop || sheetRef.current.snap === "full") return;
+      if (restoringCameraRef.current) return;
       if (map.isMoving()) {
         map.once("moveend", followSheet);
         return;

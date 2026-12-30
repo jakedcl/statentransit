@@ -26,6 +26,7 @@ import { ServiceBusyBanner } from "./ServiceBusyBanner";
 import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
 import { routeLabel } from "../lib/route-display";
+import { claimHistoryVisit } from "../lib/history-visit";
 
 // MapLibre is big: the sheet paints first, the map streams in behind it.
 const MapCanvas = lazy(() => import("./MapCanvas"));
@@ -138,20 +139,13 @@ function useNavigationStackMemory(
   const savedSnap = useRef(new Map<number, SheetSnap>());
   const snapRef = useRef(snap);
   snapRef.current = snap;
-  const visits = useRef(0);
   useLayoutEffect(() => {
     const content = document.getElementById("main");
     if (!content) return;
     // A tagged history entry is one we have been on before, so this is Back or Forward. (A
     // popstate flag would not do: the router may render the page before our listener runs.)
-    const state = window.history.state as { visit?: number } | null;
-    const known =
-      state?.visit !== undefined && savedScroll.current.has(state.visit);
-    const visit = known ? state!.visit! : ++visits.current;
-    if (!known) {
-      savedScroll.current.set(visit, 0);
-      window.history.replaceState({ ...state, visit }, "");
-    }
+    const { visit, returning: known } = claimHistoryVisit();
+    if (!known) savedScroll.current.set(visit, 0);
     const rememberedSnap = savedSnap.current.get(visit);
     if (known && rememberedSnap) setSnap(rememberedSnap);
 
