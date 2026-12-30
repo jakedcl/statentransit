@@ -14,6 +14,7 @@ import {
 import {
   nycferryDeparturesCacheKey,
   nycferryRtCacheKey,
+  pathDeparturesCacheKey,
   siferryDeparturesCacheKey,
 } from "../src/ferry/cache-keys";
 
@@ -86,5 +87,20 @@ describe("API cache keys", () => {
       `${agencyCachePrefix("nyc-ferry")}/rt/tripupdate`,
     );
     expect(nycferryRtCacheKey("alert")).not.toBe(busAlertsCacheKey());
+  });
+
+  it("puts PATH schedule keys under the path agency id", () => {
+    const input = {
+      stopId: "path:place_WTC",
+      limit: 6,
+      destinationStopId: "path:place_NWK",
+      headsign: "Newark",
+      atBucket: "2027-01-05T12:50:00.000Z",
+    };
+    const key = pathDeparturesCacheKey(input);
+    expect(key.startsWith(agencyCachePrefix("path"))).toBe(true);
+    expect(key).toContain("headsign=Newark");
+    expect(key).not.toContain("/agency/mta-nyct-sim/");
+    expect(key).not.toContain("/agency/nyc-ferry/");
   });
 });

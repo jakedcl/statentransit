@@ -51,6 +51,8 @@ export type ScheduleEngineDeparture = {
 };
 
 const LOOKAHEAD_DAYS = 3;
+/** GTFS overnight clocks (24:30) belong to the previous service date. */
+const LOOKBEHIND_DAYS = 1;
 
 function asCalendarBundle(schedule: ScheduleEngineBundle): GtfsScheduleBundle {
   return {
@@ -71,10 +73,21 @@ export function scheduleEngineStop(
   return schedule.stops.find((s) => s.localStopId === parsed.localStopId) ?? null;
 }
 
+export type ScheduleDepartureQuery = {
+  destinationStopId?: string | null;
+  /** Case-insensitive exact match against the row headsign. */
+  headsign?: string | null;
+};
+
+function headsignMatches(rowHeadsign: string | undefined, wanted: string): boolean {
+  return (rowHeadsign ?? "").trim().toLowerCase() === wanted;
+}
+
 /**
  * Next `limit` scheduled departures from `stopId` at or after `at`.
  * Calendars and calendar_dates apply on the America/New_York service date.
  * Times stay on that service day (including GTFS clocks past 24:00).
+ * The previous service day is included so overnight clocks still appear after midnight.
  */
 export function nextScheduleDepartures(
   schedule: ScheduleEngineBundle,
@@ -82,17 +95,21 @@ export function nextScheduleDepartures(
   at: Date,
   limit: number,
   destinationStopId?: string | null,
+  query?: ScheduleDepartureQuery,
 ): ScheduleEngineDeparture[] {
   if (limit <= 0) return [];
   const stop = scheduleEngineStop(schedule, stopId);
   if (!stop) return [];
+
+  const destFilter = query?.destinationStopId ?? destinationStopId ?? null;
+  const headsignFilter = query?.headsign?.trim().toLowerCase() || null;
 
   const calendarBundle = asCalendarBundle(schedule);
   const nowMs = at.getTime();
   const today = nyParts(at).ymd;
   const found: ScheduleEngineDeparture[] = [];
 
-  for (let offset = 0; offset <= LOOKAHEAD_DAYS; offset++) {
+  for (let offset = -LOOKBEHIND_DAYS; offset <= LOOKAHEAD_DAYS; offset++) {
     const ymd = dateAddDaysYmd(today, offset);
     const weekday = weekdayShortForYmd(ymd);
     const services = activeServiceIdsForDate(calendarBundle, ymd, weekday);
@@ -104,7 +121,10 @@ export function nextScheduleDepartures(
         const depMs = dayOriginMs + gtfsTimeToMinutes(row.t) * 60_000;
         if (depMs < nowMs) continue;
         const destStopId = formatNamespacedStopId(schedule.agencyId, row.dest);
-        if (destinationStopId && destStopId !== destinationStopId) continue;
+        if (destFilter && destStopId !== destFilter) continue;
+        if (headsignFilter && !headsignMatches(row.headsign, headsignFilter)) {
+          continue;
+        }
         const arrMs = dayOriginMs + gtfsTimeToMinutes(row.arr) * 60_000;
         found.push({
           tripId: row.tripId,

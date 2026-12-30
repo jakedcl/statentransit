@@ -6,6 +6,8 @@ import { siferrySchedule } from "../ferry/siferry-data";
 import { siferryGeoPayload } from "../ferry/siferry-geo";
 import { nycferrySchedule } from "../ferry/nyc-ferry-data";
 import { nycferryGeoPayload } from "../ferry/nyc-ferry-geo";
+import { pathSchedule } from "../path/path-data";
+import { pathGeoPayload } from "../path/path-geo";
 import type { AppEnv } from "./api";
 
 type MiscCtx = Context<AppEnv>;
@@ -30,6 +32,10 @@ export function healthHandler(c: MiscCtx) {
         ok: nycferrySchedule.terminals.some((s) => s.localStopId === "137"),
         builtAt: nycferrySchedule.builtAt,
       },
+      path: {
+        ok: pathSchedule.stations.some((s) => s.shortCode === "WTC"),
+        builtAt: pathSchedule.builtAt,
+      },
     },
   });
 }
@@ -45,6 +51,7 @@ export function gtfsGeoHandler(c: MiscCtx) {
     agencies: {
       ...siferryGeoPayload(siferrySchedule),
       ...nycferryGeoPayload(nycferrySchedule),
+      ...pathGeoPayload(pathSchedule),
     },
   });
 }

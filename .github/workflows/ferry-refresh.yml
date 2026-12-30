@@ -80,3 +80,38 @@ jobs:
             Weekly rebuild of `src/data/agencies/nyc-ferry-schedule.json` from NYC Ferry `gtfs.zip`.
           labels: |
             gtfs-refresh
+
+  path:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch and rebuild PATH schedule
+        env:
+          PATH_REFRESH_STRICT: "1"
+        run: node --experimental-strip-types scripts/gtfs-fetch-path.mjs
+
+      - name: Detect schedule changes
+        id: diff
+        run: node scripts/path-refresh-diff.mjs
+
+      - name: Open or update refresh PR
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: refresh PATH schedule"
+          branch: chores/path-data-refresh
+          delete-branch: false
+          title: Refresh PATH schedule
+          body: |
+            Weekly rebuild of `src/data/agencies/path-schedule.json` from PANYNJ `PATH_GTFS.zip`.
+          labels: |
+            gtfs-refresh
