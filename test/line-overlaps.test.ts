@@ -17,6 +17,8 @@ import {
   inactiveRouteColor,
   mutedColor,
   overlapStripeFeatures,
+  stitchStripeFeatures,
+  dedupeParallelStripeFeatures,
 } from "../client/lib/network-line-style";
 import {
   distinctOverlapDisplayColors,
@@ -173,6 +175,56 @@ describe("overlapStripeFeatures", () => {
     const mixed = overlapStripeFeatures([seg], routeDisplayContext(new Set(["SIM3"]), false));
     expect(mixed.features[0].properties?.n).toBe(1);
     expect(mixed.features[0].properties?.c0).toBe(routeMapColor("SIM3"));
+  });
+
+  it("joins touching slices that share the same stripe colors", () => {
+    const joined = overlapStripeFeatures(
+      [
+        { routes: ["SIM1", "SIM3"], coordinates: [A, B] },
+        { routes: ["SIM1", "SIM3"], coordinates: [B, C] },
+      ],
+      routeDisplayContext(null, false),
+    );
+    expect(joined.features).toHaveLength(1);
+    expect(joined.features[0].geometry).toMatchObject({ type: "LineString" });
+    expect((joined.features[0].geometry as GeoJSON.LineString).coordinates).toHaveLength(3);
+  });
+});
+
+describe("stitchStripeFeatures", () => {
+  const stripe = (
+    coordinates: LonLat[],
+    colors: [string, string] = ["#1575C5", "#F9A70D"],
+  ): GeoJSON.Feature<GeoJSON.LineString> => ({
+    type: "Feature",
+    properties: { n: 2, c0: colors[0], c1: colors[1], m0: colors[0], m1: colors[1] },
+    geometry: { type: "LineString", coordinates },
+  });
+
+  it("does not join slices whose colors differ", () => {
+    const out = stitchStripeFeatures([
+      stripe([A, B], ["#1575C5", "#F9A70D"]),
+      stripe([B, C], ["#1575C5", "#EA72C0"]),
+    ]);
+    expect(out).toHaveLength(2);
+  });
+});
+
+describe("dedupeParallelStripeFeatures", () => {
+  it("drops a shorter reverse copy that sits on the same street", () => {
+    const long: GeoJSON.Feature<GeoJSON.LineString> = {
+      type: "Feature",
+      properties: { n: 2, c0: "#1575C5", c1: "#F9A70D", m0: "#1575C5", m1: "#F9A70D" },
+      geometry: { type: "LineString", coordinates: [A, B, C, D] },
+    };
+    const reverse: GeoJSON.Feature<GeoJSON.LineString> = {
+      type: "Feature",
+      properties: { n: 2, c0: "#1575C5", c1: "#F9A70D", m0: "#1575C5", m1: "#F9A70D" },
+      geometry: { type: "LineString", coordinates: [D, C] },
+    };
+    const kept = dedupeParallelStripeFeatures([reverse, long]);
+    expect(kept).toHaveLength(1);
+    expect((kept[0].geometry.coordinates as LonLat[]).length).toBe(4);
   });
 });
 
