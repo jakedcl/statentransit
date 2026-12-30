@@ -13,6 +13,7 @@ import {
   fetchLiveBoard,
   fetchNetworkVehicles,
   loadedGtfsGeoBundle,
+  loadedHealth,
   type LiveBoardPayload,
 } from "../lib/api";
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
@@ -88,8 +89,10 @@ export function useArrivalsFeed() {
   const routeAllowed = useMemo(() => lineFilterPredicate(lineFilter), [lineFilterKey]);
   const customLocationRef = useRef(userLocationIsCustom);
   customLocationRef.current = userLocationIsCustom;
-  const [fixtureMode, setFixtureMode] = useState(false);
-  const [scheduleReliable, setScheduleReliable] = useState(true);
+  const [fixtureMode, setFixtureMode] = useState(() => loadedHealth()?.fixtureMode ?? false);
+  const [scheduleReliable, setScheduleReliable] = useState(
+    () => loadedHealth()?.scheduleReliable !== false,
+  );
   const [geo, setGeo] = useState<GtfsGeoBundle | null>(loadedGtfsGeoBundle);
   const hubCoords =
     embedShowcase && userLocation

@@ -182,20 +182,21 @@ function useNavigationStackMemory(
     }
     if (restoring && content.firstElementChild) grown.observe(content.firstElementChild);
 
-    const onScroll = () => {
+    const remember = () => {
       if (!restoring) savedScroll.current.set(visit, content.scrollTop);
     };
-    content.addEventListener("scroll", onScroll, { passive: true });
+    content.addEventListener("scroll", remember, { passive: true });
+    // Scroll events lag by a frame. A tap that leaves the page is the last moment to read where you
+    // are: by cleanup the next page is in place and has cut scrollTop down to its own height.
+    window.addEventListener("click", remember, { capture: true });
     content.addEventListener("pointerdown", stopRestoring, { passive: true });
     content.addEventListener("wheel", stopRestoring, { passive: true });
     return () => {
-      // The routed view may already be swapped before this runs; keep the last in-page values.
-      const prevScroll = savedScroll.current.get(visit) ?? 0;
-      savedScroll.current.set(visit, Math.max(prevScroll, content.scrollTop));
       savedSnap.current.set(visit, snapRef.current);
       window.clearTimeout(timer);
       stopRestoring();
-      content.removeEventListener("scroll", onScroll);
+      content.removeEventListener("scroll", remember);
+      window.removeEventListener("click", remember, { capture: true });
       content.removeEventListener("pointerdown", stopRestoring);
       content.removeEventListener("wheel", stopRestoring);
     };

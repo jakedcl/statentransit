@@ -175,8 +175,15 @@ export type HealthPayload = {
   scheduleReliable?: boolean;
 };
 
+let lastHealth: HealthPayload | null = null;
+
+/** The last health answer, so a banner it causes is there at once when a page opens again. */
+export function loadedHealth(): HealthPayload | null {
+  return lastHealth;
+}
+
 export async function fetchHealth(): Promise<HealthPayload> {
-  return getJson("/api/health");
+  return (lastHealth = await getJson<HealthPayload>("/api/health"));
 }
 
 export async function fetchRoutesStatus(
