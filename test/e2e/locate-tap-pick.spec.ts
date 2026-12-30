@@ -54,9 +54,10 @@ async function lngLatAt(page: Page, x: number, y: number) {
   );
 }
 
+/** Where the pin's tip points (bottom center), which is the spot it saves. */
 async function pinScreenPosition(page: Page) {
   const box = await page.locator(".network-location-pick").boundingBox();
-  return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+  return box ? { x: box.x + box.width / 2, y: box.y + box.height } : null;
 }
 
 test.describe("custom location: tap to set, sheet out of the way", () => {
@@ -85,7 +86,7 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
         const pos = await pinScreenPosition(page);
         return pos ? Math.hypot(pos.x - tap.x, pos.y - tap.y) : Infinity;
       })
-      .toBeLessThan(8);
+      .toBeLessThan(2);
     // A tap on the map while picking never navigates away (no stop or route opened).
     await expect(page).toHaveURL(/\/$/);
 
