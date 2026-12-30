@@ -76,11 +76,6 @@ import {
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
 import { readUserLocation } from "../lib/user-location";
 import type { DeviceGps } from "./scene";
-import { attachDeviceGpsOverlay, type DeviceGpsOverlay } from "./device-gps-overlay";
-import {
-  attachNearbyRadiusOverlay,
-  type NearbyRadiusOverlay,
-} from "./nearby-radius-overlay";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
@@ -191,18 +186,25 @@ function busMarkerEl(
   return el;
 }
 
-function pickPinEl(): HTMLElement {
+/** Upright map pin. Anchor it at "bottom": the tip is the bottom center of the element. */
+function locationPinEl(className: string): HTMLElement {
   const el = document.createElement("div");
-  el.className = "network-location-pick";
+  el.className = `network-location-pin ${className}`;
   el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<svg viewBox="0 0 32 40" width="32" height="40">
+    <ellipse class="network-location-pin__ground" cx="16" cy="40" rx="6" ry="2" />
+    <path class="network-location-pin__body" d="M16 40C16 40 29 26.4 29 15.5A13 13 0 0 0 3 15.5C3 26.4 16 40 16 40Z" />
+    <circle class="network-location-pin__eye" cx="16" cy="15.5" r="5" />
+  </svg>`;
   return el;
 }
 
+function pickPinEl(): HTMLElement {
+  return locationPinEl("network-location-pick");
+}
+
 function customLocationPinEl(): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "network-custom-location";
-  el.setAttribute("aria-hidden", "true");
-  return el;
+  return locationPinEl("network-custom-location");
 }
 
 function userDotEl(): HTMLElement {
@@ -241,12 +243,12 @@ function gpsDotPosition(deviceGps: DeviceGps | null, fallback: { lat: number; lo
   return null;
 }
 
-function syncNearbyRadiusOverlay(
-  overlay: NearbyRadiusOverlay | null,
+function syncNearbyRadius(
+  handle: ReturnType<typeof createNetworkMaplibre> | null,
   path: string,
   scene: SceneState,
 ): void {
-  if (!overlay) return;
+  if (!handle) return;
   const onHome = path === "/";
   const loc = scene.userLocation;
   const show =
@@ -260,7 +262,7 @@ function syncNearbyRadiusOverlay(
       ? { lat: loc.lat, lon: loc.lon }
       : (gpsDotPosition(scene.deviceGps, loc) ?? loc)
     : null;
-  overlay.setRadius(center, show, scene.arrivalsNearMiles);
+  handle.setNearbyRadius(show ? center : null, scene.arrivalsNearMiles);
 }
 
 function stopMarkerEl(): HTMLElement {
@@ -340,8 +342,6 @@ export default function MapCanvas() {
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const customMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pickMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const deviceGpsOverlayRef = useRef<DeviceGpsOverlay | null>(null);
-  const nearbyRadiusOverlayRef = useRef<NearbyRadiusOverlay | null>(null);
   const centerOnNextGpsRef = useRef(false);
   const stopMarkerRef = useRef<maplibregl.Marker | null>(null);
   const lineChoiceRef = useRef<HTMLDivElement | null>(null);
@@ -1064,8 +1064,6 @@ export default function MapCanvas() {
       userMarkerRef.current = null;
       customMarkerRef.current = null;
       pickMarkerRef.current = null;
-      deviceGpsOverlayRef.current?.destroy();
-      deviceGpsOverlayRef.current = null;
       stopMarkerRef.current = null;
       if (animRef.current != null) cancelAnimationFrame(animRef.current);
     };
@@ -1345,7 +1343,7 @@ export default function MapCanvas() {
     if (!pick) return;
     const marker = new maplibregl.Marker({
       element: pickPinEl(),
-      anchor: "center",
+      anchor: "bottom",
       draggable: true,
     })
       .setLngLat([pick.lon, pick.lat])
@@ -1427,14 +1425,13 @@ export default function MapCanvas() {
     recordMapView(host, map);
   }, [scene.deviceGps, scene.userLocationIsCustom, scene.selectedRoute, scene.selectedStopKey, viewReady]);
 
-  // Device GPS overlay + blue dot (hidden for custom pins and while picking).
+  // GPS accuracy circle + blue dot (hidden for custom pins and while picking).
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
-    const overlay = deviceGpsOverlayRef.current;
     const showGpsDot =
       !scene.locationPick && !scene.userLocationIsCustom && Boolean(scene.deviceGps ?? scene.userLocation);
-    overlay?.setFix(scene.deviceGps, showGpsDot);
+    handleRef.current?.setGpsAccuracy(showGpsDot ? scene.deviceGps : null);
 
     if (!showGpsDot) {
       userMarkerRef.current?.remove();
@@ -1477,7 +1474,7 @@ export default function MapCanvas() {
     const loc = scene.userLocation;
     const customMarker = new maplibregl.Marker({
       element: customLocationPinEl(),
-      anchor: "center",
+      anchor: "bottom",
       className: "map-marker-custom-location",
     })
       .setLngLat([loc.lon, loc.lat])
@@ -1644,10 +1641,6 @@ export default function MapCanvas() {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!mapReady || !map || !host) return;
-    const nearbyRadius = attachNearbyRadiusOverlay(map);
-    nearbyRadiusOverlayRef.current = nearbyRadius;
-    const gpsOverlay = attachDeviceGpsOverlay(map);
-    deviceGpsOverlayRef.current = gpsOverlay;
     const trip = attachTripOverlay(map, () => readMapPadding(host));
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
@@ -1664,19 +1657,14 @@ export default function MapCanvas() {
           }
         : null,
     );
-    syncNearbyRadiusOverlay(nearbyRadius, path, sceneRef.current);
     return () => {
-      nearbyRadius.destroy();
-      nearbyRadiusOverlayRef.current = null;
-      gpsOverlay.destroy();
-      deviceGpsOverlayRef.current = null;
       trip.destroy();
       tripRef.current = null;
     };
-  }, [mapReady, path]);
+  }, [mapReady]);
   useEffect(() => {
     if (!mapReady) return;
-    syncNearbyRadiusOverlay(nearbyRadiusOverlayRef.current, path, scene);
+    syncNearbyRadius(handleRef.current, path, scene);
   }, [
     mapReady,
     path,
