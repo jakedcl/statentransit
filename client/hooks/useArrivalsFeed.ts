@@ -11,6 +11,8 @@ import {
   fetchGtfsGeoBundle,
   fetchHealth,
   fetchLiveBoard,
+  fetchStopsMonitoring,
+  fetchActiveRoutes,
   fetchNetworkVehicles,
   loadedGtfsGeoBundle,
   loadedHealth,
@@ -69,7 +71,7 @@ export type ArrivalsGeoPhase =
   | "failed"
   | "unavailable";
 
-export function useArrivalsFeed() {
+export function useArrivalsFeed(at?: Date) {
   const {
     travelDirectionFilter: pickedDirectionFilter,
     pageDirection,
@@ -108,7 +110,7 @@ export function useArrivalsFeed() {
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
   const [snapshot] = useState(() =>
-    lastNearby &&
+    !at && lastNearby &&
     Date.now() - lastNearby.at < NEARBY_SNAPSHOT_MS &&
     lastNearby.key === nearbyKey(coords, travelDirectionFilter, lineFilterKey)
       ? lastNearby
@@ -124,7 +126,10 @@ export function useArrivalsFeed() {
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(snapshot?.lastFetchedAt ?? null);
   const latestNearbyRequest = useRef(0);
   const pendingBusesTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(pendingBusesTimer.current), []);
+  useEffect(() => () => {
+    latestNearbyRequest.current++;
+    window.clearTimeout(pendingBusesTimer.current);
+  }, []);
   const [nearestMode, setNearestMode] = useState(false);
   const offline = useOnlineStatus();
   const offlineRef = useRef(offline);
@@ -209,9 +214,14 @@ export function useArrivalsFeed() {
   }, [coords, locate, embedShowcase]);
 
   useEffect(() => {
-    setScene({ liveBoardPolling: Boolean(coords && geo) });
+    if (at) {
+      setScene({ liveBoardPolling: true, networkVehicles: [], networkVehiclesFeedFailed: false,
+        activeRoutes: null });
+    } else {
+      setScene({ liveBoardPolling: Boolean(coords && geo) });
+    }
     return () => setScene({ liveBoardPolling: false });
-  }, [coords, geo, setScene]);
+  }, [coords, geo, setScene, at]);
 
   const loadNearby = useCallback(async () => {
     if (!coords || !geo) return;
@@ -261,6 +271,17 @@ export function useArrivalsFeed() {
         setMonitoring({});
         return;
       }
+      if (at) {
+        const [rows, active] = await Promise.all([
+          fetchStopsMonitoring(ids, at),
+          fetchActiveRoutes(travelDirectionFilter, at),
+        ]);
+        if (request !== latestNearbyRequest.current) return;
+        setScene({ activeRoutes: new Set(active.routes) });
+        setMonitoring(rows);
+        setLastFetchedAt(at.toISOString());
+        return;
+      }
       const board = await fetchLiveBoard(ids, travelDirectionFilter, {
         includeActiveRoutes: true,
       });
@@ -303,13 +324,13 @@ export function useArrivalsFeed() {
     } finally {
       if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
-  }, [coords, nearestMode, geo, travelDirectionFilter, routeAllowed, setScene]);
+  }, [at, coords, nearestMode, geo, travelDirectionFilter, routeAllowed, setScene]);
 
   const {
     loading: nearbyLoading,
     error: nearbyError,
     refresh,
-  } = useVisiblePolling(loadNearby, NEARBY_POLL_MS, [
+  } = useVisiblePolling(loadNearby, at ? 0 : NEARBY_POLL_MS, [
     coords?.lat,
     coords?.lon,
     nearestMode,
@@ -338,7 +359,7 @@ export function useArrivalsFeed() {
 
   useEffect(() => {
     // "Show nearest" is a one-off view, and a list still loading is not worth keeping.
-    if (nearestMode || !lastFetchedAt || !stops.length) return;
+    if (at || nearestMode || !lastFetchedAt || !stops.length) return;
     lastNearby = {
       key: nearbyKey(coords, travelDirectionFilter, lineFilterKey),
       at: Date.parse(lastFetchedAt),
@@ -365,9 +386,10 @@ export function useArrivalsFeed() {
       monitoring,
       travelDirectionFilter,
       geo,
-      { monitoringLoading, routeAllowed, order: userLocationAtHub ? "soonest" : "service" },
+      { now: at, monitoringLoading, routeAllowed, order: userLocationAtHub ? "soonest" : "service" },
     );
   }, [
+    at,
     stops,
     monitoring,
     monitoringLoading,

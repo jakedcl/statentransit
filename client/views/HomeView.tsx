@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ScheduleClock } from "../lib/schedule-clock";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { StopCard } from "../components/StopCard";
 import { WhereToBar } from "../components/WhereToBar";
 import { LocationMenuControl } from "../shell/location-menu";
@@ -47,6 +48,7 @@ function SavedStops({
   saved: SavedStop[];
   monitoring: Partial<Record<string, StopMonitoringPayload | null>>;
 }) {
+  const now = useContext(ScheduleClock);
   const [expanded, setExpanded] = useState(false);
   if (saved.length === 0) return null;
   const shown = expanded ? saved : saved.slice(0, SAVED_COLLAPSED);
@@ -55,7 +57,7 @@ function SavedStops({
       <h2 class="saved-stops__title">Saved</h2>
       <ul class="saved-stops__list">
         {shown.map((stop) => {
-          const next = stopNextServiceLabel(monitoring[stop.stopId]);
+          const next = stopNextServiceLabel(monitoring[stop.stopId], now);
           return (
             <li key={stop.stopId}>
               <a class="saved-stop" href={stopPageHref(stop.stopId)}>
@@ -88,7 +90,18 @@ function SavedStops({
 
 /** Home: Where to?, saved stops, and arrivals at the stops near you. The map is behind the sheet. */
 export function HomeView() {
-  const { desktop } = useSheet();
+  const [at, setAt] = useState<Date>();
+  return (
+    <ScheduleClock.Provider value={at}>
+      <NearbyBoard key={at?.toISOString() ?? "live"} setAt={setAt} />
+    </ScheduleClock.Provider>
+  );
+}
+
+function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
+  const at = useContext(ScheduleClock);
+  const { desktop, snap } = useSheet();
+  const dropdown = useRef<HTMLDivElement>(null);
   useSheetScrollAtHalf();
   const { setFocus, setScene, userLocationIsCustom } = useScene();
   const { saved } = useSavedStops();
@@ -116,7 +129,7 @@ export function HomeView() {
     geo,
     atHub,
     gpsOutsideServiceArea,
-  } = useArrivalsFeed();
+  } = useArrivalsFeed(at);
 
   // The hub list is Staten Island-bound, so the map and its direction button start there too.
   useEffect(() => {
@@ -182,15 +195,26 @@ export function HomeView() {
     <div class="arrivals-page">
       <div class="arrivals-panel-chrome" data-sheet-header ref={chromeRef}>
         <div class="panel-brand-row">
-          <BrandWordmark tagline />
+          <BrandWordmark tagline={!at} badge={at ? "Schedule" : "Live"} />
+          {at && (
+            <button class="schedule-reset" type="button" onClick={() => setAt()}>
+              {at.toLocaleString("en-US", {
+                timeZone: "America/New_York", month: "short", day: "numeric",
+                hour: "numeric", minute: "2-digit",
+              })}
+              <span>Back to live</span>
+            </button>
+          )}
         </div>
         <div class="where-to-row where-to-row--home">
           <WhereToBar />
           <div class="where-to-row__tools" aria-label="Map shortcuts">
-            <LocationMenuControl placement="chrome" />
+            <LocationMenuControl placement="chrome" setAt={setAt}
+              dropdown={desktop || snap === "full" ? dropdown : undefined} />
             {!desktop ? <LayersToggleButton /> : null}
           </div>
         </div>
+        <div class="where-to-dropdown" ref={dropdown} />
         {geoMessage && geoPhase !== "denied" && geoPhase !== "failed" ? (
           <p class="where-to-locate-msg" role="status">
             {geoMessage}
@@ -200,8 +224,8 @@ export function HomeView() {
 
       <div class="arrivals-panel-body">
         <SavedStops saved={saved} monitoring={monitoring} />
-        {fixtureMode ? <Banner>Demo mode — recorded MTA data</Banner> : null}
-        {!fixtureMode && !scheduleReliable ? (
+        {!at && fixtureMode ? <Banner>Demo mode — recorded MTA data</Banner> : null}
+        {!at && !fixtureMode && !scheduleReliable ? (
           <Banner>
             Published bus schedules may be out of date; live arrivals are still shown.
           </Banner>

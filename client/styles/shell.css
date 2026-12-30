@@ -632,6 +632,8 @@ body:has(.shell) {
 }
 
 .locate-dock--chrome {
+  flex-direction: row;
+  gap: 2px;
   align-items: center;
 }
 
@@ -720,7 +722,7 @@ body:has(.shell) {
 .locate-menu {
   display: flex;
   flex-direction: column;
-  min-width: 14.75rem;
+  width: min(16.25rem, calc(100vw - 24px));
   padding: var(--s-1);
   border-radius: var(--r-md);
   background: var(--c-bg);
@@ -729,9 +731,13 @@ body:has(.shell) {
 }
 
 .locate-menu__item {
-  display: block;
+  display: grid;
+  grid-template-columns: 32px 1fr 20px;
+  align-items: center;
+  gap: var(--s-2);
   width: 100%;
-  padding: var(--s-3) var(--s-3);
+  min-height: 48px;
+  padding: var(--s-2);
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
@@ -741,6 +747,15 @@ body:has(.shell) {
   text-align: left;
   color: var(--c-text);
   cursor: pointer;
+}
+
+.locate-menu__icon {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: var(--r-control);
+  background: var(--c-surface);
+  color: var(--c-accent);
 }
 
 .locate-menu__item:hover,
@@ -758,6 +773,65 @@ body:has(.shell) {
 
 .locate-menu__item[aria-current="true"] {
   color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+
+.locate-menu__item[aria-current="true"] .locate-menu__icon {
+  color: var(--c-on-accent);
+  background: var(--c-accent);
+}
+
+.schedule-picker {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.locate-dock__float #schedule-picker {
+  width: min(20rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+
+.schedule-picker .icon-btn {
+  background: var(--c-surface);
+  border: 0;
+  color: var(--c-text-muted);
+}
+
+.schedule-picker .locate-custom__head {
+  margin: -6px -6px 0 0;
+}
+
+.schedule-picker__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--s-2);
+}
+
+.schedule-picker label {
+  color: var(--c-text);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-strong);
+}
+
+.schedule-picker input {
+  display: block;
+  margin-top: var(--s-1);
+  width: 100%;
+  min-width: 0;
+  height: var(--tap);
+  border-radius: var(--r-control);
+  border: 1px solid var(--c-control-border);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: 16px var(--font);
+  padding: 0 4px;
+}
+
+.schedule-picker p {
+  margin: 0 0 var(--s-1);
+  color: var(--c-text-muted);
+  font-size: var(--fs-caption);
 }
 
 .locate-custom {

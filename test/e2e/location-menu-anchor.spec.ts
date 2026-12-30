@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { chooseMyLocation, homeLocationButton } from "./helpers/home-location";
 import { mockNetworkMapApi, stubLiveBoardVehicles } from "./helpers/mock-network-map-api";
 
-const ARTIFACT_DIR = "/opt/cursor/artifacts";
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "/opt/cursor/artifacts";
 
 async function mockLocationDenied(page: Page) {
   await page.addInitScript(() => {
@@ -26,9 +26,7 @@ async function waitForMenuAlignedToButton(page: Page) {
     const mr = menu.getBoundingClientRect();
     const desktop = window.matchMedia("(min-width: 1024px)").matches;
     if (desktop) {
-      const beside = Math.abs(mr.left - (br.right + 4)) < 6;
-      const alignedY = Math.abs(mr.top - br.top) < 6;
-      return beside && alignedY;
+      return Math.abs(mr.right - br.right) < 2 && Math.abs(mr.top - br.bottom - 10) < 3;
     }
     const snap = document.querySelector(".sheet")?.getAttribute("data-snap");
     const above = mr.bottom <= br.top + 8;
@@ -76,8 +74,10 @@ async function expectMenuAnchoredToButton(page: Page) {
   const menuBox = (await menu.boundingBox())!;
   const desktop = await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches);
   if (desktop) {
-    expect(Math.abs(menuBox.x - (btnBox.x + btnBox.width + 4))).toBeLessThan(6);
-    expect(Math.abs(menuBox.y - btnBox.y)).toBeLessThan(6);
+    const search = (await page.locator("#where-to").boundingBox())!;
+    expect(menuBox.x).toBeCloseTo(search.x, 0);
+    expect(menuBox.x + menuBox.width).toBeCloseTo(btnBox.x + btnBox.width, 0);
+    expect(menuBox.y - (search.y + search.height)).toBeCloseTo(8, 0);
     return;
   }
   const snap = await page.locator(".sheet").getAttribute("data-snap");
@@ -207,7 +207,7 @@ async function openHomeMenuLocationOff(page: Page) {
   await expectMenuItemsHitTest(page);
 }
 
-test.describe("location menu opens beside the home button", () => {
+test.describe("location menu stays anchored to the home controls", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test("location off shows all three actions next to the button (mobile)", async ({ page }) => {

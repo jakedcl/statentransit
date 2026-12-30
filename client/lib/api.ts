@@ -107,6 +107,7 @@ export async function fetchStopInfo(stopId: string): Promise<StopInfoPayload> {
 
 export async function fetchStopsMonitoring(
   stopIds: string[],
+  at?: Date,
 ): Promise<Record<string, StopMonitoringPayload | null>> {
   const batches: string[][] = [];
   for (let start = 0; start < stopIds.length; start += STOP_MONITORING_BATCH_SIZE) {
@@ -115,16 +116,20 @@ export async function fetchStopsMonitoring(
 
   const responses = await Promise.all(batches.map(async (batch) => {
     const params = new URLSearchParams({ ids: batch.join(",") });
+    if (at) params.set("at", at.toISOString());
     try {
       return await getJson<Record<string, StopMonitoringPayload | null>>(
         `/api/stops/monitoring?${params}`,
       );
-    } catch {
+    } catch (error) {
+      if (at) throw error;
       return Object.fromEntries(batch.map((id) => [id, null]));
     }
   }));
   const merged: Record<string, StopMonitoringPayload | null> = Object.assign({}, ...responses);
-  for (const [id, payload] of Object.entries(merged)) rememberArrivals(id, payload);
+  if (!at) {
+    for (const [id, payload] of Object.entries(merged)) rememberArrivals(id, payload);
+  }
   return merged;
 }
 
@@ -171,6 +176,7 @@ export function fetchRouteLayout(routeRef: string): Promise<RouteLayoutPayload> 
 export type HealthPayload = {
   fixtureMode: boolean;
   scheduleBuiltAt?: string;
+  scheduleCoverageStart?: string;
   scheduleCoverageEnd?: string;
   scheduleReliable?: boolean;
 };
@@ -196,12 +202,14 @@ export async function fetchRoutesStatus(
 /** Routes with a scheduled departure in the service window (every SIM route). */
 export async function fetchActiveRoutes(
   travelDirection: import("@config/travel-direction-filter").TravelDirectionFilter = "all",
+  at?: Date,
 ): Promise<{ routes: string[] }> {
   const q =
     travelDirection !== "all"
       ? `?travelDirection=${encodeURIComponent(travelDirection)}`
       : "";
-  return getJson(`/api/routes/active${q}`);
+  const time = at ? `${q ? "&" : "?"}at=${encodeURIComponent(at.toISOString())}` : "";
+  return getJson(`/api/routes/active${q}${time}`);
 }
 
 export async function fetchNearbyRoutes(

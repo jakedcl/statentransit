@@ -38,6 +38,7 @@ export function useAdaptivePolling(
   idleBackoffRef.current = idleBackoff;
 
   const backoffUntil = useRef(0);
+  const mounted = useRef(false);
   const frozenRef = useRef(false);
   const idleTierRef = useRef(0);
   const lastInteractionRef = useRef(Date.now());
@@ -73,7 +74,7 @@ export function useAdaptivePolling(
 
   const scheduleNext = useCallback(() => {
     clearTimer();
-    if (isPollingSuspended() || frozenRef.current) return;
+    if (!mounted.current || !baseIntervalMs || isPollingSuspended() || frozenRef.current) return;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
       void run().finally(scheduleNext);
@@ -89,6 +90,7 @@ export function useAdaptivePolling(
   }, [clearTimer, run, scheduleNext]);
 
   useEffect(() => {
+    mounted.current = true;
     const onInteraction = () => {
       lastInteractionRef.current = Date.now();
       if (idleTierRef.current !== 0) {
@@ -140,6 +142,7 @@ export function useAdaptivePolling(
     void run().finally(scheduleNext);
 
     return () => {
+      mounted.current = false;
       clearTimer();
       window.clearInterval(idleCheck);
       window.removeEventListener("pointerdown", onInteraction);

@@ -1,11 +1,13 @@
 import { createPortal } from "preact/compat";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
 import { LocateButton } from "../components/ui/LocateButton";
-import { IconSearch } from "../components/ui/Icons";
+import { SchedulePicker } from "./SchedulePicker";
+import { ScheduleClock } from "../lib/schedule-clock";
+import { IconCheck, IconClock, IconLocate, IconPin, IconSkyline, IconSearch } from "../components/ui/Icons";
 import { IconClose } from "./shell-icons";
 import { SearchField } from "../components/ui/SearchField";
 import { useLocationPickerSuggestions } from "../lib/location-picker-suggestions";
@@ -38,48 +40,20 @@ function useOverlayPortalHost() {
   return host;
 }
 
-type MenuAnchorMode = "default" | "chrome-desktop" | "chrome-mobile";
-
-function anchorMenuStyle(
-  anchor: HTMLElement,
-  preferAbove: boolean,
-  mode: MenuAnchorMode = "default",
-  menuRoot: HTMLElement | null = null,
-) {
+/** At half height the sheet has no room for a dropdown. Keep the choices above map controls. */
+function mobileMenuStyle(anchor: HTMLElement, menu: HTMLElement | null) {
   const rect = anchor.getBoundingClientRect();
-  const gap = 4;
-  if (mode === "chrome-desktop") {
-    // Drop to the right of the button so the wide menu sits over the map, not the sidebar copy.
-    return `top:${rect.top}px;left:${rect.right + gap}px;right:auto;transform:none`;
-  }
-  if (mode === "chrome-mobile") {
-    const right = window.innerWidth - rect.right;
-    const menuEl = menuRoot?.querySelector("#location-menu") as HTMLElement | null;
-    const measured =
-      menuEl?.getBoundingClientRect().height ?? menuEl?.offsetHeight ?? menuRoot?.offsetHeight ?? 0;
-    const menuHeight = measured > 0 ? measured : 190;
-    const status = document.querySelector(".shell-map__status");
-    const filterBar = document.getElementById(MAP_FILTER_BAR_ID);
-    const filterTop = filterBar?.getBoundingClientRect().top ?? Infinity;
-    const statusTop = status
-      ? status.getBoundingClientRect().top - gap
-      : Infinity;
-    const maxBottom = Math.min(rect.top - gap, statusTop, filterTop - gap);
-    const insetTop = 8;
-    let menuTop = maxBottom - menuHeight;
-    if (menuTop < insetTop) menuTop = insetTop;
-    if (menuTop + menuHeight > maxBottom) {
-      menuTop = Math.max(insetTop, maxBottom - menuHeight);
-    }
-    return `top:${menuTop}px;right:${right}px;left:auto;transform:none`;
-  }
-  const right = window.innerWidth - rect.right;
-  const estMenuPx = 190;
-  const openAbove = preferAbove && rect.top >= estMenuPx + 8;
-  if (openAbove) {
-    return `top:${rect.top}px;right:${right}px;transform:translateY(calc(-100% - ${gap}px))`;
-  }
-  return `top:${rect.bottom + gap}px;right:${right}px`;
+  const width = menu?.offsetWidth ?? 260;
+  const right = Math.min(window.innerWidth - rect.right, Math.max(8, window.innerWidth - width - 8));
+  const filter = document.getElementById(MAP_FILTER_BAR_ID);
+  const status = document.querySelector(".shell-map__status");
+  const bottom = Math.min(
+    rect.top,
+    status?.getBoundingClientRect().top ?? Infinity,
+    filter?.getBoundingClientRect().top ?? Infinity,
+  ) - 6;
+  const top = Math.max(8, bottom - (menu?.offsetHeight ?? 190));
+  return `top:${top}px;right:${right}px`;
 }
 
 /** Escape sheet overflow on mobile; anchor to the locate button. */
@@ -96,18 +70,8 @@ function ChromeMenuPortal({
   const [style, setStyle] = useState<string | null>(null);
 
   const sync = useCallback(() => {
-    const place = () => {
-      const anchor = anchorRef.current;
-      if (!anchor) return;
-      const desktop = window.matchMedia("(min-width: 1024px)").matches;
-      if (desktop) {
-        setStyle(anchorMenuStyle(anchor, true, "chrome-desktop"));
-        return;
-      }
-      setStyle(anchorMenuStyle(anchor, true, "chrome-mobile", portalRef.current));
-    };
-    place();
-    requestAnimationFrame(place);
+    const anchor = anchorRef.current;
+    if (anchor && portalRef.current) setStyle(mobileMenuStyle(anchor, portalRef.current));
   }, [anchorRef, portalRef]);
 
   useLayoutEffect(() => {
@@ -167,14 +131,14 @@ function ChromeMenuPortal({
       window.removeEventListener("resize", relayout);
       window.removeEventListener("scroll", relayout, true);
     };
-  }, [sync, children, anchorRef, portalRef]);
+  }, [sync, host, anchorRef, portalRef]);
 
-  if (!host || !style) return null;
+  if (!host) return null;
   return createPortal(
     <div
       class="locate-dock__float locate-dock__float--anchored"
       ref={portalRef}
-      style={style}
+      style={style ?? "visibility:hidden"}
     >
       {children}
     </div>,
@@ -200,8 +164,8 @@ function ChromeCustomPortal({
       setStyle("");
       return;
     }
-    const desktop = window.matchMedia("(min-width: 1024px)").matches;
-    setStyle(anchorMenuStyle(anchor, false, desktop ? "chrome-desktop" : "default"));
+    const rect = anchor.getBoundingClientRect();
+    setStyle(`top:${rect.bottom + 8}px;right:${window.innerWidth - rect.right}px`);
   }, [anchorRef]);
 
   useLayoutEffect(() => {
@@ -234,12 +198,17 @@ function ChromeCustomPortal({
 /** Map overlay column or home sheet chrome — same menu and behavior. */
 export function LocationMenuControl({
   placement,
+  dropdown,
+  setAt,
 }: {
+  dropdown?: { current: HTMLDivElement | null };
+  setAt?: (at?: Date) => void;
   placement: "map" | "chrome";
 }) {
   const {
     setScene,
     userLocation,
+    userLocationIsCustom,
     userLocationAtHub,
     locationPick,
     locateCustomPickerOpen,
@@ -247,7 +216,22 @@ export function LocationMenuControl({
   } = useScene();
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const at = useContext(ScheduleClock);
+  const [panel, setPanel] = useState<"location" | "clock" | null>(null);
+  // Keep the outgoing panel mounted while the header folds back up.
+  const [closing, setClosing] = useState<typeof panel>(null);
+  useLayoutEffect(() => {
+    if (!dropdown || message || panel) {
+      setClosing(dropdown && !message ? panel : null);
+      return;
+    }
+    // A quick second tap or reduced motion can skip the transition entirely.
+    const slide = dropdown.current?.firstElementChild;
+    if (!slide?.getAnimations().length) setClosing(null);
+  }, [panel, dropdown, message]);
+  const menuOpen = panel === "location";
+  const clockOpen = panel === "clock";
+  const clockRef = useRef<HTMLButtonElement>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [pickQuery, setPickQuery] = useState("");
   const [pickLabel, setPickLabel] = useState<{ text: string; lat: number; lon: number } | null>(
@@ -269,17 +253,26 @@ export function LocationMenuControl({
     return () => window.cancelAnimationFrame(id);
   }, [customOpen, pickQuery, pickSuggestions.length]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointer = (e: PointerEvent) => {
+  useLayoutEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPanel(null);
+      (panel === "clock" ? clockRef.current : anchorRef.current?.querySelector("button"))?.focus();
+    };
+    const onOutsideClick = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (menuRef.current?.contains(target)) return;
       if (menuPortalRef.current?.contains(target)) return;
-      setMenuOpen(false);
+      setPanel(null);
     };
-    document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
-  }, [menuOpen]);
+    document.addEventListener("click", onOutsideClick, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onOutsideClick, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [panel]);
 
   const stopLocateRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopLocateRef.current?.(), []);
@@ -324,11 +317,11 @@ export function LocationMenuControl({
   }, [setScene]);
 
   const onLocateClick = useCallback(() => {
-    setMenuOpen((open) => !open);
+    setPanel((open) => open === "location" ? null : "location");
   }, []);
 
   const openCustomPicker = useCallback(() => {
-    setMenuOpen(false);
+    setPanel(null);
     const seed = userLocation ?? { lat: 40.579, lon: -74.15 };
     setScene({ locationPick: seed, focus: { ...seed, zoom: 14 } });
     setPickQuery("");
@@ -344,7 +337,7 @@ export function LocationMenuControl({
 
   useEffect(() => {
     if (!locateMenuOpenRequest) return;
-    setMenuOpen(true);
+    setPanel("location");
     setScene({ locateMenuOpenRequest: false });
   }, [locateMenuOpenRequest, setScene]);
 
@@ -395,12 +388,12 @@ export function LocationMenuControl({
   };
 
   const resetToGps = () => {
-    setMenuOpen(false);
+    setPanel(null);
     requestGps();
   };
 
   const goToHub = () => {
-    setMenuOpen(false);
+    setPanel(null);
     applyDowntownHubLocation(setScene);
     setMessage(null);
   };
@@ -460,44 +453,64 @@ export function LocationMenuControl({
     </div>
   ) : null;
 
-  const menuBlock = menuOpen ? (
-    <div id={LOCATION_MENU_ID} class="locate-menu" role="menu">
-      <button type="button" class="locate-menu__item" role="menuitem" onClick={resetToGps}>
-        {LOCATION_USE_MY_LABEL}
-      </button>
-      <button
-        type="button"
-        class="locate-menu__item locate-menu__item--hub"
-        role="menuitem"
-        aria-current={userLocationAtHub ? "true" : undefined}
-        onClick={goToHub}
-      >
-        {DOWNTOWN_HUB_LABEL}
-        <span class="locate-menu__sub">{DOWNTOWN_HUB.routes.length} lines to Staten Island</span>
-      </button>
-      <button type="button" class="locate-menu__item" role="menuitem" onClick={openCustomPicker}>
-        Pick another spot
-      </button>
+  const choices = [
+    { label: LOCATION_USE_MY_LABEL, icon: IconLocate, action: resetToGps,
+      selected: userLocation && !userLocationIsCustom && !userLocationAtHub },
+    { label: DOWNTOWN_HUB_LABEL, icon: IconSkyline, action: goToHub,
+      selected: userLocationAtHub, detail: `${DOWNTOWN_HUB.routes.length} lines to Staten Island` },
+    { label: "Pick another spot", icon: IconPin, action: openCustomPicker,
+      selected: userLocationIsCustom && !userLocationAtHub },
+  ];
+  const visiblePanel = panel ?? (message ? null : closing);
+  const menuBlock = visiblePanel === "location" ? (
+    <div id={LOCATION_MENU_ID} class="locate-menu" role="menu" aria-label="Location options">
+      {choices.map(({ label, icon: Icon, selected, action, detail }) => (
+        <button key={label} type="button" class="locate-menu__item" role="menuitem"
+          aria-current={selected ? "true" : undefined} onClick={action}>
+          <span class="locate-menu__icon"><Icon /></span>
+          <span>{label}{detail && <span class="locate-menu__sub">{detail}</span>}</span>
+          {selected && <IconCheck />}
+        </button>
+      ))}
     </div>
   ) : null;
 
   const chromeMenuBody = (
     <>
-      {message ? (
+      {message && !panel ? (
         <p class="where-to-locate-msg" role="status">
           {message}
         </p>
       ) : null}
       {menuBlock}
+      {visiblePanel === "clock" && setAt && (
+        <SchedulePicker close={() => { setPanel(null); clockRef.current?.focus(); }}
+          onChange={(value) => { setPanel(null); setAt(value); }} />
+      )}
     </>
   );
 
   const chromeMenuPortaled =
-    placement === "chrome" && (message || menuOpen) ? (
+    placement !== "chrome" || (!message && !panel && !closing) ? null : dropdown?.current ? (
+      createPortal(
+        <div
+          class="where-to-dropdown__slide"
+          inert={!panel && !message}
+          onTransitionEnd={(event) => {
+            if (event.propertyName === "grid-template-rows" && !panel) setClosing(null);
+          }}
+        >
+          <div class="where-to-dropdown__content" ref={menuPortalRef}>
+            {chromeMenuBody}
+          </div>
+        </div>,
+        dropdown.current,
+      )
+    ) : (
       <ChromeMenuPortal anchorRef={anchorRef} portalRef={menuPortalRef}>
         {chromeMenuBody}
       </ChromeMenuPortal>
-    ) : null;
+    );
 
   const inlineMapFloat =
     placement === "map" && (message || menuOpen || (customOpen && placement === "map"));
@@ -523,10 +536,19 @@ export function LocationMenuControl({
     <div
       class={`locate-dock locate-dock--${placement}`}
       data-locate-dock
-      data-testid={placement === "chrome" ? "home-location-control" : undefined}
       ref={menuRef}
     >
-      <span class="locate-dock__btn" ref={anchorRef}>
+      {setAt && (
+        <button type="button" ref={clockRef}
+          class={`map-controls__btn${(at && !menuOpen) || clockOpen ? " map-controls__btn--active" : ""}`}
+          aria-label="Choose date and time" title="Choose date and time"
+          aria-haspopup="dialog" aria-expanded={clockOpen} aria-controls="schedule-picker"
+          onClick={() => setPanel(clockOpen ? null : "clock")}>
+          <IconClock />
+        </button>
+      )}
+      <span class="locate-dock__btn" ref={anchorRef}
+        data-testid={placement === "chrome" ? "home-location-control" : undefined}>
         <LocateButton
           surface="map"
           label={LOCATION_OPTIONS_LABEL}

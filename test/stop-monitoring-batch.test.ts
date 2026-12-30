@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gtfsSchedule } from "../src/gtfs/schedule-data";
+import { scheduleCoverageFromBundle } from "../src/gtfs/schedule-coverage";
+import { DOWNTOWN_HUB } from "../config/downtown-hub.data";
+import type { StopMonitoringPayload } from "../src/mta/types";
 import app from "../src/index";
 
 const origin = "https://statentransit.test";
@@ -18,6 +22,27 @@ describe("batched stop monitoring", () => {
     vi.stubGlobal("caches", { default: { match, put } });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("previews scheduled trips without reading or writing the live cache", async () => {
+    const { coverageStartYmd } = scheduleCoverageFromBundle(gtfsSchedule);
+    const at = coverageStartYmd.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3") + "T16:00:00.000Z";
+    const id = DOWNTOWN_HUB.nearStopId;
+    const url = origin + "/api/stops/monitoring?ids=" + id + "&at=";
+    const response = await app.request(url + at, undefined, env);
+    expect(response.status).toBe(200);
+    const body = await response.json() as Record<string, StopMonitoringPayload>;
+    expect(body[id].responseTimestamp).toBe(at);
+    expect(body[id].arrivals.length).toBeGreaterThan(0);
+    for (const row of body[id].arrivals) {
+      expect(row.trackingState).toBe("scheduled");
+      expect(Date.parse(row.aimedArrivalTime!)).toBeGreaterThanOrEqual(Date.parse(at));
+    }
+    expect(match).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    for (const invalid of ["", "invalid", "2000-01-01"]) {
+      expect((await app.request(url + invalid, undefined, env)).status).toBe(400);
+    }
+  });
 
   it("returns successful stops and null for failures, sharing the single-stop cache", async () => {
     const single = await app.request(origin + "/api/stops/200535/monitoring", undefined, env);
