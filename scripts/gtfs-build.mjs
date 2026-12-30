@@ -24,6 +24,7 @@ import {
   filterStopsForPickup,
 } from "./gtfs-stop-service.mjs";
 import { isOnStatenIsland } from "../config/borough.ts";
+import { DEFAULT_AGENCY_ID, getAgency } from "../config/agencies.ts";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 /** Commute-anchor stops for first/last departure windows in stopDepartures. */
@@ -32,8 +33,8 @@ const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
 /** Per-stop SIM timetable (separate file; format documented in gtfs-timetable.mjs). */
 const TIMETABLE_PATH = join(import.meta.dirname, "../src/data/gtfs-timetable.json");
-/** Must match config/network-map.ts NETWORK_MAP_ROUTE_PREFIX */
-const NETWORK_MAP_ROUTE_PREFIX = "SIM";
+/** Must match config/network-map.ts NETWORK_MAP_ROUTE_PREFIX (from agency registry). */
+const NETWORK_MAP_ROUTE_PREFIX = getAgency(DEFAULT_AGENCY_ID).routeShortPrefix;
 
 /** Keep point strings compact for mobile payloads. */
 function roundCoord(n) {

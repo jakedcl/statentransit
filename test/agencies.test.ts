@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_AGENCY_ID,
+  getAgency,
+  getDefaultAgency,
+  listAgencyDefs,
+  listEnabledAgencies,
+} from "../config/agencies";
+import {
+  formatLineRef,
+  formatNamespacedStopId,
+  isRouteInAgencyScope,
+  parseNamespacedStopId,
+  stopIdsCollide,
+  tryParseNamespacedStopId,
+} from "../src/gtfs/agency-types";
+
+describe("agency registry", () => {
+  it("lists MTA SIM as the only enabled agency in Phase 0", () => {
+    expect(getDefaultAgency().id).toBe(DEFAULT_AGENCY_ID);
+    expect(listEnabledAgencies().map((a) => a.id)).toEqual([DEFAULT_AGENCY_ID]);
+    const ferry = getAgency("nyc-dot-siferry");
+    expect(ferry.enabled).toBe(false);
+    expect(ferry.stopIdPrefix).toBe("sif:");
+  });
+
+  it("registers future agencies with distinct stop prefixes", () => {
+    const prefixes = listAgencyDefs().map((a) => a.stopIdPrefix);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+  });
+});
+
+describe("namespaced stop ids", () => {
+  it("keeps MTA SIM stops as bare numerics", () => {
+    expect(formatNamespacedStopId(DEFAULT_AGENCY_ID, "200535")).toBe("200535");
+    expect(parseNamespacedStopId("200535")).toEqual({
+      agencyId: DEFAULT_AGENCY_ID,
+      localStopId: "200535",
+    });
+  });
+
+  it("never collides ferry string ids with MTA numerics", () => {
+    const mta = parseNamespacedStopId("200535");
+    const ferry = parseNamespacedStopId("sif:stgeorge");
+    expect(mta.localStopId).not.toBe(ferry.localStopId);
+    expect(stopIdsCollide("200535", "sif:stgeorge")).toBe(false);
+    expect(tryParseNamespacedStopId("stgeorge")).toBeNull();
+  });
+
+  it("parses prefixed ferry and NYC Ferry stops", () => {
+    expect(parseNamespacedStopId("sif:stgeorge")).toEqual({
+      agencyId: "nyc-dot-siferry",
+      localStopId: "stgeorge",
+    });
+    expect(parseNamespacedStopId("nycf:137")).toEqual({
+      agencyId: "nyc-ferry",
+      localStopId: "137",
+    });
+  });
+});
+
+describe("route scope by agency", () => {
+  it("scopes SIM routes on the default agency only", () => {
+    expect(isRouteInAgencyScope("SIM3C")).toBe(true);
+    expect(isRouteInAgencyScope("M23-SBS")).toBe(false);
+    expect(isRouteInAgencyScope("SIM3C", "nyc-dot-siferry")).toBe(false);
+  });
+
+  it("builds LineRef strings from agency prefixes", () => {
+    expect(formatLineRef(DEFAULT_AGENCY_ID, "SIM3C")).toBe("MTA NYCT_SIM3C");
+    expect(formatLineRef("nyc-dot-siferry", "SIF")).toBe("SIF");
+  });
+});

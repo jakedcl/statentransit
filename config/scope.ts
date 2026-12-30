@@ -1,22 +1,40 @@
-/** In-scope routes for SimBus today (SIM express); prefix keeps NYC expansion generic. */
-export const ROUTE_SCOPE_PREFIX = "SIM";
+import {
+  DEFAULT_AGENCY_ID,
+  getAgency,
+  getDefaultAgency,
+} from "./agencies.ts";
+
+/** In-scope route short name prefix for the default (MTA SIM) agency. */
+export const ROUTE_SCOPE_PREFIX = getDefaultAgency().routeShortPrefix;
 
 export function isInRouteScope(routeShortName: string | null | undefined): boolean {
+  return isInRouteScopeForAgency(routeShortName, DEFAULT_AGENCY_ID);
+}
+
+export function isInRouteScopeForAgency(
+  routeShortName: string | null | undefined,
+  agencyId: string,
+): boolean {
   if (!routeShortName) return false;
-  return routeShortName.trim().toUpperCase().startsWith(ROUTE_SCOPE_PREFIX);
+  const prefix = getAgency(agencyId).routeShortPrefix;
+  return routeShortName.trim().toUpperCase().startsWith(prefix);
 }
 
 export function filterArrivalsToScope<T extends { routeShortName: string }>(
   arrivals: T[],
+  agencyId: string = DEFAULT_AGENCY_ID,
 ): T[] {
-  return arrivals.filter((a) => isInRouteScope(a.routeShortName));
+  return arrivals.filter((a) => isInRouteScopeForAgency(a.routeShortName, agencyId));
 }
 
-export function routeListInScope(routes: Iterable<string>): string[] {
-  return [...routes].filter(isInRouteScope);
+export function routeListInScope(
+  routes: Iterable<string>,
+  agencyId: string = DEFAULT_AGENCY_ID,
+): string[] {
+  return [...routes].filter((r) => isInRouteScopeForAgency(r, agencyId));
 }
 
-/** Numeric route id then optional suffix (3 before 31; 4 before 4C before 4X). */
+/** Numeric route id then optional suffix (3 before 31; 4 before 4C before 4X). SIM-only sort order. */
 export function compareSimRouteShortNames(a: string, b: string): number {
   const parse = (name: string): [number, string] => {
     const m = /^SIM(\d+)([A-Za-z]*)$/.exec(name.trim());
