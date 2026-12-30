@@ -170,7 +170,11 @@ export async function routeArrivalsPollBatchStatic(
 export async function routeArrivalsPollBatch(
   page: Page,
   buildMonitoring: (stopIds: string[]) => Record<string, unknown>,
-  hooks?: { onLegacyBatch?: () => void; onLiveBoard?: () => void },
+  hooks?: {
+    onLegacyBatch?: () => void;
+    onLiveBoard?: () => void;
+    liveBoardExtra?: (stopIds: string[]) => Record<string, unknown>;
+  },
 ) {
   await page.route("**/api/stops/monitoring?*", (route) => {
     hooks?.onLegacyBatch?.();
@@ -182,7 +186,12 @@ export async function routeArrivalsPollBatch(
     hooks?.onLiveBoard?.();
     const ids =
       new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
-    return route.fulfill({ json: defaultLiveBoardJson(buildMonitoring(ids)) });
+    return route.fulfill({
+      json: {
+        ...defaultLiveBoardJson(buildMonitoring(ids)),
+        ...(hooks?.liveBoardExtra?.(ids) ?? {}),
+      },
+    });
   });
 }
 

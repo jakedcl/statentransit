@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  defaultLiveBoardJson,
   mockGtfsGeoNearbyStops,
   mockNetworkMapApi,
   routeArrivalsPollBatch,
@@ -66,15 +65,6 @@ async function setup(page: Page, vehicles: { id: string; route: string }[] = [])
     routes: [...new Set(vehicles.map((v) => v.route))],
     vehicles: mappedVehicles,
   };
-  await page.route("**/api/live/board?*", (r) =>
-    r.fulfill({
-      json: {
-        ...defaultLiveBoardJson(),
-        ...vehiclePayload,
-        activeRoutes: vehiclePayload.routes,
-      },
-    }),
-  );
   await page.route("**/api/vehicles", (r) => r.fulfill({ json: vehiclePayload }));
   // Stop A serves SIM3C and SIM34, stop B serves SIM33.
   await mockGtfsGeoNearbyStops(
@@ -86,10 +76,21 @@ async function setup(page: Page, vehicles: { id: string; route: string }[] = [])
     "to_city",
     { "200535": ["SIM3C", "SIM34"], "203614": ["SIM33"] },
   );
-  await routeArrivalsPollBatch(page, () => ({
-    "200535": monitoring("200535", ["SIM3C", "SIM34"]),
-    "203614": monitoring("203614", ["SIM33"]),
-  }));
+  await routeArrivalsPollBatch(
+    page,
+    () => ({
+      "200535": monitoring("200535", ["SIM3C", "SIM34"]),
+      "203614": monitoring("203614", ["SIM33"]),
+    }),
+    vehicles.length
+      ? {
+          liveBoardExtra: () => ({
+            ...vehiclePayload,
+            activeRoutes: vehiclePayload.routes,
+          }),
+        }
+      : undefined,
+  );
 }
 
 async function openPicker(page: Page) {

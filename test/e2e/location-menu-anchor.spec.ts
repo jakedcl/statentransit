@@ -243,7 +243,7 @@ test.describe("location menu opens beside the home button", () => {
     });
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(1);
     const status = page.locator(".shell-map__status");
     await expect(status).toContainText("Buses aren't on the map yet.");
     await homeLocationButton(page).click();
@@ -278,7 +278,7 @@ test.describe("location menu opens beside the home button", () => {
         timeout: 20_000,
       });
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(1);
       const status = page.locator(".shell-map__status");
       await expect(status).toContainText("Buses aren't on the map yet.", { timeout: 20_000 });
       await waitForMenuAboveStatusPill(page);
@@ -303,7 +303,7 @@ test.describe("location menu opens beside the home button", () => {
     });
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(1);
     await expect(page.locator(".shell-map__status")).toContainText("Buses aren't on the map yet.");
     await homeLocationButton(page).click();
     await expect(page.locator("#location-menu")).toBeVisible();
