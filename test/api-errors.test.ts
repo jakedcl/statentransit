@@ -12,7 +12,7 @@ describe("api client backoff", () => {
   });
 
   it("never surfaces raw API status codes to users", () => {
-    expect(userMessageForApiError(new ApiError("API 429", 429))).toMatch(/moment/i);
+    expect(userMessageForApiError(new ApiError("API 429", 429))).toMatch(/busy/i);
     expect(userMessageForApiError(new ApiError("API 500", 500))).not.toMatch(/API 500/);
   });
 });

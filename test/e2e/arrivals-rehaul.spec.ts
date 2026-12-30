@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import {
+  defaultLiveBoardJson,
+  mockGtfsGeoNearbyStops,
+  routeArrivalsPollBatchStatic,
+} from "./helpers/mock-network-map-api";
 
 test("where-to bar opens planner with destination focused", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -29,9 +33,7 @@ for (const width of [360, 390]) {
       }],
       { "200535": ["SIM3C", "SIM3", "SIM34"] },
     );
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: { "200535": {
+    await routeArrivalsPollBatchStatic(page, { "200535": {
           arrivals: [27, 0, null].map((minutesAway, index) => ({
             routeShortName: ["SIM3C", "SIM3", "SIM34"][index],
             directionId: 0,
@@ -41,9 +43,7 @@ for (const width of [360, 390]) {
             trackingState: minutesAway === null ? "untracked" : "live",
           })),
           alerts: [],
-        } },
-      }),
-    );
+        } });
     await page.goto("/");
     const rows = page.locator(".arrival-row");
     await expect(rows).toHaveCount(3);
@@ -74,9 +74,7 @@ test("shows three upcoming buses per route on a 390px nearby card", async ({ pag
     }],
     { "200535": "SIM3C" },
   );
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [4, 9, 14, 19, 24].map((minutesAway, index) => ({
             routeShortName: "SIM3C",
@@ -88,9 +86,7 @@ test("shows three upcoming buses per route on a 390px nearby card", async ({ pag
           })),
           alerts: [],
         },
-      },
-    }),
-  );
+      });
   await page.goto("/");
   const group = page.locator(".stop-route-group", {
     has: page.locator(".route-bullet-link", { hasText: "3C" }),
@@ -131,9 +127,7 @@ test("shows three upcoming buses per route when two lines serve one stop", async
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [] } }),
   );
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [
             ...[4, 9, 14, 19, 24].map((minutesAway, index) => ({
@@ -155,9 +149,7 @@ test("shows three upcoming buses per route when two lines serve one stop", async
           ],
           alerts: [],
         },
-      },
-    }),
-  );
+      });
   await page.goto("/");
   const card = page.locator(".stop-card--arrivals").first();
   await expect(card.locator(".stop-route-group")).toHaveCount(2);
@@ -197,19 +189,21 @@ test("offers a primary retry for arrivals errors and a secondary planner link wh
       }),
     }),
   );
-  await page.route("**/api/stops/monitoring?*", (route) => {
+  const fulfillPoll = (route: import("@playwright/test").Route) => {
     if (failMonitoring) {
-      return route.fulfill({ status: 500, body: "test failure" });
+      return route.fulfill({ status: 404, json: { error: "test_failure" } });
     }
-    return route.fulfill({
-      json: {
-        "200535": { arrivals: [], alerts: [] },
-      },
-    });
-  });
+    const monitoring = { "200535": { arrivals: [], alerts: [] } };
+    if (route.request().url().includes("/api/live/board")) {
+      return route.fulfill({ json: defaultLiveBoardJson(monitoring) });
+    }
+    return route.fulfill({ json: monitoring });
+  };
+  await page.route("**/api/live/board?*", fulfillPoll);
+  await page.route("**/api/stops/monitoring?*", fulfillPoll);
 
   await page.goto("/");
-  await expect(page.getByText("Arrivals didn’t load.")).toBeVisible();
+  await expect(page.getByText("Couldn’t load arrivals.")).toBeVisible();
   failMonitoring = false;
   await page.getByRole("button", { name: "Refresh arrivals" }).click();
   await expect(page.getByText("Victory Blvd")).toBeVisible();

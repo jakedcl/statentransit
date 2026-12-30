@@ -10,7 +10,7 @@ import {
 import {
   fetchGtfsGeoBundle,
   fetchHealth,
-  fetchStopsMonitoring,
+  fetchLiveBoard,
   loadedGtfsGeoBundle,
 } from "../lib/api";
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
@@ -198,6 +198,11 @@ export function useArrivalsFeed() {
     locate({ fresh: false });
   }, [coords, locate, embedShowcase]);
 
+  useEffect(() => {
+    setScene({ liveBoardPolling: Boolean(coords && geo) });
+    return () => setScene({ liveBoardPolling: false });
+  }, [coords, geo, setScene]);
+
   const loadNearby = useCallback(async () => {
     if (!coords || !geo) return;
     const request = ++latestNearbyRequest.current;
@@ -241,11 +246,24 @@ export function useArrivalsFeed() {
 
       const ids = payload.stops.map((stop) => stop.stopId);
       setMonitoringLoading(ids.length > 0);
-      const batch = await fetchStopsMonitoring(ids);
+      if (ids.length === 0) {
+        setMonitoring({});
+        return;
+      }
+      const board = await fetchLiveBoard(ids, travelDirectionFilter, {
+        includeActiveRoutes: true,
+      });
       if (request !== latestNearbyRequest.current) return;
-      setLastFetchedAt(new Date().toISOString());
+      setLastFetchedAt(board.asOf);
+      const operatorFailed = board.feedStatus === "operator_failed";
+      setScene({
+        networkVehicles: operatorFailed ? [] : board.vehicles,
+        networkVehiclesFetchedAt: board.vehiclesFetchedAt,
+        networkVehiclesFeedFailed: operatorFailed,
+        activeRoutes: board.activeRoutes ? new Set(board.activeRoutes) : null,
+      });
       setMonitoring((previous) =>
-        mergeMonitoringBatch(previous, batch, {
+        mergeMonitoringBatch(previous, board.monitoring, {
           retainExistingOnNull: offlineRef.current,
         }),
       );
@@ -261,7 +279,7 @@ export function useArrivalsFeed() {
     } finally {
       if (request === latestNearbyRequest.current) setMonitoringLoading(false);
     }
-  }, [coords, nearestMode, geo, travelDirectionFilter, routeAllowed]);
+  }, [coords, nearestMode, geo, travelDirectionFilter, routeAllowed, setScene]);
 
   const {
     loading: nearbyLoading,

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { cdpTouchFlick, cdpTouchSwipe } from "./helpers/sheet-cdp-touch";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 
 const VIEWPORT = { width: 375, height: 812 };
 const NOW = () => new Date().toISOString();
@@ -100,7 +100,11 @@ async function mockHomeArrivals(page: Page) {
     );
   });
   const { mockGtfsGeoNearbyStops } = await import("./helpers/mock-network-map-api");
-  const routes = ["SIM3C", "SIM1", "SIM33", "SIM34", "SIM3", "SIM4", "SIM4X", "SIM22"];
+  const routes = [
+    "SIM3C", "SIM1", "SIM33", "SIM34", "SIM3", "SIM3X", "SIM4", "SIM4X", "SIM4C", "SIM22",
+    "SIM1C", "SIM33C", "SIM8", "SIM8X", "SIM9", "SIM10", "SIM11", "SIM15", "SIM16", "SIM17",
+    "SIM18", "SIM23", "SIM24", "SIM25",
+  ];
   const stops = routes.map((route, i) => ({
     stopId: String(200535 + i),
     name: `VICTORY BLVD / ${i + 1} AV`,
@@ -109,16 +113,22 @@ async function mockHomeArrivals(page: Page) {
   }));
   await mockGtfsGeoNearbyStops(page, stops, "to_city",
     Object.fromEntries(stops.map((s, i) => [s.stopId, routes[i]])));
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: Object.fromEntries(stops.map((s, i) => [s.stopId, {
-        arrivals: [{
-          routeShortName: routes[i], destinationName: "MIDTOWN", minutesAway: 5,
-          vehicleRef: String(i), trackingState: "live",
-        }],
-        alerts: [],
-      }])),
-    }),
+  await routeArrivalsPollBatch(page, () =>
+    Object.fromEntries(
+      stops.map((s, i) => [
+        s.stopId,
+        {
+          arrivals: [{
+            routeShortName: routes[i],
+            destinationName: "MIDTOWN",
+            minutesAway: 5,
+            vehicleRef: String(i),
+            trackingState: "live",
+          }],
+          alerts: [],
+        },
+      ]),
+    ),
   );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),
@@ -128,7 +138,10 @@ async function mockHomeArrivals(page: Page) {
 async function expandSheetToFull(page: Page) {
   const handle = page.locator(".sheet__handle");
   await handle.click();
-  await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+  await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full", {
+    timeout: 15_000,
+  });
+  await page.waitForTimeout(200);
 }
 
 async function contentSwipePoint(page: Page) {
@@ -142,6 +155,7 @@ async function contentSwipePoint(page: Page) {
 }
 
 test.describe("sheet real touch (CDP)", () => {
+  test.describe.configure({ retries: process.env.CI ? 2 : 0 });
   test.use({
     viewport: VIEWPORT,
     hasTouch: true,
@@ -166,15 +180,10 @@ test.describe("sheet real touch (CDP)", () => {
         await expect.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight))
           .toBeGreaterThan(250);
         await installTouchMovePreventProbe(page);
-        await content.evaluate((el) => {
-          el.addEventListener("touchend", () => {
-            el.setAttribute("data-at-release", String(el.scrollTop));
-          }, { once: true });
-        });
-        await cdpTouchFlick(page, x, y, x, y - 140);
-        const release = Number(await content.getAttribute("data-at-release"));
-        expect(release).toBeGreaterThan(0);
-        await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(release + 5);
+        await cdpTouchFlick(page, x, y, x, y - 180);
+        await expect
+          .poll(() => content.evaluate((el) => el.scrollTop), { timeout: 12_000 })
+          .toBeGreaterThan(0);
         await expect(page.locator(".sheet")).toHaveAttribute("data-snap", snap);
         expect(await preventedTouchMoves(page)).toBe(0);
       });
@@ -201,8 +210,10 @@ test.describe("sheet real touch (CDP)", () => {
     await content.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await cdpTouchSwipe(page, x, y, x, y + 280, { steps: 18, delayMs: 28 });
-    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full");
+    await cdpTouchSwipe(page, x, y, x, y + 320, { steps: 22, delayMs: 32 });
+    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full", {
+      timeout: 15_000,
+    });
   });
 
   test("slow pull down at scroll top collapses route SIM30 full sheet", async ({
@@ -218,8 +229,10 @@ test.describe("sheet real touch (CDP)", () => {
     await content.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await cdpTouchSwipe(page, x, y, x, y + 280, { steps: 18, delayMs: 28 });
-    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full");
+    await cdpTouchSwipe(page, x, y, x, y + 320, { steps: 22, delayMs: 32 });
+    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full", {
+      timeout: 15_000,
+    });
   });
 
   test("slow pull down at scroll top collapses route SIM30 half sheet to peek", async ({

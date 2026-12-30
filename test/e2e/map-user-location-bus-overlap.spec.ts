@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import {
+  defaultLiveBoardJson,
+  mockNetworkMapApi,
+} from "./helpers/mock-network-map-api";
 
 const USER = { latitude: 40.6149, longitude: -74.1345, accuracy: 20 };
 
@@ -18,6 +21,22 @@ test("user location dot stacks above a bus at the same coordinates", async ({
   await page.route("**/api/routes/status*", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), routes: ["SIM3C"] } }),
   );
+  const vehicle = {
+    id: "overlap-bus",
+    route: "SIM3C",
+    lat: USER.latitude,
+    lon: USER.longitude,
+    directionId: 0,
+  };
+  await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        ...defaultLiveBoardJson(),
+        vehicles: [vehicle],
+        activeRoutes: ["SIM3C"],
+      },
+    }),
+  );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       json: {
@@ -25,15 +44,7 @@ test("user location dot stacks above a bus at the same coordinates", async ({
         fetchedAt: new Date().toISOString(),
         source: "fixture",
         routes: ["SIM3C"],
-        vehicles: [
-          {
-            id: "overlap-bus",
-            route: "SIM3C",
-            lat: USER.latitude,
-            lon: USER.longitude,
-            directionId: 0,
-          },
-        ],
+        vehicles: [vehicle],
       },
     }),
   );

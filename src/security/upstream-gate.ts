@@ -16,7 +16,7 @@ export async function gateMtaLiveTraffic(
 ): Promise<Response | null> {
   if (cost <= 0) return null;
   const limited = await rateLimitByIp(c.req.raw, {
-    limit: 90,
+    limit: 180,
     windowSeconds: 60,
     namespace: "mta-live",
     cost,
@@ -33,7 +33,7 @@ export async function gateRoutesNearbyTraffic(
   c: Ctx,
 ): Promise<Response | null> {
   const limited = await rateLimitByIp(c.req.raw, {
-    limit: 30,
+    limit: 60,
     windowSeconds: 60,
     namespace: "routes-nearby",
   });

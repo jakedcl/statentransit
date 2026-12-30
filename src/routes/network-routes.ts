@@ -43,7 +43,7 @@ async function gateNetworkApi(
   if (originBlock) return originBlock;
   if (opts?.chargeRateLimit === false) return null;
   const limited = await rateLimitByIp(c.req.raw, {
-    limit: 30,
+    limit: 120,
     windowSeconds: 60,
     namespace: "network-map",
   });

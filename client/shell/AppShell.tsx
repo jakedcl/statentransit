@@ -21,6 +21,7 @@ import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderToo
 import { EmbedScaleRoot } from "./EmbedScaleRoot";
 import { isEmbedSearch } from "../lib/embed-mode";
 import { SceneProvider, useScene } from "./scene";
+import { ServiceBusyBanner } from "./ServiceBusyBanner";
 import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
 import { routeLabel } from "../lib/route-display";
@@ -264,6 +265,7 @@ function Shell({
       onClick={onClick}
       onPointerDown={prefetchOnPress}
     >
+      <ServiceBusyBanner />
       <a
         href="#main"
         class="skip-link"

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 
 test("Arrivals fetches one monitoring batch and preserves cards after a partial failure", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -36,32 +36,36 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
     ),
   );
 
-  let batches = 0;
+  let pollCalls = 0;
   let singles = 0;
   await page.route("**/api/stops/*/monitoring", (route) => {
     singles++;
     return route.fulfill({ json: { arrivals: [], alerts: [] } });
   });
-  await page.route("**/api/stops/monitoring?*", (route) => {
-    batches++;
-    const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",");
+  await routeArrivalsPollBatch(page, (ids) => {
     expect(ids).toEqual(stopIds);
-    return route.fulfill({
-      json: Object.fromEntries(stopIds.map((id, i) => [
+    pollCalls += 1;
+    const firstPoll = pollCalls === 1;
+    return Object.fromEntries(
+      stopIds.map((id, i) => [
         id,
-        i === 1 && batches === 1 ? null : {
-          arrivals: [{
-            routeShortName: mockRoutes[i] ?? "SIM3C",
-            directionId: 0,
-            destinationName: "MIDTOWN",
-            vehicleRef: "test-" + i,
-            minutesAway: 6,
-            trackingState: "live",
-          }],
-          alerts: [],
-        },
-      ])),
-    });
+        i === 1 && firstPoll
+          ? null
+          : {
+              arrivals: [
+                {
+                  routeShortName: mockRoutes[i] ?? "SIM3C",
+                  directionId: 0,
+                  destinationName: "MIDTOWN",
+                  vehicleRef: "test-" + i,
+                  minutesAway: 6,
+                  trackingState: "live",
+                },
+              ],
+              alerts: [],
+            },
+      ]),
+    );
   });
   await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
 
@@ -69,11 +73,11 @@ test("Arrivals fetches one monitoring batch and preserves cards after a partial 
   await expect(page.locator(".stop-card--arrivals")).toHaveCount(10);
   await expect(page.locator(".arrival-row")).toHaveCount(9);
   await expect(page.getByText("Arrivals didn’t load.")).toHaveCount(1);
-  expect(batches).toBe(1);
+  expect(pollCalls).toBe(1);
   expect(singles).toBe(0);
 
   await page.getByRole("button", { name: "Refresh arrivals" }).click();
   await expect(page.locator(".arrival-row")).toHaveCount(10);
-  expect(batches).toBe(2);
+  expect(pollCalls).toBe(2);
   expect(singles).toBe(0);
 });

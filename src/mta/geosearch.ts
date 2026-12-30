@@ -1,11 +1,15 @@
-const GEOSEARCH_AUTOCOMPLETE =
-  "https://geosearch.planninglabs.nyc/v2/autocomplete";
-const USER_AGENT = "SimBus/1.0 (https://simbus.app)";
-
 import {
   STATEN_ISLAND_GEOCODE_FOCUS,
   type GeocodeFocus,
 } from "../../config/planner-suggestions.ts";
+import {
+  maybeRewriteUpstreamUrl,
+  type UpstreamMockEnv,
+} from "../upstream/mock-origin";
+
+const GEOSEARCH_ORIGIN = "https://geosearch.planninglabs.nyc";
+const GEOSEARCH_AUTOCOMPLETE = `${GEOSEARCH_ORIGIN}/v2/autocomplete`;
+const USER_AGENT = "SimBus/1.0 (https://simbus.app)";
 
 /** Default focus near NYC–Staten Island corridor for ranking autocomplete. */
 const DEFAULT_FOCUS = STATEN_ISLAND_GEOCODE_FOCUS;
@@ -71,6 +75,7 @@ export async function fetchGeosearch(
   query: string,
   focus: GeocodeFocus = DEFAULT_FOCUS,
   signal?: AbortSignal,
+  env: UpstreamMockEnv = {},
 ): Promise<GeocodeFeature[]> {
   const url = new URL(GEOSEARCH_AUTOCOMPLETE);
   url.searchParams.set("text", query.trim());
@@ -78,7 +83,8 @@ export async function fetchGeosearch(
   url.searchParams.set("focus.point.lat", String(focus.lat));
   url.searchParams.set("focus.point.lon", String(focus.lon));
 
-  const res = await fetch(url.toString(), {
+  const fetchUrl = maybeRewriteUpstreamUrl(url, env);
+  const res = await fetch(fetchUrl.toString(), {
     headers: { Accept: "application/json", "User-Agent": USER_AGENT },
     signal,
   });
