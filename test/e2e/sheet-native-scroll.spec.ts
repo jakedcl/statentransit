@@ -94,10 +94,23 @@ test.describe("sheet native content scroll", () => {
         true,
       );
     });
-    const box = (await content.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height * 0.55;
-    await touchSwipe(page, x, y, x, y + 120, 10);
+    const coords = await content.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2,
+        y: r.top + Math.min(r.height * 0.55, r.height - 24),
+      };
+    });
+    await touchSwipe(
+      page,
+      coords.x,
+      coords.y,
+      coords.x,
+      coords.y + 120,
+      10,
+      16,
+      ".sheet__content",
+    );
     const prevented = await page.evaluate(
       () => (window as unknown as { __sheetMovePrevented: number }).__sheetMovePrevented,
     );

@@ -15,11 +15,18 @@ export async function touchSwipe(
   toY: number,
   steps = 10,
   stepMs = 16,
+  targetSelector?: string,
 ) {
   await page.evaluate(
-    ({ fromX, fromY, toX, toY, steps, stepMs }) => {
-      const target = document.elementFromPoint(fromX, fromY);
-      if (!target) throw new Error("no target at drag start");
+    ({ fromX, fromY, toX, toY, steps, stepMs, targetSelector }) => {
+      const target = targetSelector
+        ? document.querySelector(targetSelector)
+        : document.elementFromPoint(fromX, fromY);
+      if (!target) {
+        throw new Error(
+          targetSelector ? `no element for ${targetSelector}` : "no target at drag start",
+        );
+      }
       let clock = performance.now();
       (performance as { now: () => number }).now = () => clock;
       try {
@@ -52,6 +59,6 @@ export async function touchSwipe(
         delete (performance as { now?: () => number }).now;
       }
     },
-    { fromX, fromY, toX, toY, steps, stepMs },
+    { fromX, fromY, toX, toY, steps, stepMs, targetSelector },
   );
 }
