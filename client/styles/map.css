@@ -87,7 +87,7 @@
 
 .map-page__map .maplibregl-ctrl-group {
   border: none;
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
 }
 
 .map-page__map .maplibregl-ctrl-group button {
@@ -194,7 +194,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50% 50% 50% 0;
-  background: #0039a6;
+  background: var(--c-accent);
   border: 3px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transform: rotate(-45deg);

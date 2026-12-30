@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  padding: var(--s-2) 0 var(--s-6);
+  padding: var(--s-4) 0 var(--s-6);
 }
 
 .detail-header {
@@ -72,7 +72,6 @@
 
 .detail-back.icon-btn {
   flex-shrink: 0;
-  border-radius: var(--r-pill);
   border: 1px solid var(--c-line);
   background: var(--c-bg);
   color: var(--c-text);
@@ -221,7 +220,7 @@
   min-height: var(--tap);
   padding: var(--s-2) var(--s-3);
   border: none;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-control-inner);
   background: transparent;
   color: var(--c-text-muted);
   text-align: left;
@@ -399,7 +398,7 @@
   min-height: var(--tap);
   padding: var(--s-2) var(--s-3);
   border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-card);
   background: var(--c-bg);
   color: var(--c-text);
   text-align: left;

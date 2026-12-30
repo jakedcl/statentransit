@@ -89,6 +89,10 @@ body:has(.shell) {
   margin-left: 0;
 }
 
+.shell:has(.plan-page):has(.sheet--full) .sheet-home-btn {
+  margin-left: auto;
+}
+
 .shell:has(.plan-page):has(.sheet--full)
   .sheet__header:has(.shell-map__status--in-sheet)
   .sheet__header-tools {
@@ -159,9 +163,9 @@ body:has(.shell) {
   width: 100%;
   pointer-events: auto;
   padding: 4px;
-  border-radius: var(--r-map-filter);
+  border-radius: var(--r-control);
   background: var(--c-bg);
-  box-shadow: var(--elev-2);
+  box-shadow: var(--elev-float);
 }
 
 @media (max-width: 1023px) {
@@ -169,7 +173,6 @@ body:has(.shell) {
   .map-filter-bar__panel {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background: color-mix(in srgb, var(--c-bg) 94%, transparent);
   }
 
   body:has(.locate-dock__float--pick-mobile) .map-filter-bar {
@@ -194,15 +197,22 @@ body:has(.shell) {
   min-height: 36px;
   padding: 0 var(--s-2);
   border: 0;
-  border-radius: var(--r-map-filter-pill);
+  border-radius: var(--r-control-inner);
   background: transparent;
-  color: var(--c-text-deep);
+  color: var(--c-text);
   font: inherit;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
   cursor: pointer;
   white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .map-filter-pill {
+    padding: 0 var(--s-1);
+    font-size: var(--fs-caption);
+  }
 }
 
 .map-filter-pill--active {
@@ -353,7 +363,7 @@ body:has(.shell) {
 }
 
 .shell .maplibregl-ctrl-group {
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   box-shadow: var(--elev-overlay);
   overflow: hidden;
   background: var(--c-bg);
@@ -369,7 +379,7 @@ body:has(.shell) {
   height: 30px;
   border-radius: 50%;
   border: 3px solid var(--c-accent);
-  background: rgba(0, 57, 166, 0.14);
+  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
   box-shadow: 0 0 0 3px var(--c-bg);
   pointer-events: none;
 }
@@ -409,9 +419,9 @@ body:has(.shell) {
   max-width: calc(100% - var(--tap) - var(--s-2));
   margin: 0;
   padding: 4px 8px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-bg);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
   font-size: var(--fs-2);
   color: var(--c-text-muted);
 }
@@ -422,7 +432,6 @@ body:has(.shell) {
   width: calc(100% - var(--tap) - var(--s-2));
   max-width: calc(100% - var(--tap) - var(--s-2));
   pointer-events: none;
-  border-radius: var(--r-md);
 }
 
 @media (min-width: 480px) {
@@ -503,11 +512,11 @@ body:has(.shell) {
   min-width: var(--tap);
   min-height: var(--tap);
   padding: 0;
-  border: 1.5px solid var(--c-control-border);
-  border-radius: var(--r-map-filter);
+  border: 0;
+  border-radius: var(--r-control);
   background: var(--c-bg);
   color: var(--c-accent);
-  box-shadow: var(--elev-3);
+  box-shadow: var(--elev-float);
   cursor: pointer;
   position: relative;
 }
@@ -558,13 +567,13 @@ body:has(.shell) {
 }
 
 .map-controls__zoom .map-controls__btn--in-pill:first-child {
-  border-top-left-radius: var(--r-md);
-  border-top-right-radius: var(--r-md);
+  border-top-left-radius: var(--r-control);
+  border-top-right-radius: var(--r-control);
 }
 
 .map-controls__zoom .map-controls__btn--in-pill:last-child {
-  border-bottom-left-radius: var(--r-md);
-  border-bottom-right-radius: var(--r-md);
+  border-bottom-left-radius: var(--r-control);
+  border-bottom-right-radius: var(--r-control);
 }
 
 .map-controls__btn--locate {
@@ -576,8 +585,8 @@ body:has(.shell) {
   flex-direction: column;
   overflow: hidden;
   gap: 0;
-  border-radius: var(--r-md);
-  box-shadow: var(--elev-card);
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-float);
 }
 
 @media (min-width: 1024px) {
@@ -638,10 +647,10 @@ body:has(.shell) {
 .locate-dock__float--anchored .where-to-locate-msg {
   margin: 0;
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
   font-weight: var(--fw-strong);
   white-space: nowrap;
   text-align: right;
@@ -669,7 +678,7 @@ body:has(.shell) {
 .locate-dock__float--pick-mobile .locate-custom {
   max-height: min(46vh, 18.5rem);
   overflow: auto;
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
 }
 
 .locate-dock__btn {
@@ -679,10 +688,10 @@ body:has(.shell) {
 .locate-dock__status {
   margin: 0;
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
@@ -792,7 +801,7 @@ body:has(.shell) {
   width: 22px;
   height: 22px;
   border-radius: 50% 50% 50% 0;
-  background: #0039a6;
+  background: var(--c-accent);
   border: 3px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transform: rotate(-45deg);
@@ -1021,7 +1030,6 @@ body:has(.shell) {
   border: 2px solid var(--c-line);
   font-family: inherit;
   cursor: pointer;
-  box-shadow: var(--elev-card);
   flex-shrink: 0;
 }
 
@@ -1037,8 +1045,7 @@ body:has(.shell) {
 .layers-line--selected {
   box-shadow:
     0 0 0 3px var(--c-bg),
-    0 0 0 5px var(--route-color, var(--c-text)),
-    var(--elev-overlay);
+    0 0 0 5px var(--route-color, var(--c-text));
 }
 
 /* --- Map strip hit area ---------------------------------------------------- */
@@ -1103,7 +1110,6 @@ body:has(.shell) {
   min-height: 28px;
   padding: 0;
   border: 0;
-  background: transparent;
   cursor: grab;
   touch-action: none;
 }
@@ -1116,7 +1122,7 @@ body:has(.shell) {
   width: 36px;
   height: 5px;
   border-radius: var(--r-pill);
-  background: #9aa3ad;
+  background: var(--c-chrome-grabber);
 }
 
 .sheet__handle:focus-visible {
@@ -1133,7 +1139,7 @@ body:has(.shell) {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: 0 var(--pad-x-right) var(--s-2) var(--pad-x);
+  padding: 0 var(--pad-x-right) var(--s-3) var(--pad-x);
 }
 
 .sheet-home-btn {
@@ -1145,9 +1151,9 @@ body:has(.shell) {
   margin-right: calc(-1 * var(--s-3));
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--r-control);
   background: transparent;
-  color: var(--c-text-muted);
+  color: inherit;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1157,7 +1163,7 @@ body:has(.shell) {
 }
 
 .sheet-home-btn:focus-visible {
-  outline: 2px solid var(--c-accent);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -1174,16 +1180,6 @@ body:has(.shell) {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-}
-
-.sheet-route-tools .detail-meta--live {
-  white-space: nowrap;
-  font-size: var(--fs-2);
-}
-
-.sheet__back {
-  border-radius: 50%;
-  background: var(--c-bg);
 }
 
 .sheet__content {
@@ -1234,7 +1230,7 @@ body:has(.shell) {
     max-height: none;
     overflow-x: clip;
     border-radius: 0;
-    box-shadow: var(--elev-panel-inset), var(--elev-overlay);
+    box-shadow: var(--elev-overlay);
     touch-action: auto;
     user-select: auto;
     -webkit-user-select: auto;
@@ -1242,6 +1238,8 @@ body:has(.shell) {
 
   .sheet__content {
     overflow-y: auto;
+    /* No rubber-banding: it would open a gap above the blue header. */
+    overscroll-behavior: none;
     touch-action: auto;
   }
 
@@ -1387,7 +1385,7 @@ body:has(.shell) {
     position: sticky;
     margin-left: calc(-1 * var(--pad-x));
     margin-right: calc(-1 * var(--pad-x-right));
-    padding: var(--s-2) var(--pad-x) var(--s-3) var(--pad-x);
+    padding: var(--s-5) var(--pad-x) var(--s-4) var(--pad-x);
   }
 
   .sheet .arrivals-panel-body {
@@ -1395,14 +1393,9 @@ body:has(.shell) {
     padding: 0;
   }
 
-  .sheet .arrivals-page {
-    overflow-x: clip;
-  }
-
   .sheet .plan-map-host {
     height: 280px;
-    border-radius: var(--r-md);
-    box-shadow: var(--elev-card);
+    border-radius: var(--r-card);
   }
 }
 
@@ -1621,9 +1614,8 @@ body:has(.shell) {
 
 .line-choice__done {
   padding: 0 var(--s-3);
-  border-radius: var(--r-pill);
   background: var(--c-accent);
-  color: #fff;
+  color: var(--c-on-accent);
   min-height: var(--tap-dense);
 }
 

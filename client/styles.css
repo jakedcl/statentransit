@@ -132,7 +132,8 @@ button:focus-visible {
   box-shadow: var(--elev-card);
 }
 
-.stop-card {
+/* Favorite-stop card only; the arrivals card is styled in styles/arrivals.css. */
+.stop-card:not(.stop-card--arrivals) {
   background: var(--c-surface-base);
   border-radius: var(--r-xl);
   padding: 1rem 1rem 1.1rem;

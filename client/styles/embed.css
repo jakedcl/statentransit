@@ -41,17 +41,18 @@ body:has(.embed-root) {
   z-index: 40;
   top: max(env(safe-area-inset-top, 0px), 8px);
   right: max(env(safe-area-inset-right, 0px), 10px);
-  padding: 4px 10px;
-  border-radius: var(--r-xs);
+  --brand-wordmark-size: 13px;
+  padding: 6px 10px;
+  border-radius: var(--r-control);
   text-decoration: none;
-  background: rgb(255 255 255 / 0.92);
-  border: 1.5px solid var(--c-control-border);
-  box-shadow: var(--elev-3);
+  background: var(--c-chrome);
+  color: var(--c-on-chrome);
+  box-shadow: var(--elev-float);
   pointer-events: auto;
 }
 
-.embed-wordmark:hover .brand-wordmark__name {
-  color: var(--c-accent-press);
+.embed-wordmark:hover {
+  background: var(--c-accent-press);
 }
 
 .shell--embed .skip-link {
@@ -99,7 +100,7 @@ body:has(.embed-root) {
   max-height: none;
   overflow-x: clip;
   border-radius: 0;
-  box-shadow: var(--elev-panel-inset), var(--elev-overlay);
+  box-shadow: var(--elev-overlay);
   touch-action: auto;
   user-select: auto;
   -webkit-user-select: auto;

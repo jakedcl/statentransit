@@ -9,7 +9,7 @@ import { maxSegmentMeters } from "../lib/trip-ride-geometry";
 import type { TripPlanOption } from "../lib/types";
 import { addPaddingMargin } from "../lib/map-viewport";
 
-const ACCENT = "#0039a6";
+const ACCENT = "#1f5fbf";
 const ALIGHT_COLOR = "#ff6319";
 const FIT_MAX_ZOOM = 15;
 const SOURCE = "trip-plan";

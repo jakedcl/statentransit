@@ -30,14 +30,8 @@ test.describe("welcome landing", () => {
     await expect(page.locator(".welcome-cta-bar--dock")).toBeHidden();
     await expect(page.locator(".welcome-cta-bar--hero")).toBeVisible();
     await expect(page.locator(".welcome-hero")).toBeVisible();
-    const overlap = await page.evaluate(() => {
-      const dock = document.querySelector(".welcome-cta-bar--dock");
-      const benefits = document.querySelector(".welcome-benefits");
-      if (!benefits || dock) return false;
-      const br = benefits.getBoundingClientRect();
-      return br.bottom <= window.innerHeight + 2;
-    });
-    expect(overlap).toBe(true);
+    await expect(page.locator(".welcome-app-preview img")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator(".welcome-benefits")).toBeInViewport({ ratio: 0.99 });
   });
 
   test("/welcome is always reachable", async ({ page }) => {
