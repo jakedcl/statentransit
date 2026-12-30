@@ -2,9 +2,12 @@ import { describe, expect, it, beforeEach } from "vitest";
 import {
   cameraMemoryKey,
   cameraPoseClose,
+  cameraVisitKey,
   readCameraPose,
+  readHomeCameraPose,
   resetCameraMemory,
   saveCameraPose,
+  saveHomeCameraPose,
 } from "../client/lib/map-camera-memory.ts";
 import { projectedPointIsComfortable } from "../client/lib/map-point-visible.ts";
 
@@ -16,15 +19,21 @@ describe("camera memory", () => {
     expect(cameraMemoryKey("/", "")).toBe("/");
   });
 
-  it("restores a saved pose for a visit", () => {
-    saveCameraPose("/", { lng: -74.13, lat: 40.61, zoom: 15, bearing: 0, pitch: 0 });
-    expect(readCameraPose("/")).toEqual({
+  it("keys camera poses by history visit", () => {
+    expect(cameraVisitKey(3)).toBe("visit:3");
+    saveCameraPose(cameraVisitKey(3), {
       lng: -74.13,
       lat: 40.61,
       zoom: 15,
       bearing: 0,
       pitch: 0,
     });
+    expect(readCameraPose(cameraVisitKey(3))?.zoom).toBe(15);
+  });
+
+  it("remembers the last home camera for dismiss-to-home", () => {
+    saveHomeCameraPose({ lng: -74.13, lat: 40.61, zoom: 14, bearing: 0, pitch: 0 });
+    expect(readHomeCameraPose()?.zoom).toBe(14);
   });
 
   it("treats tiny camera drift as the same pose", () => {

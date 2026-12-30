@@ -343,6 +343,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         zoom: pose.zoom,
         bearing: pose.bearing,
         pitch: pose.pitch,
+        padding,
         duration: ms,
       });
     },

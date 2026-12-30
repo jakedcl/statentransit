@@ -58,11 +58,14 @@ import {
   type MapCamera,
 } from "../lib/map-viewport";
 import {
-  cameraMemoryKey,
   cameraPoseClose,
+  cameraVisitKey,
   readCameraPose,
+  readHomeCameraPose,
   saveCameraPose,
+  saveHomeCameraPose,
 } from "../lib/map-camera-memory";
+import { claimHistoryVisit } from "../lib/history-visit";
 import { nextRouteForLineTap } from "../lib/network-map-selection";
 import {
   buildNetworkStopClusters,
@@ -381,8 +384,10 @@ export default function MapCanvas() {
   const postLayoutRouteFitRef = useRef<string | null>(null);
   const lastHomeFitPadRef = useRef<{ top: number; bottom: number } | null>(null);
   const lastRouteFitKeyRef = useRef<string | null>(null);
-  const cameraKeyRef = useRef(cameraMemoryKey(path, search));
+  const cameraKeyRef = useRef(cameraVisitKey(0));
+  const cameraPathRef = useRef(path);
   const restoringCameraRef = useRef(false);
+  const holdRouteFitRef = useRef(false);
 
   const homePadNeedsNetworkRefit = useCallback(
     (pad: Required<import("maplibre-gl").PaddingOptions>): boolean => {
@@ -1000,7 +1005,7 @@ export default function MapCanvas() {
         if (s.selectedRoute && currentPath.startsWith("/route") && !s.selectedBusId) {
           const host = hostRef.current;
           if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
-          if (restoringCameraRef.current) return;
+          if (restoringCameraRef.current || holdRouteFitRef.current) return;
           const pad = readMapPadding(host);
           const routeKey = `${currentPath}:${s.selectedRoute}:${pad.bottom}`;
           if (lastRouteFitKeyRef.current === routeKey) return;
@@ -1047,14 +1052,19 @@ export default function MapCanvas() {
       if (s.selectedRoute) {
         suppressHomeNetworkRefit = true;
         if (!path.startsWith("/route")) return;
-        if (s.selectedBusId || restoringCameraRef.current) return;
+        if (s.selectedBusId || restoringCameraRef.current || holdRouteFitRef.current) return;
         const host = hostRef.current;
         if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
         const pad = readMapPadding(host);
         const routeKey = `${path}:${s.selectedRoute}:${pad.bottom}`;
         if (postLayoutRouteFitRef.current === routeKey) return;
-        camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: 0 });
+        if (lastFitRouteRef.current === s.selectedRoute && lastRouteFitKeyRef.current === routeKey) {
+          postLayoutRouteFitRef.current = routeKey;
+          return;
+        }
+        camera.fitRoute(s.selectedRoute, shapes, { margin: 28, duration: cameraEaseMs() });
         postLayoutRouteFitRef.current = routeKey;
+        lastFitRouteRef.current = s.selectedRoute;
         lastRouteFitKeyRef.current = routeKey;
         return;
       }
@@ -1277,44 +1287,68 @@ export default function MapCanvas() {
       return;
     }
     if (lastFitRouteRef.current === route) return;
-    lastFitRouteRef.current = route;
     suppressHomeNetworkRefit = true;
     if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
-    if (restoringCameraRef.current) return;
+    if (restoringCameraRef.current || holdRouteFitRef.current) return;
+    const host = hostRef.current;
+    if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
+    lastFitRouteRef.current = route;
+    const pad = readMapPadding(host);
+    lastRouteFitKeyRef.current = `${path}:${route}:${pad.bottom}`;
     camera.fitRoute(route, linesData.directionShapes, {
       margin: 28,
       duration: cameraEaseMs(),
     });
-  }, [scene.selectedRoute, viewReady, linesData]);
+  }, [scene.selectedRoute, viewReady, linesData, path]);
 
   // Save the camera for this view, and restore it when Back returns here.
   useLayoutEffect(() => {
     const camera = cameraRef.current;
     const map = mapRef.current;
     if (!viewReady || !camera || !map) return;
-    const nextKey = cameraMemoryKey(path, search);
+    const { visit, returning } = claimHistoryVisit();
+    const nextKey = cameraVisitKey(visit);
     const prevKey = cameraKeyRef.current;
+    const homeMap = path === "/" || path === "/map";
+    const leftHome = cameraPathRef.current === "/" || cameraPathRef.current === "/map";
     if (prevKey !== nextKey) {
-      if (!readCameraPose(prevKey)) saveCameraPose(prevKey, camera.readPose());
+      const leaving = camera.readPose();
+      saveCameraPose(prevKey, leaving);
+      if (leftHome) saveHomeCameraPose(leaving);
       cameraKeyRef.current = nextKey;
-      const saved = readCameraPose(nextKey);
+      cameraPathRef.current = path;
+      holdRouteFitRef.current = Boolean(returning && path.startsWith("/route"));
+      const savedVisit = returning ? readCameraPose(nextKey) : null;
+      const savedHome = !returning && homeMap ? readHomeCameraPose() : null;
+      const saved = savedVisit ?? savedHome;
       if (saved) {
-        if (path === "/" || path === "/map") suppressNextHomeMapFocus();
+        if (homeMap) suppressNextHomeMapFocus();
         if (!cameraPoseClose(saved, camera.readPose())) {
           restoringCameraRef.current = true;
           camera.restorePose(saved);
           const clear = () => {
             restoringCameraRef.current = false;
-            if (cameraRef.current) saveCameraPose(cameraKeyRef.current, cameraRef.current.readPose());
+            if (cameraRef.current) {
+              const pose = cameraRef.current.readPose();
+              saveCameraPose(cameraKeyRef.current, pose);
+              if (homeMap) saveHomeCameraPose(pose);
+            }
           };
           map.once("moveend", clear);
           window.setTimeout(clear, cameraEaseMs() + 80);
         }
       }
+    } else {
+      cameraPathRef.current = path;
+      if (!returning) holdRouteFitRef.current = false;
     }
+    if (homeMap && !restoringCameraRef.current) saveHomeCameraPose(camera.readPose());
     const persist = () => {
       if (restoringCameraRef.current) return;
-      if (cameraRef.current) saveCameraPose(cameraKeyRef.current, cameraRef.current.readPose());
+      if (!cameraRef.current) return;
+      const pose = cameraRef.current.readPose();
+      saveCameraPose(cameraKeyRef.current, pose);
+      if (pathRef.current === "/" || pathRef.current === "/map") saveHomeCameraPose(pose);
     };
     map.on("moveend", persist);
     if (!restoringCameraRef.current) persist();

@@ -8,6 +8,11 @@ export type CameraPose = {
 };
 
 const poses = new Map<string, CameraPose>();
+let lastHomePose: CameraPose | null = null;
+
+export function cameraVisitKey(visit: number): string {
+  return `visit:${visit}`;
+}
 
 export function cameraMemoryKey(path: string, search = ""): string {
   const q = search.startsWith("?") ? search.slice(1) : search;
@@ -22,6 +27,14 @@ export function readCameraPose(key: string): CameraPose | null {
   return poses.get(key) ?? null;
 }
 
+export function saveHomeCameraPose(pose: CameraPose): void {
+  lastHomePose = pose;
+}
+
+export function readHomeCameraPose(): CameraPose | null {
+  return lastHomePose;
+}
+
 export function cameraPoseClose(a: CameraPose, b: CameraPose, zoomEps = 0.05): boolean {
   return (
     Math.abs(a.lat - b.lat) < 1e-5 &&
@@ -34,4 +47,5 @@ export function cameraPoseClose(a: CameraPose, b: CameraPose, zoomEps = 0.05): b
 /** Test helper. */
 export function resetCameraMemory(): void {
   poses.clear();
+  lastHomePose = null;
 }
