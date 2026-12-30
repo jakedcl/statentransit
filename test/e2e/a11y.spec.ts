@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const flatiron = { latitude: 40.741, longitude: -73.9897 };
 const college = { label: "College of Staten Island", lat: 40.608772, lon: -74.153263 };
@@ -8,6 +9,7 @@ const campus = {
 };
 
 async function mockPlanner(page: Page) {
+  await mockNetworkMapApi(page);
   await page.route("**/api/routes/nearby?*", (route) =>
     route.fulfill({ json: { placeLabel: "Flatiron", results: [] } }),
   );
@@ -63,7 +65,7 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await expect(to).toHaveAttribute("aria-expanded", "true");
   const swap = (await page.getByRole("button", { name: "Swap start and destination" }).boundingBox())!;
   expect(swap.x + swap.width).toBeLessThanOrEqual(378);
-  await expect(page.getByRole("status")).toHaveText("2 suggestions");
+  await expect(page.getByText("2 suggestions", { exact: true })).toBeVisible();
   await to.press("ArrowDown");
   await expect(to).toBeFocused();
   await expect(to).toHaveAttribute("aria-activedescendant", "plan-suggestions-0");

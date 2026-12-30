@@ -5,6 +5,7 @@ import {
   filterAlertsForRoutes,
   parseGtfsBusAlerts,
 } from "../mta/gtfs-alerts";
+import { maybeRewriteUpstreamUrl } from "../upstream/mock-origin";
 import { gateMtaLiveTraffic } from "../security/upstream-gate";
 import type { AppEnv } from "./api";
 
@@ -30,7 +31,11 @@ export async function alertsHandler(c: AlertsCtx) {
   const cached = await cachedFetch(
     cacheRequest,
     async () => {
-      const res = await fetch(BUS_ALERTS_JSON);
+      const alertsUrl = maybeRewriteUpstreamUrl(
+        new URL(BUS_ALERTS_JSON),
+        c.env,
+      );
+      const res = await fetch(alertsUrl.toString());
       if (!res.ok) {
         return new Response(JSON.stringify({ alerts: [], fetchedAt: null }), {
           status: 502,

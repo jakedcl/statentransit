@@ -5,20 +5,34 @@
  *        node scripts/capture-welcome-app-preview.mjs
  */
 import { chromium } from "playwright";
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(root, "client/public/welcome-app-preview.png");
+const dataDir = join(root, "client/public/data");
 const baseUrl = (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4173").replace(/\/$/, "");
 
-const LINES_JSON = readFileSync(join(root, "src/data/network-map-lines.json"), "utf8");
-const MAP_JSON = readFileSync(join(root, "src/data/gtfs-network-map.worker.json"), "utf8");
-const mapBody = JSON.stringify({
-  ...JSON.parse(MAP_JSON),
-  linesEtag: JSON.parse(LINES_JSON).etag ?? "local",
-});
+const schedule = JSON.parse(
+  readFileSync(join(root, "src/data/gtfs-schedule.json"), "utf8"),
+);
+const geoJson = {
+  stops: schedule.stops ?? {},
+  routeDirectionStops: schedule.routeDirectionStops ?? {},
+  routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
+  routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
+  routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+};
+
+function dataFileBody(prefix) {
+  const name = readdirSync(dataDir).find((f) => f.startsWith(prefix));
+  if (!name) throw new Error(`missing ${prefix}* under client/public/data (run npm run build)`);
+  return readFileSync(join(dataDir, name), "utf8");
+}
+
+const mapBody = dataFileBody("network-map-");
+const linesBody = dataFileBody("network-lines-");
 
 const NOW = () => new Date().toISOString();
 
@@ -52,61 +66,73 @@ const vehicles = [
   { route: "SIM1", lat: 40.625, lon: -74.11, bearing: 90, vehicleRef: "w4" },
 ].map((v) => ({ ...v, lineRef: `MTA NYCT_${v.route}`, occupancy: null }));
 
+function boardMonitoring(ids) {
+  return Object.fromEntries(
+    ids.map((id) => [
+      id,
+      {
+        stopCode: id,
+        responseTimestamp: NOW(),
+        fetchedAt: NOW(),
+        arrivals:
+          id === "200535"
+            ? [
+                arrival("SIM8", 3, "MIDTOWN VIA MADISON AV"),
+                arrival("SIM3C", 11, "MIDTOWN VIA N GANNON AV"),
+              ]
+            : [arrival("SIM8", 14, "PORT RICHMOND via WATCHOGUE RD")],
+        alerts: [],
+      },
+    ]),
+  );
+}
+
 async function wireMocks(page) {
+  await page.route("**/data/network-map-*.json", (route) =>
+    route.fulfill({ body: mapBody, contentType: "application/json" }),
+  );
+  await page.route("**/data/network-lines-*.json", (route) =>
+    route.fulfill({ body: linesBody, contentType: "application/json" }),
+  );
+  await page.route("**/data/gtfs-geo-*.json", (route) =>
+    route.fulfill({ json: geoJson }),
+  );
   await page.route("**/api/network/lines", (route) =>
-    route.fulfill({ body: LINES_JSON, contentType: "application/json" }),
+    route.fulfill({ body: linesBody, contentType: "application/json" }),
   );
   await page.route("**/api/network/map", (route) =>
     route.fulfill({ body: mapBody, contentType: "application/json" }),
   );
-  await page.route("**/api/gtfs/geo*", (route) =>
-    route.fulfill({
-      json: {
-        stops: {
-          "200535": { name: "Victory Blvd / Mountainview Av", lat: 40.6164, lon: -74.1331 },
-          "805154": { name: "Slosson Av / Staten Island Expwy", lat: 40.6152, lon: -74.1338 },
-        },
-        routeDirectionStops: { SIM8: { "0": ["200535", "805154"] } },
-        routeDirectionBoardStops: { SIM8: { "0": ["200535"] } },
-        routeDirectionAlightStops: { SIM8: { "0": ["200535"] } },
-        routeDirectionPatterns: {},
-      },
-    }),
-  );
+  await page.route("**/api/gtfs/geo*", (route) => route.fulfill({ json: geoJson }));
   await page.route("**/api/health", (route) =>
     route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
   );
   await page.route("**/api/routes/status*", (route) =>
     route.fulfill({ json: { scheduleReliable: true, routes: [] } }),
   );
+  await page.route("**/api/live/board?*", (route) => {
+    const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    const now = NOW();
+    return route.fulfill({
+      json: {
+        asOf: now,
+        vehicles,
+        vehiclesFetchedAt: now,
+        feedStatus: "ok",
+        monitoring: boardMonitoring(ids),
+        activeRoutes: ["SIM8", "SIM3C"],
+      },
+    });
+  });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       json: { asOf: NOW(), fetchedAt: NOW(), feedStatus: "ok", vehicles, routes: ["SIM8"] },
     }),
   );
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
-        "200535": {
-          stopCode: "200535",
-          responseTimestamp: NOW(),
-          fetchedAt: NOW(),
-          arrivals: [
-            arrival("SIM8", 3, "MIDTOWN VIA MADISON AV"),
-            arrival("SIM3C", 11, "MIDTOWN VIA N GANNON AV"),
-          ],
-          alerts: [],
-        },
-        "805154": {
-          stopCode: "805154",
-          responseTimestamp: NOW(),
-          fetchedAt: NOW(),
-          arrivals: [arrival("SIM8", 14, "PORT RICHMOND via WATCHOGUE RD")],
-          alerts: [],
-        },
-      },
-    }),
-  );
+  await page.route("**/api/stops/monitoring?*", (route) => {
+    const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    return route.fulfill({ json: boardMonitoring(ids) });
+  });
 }
 
 mkdirSync(dirname(OUT), { recursive: true });

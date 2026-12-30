@@ -3,9 +3,10 @@ import {
   MTA_UPSTREAM_TIMEOUT_MS,
   MTA_VEHICLE_MONITORING_DETAIL_LEVEL,
 } from "../../config/mta-upstream";
+import { maybeRewriteUpstreamUrl, type UpstreamMockEnv } from "../upstream/mock-origin";
 import { fixtureFileName } from "./fixtures";
 
-export type MtaEnv = {
+export type MtaEnv = UpstreamMockEnv & {
   MTA_BUSTIME_API_KEY?: string;
   /** Set to "operator" to use the agency-wide vehicle feed instead of per-line fetches. */
   MTA_VEHICLE_FETCH_MODE?: string;
@@ -96,12 +97,13 @@ export async function fetchMtaJson<T extends JsonBody>(
   }
 
   url.searchParams.set("key", apiKey);
+  const fetchUrl = maybeRewriteUpstreamUrl(url, env);
   const isOperatorVehicle =
-    url.searchParams.has("OperatorRef") && !url.searchParams.has("LineRef");
+    fetchUrl.searchParams.has("OperatorRef") && !fetchUrl.searchParams.has("LineRef");
   const timeoutMs = isOperatorVehicle
     ? MTA_OPERATOR_VEHICLE_TIMEOUT_MS
     : MTA_UPSTREAM_TIMEOUT_MS;
-  const response = await fetch(url.toString(), {
+  const response = await fetch(fetchUrl.toString(), {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(timeoutMs),
   });

@@ -37,7 +37,7 @@ export type NearbySimStopRow = {
  * commute's GTFS direction (a stop used only by buses heading the other way
  * is excluded, so "To Manhattan" never lists a stop for Staten Island-bound buses).
  */
-type NearbyStopsBundle = Pick<
+export type NearbyStopsBundle = Pick<
   GtfsScheduleBundle,
   "stops" | "routeDirectionStops" | "routeDirectionPatterns"
 >;
@@ -97,7 +97,7 @@ export function scopedSimStopIds(
 }
 
 export function findNearbySimStops(
-  bundle: GtfsScheduleBundle,
+  bundle: NearbyStopsBundle,
   lat: number,
   lon: number,
   nearMiles: number | null = ARRIVALS_NEAR_MILES,
@@ -119,7 +119,7 @@ export const ARRIVALS_FALLBACK_STOP_COUNT = 3;
  * (`beyondRange` is true then).
  */
 export function findNearbyOrNearestSimStops(
-  bundle: GtfsScheduleBundle,
+  bundle: NearbyStopsBundle,
   lat: number,
   lon: number,
   count: number = ARRIVALS_FALLBACK_STOP_COUNT,

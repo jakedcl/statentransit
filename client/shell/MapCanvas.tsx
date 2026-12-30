@@ -19,6 +19,7 @@ import {
   fetchNetworkVehicles,
   fetchRouteVehicles,
 } from "../lib/api";
+import { useAdaptiveInterval } from "../hooks/useAdaptiveInterval";
 import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
@@ -537,8 +538,10 @@ export default function MapCanvas() {
   }, []);
 
   useEffect(() => {
+    if (scene.liveBoardPolling) {
+      return;
+    }
     let cancelled = false;
-    let intervalId = 0;
     let fastRetryId = 0;
     const mountedAt = Date.now();
     let loadedAt: number | null = null;
@@ -591,10 +594,6 @@ export default function MapCanvas() {
 
     void loadVehicles().catch(() => undefined);
 
-    intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
-    }, NETWORK_VEHICLES_POLL_MS);
-
     const onVis = () => {
       if (document.visibilityState !== "visible") return;
       if (Date.now() - mountedAt < BUS_MOUNT_VISIBILITY_GRACE_MS) return;
@@ -604,57 +603,51 @@ export default function MapCanvas() {
 
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
       window.clearTimeout(fastRetryId);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [scene.liveBoardPolling]);
+
+  useAdaptiveInterval(() => {
+    if (sceneRef.current.liveBoardPolling) return;
+    refreshVehiclesRef.current();
+  }, NETWORK_VEHICLES_POLL_MS, [scene.liveBoardPolling]);
 
   useEffect(() => {
+    if (scene.liveBoardPolling && scene.networkVehicles) {
+      setVehicles(scene.networkVehicles);
+      setVehiclesKnown(true);
+      setBusFailures(0);
+    }
+  }, [scene.liveBoardPolling, scene.networkVehicles, scene.networkVehiclesFetchedAt]);
+
+  useAdaptiveInterval(() => {
     const route = scene.selectedRoute;
     if (!route || scene.trip) {
       setRoutePageVehicles([]);
       return;
     }
-    let cancelled = false;
-    let intervalId = 0;
-    const load = async () => {
-      try {
-        const payload = await fetchRouteVehicles(route);
-        if (cancelled) return;
+    void fetchRouteVehicles(route)
+      .then((payload) => {
         setRoutePageVehicles(
           payload.vehicles
             .map((v) => routeVehicleToCompact(v, route, payload.lineRef))
             .filter((v): v is CompactNetworkVehicle => v !== null),
         );
-      } catch {
-        if (!cancelled) setRoutePageVehicles([]);
-      }
-    };
-    void load();
-    intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, NETWORK_VEHICLES_POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-      setRoutePageVehicles([]);
-    };
-  }, [scene.selectedRoute, scene.trip]);
+      })
+      .catch(() => setRoutePageVehicles([]));
+  }, NETWORK_VEHICLES_POLL_MS, [scene.selectedRoute, scene.trip]);
 
-  useEffect(() => {
+  useAdaptiveInterval(() => {
     const trip = scene.trip;
     if (!trip) {
       setPlanTripVehicles([]);
       setPlanTripVehiclesKnown(false);
       return;
     }
-    let cancelled = false;
     const plan = planShapeFromOption(trip.option);
-    const load = async () => {
-      try {
-        const { vehicles: routeRows } = await fetchRouteVehicles(trip.option.routeShortName);
-        if (cancelled) return;
+    void fetchRouteVehicles(trip.option.routeShortName)
+      .then(({ vehicles: routeRows }) => {
         const approaching = filterPlanApproachingBuses(routeRows, plan).filter(
           (v) => v.trackingState === "live",
         );
@@ -664,24 +657,12 @@ export default function MapCanvas() {
             .filter((v): v is CompactNetworkVehicle => v !== null),
         );
         setPlanTripVehiclesKnown(true);
-      } catch {
-        if (!cancelled) {
-          setPlanTripVehicles([]);
-          setPlanTripVehiclesKnown(false);
-        }
-      }
-    };
-    void load();
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, NETWORK_VEHICLES_POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-      setPlanTripVehicles([]);
-      setPlanTripVehiclesKnown(false);
-    };
-  }, [scene.trip]);
+      })
+      .catch(() => {
+        setPlanTripVehicles([]);
+        setPlanTripVehiclesKnown(false);
+      });
+  }, NETWORK_VEHICLES_POLL_MS, [scene.trip]);
 
   useEffect(() => {
     const onFocus = () => refreshVehiclesRef.current();
@@ -689,9 +670,15 @@ export default function MapCanvas() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  // Scheduled-active routes: once on load, then every few minutes while visible. A failure keeps the
-  // last good answer (or none, which falls back to the vehicles feed alone).
+  const refreshRouteStatusRef = useRef<() => void>(() => undefined);
+
   useEffect(() => {
+    if (scene.liveBoardPolling) {
+      if (scene.activeRoutes) {
+        setRouteStatus([...scene.activeRoutes]);
+      }
+      return;
+    }
     let cancelled = false;
     const load = () => {
       void fetchActiveRoutes(mapDirection)
@@ -700,15 +687,17 @@ export default function MapCanvas() {
         })
         .catch(() => undefined);
     };
+    refreshRouteStatusRef.current = load;
     load();
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, ROUTE_STATUS_POLL_MS);
     return () => {
       cancelled = true;
-      clearInterval(id);
     };
-  }, [mapDirection]);
+  }, [mapDirection, scene.liveBoardPolling, scene.activeRoutes]);
+
+  useAdaptiveInterval(() => {
+    if (sceneRef.current.liveBoardPolling) return;
+    refreshRouteStatusRef.current();
+  }, ROUTE_STATUS_POLL_MS, [mapDirection, scene.liveBoardPolling]);
 
   // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
   useEffect(() => {
@@ -1744,7 +1733,9 @@ export default function MapCanvas() {
     ? { text: overlay, role: "alert" as const, extraClass: "" }
     : !mapReady
       ? { text: "Loading map…", role: undefined, extraClass: "" }
-      : busFailures >= 2 && !scene.trip
+      : (busFailures >= 2 ||
+          (scene.liveBoardPolling && scene.networkVehiclesFeedFailed)) &&
+          !scene.trip
         ? {
             text: "Buses aren't on the map yet.",
             role: "status" as const,

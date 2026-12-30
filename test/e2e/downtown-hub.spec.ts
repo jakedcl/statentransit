@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { DOWNTOWN_HUB } from "../../config/downtown-hub.data";
 import { semanticDirectionForRouteGtfs } from "../../config/route-travel-semantic";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 
 const SI_HOME = { lat: 40.6149, lon: -74.1345 };
 
@@ -36,42 +36,39 @@ async function mockMonitoring(page: Page) {
     route.fulfill({ json: { ok: true, fixtureMode: false, scheduleReliable: true } }),
   );
   const requested: string[][] = [];
-  await page.route("**/api/stops/monitoring?*", (route) => {
-    const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+  await routeArrivalsPollBatch(page, (ids) => {
     requested.push(ids);
     const now = Date.now();
-    return route.fulfill({
-      json: Object.fromEntries(
-        ids.map((id) => {
-          const mins = minutesFor(id);
-          const { route: routeShortName, directionId } = siBoundRouteAt(id);
-          const iso = new Date(now + mins * 60_000).toISOString();
-          return [
-            id,
-            {
-              stopCode: id,
-              fetchedAt: new Date(now).toISOString(),
-              responseTimestamp: new Date(now).toISOString(),
-              alerts: [],
-              arrivals: [
-                {
-                  lineRef: `MTA NYCT_${routeShortName}`,
-                  routeShortName,
-                  directionId,
-                  destinationName: "Staten Island",
-                  expectedArrivalTime: iso,
-                  aimedArrivalTime: iso,
-                  minutesAway: mins,
-                  trackingState: "live",
-                  vehicleRef: `bus-${id}`,
-                  tripId: `trip-${id}`,
-                },
-              ],
-            },
-          ];
-        }),
-      ),
-    });
+    return Object.fromEntries(
+      ids.map((id) => {
+        const mins = minutesFor(id);
+        const { route: routeShortName, directionId } = siBoundRouteAt(id);
+        const iso = new Date(now + mins * 60_000).toISOString();
+        return [
+          id,
+          {
+            stopCode: id,
+            fetchedAt: new Date(now).toISOString(),
+            responseTimestamp: new Date(now).toISOString(),
+            alerts: [],
+            arrivals: [
+              {
+                lineRef: `MTA NYCT_${routeShortName}`,
+                routeShortName,
+                directionId,
+                destinationName: "Staten Island",
+                expectedArrivalTime: iso,
+                aimedArrivalTime: iso,
+                minutesAway: mins,
+                trackingState: "live",
+                vehicleRef: `bus-${id}`,
+                tripId: `trip-${id}`,
+              },
+            ],
+          },
+        ];
+      }),
+    );
   });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { asOf: new Date().toISOString(), vehicles: [], routes: [] } }),
@@ -126,16 +123,17 @@ test.describe("Downtown hub preset", () => {
     const hubItem = page.getByRole("menuitem", { name: /Downtown Manhattan/ });
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} lines to Staten Island`);
     const monitoringAfterHub = page.waitForResponse(
-      (r) => r.url().includes("/api/stops/monitoring") && r.ok(),
+      (r) =>
+        (r.url().includes("/api/live/board") || r.url().includes("/api/stops/monitoring")) &&
+        r.ok(),
     );
     await hubItem.click();
     await monitoringAfterHub;
 
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
-    const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Downtown Manhattan");
-    await expect(note).toContainText("Broadway / Barclay St");
-    await expect(note).toContainText("To Staten Island · soonest first");
+    const label = page.getByTestId("nearby-stops-location");
+    await expect(label).toContainText("Downtown Manhattan");
+    await expect(page.getByTestId("hub-note")).toHaveCount(0);
     const stored = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("statentransit.userLocation") ?? "null"),
     );
@@ -182,10 +180,11 @@ test.describe("Downtown hub preset", () => {
 
     // Survives a reload.
     await page.reload();
-    await expect(page.getByTestId("hub-note")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible({ timeout: 20_000 });
 
-    // One tap back to GPS (Nearby hides while locating; wait for storage to update).
-    await page.getByTestId("hub-note").getByRole("button", { name: "Use my location" }).click();
+    // One tap back to GPS via the header label menu.
+    await page.getByTestId("nearby-stops-location").click();
+    await page.getByRole("menuitem", { name: "Use my location" }).click();
     await expect
       .poll(async () => {
         const back = await page.evaluate(() =>
@@ -194,7 +193,7 @@ test.describe("Downtown hub preset", () => {
         return back?.source ?? null;
       })
       .toBe("gps");
-    await expect(page.getByTestId("hub-note")).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.getByTestId("nearby-stops-location")).toHaveCount(0, { timeout: 20_000 });
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
   });
 
@@ -213,12 +212,12 @@ test.describe("Downtown hub preset", () => {
     await page.goto("/");
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "I’m in Manhattan", exact: true }).click();
-    await expect(page.getByTestId("hub-note")).toBeVisible();
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible();
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
   });
 });
 
-test.describe("Downtown hub note layout", () => {
+test.describe("Downtown hub header label", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
   async function seedHub(page: Page) {
@@ -235,25 +234,20 @@ test.describe("Downtown hub note layout", () => {
     }, DOWNTOWN_HUB);
     await mockMonitoring(page);
     await page.goto("/");
-    await expect(page.getByTestId("hub-note")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible({ timeout: 20_000 });
   }
 
-  test("desktop: near-stop name stays readable above Use my location", async ({ page }) => {
+  test("desktop: hub label sits left of refresh", async ({ page }) => {
     await seedHub(page);
-    const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Broadway / Barclay St");
+    const head = page.locator(".nearby-stops__head");
+    const label = page.getByTestId("nearby-stops-location");
+    await expect(label).toContainText("Downtown Manhattan");
 
-    const text = note.locator(".hub-note__text");
-    const action = note.getByRole("button", { name: "Use my location" });
-    const textBox = await text.boundingBox();
-    const actionBox = await action.boundingBox();
-    expect(textBox).not.toBeNull();
-    expect(actionBox).not.toBeNull();
-    expect(actionBox!.y).toBeGreaterThanOrEqual(textBox!.y + textBox!.height - 2);
-
-    const barclay = text.getByText(/Barclay St/);
-    const barclayBox = await barclay.boundingBox();
-    expect(barclayBox).not.toBeNull();
-    expect(barclayBox!.x + barclayBox!.width).toBeLessThanOrEqual(textBox!.x + textBox!.width + 1);
+    const refresh = head.getByRole("button", { name: "Refresh arrivals" });
+    const labelBox = await label.boundingBox();
+    const refreshBox = await refresh.boundingBox();
+    expect(labelBox).not.toBeNull();
+    expect(refreshBox).not.toBeNull();
+    expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(refreshBox!.x + 2);
   });
 });

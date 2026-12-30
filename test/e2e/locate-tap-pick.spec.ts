@@ -92,10 +92,9 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     await clickButton(page, customPickerDialog(page).getByRole("button", { name: "Use this spot" }));
     await expect(page.getByRole("dialog", { name: "Pick another spot" })).toHaveCount(0);
     await expect(sheet).toHaveAttribute("data-snap", "half");
-    const note = page.getByTestId("hub-note");
-    await expect(note).toBeVisible();
-    await expect(note).toContainText("Picked spot");
-    await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
+    const label = page.getByTestId("nearby-stops-location");
+    await expect(label).toBeVisible();
+    await expect(page.getByTestId("hub-note")).toHaveCount(0);
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
 
     const stored = await page.evaluate(() =>

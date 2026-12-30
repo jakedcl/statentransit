@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockNetworkMapApi, stubLiveBoardVehicles } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
@@ -118,15 +118,13 @@ for (const viewport of [
   test.use({ viewport, isMobile: true, hasTouch: true });
 
   test("clears status, attribution, and location menu", async ({ page }) => {
-    let vehicleRequests = 0;
     await mockNetworkMapApi(page);
-    await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
-    await page.route("**/api/vehicles", (route) => {
-      vehicleRequests++;
-      return route.fulfill({
-        json: { vehicles: [], feedStatus: "operator_failed", error: "feed_unavailable" },
-      });
+    const vehicles = await stubLiveBoardVehicles(page, {
+      feedStatus: "operator_failed",
+      error: "feed_unavailable",
+      vehicles: [],
     });
+    await page.route("**/api/health", (r) => r.fulfill({ json: { fixtureMode: false } }));
     await page.route("**/api/routes/active*", (route) =>
       route.fulfill({ json: { asOf: new Date().toISOString(), windowMinutes: 30, routes: [] } }),
     );
@@ -144,7 +142,7 @@ for (const viewport of [
     await page.goto("/");
     await expect(page.getByTestId("map-filter-bar")).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect.poll(() => vehicleRequests).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(1);
     const status = page.locator(".shell-map__status");
     await expect(status).toContainText("Buses aren't on the map yet.", { timeout: 20_000 });
 

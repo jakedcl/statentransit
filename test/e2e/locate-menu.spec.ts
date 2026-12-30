@@ -49,10 +49,9 @@ test("locate menu and custom location indicator", async ({ page }) => {
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
     timeout: 20_000,
   });
-  const note = page.getByTestId("hub-note");
-  await expect(note).toBeVisible();
-  await expect(note).toContainText("Test pin");
-  await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
+  const label = page.getByTestId("nearby-stops-location");
+  await expect(label).toBeVisible();
+  await expect(label).toContainText(/^Near /);
   await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
   await expect(page.locator(".network-map-host .network-custom-location")).toBeVisible();
   await expect(page.locator(".network-map-host .network-user-location")).toHaveCount(0);

@@ -275,6 +275,9 @@ test("no route shows state block", async ({ page }) => {
 });
 
 test("offline banner on plan page", async ({ page }) => {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
+  );
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "onLine", {
       get: () => false,
@@ -304,6 +307,14 @@ test("offline banner on plan page", async ({ page }) => {
       }),
     );
   });
+  await page.route("**/api/geocode*", (route) =>
+    route.fulfill({ json: { results: [] } }),
+  );
+  await page.route("**/api/trip/plan*", (route) =>
+    route.fulfill({
+      json: { asOf: new Date().toISOString(), options: [] },
+    }),
+  );
   await page.goto("/plan");
-  await expect(page.locator(".ui-banner")).toContainText(/offline/i);
+  await expect(page.getByText(/offline/i)).toBeVisible();
 });

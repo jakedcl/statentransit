@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 const SI = { lat: 40.6149, lon: -74.1345 };
 
@@ -21,9 +21,7 @@ test.describe("SIM route pill sizing", () => {
       { "200535": "SIM34" },
     );
     const at = new Date(Date.now() + 8 * 60_000).toISOString();
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: {
+    await routeArrivalsPollBatchStatic(page, {
           "200535": {
             arrivals: [
               {
@@ -41,9 +39,7 @@ test.describe("SIM route pill sizing", () => {
             ],
             alerts: [],
           },
-        },
-      }),
-    );
+        });
     await page.route("**/api/vehicles", (route) =>
       route.fulfill({ json: { vehicles: [], routes: [] } }),
     );
@@ -86,9 +82,7 @@ test.describe("SIM route pill sizing", () => {
       "to_city",
       { "200535": "SIM34" },
     );
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: {
+    await routeArrivalsPollBatchStatic(page, {
           "200535": {
             arrivals: [
               { routeShortName: "SIM34", directionId: 0, destinationName: "MIDTOWN", minutesAway: 3, trackingState: "live", vehicleRef: "a" },
@@ -97,9 +91,7 @@ test.describe("SIM route pill sizing", () => {
             ],
             alerts: [],
           },
-        },
-      }),
-    );
+        });
     await page.goto("/");
     await expect(
       page.getByRole("img", { name: "3 minutes, 58 minutes" }),
@@ -116,9 +108,7 @@ test.describe("SIM route pill sizing", () => {
       "to_city",
       { "200535": "SIM34" },
     );
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({
-        json: {
+    await routeArrivalsPollBatchStatic(page, {
           "200535": {
             arrivals: [8, 24, 33].map((minutesAway, i) => ({
               lineRef: "MTA NYCT_SIM34",
@@ -132,9 +122,7 @@ test.describe("SIM route pill sizing", () => {
             })),
             alerts: [],
           },
-        },
-      }),
-    );
+        });
     await page.addInitScript(() => {
       localStorage.setItem(
         "statentransit.userLocation",

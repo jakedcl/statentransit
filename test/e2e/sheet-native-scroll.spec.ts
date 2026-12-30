@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 import { touchSwipe } from "./helpers/sheet-touch";
 
 const VIEWPORT = { width: 375, height: 812 };
@@ -14,7 +15,6 @@ async function mockHomeArrivals(page: import("@playwright/test").Page) {
       }),
     );
   });
-  const { mockGtfsGeoNearbyStops } = await import("./helpers/mock-network-map-api");
   await mockGtfsGeoNearbyStops(page, [
     {
       stopId: "200535",
@@ -29,9 +29,7 @@ async function mockHomeArrivals(page: import("@playwright/test").Page) {
       lon: -74.135,
     },
   ]);
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [
             {
@@ -45,9 +43,7 @@ async function mockHomeArrivals(page: import("@playwright/test").Page) {
           alerts: [],
         },
         "203614": { arrivals: [], alerts: [] },
-      },
-    }),
-  );
+      });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),
   );
@@ -62,7 +58,6 @@ test.describe("sheet native content scroll", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    const { mockNetworkMapApi } = await import("./helpers/mock-network-map-api");
     await mockNetworkMapApi(page);
     await mockHomeArrivals(page);
     await page.goto("/");
@@ -99,10 +94,23 @@ test.describe("sheet native content scroll", () => {
         true,
       );
     });
-    const box = (await content.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height * 0.55;
-    await touchSwipe(page, x, y, x, y + 120, 10);
+    const coords = await content.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2,
+        y: r.top + Math.min(r.height * 0.55, r.height - 24),
+      };
+    });
+    await touchSwipe(
+      page,
+      coords.x,
+      coords.y,
+      coords.x,
+      coords.y + 120,
+      10,
+      16,
+      ".sheet__content",
+    );
     const prevented = await page.evaluate(
       () => (window as unknown as { __sheetMovePrevented: number }).__sheetMovePrevented,
     );

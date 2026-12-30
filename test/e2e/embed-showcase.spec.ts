@@ -11,35 +11,50 @@ async function mockEmbedApis(page: import("@playwright/test").Page) {
   await page.route("**/api/routes/status*", (route) =>
     route.fulfill({ json: { scheduleReliable: true, routes: [] } }),
   );
+  const boardMonitoring = (ids: string[]) => {
+    const now = Date.now();
+    return Object.fromEntries(
+      ids.map((id, index) => [
+        id,
+        {
+          stopCode: id,
+          fetchedAt: new Date(now).toISOString(),
+          responseTimestamp: new Date(now).toISOString(),
+          alerts: [],
+          arrivals: [
+            {
+              lineRef: "MTA NYCT_SIM33",
+              routeShortName: "SIM33",
+              directionId: 1,
+              destinationName: "Staten Island",
+              expectedArrivalTime: new Date(now + (5 + index) * 60_000).toISOString(),
+              aimedArrivalTime: new Date(now + (5 + index) * 60_000).toISOString(),
+              minutesAway: 5 + index,
+              trackingState: "live",
+              vehicleRef: `bus-${id}`,
+              tripId: `trip-${id}`,
+            },
+          ],
+        },
+      ]),
+    );
+  };
   await page.route("**/api/stops/monitoring?*", (route) => {
     const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
-    const now = Date.now();
+    return route.fulfill({ json: boardMonitoring(ids) });
+  });
+  await page.route("**/api/live/board?*", (route) => {
+    const ids = new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    const now = new Date().toISOString();
     return route.fulfill({
-      json: Object.fromEntries(
-        ids.map((id, index) => [
-          id,
-          {
-            stopCode: id,
-            fetchedAt: new Date(now).toISOString(),
-            responseTimestamp: new Date(now).toISOString(),
-            alerts: [],
-            arrivals: [
-              {
-                lineRef: "MTA NYCT_SIM33",
-                routeShortName: "SIM33",
-                directionId: 1,
-                destinationName: "Staten Island",
-                expectedArrivalTime: new Date(now + (5 + index) * 60_000).toISOString(),
-                aimedArrivalTime: new Date(now + (5 + index) * 60_000).toISOString(),
-                minutesAway: 5 + index,
-                trackingState: "live",
-                vehicleRef: `bus-${id}`,
-                tripId: `trip-${id}`,
-              },
-            ],
-          },
-        ]),
-      ),
+      json: {
+        asOf: now,
+        vehicles: [],
+        vehiclesFetchedAt: now,
+        feedStatus: "ok",
+        monitoring: boardMonitoring(ids),
+        activeRoutes: ["SIM33"],
+      },
     });
   });
   await page.route("**/api/vehicles", (route) =>
@@ -72,13 +87,14 @@ test.describe("SimBus Lite embed", () => {
     await expect(page.locator(".where-to-row")).toHaveCount(0);
     await expect(page.locator(".network-map-host")).toBeVisible();
     await expect(page.locator(".nearby-stops__head")).toContainText("Nearby stops");
+    await expect(page.locator(".welcome-page")).toHaveCount(0);
     await expect(page.locator(".arrivals-stop-list .stop-card--arrivals").first()).toBeVisible({
       timeout: 30_000,
     });
-    await expect
-      .poll(() => page.locator(".network-map-host").getAttribute("data-map-lat"))
-      .not.toBeNull();
-    const mapLat = await page.locator(".network-map-host").getAttribute("data-map-lat");
+    const mapHost = page.locator(".network-map-host");
+    await expect(mapHost).toHaveAttribute("data-map-init", /.+/, { timeout: 60_000 });
+    await expect(mapHost).toHaveAttribute("data-map-lat", /.+/);
+    const mapLat = await mapHost.getAttribute("data-map-lat");
     expect(Number(mapLat)).toBeCloseTo(DOWNTOWN_HUB.lat, 0);
   });
 });

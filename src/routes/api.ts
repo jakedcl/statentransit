@@ -19,6 +19,7 @@ import {
   routesActiveHandler,
   routesStatusHandler,
 } from "./route-routes";
+import { liveBoardHandler } from "./live-board-routes";
 import {
   stopInfoHandler,
   stopMonitoringHandler,
@@ -29,6 +30,8 @@ import { trip } from "./trip-plan-routes";
 export type AppEnv = {
   Bindings: {
     MTA_BUSTIME_API_KEY?: string;
+    /** Local/load tests only: redirect MTA, Nominatim, geosearch, alerts HTTP to a mock. */
+    UPSTREAM_MOCK_ORIGIN?: string;
     ASSETS: Fetcher;
     /** Feedback form. Absent on previews and local dev, where the form says it isn't connected. */
     FEEDBACK_DB?: D1Database;
@@ -65,6 +68,7 @@ api.get("/network/map", networkMapHandler);
 api.get("/network/lines", networkMapLinesHandler);
 api.get("/routes/:routeRef/layout", routeLayoutHandler);
 api.get("/vehicles", networkVehiclesHandler);
+api.get("/live/board", liveBoardHandler);
 
 api.get("/stops/nearby", stopsNearbyHandler);
 api.get("/routes/nearby", routesNearbyHandler);

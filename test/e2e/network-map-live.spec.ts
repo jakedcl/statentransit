@@ -12,7 +12,9 @@ test.describe("network map (live /api/network/map)", () => {
     await mockNetworkMapApi(page);
     const mapLoaded = page.waitForResponse(
       (r) =>
-        (r.url().includes("/api/network/map") ||
+        (r.url().includes("/data/network-map-") ||
+          r.url().includes("/data/network-lines-") ||
+          r.url().includes("/api/network/map") ||
           r.url().includes("/api/network/lines")) &&
         r.status() === 200,
       { timeout: 30_000 },

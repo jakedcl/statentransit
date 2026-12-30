@@ -19,7 +19,9 @@ import type {
   GtfsGeoBundle,
 } from "./types";
 import { directionShapesFromLines } from "./bus-route-bearing";
-import { ApiError } from "./api-errors";
+import { ApiError, isNonJsonWorkerResponse } from "./api-errors";
+import { STATIC_DATA_MANIFEST } from "@config/static-data-manifest";
+import { notifyServiceBusy } from "./service-busy";
 import type { FeedbackPayload } from "@config/feedback";
 
 /** Live arrivals and map bundles: fail fast instead of endless skeletons. */
@@ -36,15 +38,24 @@ async function getJson<T>(
     cache,
     signal: AbortSignal.timeout(timeoutMs),
   });
+  const contentType = response.headers.get("Content-Type");
   const retryHeader = response.headers.get("Retry-After");
   const retryAfterSeconds =
     retryHeader != null && retryHeader.trim() !== "" ? Number(retryHeader) : null;
-  if (!response.ok) {
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      body = null;
+  if (!response.ok || isNonJsonWorkerResponse(contentType, response.status)) {
+    const busy =
+      response.status === 429 ||
+      response.status === 503 ||
+      response.status >= 500 ||
+      isNonJsonWorkerResponse(contentType, response.status);
+    if (busy) notifyServiceBusy();
+    let body: unknown = null;
+    if (contentType?.toLowerCase().includes("application/json")) {
+      try {
+        body = await response.json();
+      } catch {
+        body = null;
+      }
     }
     if (response.status === 429) {
       throw new ApiError("rate_limited", 429, {
@@ -262,15 +273,19 @@ export async function fetchStopSuggestions(
 }
 
 export async function fetchNetworkMap(): Promise<NetworkMapData> {
-  return getJson("/api/network/map", "no-cache");
+  return getJson(STATIC_DATA_MANIFEST.networkMap, "force-cache");
 }
 
 let networkLinesPromise: Promise<NetworkMapLinesPayload> | null = null;
 
 export async function fetchNetworkMapLines(): Promise<NetworkMapLinesPayload> {
-  networkLinesPromise ??= getJson<NetworkMapLinesPayload>("/api/network/lines", "no-cache").then(
-    (payload) => ({ ...payload, directionShapes: directionShapesFromLines(payload.lines) }),
-  );
+  networkLinesPromise ??= getJson<NetworkMapLinesPayload>(
+    STATIC_DATA_MANIFEST.networkLines,
+    "force-cache",
+  ).then((payload) => ({
+    ...payload,
+    directionShapes: directionShapesFromLines(payload.lines),
+  }));
   return networkLinesPromise.catch((error: unknown) => {
     networkLinesPromise = null;
     throw error;
@@ -293,6 +308,39 @@ export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
   return getJson("/api/vehicles", undefined, NETWORK_VEHICLES_CLIENT_TIMEOUT_MS);
 }
 
+export type LiveBoardPayload = {
+  asOf: string;
+  vehicles: NetworkVehiclesPayload["vehicles"];
+  vehiclesFetchedAt: string;
+  feedStatus: string;
+  monitoring: Record<string, StopMonitoringPayload | null>;
+  activeRoutes: string[] | null;
+};
+
+export async function fetchLiveBoard(
+  stopIds: string[],
+  travelDirection: string,
+  opts?: { includeActiveRoutes?: boolean },
+): Promise<LiveBoardPayload> {
+  if (stopIds.length === 0) {
+    throw new Error("fetchLiveBoard requires stop ids");
+  }
+  const params = new URLSearchParams({
+    ids: stopIds.join(","),
+    travelDirection,
+  });
+  if (opts?.includeActiveRoutes) params.set("activeRoutes", "1");
+  const payload = await getJson<LiveBoardPayload>(
+    `/api/live/board?${params}`,
+    undefined,
+    NETWORK_VEHICLES_CLIENT_TIMEOUT_MS,
+  );
+  for (const [id, row] of Object.entries(payload.monitoring ?? {})) {
+    rememberArrivals(id, row);
+  }
+  return payload;
+}
+
 let gtfsGeoPromise: Promise<GtfsGeoBundle> | null = null;
 let gtfsGeoLoaded: GtfsGeoBundle | null = null;
 
@@ -313,7 +361,7 @@ export async function fetchGtfsGeoBundle(): Promise<GtfsGeoBundle> {
   } catch {
     /* ignore */
   }
-  gtfsGeoPromise ??= getJson<GtfsGeoBundle>("/api/gtfs/geo", "default").then(
+  gtfsGeoPromise ??= getJson<GtfsGeoBundle>(STATIC_DATA_MANIFEST.gtfsGeo, "force-cache").then(
     (bundle) => (gtfsGeoLoaded = bundle),
     (error: unknown) => {
       gtfsGeoPromise = null;

@@ -90,6 +90,10 @@ export type SceneState = {
   /** Latest `/api/vehicles` payload for the map (route sheet reuses this instead of per-route polls). */
   networkVehicles: CompactNetworkVehicle[] | null;
   networkVehiclesFetchedAt: string | null;
+  /** Set when `/api/live/board` reports `operator_failed` (map status while arrivals may still load). */
+  networkVehiclesFeedFailed: boolean;
+  /** Home arrivals feed drives `/api/live/board` (map skips its own vehicle poll). */
+  liveBoardPolling: boolean;
   /** `/?embed=1` portfolio showcase: full-color network map, no chrome, no deep links. */
   embedShowcase: boolean;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
@@ -102,6 +106,8 @@ export type SceneState = {
   gpsOutsideServiceArea: boolean;
   /** Home banner asks to open the custom location picker (LocationMenuControl handles). */
   locateCustomPickerOpen: boolean;
+  /** Nearby stops header label asks to open the location menu (LocationMenuControl handles). */
+  locateMenuOpenRequest: boolean;
   /** Draggable pin while picking a custom location on the map. */
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
@@ -130,12 +136,15 @@ export const EMPTY_SCENE: SceneState = {
   activeRoutes: null,
   networkVehicles: null,
   networkVehiclesFetchedAt: null,
+  networkVehiclesFeedFailed: false,
+  liveBoardPolling: false,
   embedShowcase: false,
   userLocation: null,
   userLocationIsCustom: false,
   userLocationAtHub: false,
   gpsOutsideServiceArea: false,
   locateCustomPickerOpen: false,
+  locateMenuOpenRequest: false,
   locationPick: null,
   deviceGps: null,
   arrivalsNearMiles: null,
