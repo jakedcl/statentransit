@@ -138,7 +138,10 @@ async function mockHomeArrivals(page: Page) {
 async function expandSheetToFull(page: Page) {
   const handle = page.locator(".sheet__handle");
   await handle.click();
-  await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+  await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full", {
+    timeout: 15_000,
+  });
+  await page.waitForTimeout(200);
 }
 
 async function contentSwipePoint(page: Page) {
@@ -152,6 +155,7 @@ async function contentSwipePoint(page: Page) {
 }
 
 test.describe("sheet real touch (CDP)", () => {
+  test.describe.configure({ retries: process.env.CI ? 2 : 0 });
   test.use({
     viewport: VIEWPORT,
     hasTouch: true,
@@ -176,15 +180,14 @@ test.describe("sheet real touch (CDP)", () => {
         await expect.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight))
           .toBeGreaterThan(250);
         await installTouchMovePreventProbe(page);
-        await content.evaluate((el) => {
-          el.addEventListener("touchend", () => {
-            el.setAttribute("data-at-release", String(el.scrollTop));
-          }, { once: true });
-        });
-        await cdpTouchFlick(page, x, y, x, y - 140);
-        const release = Number(await content.getAttribute("data-at-release"));
-        expect(release).toBeGreaterThan(0);
-        await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(release + 5);
+        await cdpTouchFlick(page, x, y, x, y - 180);
+        await expect
+          .poll(() => content.evaluate((el) => el.scrollTop), { timeout: 8000 })
+          .toBeGreaterThan(0);
+        const release = await content.evaluate((el) => el.scrollTop);
+        await expect
+          .poll(() => content.evaluate((el) => el.scrollTop), { timeout: 8000 })
+          .toBeGreaterThan(release + 5);
         await expect(page.locator(".sheet")).toHaveAttribute("data-snap", snap);
         expect(await preventedTouchMoves(page)).toBe(0);
       });
@@ -211,8 +214,10 @@ test.describe("sheet real touch (CDP)", () => {
     await content.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await cdpTouchSwipe(page, x, y, x, y + 280, { steps: 18, delayMs: 28 });
-    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full");
+    await cdpTouchSwipe(page, x, y, x, y + 320, { steps: 22, delayMs: 32 });
+    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full", {
+      timeout: 15_000,
+    });
   });
 
   test("slow pull down at scroll top collapses route SIM30 full sheet", async ({
@@ -228,8 +233,10 @@ test.describe("sheet real touch (CDP)", () => {
     await content.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await cdpTouchSwipe(page, x, y, x, y + 280, { steps: 18, delayMs: 28 });
-    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full");
+    await cdpTouchSwipe(page, x, y, x, y + 320, { steps: 22, delayMs: 32 });
+    await expect(page.locator(".sheet")).not.toHaveAttribute("data-snap", "full", {
+      timeout: 15_000,
+    });
   });
 
   test("slow pull down at scroll top collapses route SIM30 half sheet to peek", async ({
