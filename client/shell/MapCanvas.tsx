@@ -84,7 +84,7 @@ import {
 } from "../lib/line-choice-layout";
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
 import { readUserLocation } from "../lib/user-location";
-import { siferryEnabled } from "@config/multimodal-hubs";
+import { siferryEnabled, siferryTerminalByStopId } from "@config/multimodal-hubs";
 import { stopPageHref } from "../lib/route-hrefs";
 import { ferryTerminalAt, siferryLayersReady, syncSiferryLayers } from "../lib/ferry-layers";
 import type { DeviceGps } from "./scene";
@@ -1164,6 +1164,10 @@ export default function MapCanvas() {
           resolveStopClusterByKey(clustersRef.current, s.selectedStopKey) ??
           stopPlaceFromMap(mapData, s.selectedStopKey))
         : undefined;
+      const ferryTerminal =
+        s.selectedStopKey && siferryEnabled()
+          ? siferryTerminalByStopId(s.selectedStopKey)
+          : null;
       let mode: string;
       if (s.focus) {
         camera.jumpTo({
@@ -1181,6 +1185,12 @@ export default function MapCanvas() {
       } else if (stopCluster) {
         camera.jumpTo({
           center: [stopCluster.lon, stopCluster.lat],
+          zoom: urlZoom ?? STOP_FOCUS_ZOOM,
+        });
+        mode = "stop";
+      } else if (ferryTerminal) {
+        camera.jumpTo({
+          center: [ferryTerminal.lon, ferryTerminal.lat],
           zoom: urlZoom ?? STOP_FOCUS_ZOOM,
         });
         mode = "stop";
@@ -1459,6 +1469,11 @@ export default function MapCanvas() {
       : undefined;
   }, [scene.selectedStopKey, clusterByKey, clusters, mapData]);
 
+  const selectedFerry = useMemo(() => {
+    if (!scene.selectedStopKey || !siferryEnabled()) return null;
+    return siferryTerminalByStopId(scene.selectedStopKey);
+  }, [scene.selectedStopKey]);
+
   const lastStopKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const map = mapRef.current;
@@ -1466,6 +1481,15 @@ export default function MapCanvas() {
     stopMarkerRef.current?.remove();
     stopMarkerRef.current = null;
     if (!selectedCluster) {
+      if (selectedFerry) {
+        if (lastStopKeyRef.current !== selectedFerry.stopId) {
+          lastStopKeyRef.current = selectedFerry.stopId;
+          if (!sceneRef.current.focus) {
+            framePointIfNeeded(selectedFerry.lon, selectedFerry.lat);
+          }
+        }
+        return;
+      }
       lastStopKeyRef.current = null;
       return;
     }
@@ -1478,7 +1502,7 @@ export default function MapCanvas() {
         framePointIfNeeded(selectedCluster.lon, selectedCluster.lat);
       }
     }
-  }, [selectedCluster, viewReady, framePointIfNeeded]);
+  }, [selectedCluster, selectedFerry, viewReady, framePointIfNeeded]);
 
   // Explicit focus from a view.
   useEffect(() => {

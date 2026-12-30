@@ -373,6 +373,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 - St. George shows next **6** SI Ferry departures (both directions) from static schedule without live API key.
 - Map shows SIF line; layer can hide ferries.
+- Terminal taps use the same camera controller as stop taps: the camera stays put unless the terminal is hidden under the sheet, and closing restores the previous camera.
 - `/api/live/board` unchanged for bus-only clients.
 - Nearby ferry uses one cached schedule request, not a second poll loop.
 - Home disclaimer: “Unofficial app. Not run by the MTA or NYC DOT.” Privacy lists NYC DOT ferry schedule as a source.

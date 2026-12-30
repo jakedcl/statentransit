@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { useRoute } from "wouter";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 import {
@@ -8,14 +8,12 @@ import {
 import { FerryTerminalCard } from "../components/FerryCard";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useSheetSnap } from "../shell/BottomSheet";
-import { useSceneFields } from "../shell/scene";
 import {
   fetchSiferryDepartures,
   upcomingSiferryDepartures,
   type SiferryDeparture,
 } from "../lib/siferry";
 
-const STOP_FOCUS_ZOOM = 16;
 const CARD_LIMIT = 6;
 
 export function FerryTerminalView() {
@@ -28,11 +26,6 @@ export function FerryTerminalView() {
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
-  const focus = useMemo(
-    () => (terminal ? { lat: terminal.lat, lon: terminal.lon, zoom: STOP_FOCUS_ZOOM } : null),
-    [terminal],
-  );
-  useSceneFields({ focus });
   useSheetSnap("half");
 
   useEffect(() => {

@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { STATIC_DATA_MANIFEST } from "../../config/static-data-manifest.ts";
 import { mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 import { openLayersPanel } from "./helpers/layers-panel";
+import { waitForMapSettled } from "./helpers/network-map-ready";
+import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-viewport-padding";
 
 const ST_GEORGE = { latitude: 40.644169, longitude: -74.072201 };
 const GEO_JSON = readFileSync(`client/public${STATIC_DATA_MANIFEST.gtfsGeo}`, "utf8");
@@ -53,6 +55,71 @@ async function mockFerrySchedule(page: Page, status = 200) {
     }
     const stopId = new URL(route.request().url()).searchParams.get("stopId") ?? "sif:stgeorge";
     return route.fulfill({ json: departuresFor(stopId) });
+  });
+}
+
+type MapHost = HTMLElement & {
+  __maplibreMap?: import("maplibre-gl").Map;
+  __tapFerryAt?: (lat: number, lon: number) => boolean;
+  __readMapPadding?: () => { top: number; right: number; bottom: number; left: number };
+};
+
+async function readCamera(page: Page) {
+  return page.evaluate(() => {
+    const host = document.querySelector(".network-map-host") as MapHost;
+    const map = host.__maplibreMap!;
+    const c = map.getCenter();
+    return {
+      lat: c.lat,
+      lon: c.lng,
+      zoom: map.getZoom(),
+      bearing: map.getBearing(),
+    };
+  });
+}
+
+function expectCameraClose(
+  actual: { lat: number; lon: number; zoom: number; bearing: number },
+  expected: { lat: number; lon: number; zoom: number; bearing: number },
+) {
+  expect(Math.abs(actual.lat - expected.lat)).toBeLessThan(0.0004);
+  expect(Math.abs(actual.lon - expected.lon)).toBeLessThan(0.0004);
+  expect(Math.abs(actual.zoom - expected.zoom)).toBeLessThan(0.08);
+  expect(Math.abs(actual.bearing - expected.bearing)).toBeLessThan(1);
+}
+
+async function waitForFerryMap(page: Page) {
+  const host = page.locator(".network-map-host");
+  await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+  await expect(host).toHaveAttribute("data-ferry-layer", "on", { timeout: 20_000 });
+  await waitE2eMapPaddingReady(page);
+  await waitForMapSettled(page);
+}
+
+async function tapStGeorgeTerminal(page: Page) {
+  await expect
+    .poll(async () =>
+      page.locator(".network-map-host").evaluate((el) => {
+        const host = el as MapHost;
+        return host.__tapFerryAt?.(40.644169, -74.072201) ?? false;
+      }),
+    )
+    .toBe(true);
+}
+
+async function terminalIsComfortablyVisible(page: Page) {
+  return page.evaluate(() => {
+    const host = document.querySelector(".network-map-host") as MapHost;
+    const map = host.__maplibreMap!;
+    const pad = host.__readMapPadding?.() ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const { x, y } = map.project([-74.072201, 40.644169]);
+    const margin = 28;
+    return (
+      x >= pad.left + margin &&
+      x <= host.clientWidth - pad.right - margin &&
+      y >= pad.top + margin &&
+      y <= host.clientHeight - pad.bottom - margin
+    );
   });
 }
 
@@ -153,6 +220,68 @@ test.describe("Staten Island Ferry", () => {
     await expect(page.getByText("About 25 min crossing")).toBeVisible();
     await expect(page.getByRole("heading", { name: "To Whitehall" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "To St. George" })).toBeVisible();
+  });
+
+  test("tapping a visible terminal keeps the camera, and closing restores it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockFerrySchedule(page);
+    await page.goto("/");
+    await waitForFerryMap(page);
+    await jumpToWithMapPadding(page, { lat: 40.644169, lon: -74.072201 }, 15);
+    await waitForMapSettled(page);
+    await expect.poll(() => terminalIsComfortablyVisible(page)).toBe(true);
+    const before = await readCamera(page);
+
+    await tapStGeorgeTerminal(page);
+    await expect(page).toHaveURL(/\/stop\/sif(?::|%3A)stgeorge/);
+    await expect(page.getByRole("heading", { name: "St. George Ferry Terminal" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await waitForMapSettled(page);
+    expectCameraClose(await readCamera(page), before);
+
+    await page.locator(".sheet__back").tap();
+    await expect(page).toHaveURL(/\/$/);
+    await waitForMapSettled(page);
+    expectCameraClose(await readCamera(page), before);
+  });
+
+  test("tapping a terminal under the sheet pans, and closing restores the camera", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockFerrySchedule(page);
+    await page.goto("/");
+    await waitForFerryMap(page);
+    await page.locator(".network-map-host").evaluate(() => {
+      const host = document.querySelector(".network-map-host") as MapHost;
+      const map = host.__maplibreMap!;
+      map.jumpTo({ center: [-74.072201, 40.644169], zoom: 15, duration: 0 });
+      const projected = map.project([-74.072201, 40.644169]);
+      map.panBy([0, projected.y - (host.clientHeight - 48)], { duration: 0 });
+    });
+    await waitForMapSettled(page);
+    await expect.poll(() => terminalIsComfortablyVisible(page)).toBe(false);
+    const before = await readCamera(page);
+
+    await tapStGeorgeTerminal(page);
+    await expect(page).toHaveURL(/\/stop\/sif(?::|%3A)stgeorge/);
+    await expect(page.getByRole("heading", { name: "St. George Ferry Terminal" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await waitForMapSettled(page);
+    const opened = await readCamera(page);
+    expect(
+      Math.abs(opened.lat - before.lat) > 0.0004 || Math.abs(opened.lon - before.lon) > 0.0004,
+    ).toBe(true);
+    await expect.poll(() => terminalIsComfortablyVisible(page)).toBe(true);
+
+    await page.locator(".sheet__back").tap();
+    await expect(page).toHaveURL(/\/$/);
+    await waitForMapSettled(page);
+    expectCameraClose(await readCamera(page), before);
   });
 
   test("the layer toggle hides ferries", async ({ page }) => {
