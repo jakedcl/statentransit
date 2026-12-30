@@ -3,7 +3,8 @@ import { Button } from "../components/ui/Button";
 import { usePwaInstall } from "../hooks/usePwaInstall";
 import { useWelcomeLiveBuses } from "../hooks/useWelcomeLiveBuses";
 import { WELCOME_APP_PREVIEW_PATH } from "@config/welcome-assets";
-import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
+import { BrandWordmark } from "../components/BrandWordmark";
+import { SITE_TITLE } from "@config/site-share";
 
 export type WelcomeEnterOptions = {
   withGps?: boolean;
@@ -63,7 +64,9 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
               height={60}
               decoding="async"
             />
-            <p class="welcome-brand__name">{SITE_BRAND}</p>
+            <div class="welcome-brand__wordmark">
+              <BrandWordmark />
+            </div>
           </div>
           <h1 class="welcome-headline">Know exactly when your express bus is coming</h1>
           {liveBuses != null ? (

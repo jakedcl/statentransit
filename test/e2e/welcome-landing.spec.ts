@@ -6,7 +6,8 @@ test.describe("welcome landing", () => {
   test("first-time visitor at / sees the welcome screen", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    await expect(page.locator(".welcome-brand__name")).toHaveText("SimBus");
+    await expect(page.locator(".welcome-brand .brand-wordmark__name")).toHaveText("SIMBUS");
+    await expect(page.locator(".welcome-brand .brand-wordmark__live")).toHaveText("Live");
     await expect(page.locator(".welcome-headline")).toBeVisible();
     await expect(page.locator(".welcome-app-preview img")).toBeVisible();
     await expect(page.locator(".welcome-cta-bar").getByRole("button", { name: "Show buses near me" })).toBeVisible();
@@ -28,7 +29,8 @@ test.describe("welcome landing", () => {
       localStorage.setItem("st.welcomeSeen", "1");
     });
     await page.goto("/welcome");
-    await expect(page.locator(".welcome-brand__name")).toHaveText("SimBus");
+    await expect(page.locator(".welcome-brand .brand-wordmark__name")).toHaveText("SIMBUS");
+    await expect(page.locator(".welcome-brand .brand-wordmark__live")).toHaveText("Live");
     await expect(
       page.getByRole("heading", {
         name: "Know exactly when your express bus is coming",

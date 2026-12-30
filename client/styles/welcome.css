@@ -15,7 +15,7 @@ html.welcome-doc body {
   max-height: none;
   overscroll-behavior: auto;
   touch-action: pan-y pinch-zoom;
-  background: linear-gradient(180deg, #f8faff 0%, var(--c-bg) 38%);
+  background: linear-gradient(180deg, var(--c-bg) 0%, var(--c-surface) 45%, var(--c-surface) 100%);
 }
 
 html.welcome-doc #app {
@@ -69,15 +69,22 @@ html.welcome-doc #app {
   width: 60px;
   height: 60px;
   border-radius: 14px;
-  box-shadow: var(--elev-2);
+  border: 2px solid var(--c-stripe);
+  background: var(--c-bg);
+  box-shadow: var(--elev-3);
 }
 
-.welcome-brand__name {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: var(--fw-strong);
-  letter-spacing: 0.02em;
-  color: var(--c-accent);
+.welcome-brand__wordmark {
+  display: flex;
+  justify-content: center;
+}
+
+.welcome-brand .brand-wordmark__name {
+  font-size: 1.65rem;
+}
+
+.welcome-brand .brand-wordmark__live {
+  font-size: 1.05rem;
 }
 
 .welcome-headline {
@@ -96,7 +103,7 @@ html.welcome-doc #app {
   margin: var(--s-3) 0 0;
   padding: var(--s-1) var(--s-3);
   border-radius: var(--r-pill);
-  background: rgba(0, 147, 60, 0.1);
+  background: color-mix(in srgb, var(--c-live) 12%, transparent);
   color: var(--c-live-text);
   font-size: var(--text-small);
   font-weight: var(--fw-strong);
@@ -107,7 +114,7 @@ html.welcome-doc #app {
   height: 0.5rem;
   border-radius: 50%;
   background: var(--c-live);
-  box-shadow: 0 0 0 3px rgba(0, 147, 60, 0.2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-live) 22%, transparent);
 }
 
 .welcome-app-preview {
@@ -121,8 +128,8 @@ html.welcome-doc #app {
   border-radius: 1.35rem;
   overflow: hidden;
   box-shadow:
-    0 0 0 1px rgba(11, 31, 61, 0.08),
-    0 16px 40px rgba(11, 31, 61, 0.14);
+    0 0 0 1px color-mix(in srgb, var(--c-belt) 8%, transparent),
+    0 16px 40px color-mix(in srgb, var(--c-belt) 14%, transparent);
   background: var(--c-surface);
 }
 
@@ -247,7 +254,7 @@ html.welcome-doc #app {
   padding-right: var(--pad-x-right);
   background: rgba(255, 255, 255, 0.92);
   border-top: 1px solid var(--c-line);
-  box-shadow: 0 -4px 24px rgba(11, 31, 61, 0.08);
+  box-shadow: 0 -4px 24px color-mix(in srgb, var(--c-belt) 8%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
