@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { findNearbyForTravelFilter } from "../../config/nearby-sim-stops";
 import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
@@ -130,4 +130,35 @@ test("nearby with more than 12 stops batches live board fetches and still loads"
     })
     .toBe(nearby.stops.length);
   expect(monitoringBatches.length).toBeGreaterThanOrEqual(1);
+});
+test("arrivals show while the bus feed is still loading, and the map asks for buses again", async ({
+  page,
+}) => {
+  await page.addInitScript((home) => {
+    localStorage.setItem(
+      "statentransit.userLocation",
+      JSON.stringify({ ...home, at: new Date().toISOString() }),
+    );
+  }, DOWNTOWN);
+  await mockGtfsGeoApi(page);
+  const row = (id: string) => ({ stopCode: id, arrivals: [], alerts: [] });
+  const ids = (route: Route) =>
+    new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+  await page.route("**/api/live/board?*", (route) =>
+    route.fulfill({
+      json: {
+        ...defaultLiveBoardJson(Object.fromEntries(ids(route).map((id) => [id, row(id)]))),
+        feedStatus: "pending",
+      },
+    }),
+  );
+  await page.route("**/api/stops/monitoring?*", (route) =>
+    route.fulfill({ json: Object.fromEntries(ids(route).map((id) => [id, row(id)])) }),
+  );
+
+  await page.goto("/");
+  await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 20_000 });
+  const retry = page.waitForRequest("**/api/vehicles", { timeout: 20_000 });
+  await expect(page.getByText("Buses aren't on the map yet.")).toHaveCount(0);
+  await retry;
 });
