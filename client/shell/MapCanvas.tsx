@@ -204,7 +204,11 @@ function pickPinEl(): HTMLElement {
 }
 
 function customLocationPinEl(): HTMLElement {
-  return locationPinEl("network-custom-location");
+  const el = locationPinEl("network-custom-location");
+  const pulse = document.createElement("div");
+  pulse.className = "network-location-pin__pulse";
+  el.prepend(pulse);
+  return el;
 }
 
 function userDotEl(): HTMLElement {
