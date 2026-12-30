@@ -15,7 +15,7 @@ import {
   NETWORK_MAP_MIN_ZOOM,
 } from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
-import { BASEMAP_LAYERS, LAST_STOP_LAYER, MAP_COLORS, basemapSources } from "./basemap-style";
+import { BASEMAP_LAYERS, MAP_COLORS, basemapSources } from "./basemap-style";
 import { ensureMaplibreCss } from "./maplibre-css";
 import {
   MAX_STRIPES,
@@ -312,7 +312,6 @@ function installVectorBasemap(map: MlMap, tiles: VectorSourceSpecification) {
   for (const [id, source] of Object.entries(basemapSources(tiles))) {
     if (!map.getSource(id)) map.addSource(id, source);
   }
-  if (!map.getLayer(LAST_STOP_LAYER.id)) map.addLayer(LAST_STOP_LAYER, NETWORK_LINE_CASING_LAYER);
   for (const layer of BASEMAP_LAYERS) {
     if (map.getLayer(layer.id)) continue;
     map.addLayer(layer, layer.type === "symbol" ? NETWORK_LINE_CASING_LAYER : LINE_EDGE_LAYER);

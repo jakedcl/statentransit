@@ -38,7 +38,6 @@ export const MAP_COLORS = {
 const TILES = "openmaptiles";
 const MASK = "simbus-dim-land";
 const LABELS = "simbus-labels";
-const LAST_STOPS = "simbus-last-stops";
 
 type LabelKind = "borough" | "destination" | "passing" | "far" | "water" | "crossing";
 type Label = {
@@ -99,15 +98,6 @@ const labelData: GeoJSON.FeatureCollection = {
   features: MAP_LABELS.map(({ kind, name, lon, lat, rotate = 0, anchor = "center", weight = 0 }) => ({
     type: "Feature",
     properties: { kind, name, rotate, anchor, weight },
-    geometry: { type: "Point", coordinates: [lon, lat] },
-  })),
-};
-
-const lastStopData: GeoJSON.FeatureCollection = {
-  type: "FeatureCollection",
-  features: MAP_DESTINATIONS.flatMap((d) => d.lastStops).map(([lat, lon]) => ({
-    type: "Feature",
-    properties: {},
     geometry: { type: "Point", coordinates: [lon, lat] },
   })),
 };
@@ -214,7 +204,7 @@ export function basemapSources(
   tiles: VectorSourceSpecification,
 ): Record<string, SourceSpecification> {
   const geojson = (data: GeoJSON.GeoJSON): GeoJSONSourceSpecification => ({ type: "geojson", data });
-  return { [TILES]: tiles, [MASK]: geojson(dimLandData), [LABELS]: geojson(labelData), [LAST_STOPS]: geojson(lastStopData) };
+  return { [TILES]: tiles, [MASK]: geojson(dimLandData), [LABELS]: geojson(labelData) };
 }
 
 /** Bottom to top. The map's background is `MAP_COLORS.land`. */
@@ -387,18 +377,3 @@ export const BASEMAP_LAYERS: readonly LayerSpecification[] = [
     maxzoom: LOCAL_NAMES_ZOOM,
   }),
 ];
-
-/** Ring at the end of each line, over the lines until the stop dots take over. */
-export const LAST_STOP_LAYER: LayerSpecification = {
-  id: "last-stops",
-  type: "circle",
-  source: LAST_STOPS,
-  minzoom: 9.5,
-  maxzoom: 13,
-  paint: {
-    "circle-radius": byZoom(9.5, 2.5, 13, 5),
-    "circle-color": "#ffffff",
-    "circle-stroke-color": MAP_COLORS.destinationLabel,
-    "circle-stroke-width": byZoom(9.5, 1.5, 13, 2.2),
-  },
-};
