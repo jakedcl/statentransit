@@ -21,7 +21,7 @@ test.describe("welcome landing", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "SimBus", level: 1 })).toHaveCount(0);
-    await expect(page.locator(".home-intro__brand")).toBeVisible();
+    await expect(page.locator(".panel-brand-row .brand-wordmark__name")).toBeVisible();
   });
 
   test("/welcome is always reachable", async ({ page }) => {

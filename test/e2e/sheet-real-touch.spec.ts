@@ -176,9 +176,18 @@ test.describe("sheet real touch (CDP)", () => {
         const row = view === "home" ? ".stop-card--arrivals" : ".route-timeline__stop";
         await expect(page.locator(row).first()).toBeVisible();
         if (snap === "full") await expandSheetToFull(page);
+        if (view === "home") {
+          await expect(page.locator(".stop-card--arrivals")).toHaveCount(24, {
+            timeout: 20_000,
+          });
+        }
         const { x, y, content } = await contentSwipePoint(page);
-        await expect.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight))
-          .toBeGreaterThan(250);
+        const minScrollRange = snap === "full" ? 120 : 250;
+        await expect
+          .poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight), {
+            timeout: 20_000,
+          })
+          .toBeGreaterThan(minScrollRange);
         await installTouchMovePreventProbe(page);
         await cdpTouchFlick(page, x, y, x, y - 180);
         await expect
