@@ -26,8 +26,6 @@ describe("agency registry", () => {
     const ferry = getAgency("nyc-dot-siferry");
     expect(ferry.enabled).toBe(true);
     expect(ferry.stopIdPrefix).toBe("sif:");
-    expect(getAgency("path").enabled).toBe(false);
-    expect(getAgency("path").stopIdPrefix).toBe("path:");
     expect(listEnabledPublicAgencies()).toEqual([
       {
         id: DEFAULT_AGENCY_ID,
@@ -85,10 +83,6 @@ describe("namespaced stop ids", () => {
     expect(parseNamespacedStopId("nycf:137")).toEqual({
       agencyId: "nyc-ferry",
       localStopId: "137",
-    });
-    expect(parseNamespacedStopId("path:place_WTC")).toEqual({
-      agencyId: "path",
-      localStopId: "place_WTC",
     });
   });
 });

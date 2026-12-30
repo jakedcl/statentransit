@@ -2,7 +2,7 @@
 
 Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the ferry and rail options Staten Island riders use to reach Manhattan, Brooklyn, and New Jersey—without breaking the Workers Free budget or the bus-first experience.
 
-**Status:** Phase 0–2 backends merged (agency registry, SI Ferry, NYC Ferry, `/api/agencies`, per-agency cache/rate buckets). PATH schedule backend is on main with `path` still `enabled: false`. Phase 1 UI enables `nyc-dot-siferry` and ships the map layer, terminal cards, and nearby ferry row. NYC Ferry and PATH stay off until their UI packages.
+**Status:** Phase 0–2 backends merged (agency registry, SI Ferry, NYC Ferry, `/api/agencies`, per-agency cache/rate buckets). Phase 1 UI enables `nyc-dot-siferry` and ships the map layer, terminal cards, and nearby ferry row. NYC Ferry stays off until its UI package. PATH lives in jakedcl/jctransit.
 **Repo:** `jakedcl/statentransit` (Worker `statentransit`).  
 **Last validated:** 2026-12-30 (feed URLs curl-tested from Cloud Agent VM).
 
@@ -14,7 +14,7 @@ Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the 
 
 1. Show **Staten Island Ferry** departures (St. George ↔ Whitehall) on schedule—free, official NYC DOT GTFS, no realtime required for v1.
 2. Add **NYC Ferry St. George** route with static schedule plus Connexionz **GTFS-RT** (vehicles, trip updates, alerts) where CPU and request budgets allow.
-3. Lay groundwork for **PATH** and **NJ Transit** without committing to full coverage in the first release train.
+3. Lay groundwork for **NJ Transit** without committing to full coverage in the first release train.
 4. Preserve today’s strengths: phone-first UI, static map payloads on the CDN (free), combined `/api/live/board` polling, failure isolation, and the “unofficial app” posture.
 
 ### Non-goals (initial phases)
@@ -80,8 +80,6 @@ Tests used `curl` from the Cloud Agent VM. NYC.gov returned **403 without a brow
 | **NYC Ferry RT VP** | `https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/vehicleposition` | 200 | ~1.0 KB | `application/x-protobuf` | None | No | Changes every poll; `Last-Modified` per response |
 | **NYC Ferry RT TU** | `…/tripupdate` | 200 | ~1.5 KB | protobuf | None | No | Same |
 | **NYC Ferry RT alerts** | `…/alert` | 200 | ~1.3 KB | protobuf | None | No | Same |
-| **PATH static (official)** | `https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip` | 200 | 360,175 B | GTFS zip | None | No | `Last-Modified: 2026-12-22`; agency PATH; 5 routes |
-| **PATH mirror** | `http://data.trilliumtransit.com/gtfs/path-nj-us/path-nj-us.zip` | 200 | 1.2 MB | GTFS zip | None | No | Older Trillium packaging; prefer PANYNJ URL |
 | **NJT bus GTFS** | Legacy public zip URLs on njtransit.com | **404** | — | — | — | — | **Use Developer Portal** |
 | **NJT GTFS-BUS** | `POST https://pcsdata.njtransit.com/api/GTFSG2/getGTFS` | — | — | zip | Portal account + 24h token | N/A | Registration + approval |
 | **NJT GTFS-RAIL** | `POST https://raildata.njtransit.com/api/GTFSRT/getGTFS` | — | — | zip | Portal account + token | N/A | Same; **getToken limited (~10/day)** per NJT docs |
@@ -110,9 +108,8 @@ Tests used `curl` from the Cloud Agent VM. NYC.gov returned **403 without a brow
 - **License / terms:** [ferry.nyc/developer-tools](https://www.ferry.nyc/developer-tools/) — non-exclusive, non-transferable, revocable; NYC Ferry retains all rights. UI/Privacy copy should cite NYC Ferry / Connexionz and link the terms. HTTPS endpoints work; prefer them over the `http://` URLs.
 - **Protobuf:** payloads ~1–1.5 KB. A tiny in-repo decoder (`src/ferry/gtfs-rt-decode.ts`) is enough; do not add `gtfs-realtime-bindings`. Always cache **decoded JSON** at the edge.
 
-### PATH / NJT notes
+### NJT notes
 
-- PATH official zip is suitable for **build-time ingest**; no GTFS-RT in official bundle (schedule-first). Inspected 2026-12-30: 13 stations, 5 routes, no `shapes.txt`, overnight clocks to 25:10, holiday calendars through 2027-03-26. Weekday WTC→Newark 7:54/7:59/8:04 AM and WTC→Hoboken 7:53 AM match the published weekday timetable (effective 2026-10-13).
 - NJT requires **Wrangler secrets** for portal credentials and a **scheduled refresh job** (GitHub Action or Cron Trigger) — not per-request token minting on the Worker.
 
 ---
@@ -127,14 +124,14 @@ Introduce a single registry; all new IDs are **namespaced** so MTA numeric stop 
 export type TransitMode = "bus" | "ferry" | "rail";
 
 export type AgencyDef = {
-  id: string;           // stable slug, e.g. "mta-nyct-sim", "nyc-dot-siferry", "nyc-ferry", "path", "njt-rail"
-  shortName: string;    // UI: "SIM", "SI Ferry", "NYC Ferry", "PATH", "NJT"
+  id: string;           // stable slug, e.g. "mta-nyct-sim", "nyc-dot-siferry", "nyc-ferry", "njt-rail"
+  shortName: string;    // UI: "SIM", "SI Ferry", "NYC Ferry", "NJT"
   mode: TransitMode;
   feedStaticUrl: string;
   feedRt?: { vehiclePositions?: string; tripUpdates?: string; alerts?: string };
   lineRefPrefix: string; // SIRI LineRef prefix or whole ref (e.g. "MTA NYCT_", "SIF", "NYC_FERRY_")
   routeShortPrefix: string; // GTFS short_name filter (e.g. "SIM", "SIF", "SG" for NYC Ferry St. George)
-  stopIdPrefix: string;  // e.g. "mta:", "sif:", "nycf:", "path:" (includes trailing colon)
+  stopIdPrefix: string;  // e.g. "mta:", "sif:", "nycf:" (includes trailing colon)
   siriAgencyRef?: string; // OperatorRef for vehicle monitoring (MTA SIM: "MTA NYCT")
   attribution: string;  // data-source credit, e.g. "MTA Bus Time"
   defaultFareNote?: string; // "Free", "$4.00", etc.
@@ -154,7 +151,6 @@ export type AgencyDef = {
 | MTA SIM (today) | `200535` / monitoring `MTA_200535` | `SIM3C` / `MTA NYCT_SIM3C` |
 | SI Ferry | `sif:stgeorge` | `SIF` |
 | NYC Ferry | `nycf:137` | `SG` (scoped under agency) |
-| PATH | `path:place_WTC` (GTFS station; `path:WTC` and platform ids alias to it) | `RED` / `GRE` / `BLU` / `YEL` / `ATW` |
 
 API responses should include `agencyId` and `mode` on arrivals, vehicles, and board sections so the client does not infer mode from string shape.
 
@@ -176,7 +172,7 @@ Keep **backward compatibility**: default agency remains MTA SIM; existing JSON f
 1. **Build-time static** for all GTFS zips (SIM pattern: commit compact JSON, refresh on CI).
 2. **No GTFS download on the hot request path** (CPU + latency).
 3. **Realtime only in Worker**, with Cache API + short TTL; optional **Cron Trigger** worker to pre-warm RT feeds.
-4. **Separate refresh workflows** per agency so PATH failure does not block SIM.
+4. **Separate refresh workflows** per agency so one feed failure does not block SIM.
 
 ### Per-mode plan
 
@@ -205,18 +201,7 @@ Keep **backward compatibility**: default agency remains MTA SIM; existing JSON f
 | Cache TTL | TU / VP / alerts 25s under `/agency/nyc-ferry/rt/{kind}`. Departures responses 25s when live, keyed under `/agency/nyc-ferry/schedule/departures`. Live misses use the `live/nyc-ferry` bucket. |
 | Combine | **Do not extend `/api/live/board` in the backend PR.** Live countdowns merge into `GET /api/schedule/departures?stopId=nycf:137`. `/api/live/board` stays bus-only so the visit model does not grow. The UI PR can call the schedule endpoint when a ferry card is shown. |
 
-#### PATH (Phase 3)
-
-| Item | Approach |
-|------|----------|
-| Static | `scripts/gtfs-fetch-path.mjs` downloads official PANYNJ `PATH_GTFS.zip` with a browser User-Agent and writes `src/data/agencies/path-schedule.json`. Ingest keeps **all 13 stations** (not only WTC/33rd/Hoboken/JSQ) so a later Jersey City region can reuse the same bundle. Platforms collapse to `place_*` stations; short codes (`WTC`, `NWK`, `HOB`, `JSQ`, `33S`) and platform ids resolve to those stations. |
-| Compact JSON | The feed has ~7.1k trips and ~46k `stop_times`. The bundle stores 10 station patterns plus per-trip second offsets (and skip indexes for overnight 9 St / 23 St closures). Runtime expands once per isolate into the shared `nextScheduleDepartures` table. |
-| Headsigns | GTFS `trip_headsign` is the route name (`Newark - World Trade Center`). Rider headsigns are the destination terminal: World Trade Center, 33rd Street, Newark, Hoboken, Journal Square. `/api/schedule/departures` filters by `direction` (station id) and `headsign`. |
-| Calendar | Date-bounded weekday / Saturday / Sunday services plus holiday extras (Christmas split across two service ids, New Year’s Day, MLK, Presidents Day). Overnight clocks run past 24:00 (up to 25:10); the shared engine looks back one service day after midnight. |
-| RT | Official zip has no GTFS-RT. Schedule-only. |
-| Geography | No `shapes.txt`. Static geo nests PATH stations and station-to-station route lines under `agencies.path`. |
-| Refresh | Tuesday `.github/workflows/ferry-refresh.yml` PATH job; PRs only, no auto-merge. |
-| Scope | Agency remains `enabled: false`. No UI in the backend PR. Do not subset stations for SimBus; JC reuse needs the full PATH map. |
+PATH lives in jakedcl/jctransit.
 
 #### NJ Transit (Phase 3, optional)
 
@@ -287,7 +272,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Map layers
 
-- Layers panel toggle **Show SI Ferry** (Phase 1). NYC Ferry / PATH toggles wait for later phases.
+- Layers panel toggle **Show SI Ferry** (Phase 1). NYC Ferry toggles wait for later phases.
 - MapLibre sources in `client/lib/ferry-layers.ts`: SIF polyline from hashed geo `agencies.nyc-dot-siferry.lines.SIF`, styled as a dashed boat route in the feed orange (`#FF8330`).
 - Terminal circle markers at St. George and Whitehall. While the ferry layer is on, the decorative OSM `staten-island-ferry` stroke is hidden so the crossing is not drawn twice.
 - Embed (`?embed=1`) stays buses only.
@@ -401,20 +386,18 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ---
 
-### Phase 3 — PATH / NJ Transit (optional)
+### Phase 3 — NJ Transit (optional)
 
-**Scope:** PATH schedule backend first (full station set, shared engine, `/api/schedule/departures`, static geo, weekly refresh). UI later. NJT portal-based static for selected routes; no commitment to full NJT bus mesh.
+**Scope:** NJT portal-based static for selected routes; no commitment to full NJT bus mesh.
 
 **Acceptance criteria**
 
-- `GET /api/schedule/departures?stopId=path:place_WTC` returns scheduled trains with destination/headsign filters.
-- PATH stays disabled in `/api/agencies` until the UI package.
 - NJT credentials only in CI + Worker secrets, never client.
 - Registration and daily token limits respected.
 
 **Risks:** NJT token mint limits; legal; scope creep.
 
-**Size:** Large; split PATH and NJT into separate work packages.
+**Size:** Large; keep NJT as its own work package.
 
 ---
 
@@ -449,7 +432,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Copy / legal
 
-- Update `client/views/PrivacyView.tsx` — NYC DOT, NYC Ferry / Connexionz, future PATH/NJT.
+- Update `client/views/PrivacyView.tsx` — NYC DOT, NYC Ferry / Connexionz, future NJT.
 - Update `client/views/casestudy-data.ts` / case study narrative — multimodal scope, still unofficial.
 - Home disclaimer: “Not run by the MTA” → “Not affiliated with the MTA, NYC Ferry, or NYC DOT” (exact wording for Jake review).
 
@@ -485,8 +468,7 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 | **MM-23** | NYC Ferry alerts union | MM-21 | ✓ with MM-22 | `alerts-routes.ts` | Agency-tagged alerts |
 | **MM-24** | Terminal live labels | MM-22 | ✓ with MM-23 | Stop card components | Live vs scheduled |
 | **MM-25** | Planner ferry hints | MM-12 | — | `config/multimodal-hubs.ts`, `PlanView.tsx` | Phase 1 client hint when one end is St. George and the other is Whitehall or Lower Manhattan; SIM itinerary unchanged |
-| **MM-30** | PATH static ingest + schedule API | MM-12 | Phase 3 | `scripts/gtfs-fetch-path.mjs`, `src/path/*`, `path-schedule.json` | WTC departures via shared engine; agency stays disabled |
-| **MM-31** | NJT portal fetch (CI) | MM-00 | ✓ with MM-30 | GitHub secrets, workflow | Zips in artifacts |
+| **MM-31** | NJT portal fetch (CI) | MM-00 | ✓ | GitHub secrets, workflow | Zips in artifacts |
 | **MM-40** | Privacy + case study + disclaimer | MM-15 or MM-24 | ✓ | `PrivacyView.tsx`, `casestudy-data.ts`, `HomeView.tsx` | Sources listed |
 | **MM-41** | E2E + visit model update | MM-15 / MM-22 | — | `test/e2e/*`, `visit-session-model.mjs` | CI green |
 
@@ -514,7 +496,7 @@ MM-00 ─┬─ MM-01
                 └─ MM-13 ─ MM-14 ─┘
                      └─ MM-16
 MM-20 ────────────────────┘
-Phase 3: MM-30, MM-31
+Phase 3: MM-31
 MM-40, MM-41 after UI/API packages
 ```
 
@@ -527,7 +509,7 @@ MM-40, MM-41 after UI/API packages
 1. NYC Ferry scope: backend ingest keeps the full Connexionz feed (all 7 routes / 50 stops). UI can still default to SG.
 2. Planner depth for Phase 2: hints only vs ranked multimodal itineraries?
 3. Disclaimer wording and whether to list NYC Ferry logo/colors in UI (brand guidelines).
-4. NJ Transit: worth portal registration for v1, or defer until PATH is shipped?
+4. NJ Transit: worth portal registration for v1, or defer?
 5. Paid Workers tier if RT decode cannot meet 10 ms — local workerd measurement stayed under 10 ms, so Cron/KV is not required.
 
 ---
