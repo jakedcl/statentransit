@@ -6,6 +6,7 @@ import { buildNetworkLineGeojson } from "./network-map-line-geojson.mjs";
 import { buildNetworkStopGeojson } from "./network-map-stops-geojson.mjs";
 import { addLineOverlaps } from "../config/line-overlaps.ts";
 import { packLinesArtifact } from "../src/gtfs/lines-pack.ts";
+import { computeFromLinesArtifact } from "./compute-network-map-bounds.mjs";
 
 const DATA_DIR = join(import.meta.dirname, "../src/data");
 const MAP_PATH = join(DATA_DIR, "gtfs-network-map.json");
@@ -61,6 +62,7 @@ function main() {
   const artifact = buildNetworkMapLinesArtifact(networkMap, boardStops);
   artifact.etag = etagFor({ lines: artifact.lines, overlapSets: artifact.overlapSets, stops: artifact.stops });
   writeFileSync(OUT_PATH, JSON.stringify(artifact));
+  computeFromLinesArtifact(artifact.lines);
   writeFileSync(PACKED_OUT_PATH, JSON.stringify(packLinesArtifact(artifact)));
   writeFileSync(WORKER_MAP_OUT_PATH, JSON.stringify(buildWorkerNetworkMap(networkMap)));
   const bytes = Buffer.byteLength(JSON.stringify(artifact));

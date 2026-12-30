@@ -23,7 +23,6 @@ import {
   focusOnFarStop,
   type LatLon,
   shouldFocusHomeMap,
-  STATEN_ISLAND_VIEW,
 } from "../lib/home-map-focus";
 import { useScene } from "../shell/scene";
 import { MapFilterNotes } from "../components/MapFilterNotes";
@@ -158,15 +157,6 @@ export function HomeView() {
       geoPhase === "denied" || geoPhase === "failed" || geoPhase === "unavailable",
     [geoPhase],
   );
-
-  const framedIsland = useRef(false);
-  useEffect(() => {
-    if (!locationOffState || coords || framedIsland.current) return;
-    framedIsland.current = true;
-    // A link with its own zoom or line, or a map tap that led back here, already chose the view.
-    if (window.location.search || consumeSuppressHomeMapFocus()) return;
-    setFocus(STATEN_ISLAND_VIEW);
-  }, [locationOffState, coords, setFocus]);
 
   const chromeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
