@@ -1,4 +1,4 @@
-/** Skip the next HomeView auto-center (map click dismissed a detail selection). */
+/** Skip the next HomeView auto-center (returning from a stop, route, or planner). */
 let suppressHomeMapFocus = false;
 
 export function suppressNextHomeMapFocus(): void {

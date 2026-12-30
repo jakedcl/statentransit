@@ -53,21 +53,23 @@ test.describe("faded network selection", () => {
     await mockNetworkMapApi(page);
   });
 
-  test("dismissing a route selection does not pan the map", async ({ page }) => {
+  test("dismissing a route selection restores the camera from before the route opened", async ({
+    page,
+  }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     await openMap(page);
     await jumpTo(page, SIM22_ONLY, 14);
+    const beforeOpen = await readCamera(page);
     await tapMapAt(page, SIM22_ONLY);
     await expect(page).toHaveURL(/\/route\/SIM22$/);
-    await jumpTo(page, OPEN_WATER, 13);
-    const beforeDismiss = await readCamera(page);
+    await waitForMapSettled(page);
     await tapMapAt(page, OPEN_WATER);
     await expect(page).toHaveURL(/\/$/);
     await page.waitForTimeout(800);
     const afterDismiss = await readCamera(page);
-    expect(Math.abs(afterDismiss.lat - beforeDismiss.lat)).toBeLessThan(0.0005);
-    expect(Math.abs(afterDismiss.lon - beforeDismiss.lon)).toBeLessThan(0.0005);
-    expect(Math.abs(afterDismiss.zoom - beforeDismiss.zoom)).toBeLessThan(0.05);
+    expect(Math.abs(afterDismiss.lat - beforeOpen.lat)).toBeLessThan(0.0005);
+    expect(Math.abs(afterDismiss.lon - beforeOpen.lon)).toBeLessThan(0.0005);
+    expect(Math.abs(afterDismiss.zoom - beforeOpen.zoom)).toBeLessThan(0.05);
   });
 
   test("tapping a line opens its route view; tapping it again or empty map goes home", async ({

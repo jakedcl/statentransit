@@ -36,6 +36,9 @@ import { NearbyStopsLocationLabel } from "../components/NearbyStopsLocationLabel
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
 const NEARBY_TITLE_ID = "nearby-stops-title";
+/** Last home-map focus; kept across HomeView remounts so Back does not jump to GPS. */
+let homeFocusedAt: LatLon | null = null;
+let homeFramedNearby = false;
 
 /**
  * Saved stops under "Where to?". Name only unless the stop is also a nearby card,
@@ -140,30 +143,29 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
 
   // Point the map at you when the page opens or your location really changes. GPS updates
   // arrive every few seconds with a little drift; those must not drag the map back after you pan.
-  const focusedAt = useRef<LatLon | null>(null);
-  const framedNearby = useRef(false);
+  // These survive HomeView unmount so Back from a stop or route does not re-center on GPS.
   useEffect(() => {
     if (geoPhase !== "ready" || !coords) return;
     if (consumeSuppressHomeMapFocus()) {
-      focusedAt.current = coords;
-      framedNearby.current = true;
+      homeFocusedAt = coords;
+      homeFramedNearby = true;
       return;
     }
-    if (!shouldFocusHomeMap(focusedAt.current, coords)) return;
-    focusedAt.current = coords;
-    framedNearby.current = false;
+    if (!shouldFocusHomeMap(homeFocusedAt, coords)) return;
+    homeFocusedAt = coords;
+    homeFramedNearby = false;
     setFocus({ lat: coords.lat, lon: coords.lon, zoom: MAP_ZOOM });
   }, [geoPhase, coords, setFocus]);
 
   // The first list for a place decides the framing: with nothing within walking distance, zoom
   // out to include the nearest stop. Later filter changes must not move the map.
   useEffect(() => {
-    if (!coords || !stops.length || framedNearby.current) return;
+    if (!coords || !stops.length || homeFramedNearby) return;
     const nearest = stops.reduce((a, b) => (b.distanceMeters < a.distanceMeters ? b : a));
     // The list can still be the previous place's for a moment after you move.
     const away = haversineMeters(coords.lat, coords.lon, nearest.lat, nearest.lon);
     if (Math.abs(away - nearest.distanceMeters) > 100) return;
-    framedNearby.current = true;
+    homeFramedNearby = true;
     if (beyondRange) setFocus(focusOnFarStop(coords, nearest));
   }, [beyondRange, coords, stops, setFocus]);
 

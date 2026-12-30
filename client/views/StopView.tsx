@@ -22,7 +22,7 @@ import type {
 } from "../lib/types";
 import { dedupeArrivals, preferLiveOverScheduled } from "@config/arrival-identity";
 import { usePolling } from "../hooks/usePolling";
-import { useScene, useSceneFields } from "../shell/scene";
+import { useScene } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { directionLabelForSimStop } from "@config/nearby-sim-stops";
@@ -35,8 +35,6 @@ import { stopIsDropOff } from "@config/stop-route-service";
 import { travelFilterFromGtfsDirectionId } from "@config/travel-direction-filter";
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import { MapFilterNotes } from "../components/MapFilterNotes";
-
-const STOP_FOCUS_ZOOM = 16;
 
 /** Merge monitoring payloads of a stop cluster: one list per route, soonest first, same bus once. */
 function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPayload {
@@ -142,11 +140,6 @@ export function StopView() {
     };
   }, [name]);
 
-  const focus = useMemo(
-    () => (info ? { lat: info.lat, lon: info.lon, zoom: STOP_FOCUS_ZOOM } : null),
-    [info],
-  );
-  useSceneFields({ focus });
   useSheetSnap("half");
 
   // Set when every bus here goes one way, boarding or dropping off. The page and the map then say

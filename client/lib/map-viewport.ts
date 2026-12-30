@@ -4,6 +4,46 @@ import { boundsForRouteShapes, networkMapMaxBoundsLngLat } from "./network-map-m
 import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MIN_ZOOM } from "@config/network-map";
 import type { Map as MlMap } from "maplibre-gl";
 import { DESKTOP_QUERY } from "../shell/BottomSheet";
+import type { CameraPose } from "./map-camera-memory";
+import { projectedPointIsComfortable } from "./map-point-visible";
+
+export const CAMERA_EASE_MS = 350;
+
+export function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function cameraEaseMs(): number {
+  return prefersReducedMotion() ? 0 : CAMERA_EASE_MS;
+}
+
+export function readCameraPose(map: MlMap): CameraPose {
+  const c = map.getCenter();
+  return {
+    lng: c.lng,
+    lat: c.lat,
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+    pitch: map.getPitch(),
+  };
+}
+
+export function pointIsComfortablyVisible(
+  map: MlMap,
+  host: HTMLElement,
+  lon: number,
+  lat: number,
+  margin = 28,
+): boolean {
+  const pad = readMapPadding(host);
+  const { x, y } = map.project([lon, lat]);
+  return projectedPointIsComfortable(
+    { x, y },
+    { width: host.clientWidth, height: host.clientHeight },
+    pad,
+    margin,
+  );
+}
 
 /** Screen-space rectangle (CSS pixels, viewport coords). */
 export type ScreenRect = {
@@ -196,6 +236,14 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
 export type MapCamera = {
   getPadding: () => Required<PaddingOptions>;
   syncPadding: () => Required<PaddingOptions>;
+  readPose: () => CameraPose;
+  restorePose: (pose: CameraPose, duration?: number) => void;
+  /** Pan just enough to keep a point in the visible map. No-op if it already is. */
+  framePoint: (
+    lon: number,
+    lat: number,
+    options?: { minZoom?: number; duration?: number },
+  ) => boolean;
   jumpTo: (options: { center: [number, number]; zoom?: number }) => void;
   easeTo: (options: {
     center?: [number, number];
@@ -267,11 +315,59 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
     return next;
   };
 
+  const noteMove = () => {
+    const n = Number(mapHost.dataset.cameraAnim ?? "0") + 1;
+    mapHost.dataset.cameraAnim = String(n);
+  };
+
   return {
     getPadding: () => padding,
     syncPadding: refresh,
+    readPose: () => readCameraPose(map),
+    restorePose(pose, duration) {
+      refresh();
+      map.stop();
+      const ms = duration ?? cameraEaseMs();
+      noteMove();
+      if (ms <= 0) {
+        map.jumpTo({
+          center: [pose.lng, pose.lat],
+          zoom: pose.zoom,
+          bearing: pose.bearing,
+          pitch: pose.pitch,
+        });
+        return;
+      }
+      map.easeTo({
+        center: [pose.lng, pose.lat],
+        zoom: pose.zoom,
+        bearing: pose.bearing,
+        pitch: pose.pitch,
+        duration: ms,
+      });
+    },
+    framePoint(lon, lat, options = {}) {
+      refresh();
+      if (pointIsComfortablyVisible(map, mapHost, lon, lat)) return false;
+      const zoom = Math.max(map.getZoom(), options.minZoom ?? map.getZoom());
+      const ms = options.duration ?? cameraEaseMs();
+      noteMove();
+      map.stop();
+      if (ms <= 0) {
+        map.jumpTo({ center: [lon, lat], zoom });
+        return true;
+      }
+      map.easeTo({
+        center: [lon, lat],
+        zoom,
+        padding,
+        duration: ms,
+      });
+      return true;
+    },
     jumpTo({ center, zoom }) {
       refresh();
+      noteMove();
       map.jumpTo({ center, zoom });
     },
     easeTo({ center, zoom, duration, paddingOnly }) {
@@ -282,6 +378,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         map.easeTo({ padding: next, duration: duration ?? 0 });
         return;
       }
+      noteMove();
       // Padding travels with the camera; setting it first would jump the map, then ease it.
       map.easeTo({
         padding: next,
@@ -299,6 +396,8 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         map.setMaxBounds(null);
         map.setMinZoom(0);
       }
+      noteMove();
+      map.stop();
       // Keep the route center stable when the shell reapplies its padding after layout.
       map.setPadding(options.relaxMaxBounds ? base : { top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(bounds, {
@@ -398,40 +497,4 @@ export function observeMapViewport(
     cancelAnimationFrame(frame);
     ro.disconnect();
   };
-}
-
-/** Only adjust a route overview if its buses fall outside the unobstructed map. */
-export function frameRouteBuses(
-  map: MlMap,
-  host: HTMLElement,
-  buses: readonly { lat: number; lon: number }[],
-): void {
-  if (!buses.length) return;
-  const rect = host.getBoundingClientRect();
-  const shell = host.closest(".shell");
-  const controls = shell?.querySelector("[data-map-controls]")?.getBoundingClientRect();
-  const bar = shell?.querySelector("#map-filter-bar")?.getBoundingClientRect();
-  const base = readMapPadding(host);
-  const pad = { ...base };
-  if (controls?.width) pad.right = Math.max(pad.right, rect.right - controls.left);
-  if (bar?.height) pad.bottom = Math.max(pad.bottom, rect.bottom - bar.top);
-  const safe = addPaddingMargin(pad, 28);
-  map.setPadding(base);
-  if (rect.width <= safe.left + safe.right || rect.height <= safe.top + safe.bottom) return;
-  if (buses.every(({ lon, lat }) => {
-    const { x, y } = map.project([lon, lat]);
-    return x >= safe.left && x <= rect.width - safe.right &&
-      y >= safe.top && y <= rect.height - safe.bottom;
-  })) return;
-
-  const xs = buses.map((v) => v.lon);
-  const ys = buses.map((v) => v.lat);
-  const bounds: [[number, number], [number, number]] = [
-    [Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)],
-  ];
-  // The shell keeps base padding on the map after a resize. Passing it again
-  // to fitBounds would move the center twice when that padding is restored.
-  const extra = { ...safe };
-  for (const edge of ["top", "bottom", "left", "right"] as const) extra[edge] -= base[edge];
-  map.fitBounds(bounds, { padding: extra, maxZoom: map.getZoom(), duration: 0 });
 }
