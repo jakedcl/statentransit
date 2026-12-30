@@ -1,0 +1,16 @@
+service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
+26D-AllLines-Weekday-07,1,1,1,1,1,0,0,20270118,20270118
+26D-AllLines-Weekday-10,1,1,1,1,1,0,0,20261231,20261231
+26D-AllLines-Weekday-13,1,1,1,1,1,0,0,20261225,20261225
+26D-AllLines-Weekday-13-0000100,0,0,0,0,1,0,0,20261225,20261225
+26D-AllLines-Weekday-16,1,1,1,1,1,0,0,20261222,20270326
+26D-AllLines-Weekday-17,1,1,1,1,1,0,0,20261224,20270104
+26D-AllLines-Friday-06,0,0,0,0,1,0,0,20270101,20270101
+26D-AllLines-Saturday-01,0,0,0,0,0,1,0,20270109,20270320
+26D-AllLines-Saturday-05,0,0,0,0,0,1,0,20261226,20270102
+26D-AllLines-Sunday-04,0,0,0,0,0,0,1,20270110,20270321
+26D-AllLines-Sunday-06,0,0,0,0,0,0,1,20261227,20270103
+26D-AllLines-Monday-01,1,0,0,0,0,0,0,20270215,20270215
+26D-NoLine-Weekday-02,1,1,1,1,1,0,0,20261222,20270326
+26D-NoLine-Saturday-02,0,0,0,0,0,1,0,20261226,20270320
+26D-NoLine-Sunday-02,0,0,0,0,0,0,1,20261227,20270321
