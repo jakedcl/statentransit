@@ -139,22 +139,35 @@ test.describe("sheet touch drag", () => {
   test("going back returns to where the list was", async ({ page }) => {
     await page.locator(".sheet__handle").click();
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+    await expect(page.locator("[data-sheet-moving]")).toHaveCount(0);
+    const banner = page.locator(".arrivals-panel-body .ui-banner");
+    await expect(banner).toBeVisible();
+    // Two short cards do not fill the sheet; make sure there is something to scroll.
+    await page.addStyleTag({ content: ".stop-card--arrivals { min-height: 700px }" });
+
     const content = page.locator("#main");
-    await content.evaluate((el) => {
-      // Two short cards do not fill the sheet; make sure there is something to scroll.
-      const style = document.createElement("style");
-      style.textContent = ".stop-card--arrivals { min-height: 700px }";
-      document.head.append(style);
+    // Scroll and tap in one go, so the page changes before the browser reports the scroll.
+    const before = await content.evaluate((el) => {
       el.scrollTop = 240;
+      const card = el.querySelectorAll(".stop-card--arrivals")[1]!;
+      const top = Math.round(card.getBoundingClientRect().top);
+      card.querySelector<HTMLElement>(".stop-card__title-link")!.click();
+      return top;
     });
-    const top = () => content.evaluate((el) => el.scrollTop);
-    await expect.poll(top).toBeGreaterThan(235);
-    await page.locator(".stop-card__title-link").nth(1).evaluate((el) => (el as HTMLElement).click());
     await expect(page).toHaveURL(/\/stop\//);
-    expect(await top()).toBe(0);
+    expect(await content.evaluate((el) => el.scrollTop)).toBe(0);
+
     await page.goBack();
-    await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
-    await expect.poll(top).toBeGreaterThan(235);
+    await expect(banner).toBeVisible();
+    await expect(page.locator("[data-sheet-moving]")).toHaveCount(0);
+    // The same card is in the same place, not just roughly as far down.
+    const place = () =>
+      page
+        .locator(".stop-card--arrivals")
+        .nth(1)
+        .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    await expect.poll(place).toBe(before);
+    await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBe(240);
   });
 
   test("flick down from handle snaps to peek", async ({ page }) => {
