@@ -1,6 +1,7 @@
 import {
   NYCFERRY_AGENCY_ID,
   SIFERRY_AGENCY_ID,
+  SIFERRY_TERMINALS,
   ferryAgencyEnabled,
   ferryLandingByStopId,
   isFerryStopId,
@@ -100,6 +101,39 @@ function cacheMsForAgency(agencyId: string): number {
   return agencyId === NYCFERRY_AGENCY_ID ? NYCFERRY_CACHE_MS : SIFERRY_CACHE_MS;
 }
 
+async function requestDepartures(
+  agencyId: string,
+  stopId: string,
+  limit: number,
+  at?: Date,
+): Promise<FerryDeparturesPayload> {
+  const params = new URLSearchParams({ stopId, limit: String(limit), agency: agencyId });
+  if (at) params.set("at", at.toISOString());
+  const response = await fetch(`/api/schedule/departures?${params}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`Ferry schedule ${response.status}`);
+  }
+  return (await response.json()) as FerryDeparturesPayload;
+}
+
+/** Longer than a crossing, so boats already on the water are included. */
+const SAILINGS_LOOKBACK_MS = 30 * 60_000;
+
+/** SI Ferry boats on the water now plus the next couple of hours, from both terminals. */
+export async function fetchSiferrySailings(now: Date): Promise<FerryDeparture[]> {
+  const at = new Date(now.getTime() - SAILINGS_LOOKBACK_MS);
+  const payloads = await Promise.all(
+    SIFERRY_TERMINALS.map((t) =>
+      requestDepartures(SIFERRY_AGENCY_ID, t.stopId, FERRY_FETCH_LIMIT, at),
+    ),
+  );
+  return payloads.flatMap((payload) => payload.departures);
+}
+
 /**
  * Next boats from one landing. Cached in memory so bus polls never trigger
  * another ferry request. Failures stay local: callers catch them.
@@ -124,20 +158,7 @@ export async function fetchFerryDepartures(
   if (pending) return pending;
 
   const request = (async () => {
-    const params = new URLSearchParams({
-      stopId,
-      limit: String(limit),
-      agency: landing.agencyId,
-    });
-    const response = await fetch(`/api/schedule/departures?${params}`, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`Ferry schedule ${response.status}`);
-    }
-    const payload = (await response.json()) as FerryDeparturesPayload;
+    const payload = await requestDepartures(landing.agencyId, stopId, limit);
     cache.set(key, { at: Date.now(), payload });
     return payload;
   })().finally(() => {

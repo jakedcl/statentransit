@@ -102,6 +102,13 @@ const NYCFERRY_SPEC: FerryLayerSpec = {
   dashed: true,
 };
 
+/** SI Ferry route as [lon, lat] points. */
+export function siferryLine(geo: GtfsGeoBundle | null): LatLonPair[] {
+  const raw = geo?.agencies?.[SIFERRY_AGENCY_ID]?.lines?.SIF;
+  if (raw?.length) return raw.map(([lat, lon]) => [lon, lat]);
+  return SIFERRY_TERMINALS.map((t) => [t.lon, t.lat]);
+}
+
 function linesFromGeo(
   spec: FerryLayerSpec,
   geo: GtfsGeoBundle | null,

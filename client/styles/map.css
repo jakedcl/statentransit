@@ -136,7 +136,8 @@
 }
 
 /* A tap on a bus sets the spot too, instead of opening the bus and losing the pick. */
-.shell:has(.network-location-pick) .bus-marker {
+.shell:has(.network-location-pick) .bus-marker,
+.shell:has(.network-location-pick) .ferry-boat .ferry-boat__hit {
   pointer-events: none;
 }
 
@@ -249,6 +250,76 @@
     opacity: 0.18;
     transform: scale(0.85);
   }
+}
+
+/* Staten Island Ferry boats, placed from the schedule. MapLibre rotates the button. */
+.ferry-boat {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  /* Only .ferry-boat__hit takes taps. */
+  pointer-events: none;
+}
+
+/* Starts at the route line, so two passing boats never cover each other. */
+.ferry-boat__hull .ferry-boat__hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+/* A docked boat sits on its terminal: let the tap open the terminal. */
+.ferry-boat[data-phase="boarding"] .ferry-boat__hit {
+  pointer-events: none;
+}
+
+.ferry-boat__hull {
+  width: 15px;
+  height: 32px;
+  overflow: visible;
+  /* Keep right of the line, so boats going opposite ways pass side by side. */
+  transform: translateX(9px);
+  fill: #ff8330;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(11, 31, 61, 0.45));
+}
+
+.ferry-boat__hull .ferry-boat__cabin,
+.ferry-boat__hull .ferry-boat__bow {
+  fill: #0b1f3d;
+  stroke: none;
+}
+
+.ferry-boat:focus-visible {
+  outline: 2px solid var(--c-accent);
+  border-radius: 50%;
+}
+
+/* Above boats and buses, under the rider's own location. */
+.ferry-boat-popup-shell {
+  z-index: 4900000;
+}
+
+.ferry-boat-popup {
+  display: grid;
+  gap: 2px;
+  padding-right: 14px;
+  color: #0b1f3d;
+  font-size: 13px;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+
+.ferry-boat-popup__note {
+  color: #4a5a73;
+  font-size: 12px;
 }
 
 /* Sizing: --bus-marker-hit, --bus-marker-visual, --bus-marker-zoom-scale from config/bus-marker.ts */

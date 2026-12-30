@@ -2,6 +2,7 @@
 export {
   FERRY_FETCH_LIMIT as SIFERRY_FETCH_LIMIT,
   fetchFerryDepartures as fetchSiferryDepartures,
+  fetchSiferrySailings,
   ferryMinutesAway as siferryMinutesAway,
   resetFerryScheduleCache as resetSiferryCache,
   upcomingFerryDepartures as upcomingSiferryDepartures,
