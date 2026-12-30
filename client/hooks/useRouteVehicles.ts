@@ -9,7 +9,7 @@ import { usePolling } from "./usePolling";
  * Route sheet data: poll `/api/routes/:id/vehicles` (one upstream call, fast cache hit).
  * The network bundle enriches refresh but is not required for the card or map on route pages.
  */
-export function useRouteVehicles(routeId: string): {
+export function useRouteVehicles(routeId: string, idleBackoff = true): {
   data: VehicleMonitoringPayload | null;
   loading: boolean;
   error: string | null;
@@ -28,6 +28,7 @@ export function useRouteVehicles(routeId: string): {
       setRoutePayload(await fetchRouteVehicles(routeId));
     },
     [routeId],
+    idleBackoff,
   );
 
   const refresh = useCallback(() => {
