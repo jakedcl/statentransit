@@ -16,6 +16,14 @@ import {
 } from "@config/network-map";
 import { legendRouteOrder } from "@config/route-palette";
 import { BASEMAP_LAYERS, MAP_COLORS, basemapSources } from "./basemap-style";
+import type { DeviceGpsFix } from "./device-gps";
+import {
+  LOCATION_RING_LAYERS,
+  LOCATION_RING_SOURCES,
+  LOWEST_LOCATION_RING_LAYER,
+  setGpsAccuracyRing,
+  setNearbyRadiusRing,
+} from "./location-rings";
 import { ensureMaplibreCss } from "./maplibre-css";
 import {
   MAX_STRIPES,
@@ -184,6 +192,10 @@ export type NetworkMaplibreHandle = {
       focusRoute?: string | null;
     },
   ) => void;
+  /** Ring around the search area; a null center clears it. */
+  setNearbyRadius: (center: { lon: number; lat: number } | null, nearMiles: number | null) => void;
+  /** Circle for how far off the GPS fix could be; null clears it. */
+  setGpsAccuracy: (fix: DeviceGpsFix | null) => void;
   destroy: () => void;
 };
 
@@ -307,14 +319,14 @@ function loadBasemapTiles(): Promise<VectorSourceSpecification | null> {
   });
 }
 
-/** Basemap fills go under the route lines; its labels sit between faded and highlighted lines. */
+/** Basemap fills go under the location rings and route lines; its labels sit between faded and highlighted lines. */
 function installVectorBasemap(map: MlMap, tiles: VectorSourceSpecification) {
   for (const [id, source] of Object.entries(basemapSources(tiles))) {
     if (!map.getSource(id)) map.addSource(id, source);
   }
   for (const layer of BASEMAP_LAYERS) {
     if (map.getLayer(layer.id)) continue;
-    map.addLayer(layer, layer.type === "symbol" ? NETWORK_LINE_CASING_LAYER : LINE_EDGE_LAYER);
+    map.addLayer(layer, layer.type === "symbol" ? NETWORK_LINE_CASING_LAYER : LOWEST_LOCATION_RING_LAYER);
   }
 }
 
@@ -327,7 +339,7 @@ function installRasterBasemap(map: MlMap) {
     attribution: "Tiles © Esri",
   });
   map.addSource("esri-labels", { type: "raster", tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 16 });
-  map.addLayer({ id: "esri-base", type: "raster", source: "esri-base" }, LINE_EDGE_LAYER);
+  map.addLayer({ id: "esri-base", type: "raster", source: "esri-base" }, LOWEST_LOCATION_RING_LAYER);
   map.addLayer(
     { id: "esri-labels", type: "raster", source: "esri-labels" },
     NETWORK_LINE_CASING_LAYER,
@@ -362,12 +374,14 @@ function initialStyle(): StyleSpecification {
     version: 8,
     glyphs: BASEMAP_GLYPHS,
     sources: {
+      ...LOCATION_RING_SOURCES,
       [LINE_SOURCE]: { type: "geojson", data: empty },
       [OVERLAP_SOURCE]: { type: "geojson", data: empty },
       [STOP_SOURCE]: { type: "geojson", data: empty },
     },
     layers: [
       { id: "background", type: "background", paint: { "background-color": MAP_COLORS.land } },
+      ...LOCATION_RING_LAYERS,
       {
         id: LINE_EDGE_LAYER,
         type: "line",
@@ -746,12 +760,26 @@ export function createNetworkMaplibre(
     whenStyleReady(applyLines);
   };
 
+  const setNearbyRadius: NetworkMaplibreHandle["setNearbyRadius"] = (center, nearMiles) =>
+    whenStyleReady(() => setNearbyRadiusRing(map, center, nearMiles));
+
+  const setGpsAccuracy: NetworkMaplibreHandle["setGpsAccuracy"] = (fix) =>
+    whenStyleReady(() => setGpsAccuracyRing(map, fix));
+
   const destroy = () => {
     destroyed = true;
     map.remove();
   };
 
-  return { map, setGeometry, setSelectedRoute, setActiveRoutes, destroy };
+  return {
+    map,
+    setGeometry,
+    setSelectedRoute,
+    setActiveRoutes,
+    setNearbyRadius,
+    setGpsAccuracy,
+    destroy,
+  };
 }
 
 /** For e2e: fire a stop pick at geographic coordinates (zoom ≥ 13). */
