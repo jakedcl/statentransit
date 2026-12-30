@@ -21,6 +21,8 @@ export function RouteStopsList({
   vehicles,
   selectedBusId,
   onSelectBus,
+  onRideBus,
+  riding = false,
   routeId,
   service,
   userLocation,
@@ -31,6 +33,10 @@ export function RouteStopsList({
   vehicles: VehiclePosition[];
   selectedBusId?: string | null;
   onSelectBus?: (vehicleRef: string) => void;
+  /** Offered on the selected bus: "I'm on this bus". */
+  onRideBus?: (vehicleRef: string) => void;
+  /** The rider is on the selected bus; the ride card above the list is what they watch. */
+  riding?: boolean;
   routeId?: string;
   service?: StopRouteServiceSource;
   userLocation?: { lat: number; lon: number } | null;
@@ -50,13 +56,17 @@ export function RouteStopsList({
       return;
     }
     if (scrolledFor.current === scrollKey) return;
+    if (riding) {
+      scrolledFor.current = scrollKey;
+      return;
+    }
     const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-bus-id]") ?? [])].find(
       (el) => el.dataset.busId === selectedBusId,
     );
     if (!row) return;
     scrolledFor.current = scrollKey;
     row.scrollIntoView({ block: "center", behavior: "auto" });
-  }, [scrollKey, selectedBusId, vehicles]);
+  }, [scrollKey, selectedBusId, vehicles, riding]);
 
   const youAreHereIndex = useMemo(
     () =>
@@ -81,6 +91,7 @@ export function RouteStopsList({
           vehicle={v}
           selected={matchesVehicle(v, selectedBusId)}
           onSelect={onSelectBus}
+          onRide={riding ? undefined : onRideBus}
         />
       ))}
     </ul>
@@ -127,6 +138,7 @@ export function RouteStopsList({
               vehicle={v}
               selected={matchesVehicle(v, selectedBusId)}
               onSelect={onSelectBus}
+              onRide={riding ? undefined : onRideBus}
             />
           ))}
         </ul>
@@ -165,10 +177,12 @@ export function TimelineBus({
   vehicle,
   selected,
   onSelect,
+  onRide,
 }: {
   vehicle: VehiclePosition;
   selected: boolean;
   onSelect?: (vehicleRef: string) => void;
+  onRide?: (vehicleRef: string) => void;
 }) {
   const proximity = vehicleProximityLabel(vehicle);
   const minutes = busMinutesLabel(vehicle.minutesAway);
@@ -208,6 +222,11 @@ export function TimelineBus({
           {stale ? <span class="route-bus__stale">{stale}</span> : null}
         </span>
       </button>
+      {selected && id && onRide ? (
+        <button type="button" class="route-bus__ride" onClick={() => onRide(id)}>
+          I’m on this bus
+        </button>
+      ) : null}
     </li>
   );
 }

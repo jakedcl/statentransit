@@ -106,7 +106,7 @@ One full-screen map (MapLibre, OpenFreeMap) with a card on top: a bottom sheet o
 - `/?embed=1` — **SimBus Lite** for portfolio iframes: the real desktop UI (400px sidebar + map) scaled uniformly to fit the frame; Downtown Manhattan nearby stop cards, full-color SIM network map with live buses, no search/filters/controls. Framing allowed for `jakedcl.com` and `*.vercel.app` via CSP `frame-ancestors`.
 - `/plan` — trip planner (SIM express, origin/destination search); the trip is drawn on the map
 - `/stop/:id` — any stop, e.g. `/stop/200535` (`?stops=a,b` for merged stops)
-- `/route/:id` — live buses and stop list, e.g. `/route/SIM3C` (`?bus=<id>` highlights one bus)
+- `/route/:id` — live buses and stop list, e.g. `/route/SIM3C` (`?bus=<id>` highlights one bus; its "I’m on this bus" button adds `&ride=1&off=<stopId>`, which counts down to the rider’s stop)
 - `/feedback` — feedback form, emailed to the owner
 - `/map` — redirects to `/`; the layers button on the map toggles line highlight and buses
 
@@ -127,7 +127,7 @@ All under `/api`; the browser never sees the MTA key.
 | `GET /routes/:routeRef/vehicles` | Live vehicles on a route |
 | `GET /stops/nearby?lat=&lon=` | Nearby stops |
 | `GET /stops/:stopId` | Stop info |
-| `GET /stops/:stopId/monitoring` | Live arrivals at a stop |
+| `GET /stops/:stopId/monitoring` | Live arrivals at a stop (`?buses=all`: every live bus headed there, no cap or timetable rows) |
 | `GET /stops/monitoring` | Batched arrivals for several stops |
 | `GET /vehicles` | Network-wide live vehicles |
 | `GET /alerts` | Service alerts |
