@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { getDefaultAgency } from "../../config/agencies";
 import { NETWORK_VEHICLES_CACHE_TTL_SECONDS } from "../../config/network-map";
 import { networkDirectionLabel } from "../../config/network-direction";
 import { isInRouteScope } from "../../config/scope";
@@ -45,7 +46,7 @@ async function gateNetworkApi(
   const limited = await rateLimitByIp(c.req.raw, {
     limit: 120,
     windowSeconds: 60,
-    namespace: "network-map",
+    namespace: `${getDefaultAgency().id}-network-map`,
   });
   if (!limited.ok) {
     const retryAfter = retryAfterSeconds(limited);

@@ -1,6 +1,7 @@
 import type { Context } from "hono";
-import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import { DEFAULT_ROUTE_SHORTCUTS } from "../../config/favorites";
+import { busAlertsCacheKey } from "../mta/api-cache-keys";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
   filterAlertsForRoutes,
   parseGtfsBusAlerts,
@@ -13,7 +14,7 @@ type AlertsCtx = Context<AppEnv>;
 
 const BUS_ALERTS_JSON =
   "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fbus-alerts.json";
-const BUS_ALERTS_CACHE_KEY = "https://statentransit.internal/cache/bus-gtfs-alerts";
+const BUS_ALERTS_CACHE_KEY = busAlertsCacheKey();
 
 export async function alertsHandler(c: AlertsCtx) {
   const needsUpstream = !(await matchCachedResponse(BUS_ALERTS_CACHE_KEY));

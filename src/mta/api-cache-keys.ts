@@ -1,29 +1,62 @@
-/** Normalized cache keys for MTA live JSON (ignore unknown query params). */
+/** Normalized cache keys for live JSON, always scoped by registry `agency.id`. */
+
+import { DEFAULT_AGENCY_ID, getAgency } from "../../config/agencies";
+
+const CACHE_ORIGIN = "https://statentransit.internal";
+
+export function agencyCachePrefix(agencyId: string = DEFAULT_AGENCY_ID): string {
+  return `${CACHE_ORIGIN}/agency/${encodeURIComponent(getAgency(agencyId).id)}`;
+}
 
 export function stopMonitoringCacheKey(
   stopId: string,
   useV2: boolean,
   everyBus = false,
+  agencyId: string = DEFAULT_AGENCY_ID,
 ): string {
   const v = useV2 ? "v2" : "v1";
-  return `https://statentransit.internal/mta/stop-monitoring/${stopId}/${v}${everyBus ? "/every-bus" : ""}`;
+  return `${agencyCachePrefix(agencyId)}/stop-monitoring/${stopId}/${v}${everyBus ? "/every-bus" : ""}`;
 }
 
-export function stopInfoCacheKey(stopId: string): string {
-  return `https://statentransit.internal/mta/stop-info/${stopId}`;
+export function stopInfoCacheKey(
+  stopId: string,
+  agencyId: string = DEFAULT_AGENCY_ID,
+): string {
+  return `${agencyCachePrefix(agencyId)}/stop-info/${stopId}`;
 }
 
-export function vehicleMonitoringCacheKey(lineRef: string): string {
+export function vehicleMonitoringCacheKey(
+  lineRef: string,
+  agencyId: string = DEFAULT_AGENCY_ID,
+): string {
   const norm = lineRef.trim();
-  return `https://statentransit.internal/mta/vehicle-monitoring/${encodeURIComponent(norm)}`;
+  return `${agencyCachePrefix(agencyId)}/vehicle-monitoring/${encodeURIComponent(norm)}`;
 }
 
 export function agencyRoutesCacheKey(
-  agencyId: string,
+  siriAgency: string,
   query: string | undefined,
+  agencyId: string = DEFAULT_AGENCY_ID,
 ): string {
-  const agency = agencyId.trim();
+  const agency = siriAgency.trim();
   const q = query?.toLowerCase().trim().replace(/\s+/g, " ").slice(0, 80) ?? "";
   const qPart = q ? `?q=${encodeURIComponent(q)}` : "";
-  return `https://statentransit.internal/mta/agency-routes/${encodeURIComponent(agency)}${qPart}`;
+  return `${agencyCachePrefix(agencyId)}/agency-routes/${encodeURIComponent(agency)}${qPart}`;
+}
+
+export function networkVehiclesBundleCacheKey(
+  agencyId: string = DEFAULT_AGENCY_ID,
+): string {
+  return `${agencyCachePrefix(agencyId)}/network-vehicles-v8`;
+}
+
+export function busAlertsCacheKey(agencyId: string = DEFAULT_AGENCY_ID): string {
+  return `${agencyCachePrefix(agencyId)}/bus-gtfs-alerts`;
+}
+
+export function tripPlanMonitoringCacheKey(
+  stopId: string,
+  agencyId: string = DEFAULT_AGENCY_ID,
+): string {
+  return `${agencyCachePrefix(agencyId)}/trip-plan/monitoring/${stopId}`;
 }

@@ -12,6 +12,7 @@ import {
 } from "../../config/trip-planner";
 import { isInSimServiceArea } from "../../config/sim-service-area";
 import { filterArrivalsToScope } from "../../config/scope";
+import { tripPlanMonitoringCacheKey } from "../mta/api-cache-keys";
 import { cachedFetch } from "../mta/cache";
 import {
   buildStopMonitoringUrl,
@@ -194,9 +195,7 @@ trip.get("/plan", async (c) => {
       const monitoringRef = `MTA_${stopId}`;
       const url = buildStopMonitoringUrl(monitoringRef, true);
       const fixtureKey = `${url.pathname}:${monitoringRef}`;
-      const cacheRequest = new Request(
-        `https://statentransit.internal/trip-plan/monitoring/${stopId}`,
-      );
+      const cacheRequest = new Request(tripPlanMonitoringCacheKey(stopId));
       try {
         const response = await cachedFetch(cacheRequest, async () => {
           const { data } = await fetchMtaJson(

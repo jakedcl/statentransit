@@ -16,6 +16,8 @@ export type AgencyDef = {
   id: string;
   /** Rider-facing short label (SIM, SI Ferry, …). */
   shortName: string;
+  /** Rider-facing full name for `/api/agencies`. */
+  name: string;
   mode: TransitMode;
   feedStaticUrl: string;
   feedRt?: AgencyFeedRt;
@@ -36,6 +38,15 @@ export type AgencyDef = {
   /** SIRI OperatorRef / agency id string used on vehicle monitoring feeds. */
   siriAgencyRef?: string;
   defaultFareNote?: string;
+  /** Data-source credit for this agency's times. */
+  attribution: string;
+  /**
+   * Per-IP live upstream budget. Each agency has its own bucket keyed by `id`,
+   * so ferry traffic cannot consume the MTA quota.
+   */
+  liveRateLimitPerMinute: number;
+  /** Per-IP nearby/place-label budget, also keyed by `id`. */
+  nearbyRateLimitPerMinute: number;
   enabled: boolean;
 };
 
@@ -45,28 +56,37 @@ const AGENCIES: AgencyDef[] = [
   {
     id: DEFAULT_AGENCY_ID,
     shortName: "SIM",
+    name: "MTA Staten Island",
     mode: "bus",
     feedStaticUrl: "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip",
     lineRefPrefix: "MTA NYCT_",
     routeShortPrefix: "SIM",
     stopIdPrefix: "mta:",
     siriAgencyRef: "MTA NYCT",
+    attribution: "MTA Bus Time",
+    liveRateLimitPerMinute: 180,
+    nearbyRateLimitPerMinute: 60,
     enabled: true,
   },
   {
     id: "nyc-dot-siferry",
     shortName: "SI Ferry",
+    name: "Staten Island Ferry",
     mode: "ferry",
     feedStaticUrl: "https://www.nyc.gov/html/dot/downloads/misc/siferry-gtfs.zip",
     lineRefPrefix: "SIF",
     routeShortPrefix: "SIF",
     stopIdPrefix: "sif:",
     defaultFareNote: "Free",
+    attribution: "NYC DOT",
+    liveRateLimitPerMinute: 60,
+    nearbyRateLimitPerMinute: 60,
     enabled: false,
   },
   {
     id: "nyc-ferry",
     shortName: "NYC Ferry",
+    name: "NYC Ferry",
     mode: "ferry",
     feedStaticUrl: "http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip",
     feedRt: {
@@ -79,26 +99,37 @@ const AGENCIES: AgencyDef[] = [
     lineRefPrefix: "NYC_FERRY_",
     routeShortPrefix: "SG",
     stopIdPrefix: "nycf:",
+    attribution: "NYC Ferry",
+    liveRateLimitPerMinute: 60,
+    nearbyRateLimitPerMinute: 60,
     enabled: false,
   },
   {
     id: "path",
     shortName: "PATH",
+    name: "PATH",
     mode: "rail",
     feedStaticUrl: "https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip",
     lineRefPrefix: "PATH_",
     routeShortPrefix: "PATH",
     stopIdPrefix: "path:",
+    attribution: "Port Authority of NY & NJ",
+    liveRateLimitPerMinute: 60,
+    nearbyRateLimitPerMinute: 60,
     enabled: false,
   },
   {
     id: "njt-rail",
     shortName: "NJT",
+    name: "NJ Transit",
     mode: "rail",
     feedStaticUrl: "",
     lineRefPrefix: "NJT_",
     routeShortPrefix: "NJT",
     stopIdPrefix: "njt:",
+    attribution: "NJ TRANSIT",
+    liveRateLimitPerMinute: 60,
+    nearbyRateLimitPerMinute: 60,
     enabled: false,
   },
 ];

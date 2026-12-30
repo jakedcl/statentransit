@@ -22,6 +22,9 @@ describe("agency registry", () => {
     const ferry = getAgency("nyc-dot-siferry");
     expect(ferry.enabled).toBe(false);
     expect(ferry.stopIdPrefix).toBe("sif:");
+    expect(getDefaultAgency().liveRateLimitPerMinute).toBe(180);
+    expect(getDefaultAgency().nearbyRateLimitPerMinute).toBe(60);
+    expect(ferry.liveRateLimitPerMinute).toBe(60);
   });
 
   it("registers future agencies with distinct stop prefixes", () => {

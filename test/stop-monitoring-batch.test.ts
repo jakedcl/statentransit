@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_AGENCY_ID } from "../config/agencies";
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
 import { scheduleCoverageFromBundle } from "../src/gtfs/schedule-coverage";
 import { DOWNTOWN_HUB } from "../config/downtown-hub.data";
 import type { StopMonitoringPayload } from "../src/mta/types";
 import app from "../src/index";
+import { liveRateLimitNamespace } from "../src/security/upstream-gate";
 
 const origin = "https://statentransit.test";
 const env = {} as Parameters<typeof app.request>[2];
@@ -56,7 +58,7 @@ describe("batched stop monitoring", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ "200535": oneStop, "999999": null });
-    const cachedStops = put.mock.calls.filter(([r]) => r.url.includes("/mta/stop-monitoring/"));
+    const cachedStops = put.mock.calls.filter(([r]) => r.url.includes("/stop-monitoring/"));
     expect(cachedStops).toHaveLength(1);
 
     const second = await app.request(origin + "/api/stops/200535/monitoring", undefined, env);
@@ -84,7 +86,7 @@ describe("batched stop monitoring", () => {
       return hit ? new Response(JSON.stringify(hit)) : stored.get(request.url)?.clone();
     });
     const quotaPut = vi.fn(async (request: Request, response: Response) => {
-      if (request.url.includes("/ratelimit/mta-live/")) {
+      if (request.url.includes(`/ratelimit/${liveRateLimitNamespace(DEFAULT_AGENCY_ID)}/`)) {
         buckets.set(request.url, (await response.clone().json()) as { count: number });
       } else stored.set(request.url, response.clone());
     });
@@ -109,7 +111,7 @@ describe("batched stop monitoring", () => {
     const [key] = [...buckets.keys()];
     buckets.set(key, { count: 179 });
     for (const url of [...stored.keys()]) {
-      if (url.includes("/mta/stop-monitoring/")) stored.delete(url);
+      if (url.includes("/stop-monitoring/")) stored.delete(url);
     }
     const limited = await app.request(
       origin + "/api/stops/monitoring?ids=200535,203614",

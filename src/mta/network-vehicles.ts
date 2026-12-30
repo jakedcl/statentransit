@@ -7,6 +7,7 @@ import {
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { networkMapData, networkMapRouteList } from "../gtfs/network-map-data";
 import { MTA_VEHICLE_MONITORING_DETAIL_LEVEL } from "../../config/mta-upstream";
+import { networkVehiclesBundleCacheKey } from "./api-cache-keys";
 import { cachedFetch, matchCachedResponse } from "./cache";
 import {
   readNetworkVehiclesMemory,
@@ -24,8 +25,7 @@ import {
 } from "./compact-vehicles";
 import type { MtaEnv } from "./client";
 
-export const NETWORK_VEHICLES_BUNDLE_CACHE_URL =
-  "https://statentransit.internal/cache/network-vehicles-v8";
+export const NETWORK_VEHICLES_BUNDLE_CACHE_URL = networkVehiclesBundleCacheKey();
 
 export type NetworkVehiclesFeedStatus =
   | "ok"

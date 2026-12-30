@@ -1,6 +1,9 @@
-/** Self-contained SI Ferry schedule cache keys (per-agency MTA key split is not on main yet). */
+import { getAgency } from "../../config/agencies";
+import { agencyCachePrefix } from "../mta/api-cache-keys";
 
 export const SIFERRY_DEPARTURES_TTL_SECONDS = 60;
+
+const SIFERRY_AGENCY_ID = getAgency("nyc-dot-siferry").id;
 
 export function siferryDeparturesCacheKey(input: {
   stopId: string;
@@ -14,7 +17,7 @@ export function siferryDeparturesCacheKey(input: {
     dest: input.destinationStopId,
     at: input.atBucket,
   });
-  return `https://statentransit.internal/schedule/siferry/departures?${params}`;
+  return `${agencyCachePrefix(SIFERRY_AGENCY_ID)}/schedule/departures?${params}`;
 }
 
 /** Minute bucket so next-N stays aligned with the clock without a long stale window. */
