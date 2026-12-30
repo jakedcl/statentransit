@@ -35,8 +35,24 @@ export type AgencyDef = {
   stopIdPrefix: string;
   /** SIRI OperatorRef / agency id string used on vehicle monitoring feeds. */
   siriAgencyRef?: string;
+  /** Data-source credit for this agency (shown with enabled-agency listings). */
+  attribution: string;
   defaultFareNote?: string;
+  /**
+   * Per-IP live-upstream budget (cost units per minute). Each `agency.id` gets its
+   * own rate-limit bucket so one feed cannot exhaust another.
+   */
+  liveRateLimitPerMinute: number;
   enabled: boolean;
+};
+
+/** Public `/api/agencies` row: registry fields only, no feed URLs or secrets. */
+export type PublicAgency = {
+  id: string;
+  name: string;
+  mode: TransitMode;
+  attribution: string;
+  fareNote: string | null;
 };
 
 export const DEFAULT_AGENCY_ID = "mta-nyct-sim" as const;
@@ -51,6 +67,8 @@ const AGENCIES: AgencyDef[] = [
     routeShortPrefix: "SIM",
     stopIdPrefix: "mta:",
     siriAgencyRef: "MTA NYCT",
+    attribution: "MTA Bus Time",
+    liveRateLimitPerMinute: 180,
     enabled: true,
   },
   {
@@ -61,7 +79,9 @@ const AGENCIES: AgencyDef[] = [
     lineRefPrefix: "SIF",
     routeShortPrefix: "SIF",
     stopIdPrefix: "sif:",
+    attribution: "NYC DOT",
     defaultFareNote: "Free",
+    liveRateLimitPerMinute: 60,
     enabled: false,
   },
   {
@@ -79,6 +99,8 @@ const AGENCIES: AgencyDef[] = [
     lineRefPrefix: "NYC_FERRY_",
     routeShortPrefix: "SG",
     stopIdPrefix: "nycf:",
+    attribution: "NYC Ferry",
+    liveRateLimitPerMinute: 60,
     enabled: false,
   },
   {
@@ -89,6 +111,8 @@ const AGENCIES: AgencyDef[] = [
     lineRefPrefix: "PATH_",
     routeShortPrefix: "PATH",
     stopIdPrefix: "path:",
+    attribution: "Port Authority of NY & NJ",
+    liveRateLimitPerMinute: 60,
     enabled: false,
   },
   {
@@ -99,6 +123,8 @@ const AGENCIES: AgencyDef[] = [
     lineRefPrefix: "NJT_",
     routeShortPrefix: "NJT",
     stopIdPrefix: "njt:",
+    attribution: "NJ TRANSIT",
+    liveRateLimitPerMinute: 60,
     enabled: false,
   },
 ];
@@ -132,4 +158,18 @@ export function getAgencyByStopIdPrefix(prefix: string): AgencyDef | undefined {
 
 export function listEnabledAgencies(): AgencyDef[] {
   return AGENCIES.filter((a) => a.enabled);
+}
+
+export function toPublicAgency(agency: AgencyDef): PublicAgency {
+  return {
+    id: agency.id,
+    name: agency.shortName,
+    mode: agency.mode,
+    attribution: agency.attribution,
+    fareNote: agency.defaultFareNote ?? null,
+  };
+}
+
+export function listEnabledPublicAgencies(): PublicAgency[] {
+  return listEnabledAgencies().map(toPublicAgency);
 }

@@ -5,6 +5,7 @@ import {
   getDefaultAgency,
   listAgencyDefs,
   listEnabledAgencies,
+  listEnabledPublicAgencies,
 } from "../config/agencies";
 import {
   formatLineRef,
@@ -22,6 +23,23 @@ describe("agency registry", () => {
     const ferry = getAgency("nyc-dot-siferry");
     expect(ferry.enabled).toBe(false);
     expect(ferry.stopIdPrefix).toBe("sif:");
+    expect(listEnabledPublicAgencies()).toEqual([
+      {
+        id: DEFAULT_AGENCY_ID,
+        name: "SIM",
+        mode: "bus",
+        attribution: "MTA Bus Time",
+        fareNote: null,
+      },
+    ]);
+  });
+
+  it("gives every agency attribution and its own live rate-limit budget", () => {
+    for (const agency of listAgencyDefs()) {
+      expect(agency.attribution.length).toBeGreaterThan(0);
+      expect(agency.liveRateLimitPerMinute).toBeGreaterThan(0);
+    }
+    expect(getDefaultAgency().liveRateLimitPerMinute).toBe(180);
   });
 
   it("registers future agencies with distinct stop prefixes", () => {

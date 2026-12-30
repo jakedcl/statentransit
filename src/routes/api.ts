@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { agenciesHandler } from "./agency-routes";
 import { alertsHandler } from "./alerts-routes";
 import {
   geocodeSearchHandler,
@@ -56,6 +57,7 @@ api.use("*", async (c, next) => {
 // /stops/nearby, /stops/monitoring and /routes/nearby must stay ahead of the
 // parameterised /stops/:stopId and /routes/:routeRef/... routes.
 api.get("/health", healthHandler);
+api.get("/agencies", agenciesHandler);
 api.get("/routes/status", routesStatusHandler);
 api.get("/routes/active", routesActiveHandler);
 api.get("/alerts", alertsHandler);

@@ -6,6 +6,7 @@ import {
   parseGtfsBusAlerts,
 } from "../mta/gtfs-alerts";
 import { maybeRewriteUpstreamUrl } from "../upstream/mock-origin";
+import { busAlertsCacheKey } from "../upstream/cache-keys";
 import { gateMtaLiveTraffic } from "../security/upstream-gate";
 import type { AppEnv } from "./api";
 
@@ -13,7 +14,7 @@ type AlertsCtx = Context<AppEnv>;
 
 const BUS_ALERTS_JSON =
   "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fbus-alerts.json";
-const BUS_ALERTS_CACHE_KEY = "https://statentransit.internal/cache/bus-gtfs-alerts";
+const BUS_ALERTS_CACHE_KEY = busAlertsCacheKey();
 
 export async function alertsHandler(c: AlertsCtx) {
   const needsUpstream = !(await matchCachedResponse(BUS_ALERTS_CACHE_KEY));

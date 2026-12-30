@@ -74,21 +74,21 @@ describe("rateLimitByIp", () => {
     const first = await rateLimitByIp(req, {
       limit: 180,
       windowSeconds: 60,
-      namespace: "mta-live",
+      namespace: "live/mta-nyct-sim",
       cost: 12,
     });
     expect(first.ok).toBe(true);
     const second = await rateLimitByIp(req, {
       limit: 180,
       windowSeconds: 60,
-      namespace: "mta-live",
+      namespace: "live/mta-nyct-sim",
       cost: 168,
     });
     expect(second.ok).toBe(true);
     const third = await rateLimitByIp(req, {
       limit: 180,
       windowSeconds: 60,
-      namespace: "mta-live",
+      namespace: "live/mta-nyct-sim",
       cost: 1,
     });
     expect(third.ok).toBe(false);

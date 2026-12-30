@@ -22,7 +22,7 @@ import type { AgencyRoute, VehicleMonitoringPayload } from "../mta/types";
 import {
   agencyRoutesCacheKey,
   vehicleMonitoringCacheKey,
-} from "../mta/api-cache-keys";
+} from "../upstream/cache-keys";
 import { gateMtaLiveTraffic } from "../security/upstream-gate";
 import { parseOptionalAtParam } from "../security/query-params";
 import {

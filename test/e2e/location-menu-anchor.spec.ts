@@ -26,7 +26,16 @@ async function waitForMenuAlignedToButton(page: Page) {
     const mr = menu.getBoundingClientRect();
     const desktop = window.matchMedia("(min-width: 1024px)").matches;
     if (desktop) {
-      return Math.abs(mr.right - br.right) < 2 && Math.abs(mr.top - br.bottom - 10) < 3;
+      const search = document.getElementById("where-to");
+      if (!search) return false;
+      const sr = search.getBoundingClientRect();
+      // The open animation starts 6px high. Button-gap slack of 3px can pass
+      // while the 8px search gap is still short of the later assertion.
+      return (
+        Math.abs(mr.right - br.right) < 2 &&
+        Math.abs(mr.top - br.bottom - 10) < 3 &&
+        Math.abs(mr.top - sr.bottom - 8) < 0.5
+      );
     }
     const snap = document.querySelector(".sheet")?.getAttribute("data-snap");
     const above = mr.bottom <= br.top + 8;
