@@ -72,6 +72,7 @@
   height: var(--route-pill-bullet-h);
   min-height: var(--route-pill-bullet-h);
   padding: 0 var(--route-pill-bullet-pad-x);
+  border-radius: var(--r-route-bullet);
   letter-spacing: -0.02em;
 }
 

@@ -439,7 +439,7 @@ function initialStyle(): StyleSpecification {
           "circle-radius": ["case", ["==", ["get", "dropOff"], 1], 3.5, 4.5],
           "circle-color": "#ffffff",
           // Solid blue ring: get on here. Gray ring: get off here.
-          "circle-stroke-color": ["case", ["==", ["get", "dropOff"], 1], "#5b6675", "#0039a6"],
+          "circle-stroke-color": ["case", ["==", ["get", "dropOff"], 1], "#5b6675", "#1f5fbf"],
           "circle-stroke-width": 2,
         },
       },

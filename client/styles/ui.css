@@ -132,9 +132,13 @@
   min-height: var(--field-h);
   padding: 0 var(--s-3);
   background: var(--c-bg);
-  border: 1px solid var(--c-line);
+  border: 1.5px solid var(--c-control-border);
   border-radius: var(--r-control);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-0);
+}
+
+.search-field__icon {
+  color: var(--c-accent);
 }
 
 .search-field:focus-within,

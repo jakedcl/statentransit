@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SITE_BRAND } from "@config/site-share";
+import { BrandWordmark } from "../components/BrandWordmark";
 import {
   EMBED_DESIGN_HEIGHT,
   EMBED_DESIGN_WIDTH,
@@ -38,7 +38,7 @@ export function EmbedScaleRoot({ children }: { children: ComponentChildren }) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        {SITE_BRAND}
+        <BrandWordmark />
       </a>
       <div
         class="embed-scale"

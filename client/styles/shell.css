@@ -159,11 +159,9 @@ body:has(.shell) {
   width: 100%;
   pointer-events: auto;
   padding: 4px;
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--c-bg) 86%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: var(--elev-card);
+  border-radius: var(--r-map-filter);
+  background: var(--c-bg);
+  box-shadow: var(--elev-2);
 }
 
 @media (max-width: 1023px) {
@@ -196,13 +194,13 @@ body:has(.shell) {
   min-height: 36px;
   padding: 0 var(--s-2);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-map-filter-pill);
   background: transparent;
+  color: var(--c-text-deep);
   font: inherit;
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
-  color: var(--c-text-muted);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -505,11 +503,11 @@ body:has(.shell) {
   min-width: var(--tap);
   min-height: var(--tap);
   padding: 0;
-  border: none;
-  border-radius: var(--r-md);
+  border: 1.5px solid var(--c-control-border);
+  border-radius: var(--r-map-filter);
   background: var(--c-bg);
-  color: var(--c-text);
-  box-shadow: var(--elev-card);
+  color: var(--c-accent);
+  box-shadow: var(--elev-3);
   cursor: pointer;
   position: relative;
 }
@@ -1118,7 +1116,7 @@ body:has(.shell) {
   width: 36px;
   height: 5px;
   border-radius: var(--r-pill);
-  background: #c3cde0;
+  background: #9aa3ad;
 }
 
 .sheet__handle:focus-visible {
@@ -1236,7 +1234,7 @@ body:has(.shell) {
     max-height: none;
     overflow-x: clip;
     border-radius: 0;
-    box-shadow: var(--elev-overlay);
+    box-shadow: var(--elev-panel-inset), var(--elev-overlay);
     touch-action: auto;
     user-select: auto;
     -webkit-user-select: auto;

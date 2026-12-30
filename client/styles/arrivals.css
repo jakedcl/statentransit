@@ -30,9 +30,9 @@
   flex-shrink: 0;
   margin-left: calc(-1 * var(--pad-x));
   margin-right: calc(-1 * var(--pad-x-right));
-  padding: var(--s-2) var(--pad-x) var(--s-3);
+  padding: 0 var(--pad-x) var(--s-3);
   padding-right: var(--pad-x-right);
-  background: var(--c-surface-raised);
+  background: var(--c-surface);
   box-shadow: var(--elev-0);
 }
 
@@ -62,33 +62,27 @@
   opacity: 1;
 }
 
+.arrivals-panel-chrome .panel-brand-row {
+  margin-bottom: var(--s-3);
+}
+
 .arrivals-panel-chrome .search-field {
-  background: var(--c-surface-muted);
-  border: none;
+  background: var(--c-bg);
+  border: 1.5px solid var(--c-control-border);
   border-radius: var(--r-control);
   box-shadow: var(--elev-0);
 }
 
+.arrivals-panel-chrome .search-field__icon {
+  color: var(--c-accent);
+}
+
 .arrivals-panel-chrome .search-field:focus-within,
 .arrivals-panel-chrome .search-field--focused {
-  border: none;
-  padding: 0 var(--s-3);
+  border-width: 2px;
+  border-color: var(--c-accent);
+  padding: 0 calc(var(--s-3) - 0.5px);
   box-shadow: var(--elev-focus);
-}
-
-.home-intro {
-  margin: 0 0 var(--s-2);
-  overflow: hidden;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--c-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.home-intro__brand {
-  margin-right: var(--s-1);
-  color: var(--c-accent);
 }
 
 .where-to-row {
@@ -109,6 +103,11 @@
   flex-shrink: 0;
   align-items: center;
   gap: var(--s-2);
+}
+
+.where-to-row__tools .map-controls__btn {
+  width: var(--tap);
+  height: var(--tap);
 }
 
 .where-to-bar {
@@ -172,9 +171,11 @@
   box-sizing: border-box;
   overflow-x: clip;
   padding: var(--s-4);
+  border: 1px solid var(--c-line);
+  border-left: 5px solid var(--c-stripe);
   border-radius: var(--r-card);
   background: var(--c-bg);
-  box-shadow: var(--elev-1);
+  box-shadow: var(--elev-0);
 }
 
 .stop-card--arrivals.stop-card--detail {
@@ -228,6 +229,10 @@
   color: var(--c-text);
   text-decoration: none;
   font-weight: var(--fw-strong);
+}
+
+.stop-card__meta b {
+  color: var(--c-text-deep);
 }
 
 .stop-card__meta {
@@ -408,9 +413,9 @@
   margin-top: var(--s-3);
   padding: var(--s-1) var(--s-3);
   border: none;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-xs);
   background: var(--c-warn-soft);
-  color: var(--c-text);
+  color: #6a4e00;
   align-self: flex-start;
   font-family: var(--font);
   font-size: var(--fs-2);
@@ -432,9 +437,9 @@
   height: 18px;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--c-warn);
-  color: var(--c-text);
+  color: #3a2a00;
   font-weight: var(--fw-strong);
 }
 

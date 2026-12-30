@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SIM">
-  <rect width="64" height="64" rx="14" fill="#0039a6"/>
-  <text x="32" y="40" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="22" letter-spacing="-0.5" fill="#fff">SIM</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SimBus">
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#ffffff" stroke="#1f5fbf" stroke-width="2"/>
+  <text x="32" y="36" text-anchor="middle" font-family="'Archivo Black', Helvetica, Arial, sans-serif" font-weight="400" font-size="18" letter-spacing="-0.03em" fill="#1f5fbf">SIM</text>
+  <rect x="1" y="49" width="62" height="9" fill="#1f5fbf"/>
+  <rect x="1" y="58" width="62" height="6" fill="#17191c"/>
 </svg>

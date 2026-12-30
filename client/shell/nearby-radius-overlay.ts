@@ -27,7 +27,7 @@ function ensureLayers(map: MlMap) {
     type: "line",
     source: SOURCE,
     paint: {
-      "line-color": "#0039a6",
+      "line-color": "#1f5fbf",
       "line-opacity": 0.2,
       "line-width": 1.25,
     },

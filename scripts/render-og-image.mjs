@@ -1,5 +1,5 @@
 /**
- * Regenerate client/public/og.png (1200×630) using Inter from @fontsource.
+ * Regenerate client/public/og.png (1200×630) — SimBus Live coach brand.
  * Run: node scripts/render-og-image.mjs
  */
 import { chromium } from "playwright";
@@ -17,21 +17,14 @@ const inter400 = path.join(
   ROOT,
   "node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2",
 );
-
-/** MTA SIM legend stripe colors (route-palette groups, top to bottom). */
-const STRIPE_COLORS = [
-  "#1575C5",
-  "#4DC6F4",
-  "#99D420",
-  "#F9A70D",
-  "#EA72C0",
-  "#ED1C24",
-  "#8C2B99",
-];
-
-const stripesHtml = STRIPE_COLORS.map(
-  (c) => `<div style="flex:1;background:${c}"></div>`,
-).join("");
+const archivo = path.join(
+  ROOT,
+  "node_modules/@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2",
+);
+const barlow800 = path.join(
+  ROOT,
+  "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2",
+);
 
 const html = `<!DOCTYPE html>
 <html lang="en">
@@ -42,13 +35,29 @@ const html = `<!DOCTYPE html>
   font-family: Inter;
   font-weight: 700;
   font-style: normal;
+  font-display: swap;
   src: url("file://${inter700}") format("woff2");
 }
 @font-face {
   font-family: Inter;
   font-weight: 400;
   font-style: normal;
+  font-display: swap;
   src: url("file://${inter400}") format("woff2");
+}
+@font-face {
+  font-family: "Archivo Black";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("file://${archivo}") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  src: url("file://${barlow800}") format("woff2");
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body {
@@ -57,65 +66,101 @@ html, body {
   overflow: hidden;
 }
 body {
-  background: #0039A6;
+  background: #f4f4f2;
   font-family: Inter, sans-serif;
   position: relative;
+}
+.brand-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 120px;
+  background: #fff;
+}
+.brand-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 9px;
+  background: #1f5fbf;
+}
+.brand-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: #17191c;
+}
+.lockup {
+  position: absolute;
+  left: 96px;
+  top: 36px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.word {
+  font-family: "Archivo Black", sans-serif;
+  font-size: 52px;
+  letter-spacing: -0.03em;
+  color: #1f5fbf;
+}
+.live {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-size: 32px;
+  letter-spacing: 0.06em;
+  padding: 4px 14px 2px;
+  border-radius: 4px;
+  background: #1f5fbf;
+  color: #fff;
 }
 .content {
   position: absolute;
   left: 96px;
-  top: 0;
-  bottom: 56px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  top: 160px;
   max-width: 1000px;
 }
-.pill {
-  align-self: flex-start;
-  margin-bottom: 32px;
-  padding: 12px 28px;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #0039A6;
-  font-weight: 700;
-  font-size: 30px;
-  letter-spacing: 0.06em;
-  line-height: 1;
-}
 h1 {
-  color: #ffffff;
+  color: #16181c;
   font-weight: 700;
-  font-size: 72px;
-  line-height: 1.05;
+  font-size: 64px;
+  line-height: 1.08;
   letter-spacing: -0.02em;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 p {
-  color: #d9e4f5;
+  color: #4d5966;
   font-weight: 400;
   font-size: 34px;
   line-height: 1.35;
   max-width: 920px;
 }
-.stripes {
+.foot {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 56px;
-  display: flex;
-  flex-direction: column;
+  left: 96px;
+  bottom: 48px;
+  font-size: 22px;
+  color: #6b7380;
 }
 </style>
 </head>
 <body>
-  <div class="content">
-    <div class="pill">SIM</div>
-    <h1>Staten Transit</h1>
-    <p>Live Staten Island SIM express bus arrivals and map.</p>
+  <div class="brand-bar"></div>
+  <div class="lockup">
+    <span class="word">SIMBUS</span>
+    <span class="live">Live</span>
   </div>
-  <div class="stripes">${stripesHtml}</div>
+  <div class="content">
+    <h1>Staten Island express buses</h1>
+    <p>Live arrivals, nearby stops, and trip planning on a map.</p>
+  </div>
+  <p class="foot">Unofficial app. Not run by the MTA.</p>
 </body>
 </html>`;
 
