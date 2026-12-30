@@ -152,26 +152,30 @@ async function scrollArrivalsList(page: import("@playwright/test").Page, width: 
     // Exercise the sticky header with the full list visible.
     await page.locator(".sheet__handle").click();
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+    await expect(page.locator(".sheet__content.sheet__content--scroll")).toBeVisible();
     await expect
       .poll(() => content.evaluate((el) => el.scrollHeight > el.clientHeight + 40))
       .toBe(true);
   }
-  await content.evaluate((el) => {
-    const max = Math.max(0, el.scrollHeight - el.clientHeight);
-    el.scrollTop = Math.min(260, max);
-  });
+  const targetScroll = async () =>
+    content.evaluate((el) => {
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      const target = Math.min(260, max);
+      el.scrollTop = target;
+      return { target, scrollTop: el.scrollTop };
+    });
   if (width < 1024) {
     await expect
       .poll(
-        () =>
-          content.evaluate((el) => {
-            const max = Math.max(0, el.scrollHeight - el.clientHeight);
-            const target = Math.min(260, max);
-            return el.scrollTop >= target - 2;
-          }),
+        async () => {
+          const { target, scrollTop } = await targetScroll();
+          return scrollTop >= target - 2;
+        },
         { timeout: 15_000 },
       )
       .toBe(true);
+  } else {
+    await targetScroll();
   }
 }
 
