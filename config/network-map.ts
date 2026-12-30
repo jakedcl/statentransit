@@ -1,23 +1,22 @@
-import { STATEN_ISLAND_BOUNDS } from "./borough.ts";
-import { SIM_SERVICE_BOUNDS } from "./sim-service-area.ts";
+import {
+  NETWORK_MAP_PAN_BOUNDS,
+  NETWORK_MAP_ROUTE_BOUNDS,
+} from "./network-map-bounds.generated.ts";
 
-const NETWORK_MAP_SERVICE_PADDING_DEGREES = 0.2;
-
+/** Fit target: every SIM route polyline, with a hair of margin. */
 export const NETWORK_MAP_INITIAL_BOUNDS: [[number, number], [number, number]] = [
-  [STATEN_ISLAND_BOUNDS.latMin, STATEN_ISLAND_BOUNDS.lonMin],
-  [STATEN_ISLAND_BOUNDS.latMax, STATEN_ISLAND_BOUNDS.lonMax],
+  [NETWORK_MAP_ROUTE_BOUNDS.latMin, NETWORK_MAP_ROUTE_BOUNDS.lonMin],
+  [NETWORK_MAP_ROUTE_BOUNDS.latMax, NETWORK_MAP_ROUTE_BOUNDS.lonMax],
 ];
 
+/** Map pan limit — corridor plus breathing room, not open ocean. */
 export const NETWORK_MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
-  [
-    SIM_SERVICE_BOUNDS.latMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
-    SIM_SERVICE_BOUNDS.lonMin - NETWORK_MAP_SERVICE_PADDING_DEGREES,
-  ],
-  [
-    SIM_SERVICE_BOUNDS.latMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
-    SIM_SERVICE_BOUNDS.lonMax + NETWORK_MAP_SERVICE_PADDING_DEGREES,
-  ],
+  [NETWORK_MAP_PAN_BOUNDS.latMin, NETWORK_MAP_PAN_BOUNDS.lonMin],
+  [NETWORK_MAP_PAN_BOUNDS.latMax, NETWORK_MAP_PAN_BOUNDS.lonMax],
 ];
+
+/** Do not zoom out past the fitted network home view. */
+export const NETWORK_MAP_MIN_ZOOM = 10;
 
 /** GTFS `route_short_name` prefix for routes on the network map (Staten Island SIM today). */
 export const NETWORK_MAP_ROUTE_PREFIX = "SIM";

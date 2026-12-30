@@ -459,6 +459,104 @@
   text-transform: capitalize;
 }
 
+.route-bus__ride {
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: none;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--font);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+
+/* "I'm on this bus": counts down to the rider's stop. */
+.ride-card {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
+  outline: none;
+}
+
+.ride-card--next {
+  border-color: var(--c-warn);
+  background: var(--c-warn-soft);
+}
+
+.ride-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.ride-card__title {
+  margin: 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-strong);
+}
+
+.ride-card__done {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--font);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-strong);
+  text-align: right;
+  cursor: pointer;
+}
+
+.ride-card__status {
+  margin: 0;
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: var(--fw-num);
+  overflow-wrap: anywhere;
+}
+
+.ride-card__detail {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ride-card__field {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+}
+
+/* 16px: iOS zooms the page in on anything smaller. */
+.ride-card__select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--field-h);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-control);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font);
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
 .feedback-form {
   display: flex;
   flex-direction: column;

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { STATEN_ISLAND_BOUNDS } from "../config/borough.ts";
-import { SIM_SERVICE_BOUNDS } from "../config/sim-service-area.ts";
+import {
+  NETWORK_MAP_PAN_BOUNDS,
+  NETWORK_MAP_ROUTE_BOUNDS,
+} from "../config/network-map-bounds.generated.ts";
 import {
   NETWORK_MAP_INITIAL_BOUNDS,
   NETWORK_MAP_MAX_BOUNDS,
 } from "../config/network-map.ts";
 import {
   addPaddingMargin,
+  boundsLngLatAroundPoint,
   paddingFromObstacles,
   type ScreenRect,
 } from "../client/lib/map-viewport.ts";
@@ -63,19 +66,28 @@ describe("addPaddingMargin", () => {
   });
 });
 
+describe("boundsLngLatAroundPoint", () => {
+  it("builds a square around a hub in lng/lat order", () => {
+    const [[west, south], [east, north]] = boundsLngLatAroundPoint(40.712, -74.0082, 0.75);
+    expect(west).toBeLessThan(-74.0082);
+    expect(east).toBeGreaterThan(-74.0082);
+    expect(south).toBeLessThan(40.712);
+    expect(north).toBeGreaterThan(40.712);
+  });
+});
+
 describe("network map bounds", () => {
-  it("initial bounds match the Staten Island service box", () => {
+  it("initial bounds match generated route envelope", () => {
     expect(NETWORK_MAP_INITIAL_BOUNDS).toEqual([
-      [STATEN_ISLAND_BOUNDS.latMin, STATEN_ISLAND_BOUNDS.lonMin],
-      [STATEN_ISLAND_BOUNDS.latMax, STATEN_ISLAND_BOUNDS.lonMax],
+      [NETWORK_MAP_ROUTE_BOUNDS.latMin, NETWORK_MAP_ROUTE_BOUNDS.lonMin],
+      [NETWORK_MAP_ROUTE_BOUNDS.latMax, NETWORK_MAP_ROUTE_BOUNDS.lonMax],
     ]);
   });
 
-  it("max bounds wrap the NYC service area with pan margin", () => {
-    const pad = 0.2;
+  it("max bounds match generated pan envelope", () => {
     expect(NETWORK_MAP_MAX_BOUNDS).toEqual([
-      [SIM_SERVICE_BOUNDS.latMin - pad, SIM_SERVICE_BOUNDS.lonMin - pad],
-      [SIM_SERVICE_BOUNDS.latMax + pad, SIM_SERVICE_BOUNDS.lonMax + pad],
+      [NETWORK_MAP_PAN_BOUNDS.latMin, NETWORK_MAP_PAN_BOUNDS.lonMin],
+      [NETWORK_MAP_PAN_BOUNDS.latMax, NETWORK_MAP_PAN_BOUNDS.lonMax],
     ]);
   });
 
@@ -85,5 +97,6 @@ describe("network map bounds", () => {
     expect(south).toBeLessThan(north);
     expect(west).toBeLessThan(-74);
     expect(east).toBeGreaterThan(-74);
+    expect(east).toBeLessThan(-73.84);
   });
 });

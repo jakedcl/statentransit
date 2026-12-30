@@ -3,9 +3,10 @@
 export function stopMonitoringCacheKey(
   stopId: string,
   useV2: boolean,
+  everyBus = false,
 ): string {
   const v = useV2 ? "v2" : "v1";
-  return `https://statentransit.internal/mta/stop-monitoring/${stopId}/${v}`;
+  return `https://statentransit.internal/mta/stop-monitoring/${stopId}/${v}${everyBus ? "/every-bus" : ""}`;
 }
 
 export function stopInfoCacheKey(stopId: string): string {

@@ -7,6 +7,7 @@ export function parseTravelDirectionFilter(
   if (raw === "to_manhattan" || raw === "to_staten_island" || raw === "all") {
     return raw;
   }
+  if (raw === "both") return "all";
   return "all";
 }
 

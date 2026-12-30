@@ -25,6 +25,8 @@ function cachedStopMonitoring(
   env: AppEnv["Bindings"],
   stopId: string,
   useV2: boolean,
+  /** Every live bus headed to the stop: no per-route cap and no timetable rows. */
+  everyBus = false,
 ): Promise<Response> {
   const monitoringRef = `MTA_${stopId}`;
   const url = buildStopMonitoringUrl(monitoringRef, useV2);
@@ -32,23 +34,25 @@ function cachedStopMonitoring(
 
   // Same canonical key for the single-stop and batch routes.
   return cachedFetch(
-    new Request(stopMonitoringCacheKey(stopId, useV2)),
+    new Request(stopMonitoringCacheKey(stopId, useV2, everyBus)),
     async () => {
     const { data, source, fetchedAt } = await fetchMtaJson(env, url, fixtureKey, loadFixture);
     const parsed = parseStopMonitoringResponse(data, stopId);
-    const merged = mergeStopArrivalsWithSchedule(
-      parsed.arrivals,
-      stopId,
-      parsed.responseTimestamp,
-      new Date(parsed.responseTimestamp),
-      parsed.alerts,
-    );
+    const arrivals = everyBus
+      ? parsed.arrivals
+      : mergeStopArrivalsWithSchedule(
+          parsed.arrivals,
+          stopId,
+          parsed.responseTimestamp,
+          new Date(parsed.responseTimestamp),
+          parsed.alerts,
+        );
     const payload: StopMonitoringPayload = {
       stopCode: stopId,
       responseTimestamp: parsed.responseTimestamp,
       fetchedAt,
       cacheAgeSeconds: null,
-      arrivals: filterArrivalsToScope(merged),
+      arrivals: filterArrivalsToScope(arrivals),
       alerts: parsed.alerts,
     };
     return jsonResponse(payload, { "X-Data-Source": source });
@@ -96,12 +100,13 @@ export async function stopMonitoringHandler(c: StopMonitoringCtx) {
     return c.json({ error: "stopId required" }, 400);
   }
   const useV2 = c.req.query("cancellation") !== "0";
+  const everyBus = c.req.query("buses") === "all";
   const needsUpstream = !(await matchCachedResponse(
-    stopMonitoringCacheKey(stopId, useV2),
+    stopMonitoringCacheKey(stopId, useV2, everyBus),
   ));
   const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
   if (blocked) return blocked;
-  return cachedStopMonitoring(c.env, stopId, useV2);
+  return cachedStopMonitoring(c.env, stopId, useV2, everyBus);
 }
 
 export async function stopInfoHandler(c: StopIdCtx) {

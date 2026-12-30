@@ -38,6 +38,20 @@ describe("batched stop monitoring", () => {
     expect(second.headers.get("X-Cache")).toBe("HIT");
   });
 
+  it("?buses=all lists every live bus, cached apart from the capped list", async () => {
+    type Body = { arrivals: Array<{ vehicleRef: string | null; trackingState: string }> };
+    const get = async (query: string) =>
+      (await (
+        await app.request(origin + "/api/stops/200535/monitoring" + query, undefined, env)
+      ).json()) as Body;
+    const capped = await get("");
+    const all = await get("?buses=all");
+    const refs = all.arrivals.map((a) => a.vehicleRef);
+    expect(all.arrivals.some((a) => a.trackingState === "scheduled")).toBe(false);
+    for (const a of capped.arrivals) if (a.vehicleRef) expect(refs).toContain(a.vehicleRef);
+    expect(await get("")).toEqual(capped);
+  });
+
   it("charges the live-traffic quota once per unique stop and sends Retry-After when limited", async () => {
     const buckets = new Map<string, { count: number }>();
     const quotaMatch = vi.fn(async (request: Request) => {

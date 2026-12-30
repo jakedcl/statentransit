@@ -1,7 +1,7 @@
 import type { PaddingOptions } from "maplibre-gl";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import { boundsForRouteShapes, networkMapMaxBoundsLngLat } from "./network-map-maplibre";
-import { NETWORK_MAP_INITIAL_BOUNDS } from "@config/network-map";
+import { NETWORK_MAP_INITIAL_BOUNDS, NETWORK_MAP_MIN_ZOOM } from "@config/network-map";
 import type { Map as MlMap } from "maplibre-gl";
 import { DESKTOP_QUERY } from "../shell/BottomSheet";
 
@@ -169,8 +169,10 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   );
   const shell = mapHost.closest<HTMLElement>(".shell");
   const layersOpen = Boolean(shell?.querySelector("#layers-panel"));
+  const embedShell = Boolean(shell?.classList.contains("shell--embed"));
   const desktop =
-    typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches;
+    embedShell ||
+    (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches);
   const padding: Required<PaddingOptions> = {
     top: layersOpen ? measured.top : Math.min(measured.top, LEGACY_TOP_PAD_PX),
     right: measured.right,
@@ -213,6 +215,12 @@ export type MapCamera = {
     },
   ) => void;
   fitNetwork: (options?: { maxZoom?: number; margin?: number }) => void;
+  fitLocalArea: (
+    lat: number,
+    lon: number,
+    radiusMiles: number,
+    options?: { maxZoom?: number; margin?: number },
+  ) => void;
   fitRoute: (
     routeId: string,
     shapes: RouteDirectionShapes | undefined,
@@ -223,6 +231,25 @@ export type MapCamera = {
 function readPadding(map: MlMap): Required<PaddingOptions> {
   const { top = 0, right = 0, bottom = 0, left = 0 } = map.getPadding();
   return { top, right, bottom, left };
+}
+
+/** After a corridor fit, keep riders from zooming out into an empty map. */
+export function clampNetworkMinZoom(map: MlMap): void {
+  const fitZoom = map.getZoom();
+  map.setMinZoom(Math.max(NETWORK_MAP_MIN_ZOOM, fitZoom - 0.4));
+}
+
+export function boundsLngLatAroundPoint(
+  lat: number,
+  lon: number,
+  radiusMiles: number,
+): [[number, number], [number, number]] {
+  const dLat = radiusMiles / 69;
+  const dLon = radiusMiles / (69 * Math.cos((lat * Math.PI) / 180));
+  return [
+    [lon - dLon, lat - dLat],
+    [lon + dLon, lat + dLat],
+  ];
 }
 
 export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
@@ -291,8 +318,17 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
           [lonMin, latMin],
           [lonMax, latMax],
         ],
-        { margin: options.margin ?? 12, maxZoom: options.maxZoom ?? 13 },
+        { margin: options.margin ?? 8, maxZoom: options.maxZoom ?? 13.5 },
       );
+      clampNetworkMinZoom(map);
+    },
+    fitLocalArea(lat, lon, radiusMiles, options = {}) {
+      map.setMaxBounds(networkMapMaxBoundsLngLat());
+      this.fitBounds(boundsLngLatAroundPoint(lat, lon, radiusMiles), {
+        margin: options.margin ?? 16,
+        maxZoom: options.maxZoom ?? 14,
+      });
+      clampNetworkMinZoom(map);
     },
     fitRoute(routeId, shapes, options = {}) {
       const box = boundsForRouteShapes(routeId, shapes);

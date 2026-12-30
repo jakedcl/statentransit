@@ -22,6 +22,7 @@ import { directionShapesFromLines } from "./bus-route-bearing";
 import { ApiError, isNonJsonWorkerResponse } from "./api-errors";
 import { STATIC_DATA_MANIFEST } from "@config/static-data-manifest";
 import { notifyServiceBusy } from "./service-busy";
+import { stopCode } from "./mta-label";
 import type { FeedbackPayload } from "@config/feedback";
 
 /** Live arrivals and map bundles: fail fast instead of endless skeletons. */
@@ -93,6 +94,11 @@ export async function fetchStopMonitoring(
   );
   rememberArrivals(stopId, payload);
   return payload;
+}
+
+/** Every live bus headed to a stop, not just the next few per route, to find one the rider is on. */
+export function fetchStopLiveBuses(stopId: string): Promise<StopMonitoringPayload> {
+  return getJson(`/api/stops/${encodeURIComponent(stopId)}/monitoring?buses=all`);
 }
 
 export async function fetchStopInfo(stopId: string): Promise<StopInfoPayload> {
@@ -317,28 +323,111 @@ export type LiveBoardPayload = {
   activeRoutes: string[] | null;
 };
 
-export async function fetchLiveBoard(
+/** Dedupe and drop non-numeric stop ids before Worker batch endpoints. */
+export function normalizeStopIdsForMonitoring(stopIds: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of stopIds) {
+    const id = stopCode(raw.trim());
+    if (!/^\d+$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function chunkStopIds(ids: string[]): string[][] {
+  const batches: string[][] = [];
+  for (let start = 0; start < ids.length; start += STOP_MONITORING_BATCH_SIZE) {
+    batches.push(ids.slice(start, start + STOP_MONITORING_BATCH_SIZE));
+  }
+  return batches;
+}
+
+async function fetchLiveBoardPrimary(
   stopIds: string[],
   travelDirection: string,
   opts?: { includeActiveRoutes?: boolean },
 ): Promise<LiveBoardPayload> {
-  if (stopIds.length === 0) {
-    throw new Error("fetchLiveBoard requires stop ids");
-  }
   const params = new URLSearchParams({
     ids: stopIds.join(","),
     travelDirection,
   });
   if (opts?.includeActiveRoutes) params.set("activeRoutes", "1");
-  const payload = await getJson<LiveBoardPayload>(
+  return getJson<LiveBoardPayload>(
     `/api/live/board?${params}`,
     undefined,
     NETWORK_VEHICLES_CLIENT_TIMEOUT_MS,
   );
-  for (const [id, row] of Object.entries(payload.monitoring ?? {})) {
-    rememberArrivals(id, row);
+}
+
+export async function fetchLiveBoard(
+  stopIds: string[],
+  travelDirection: string,
+  opts?: { includeActiveRoutes?: boolean },
+): Promise<LiveBoardPayload> {
+  const ids = normalizeStopIdsForMonitoring(stopIds);
+  if (ids.length === 0) {
+    throw new Error("fetchLiveBoard requires stop ids");
   }
-  return payload;
+  const batches = chunkStopIds(ids);
+  const [firstBatch, ...restBatches] = batches;
+
+  let primary: LiveBoardPayload | null = null;
+  let primaryError: unknown;
+  try {
+    primary = await fetchLiveBoardPrimary(firstBatch, travelDirection, opts);
+  } catch (error) {
+    primaryError = error;
+  }
+
+  const tailIds = restBatches.flat();
+  const tailMonitoring =
+    tailIds.length > 0 ? await fetchStopsMonitoring(tailIds) : {};
+
+  if (!primary) {
+    const [firstMonitoring, vehicles, activeRoutes] = await Promise.all([
+      fetchStopsMonitoring(firstBatch),
+      fetchNetworkVehicles().catch(
+        (): Pick<NetworkVehiclesPayload, "vehicles" | "fetchedAt"> & {
+          feedStatus: string;
+        } => ({
+          vehicles: [],
+          fetchedAt: new Date().toISOString(),
+          feedStatus: "operator_failed",
+        }),
+      ),
+      opts?.includeActiveRoutes
+        ? fetchActiveRoutes(
+            travelDirection as import("@config/travel-direction-filter").TravelDirectionFilter,
+          )
+            .then((r) => r.routes)
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const monitoring = { ...firstMonitoring, ...tailMonitoring };
+    const hasMonitoring = Object.values(monitoring).some((row) => row != null);
+    if (!hasMonitoring) {
+      if (primaryError) throw primaryError;
+      throw new Error("fetchLiveBoard returned no stop monitoring");
+    }
+    const fetchedAt =
+      "fetchedAt" in vehicles && vehicles.fetchedAt
+        ? vehicles.fetchedAt
+        : new Date().toISOString();
+    return {
+      asOf: new Date().toISOString(),
+      vehicles: vehicles.vehicles,
+      vehiclesFetchedAt: fetchedAt,
+      feedStatus: vehicles.feedStatus ?? "ok",
+      monitoring,
+      activeRoutes,
+    };
+  }
+
+  const monitoring = { ...(primary.monitoring ?? {}), ...tailMonitoring };
+  for (const [id, row] of Object.entries(monitoring)) rememberArrivals(id, row);
+  return { ...primary, monitoring };
 }
 
 let gtfsGeoPromise: Promise<GtfsGeoBundle> | null = null;
