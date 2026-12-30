@@ -20,6 +20,7 @@ import {
   routesStatusHandler,
 } from "./route-routes";
 import { liveBoardHandler } from "./live-board-routes";
+import { scheduleDeparturesHandler } from "./schedule-routes";
 import {
   stopInfoHandler,
   stopMonitoringHandler,
@@ -69,6 +70,7 @@ api.get("/network/lines", networkMapLinesHandler);
 api.get("/routes/:routeRef/layout", routeLayoutHandler);
 api.get("/vehicles", networkVehiclesHandler);
 api.get("/live/board", liveBoardHandler);
+api.get("/schedule/departures", scheduleDeparturesHandler);
 
 api.get("/stops/nearby", stopsNearbyHandler);
 api.get("/routes/nearby", routesNearbyHandler);

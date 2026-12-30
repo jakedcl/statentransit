@@ -2,7 +2,7 @@
 
 Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the ferry and rail options Staten Island riders use to reach Manhattan, Brooklyn, and New Jersey—without breaking the Workers Free budget or the bus-first experience.
 
-**Status:** Phase 0 foundation merged in code (`config/agencies.ts`); later phases still planned below.  
+**Status:** Phase 0 foundation merged (`config/agencies.ts`). SI Ferry backend (MM-10–13, MM-16) is in progress; agency stays `enabled: false` until the UI package.  
 **Repo:** `jakedcl/statentransit` (Worker `statentransit`).  
 **Last validated:** 2026-12-30 (feed URLs curl-tested from Cloud Agent VM).
 
@@ -94,8 +94,10 @@ Tests used `curl` from the Cloud Agent VM. NYC.gov returned **403 without a brow
 - **Agency:** `NYC DOT` (`agency_id` in feed).
 - **Route:** one row `SIF` — Staten Island Ferry, `route_type` 4, color `FF8330`.
 - **Stops:** `stgeorge`, `whitehall` (lat/lon match ferry terminals).
-- **Schedule model:** `frequencies.txt` + `trips.txt` (~22k trip rows) — headway-based, not dense `stop_times` for every minute.
-- **Calendar:** weekday / weekend / holiday + `calendar_dates.txt` exceptions through 2028.
+- **Schedule model (feed v18, inspected 2026-12-30):** `frequencies.txt` is present but empty. The zip has 416 explicit trips and matching `stop_times` (two terminals, ~25 min ride). Ingest stores those clock times; if a later zip adds frequency rows they are expanded into the same departure table.
+- **Calendar:** weekday / weekend / holiday + `calendar_dates.txt` exceptions through 2028. Holiday times match the published weekend timetable. `threeboat` trips exist but are never activated by `calendar.txt` or `calendar_dates.txt`; some of those `stop_times` also repeat the origin as the alighting stop, so ingest repairs the destination from the other terminal.
+- **Overnight:** every clock time is within 00:00–23:59, so after-midnight boats belong to the new America/New_York calendar day (Friday 23:30, then Saturday 00:00 weekend).
+- **Published timetable:** [siferryschedule.shtml](https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml). Independence Day is listed there, but July 4 2026/2027 fall on Saturday/Sunday, so the missing GTFS exception does not change those dates.
 - **Fares:** `fare_attributes` present ($0).
 - **GTFS-RT:** none identified; schedule-only is appropriate.
 - **Contact:** `ferryaccessrequest@dot.nyc.gov` (feed_info).
@@ -180,12 +182,12 @@ Keep **backward compatibility**: default agency remains MTA SIM; existing JSON f
 
 | Item | Approach |
 |------|----------|
-| Fetch | New `scripts/gtfs-fetch-siferry.mjs` — curl zip with User-Agent, unzip `*/agency.txt` (nested folder in zip) |
-| Parse | Reuse CSV parsing patterns from `gtfs-build.mjs` or small shared `scripts/gtfs-csv.mjs` |
-| Emit | `src/data/agencies/nyc-dot-siferry-schedule.json` — terminal pair, frequency→departure table for next 24h window |
-| Shapes | Use `shapes.txt` (minimal) for map line St. George–Whitehall |
-| Refresh | Add job to `.github/workflows/gtfs-refresh.yml` or new `ferry-refresh.yml` weekly + on `workflow_dispatch` |
-| Runtime | **No upstream** calls; departures from static + client clock |
+| Fetch | `scripts/gtfs-fetch-siferry.mjs` — curl zip with a browser User-Agent, unzip nested `siferry-gtfs_*/` tables |
+| Parse | Shared `scripts/gtfs-csv.mjs` (BOM-safe). Expand `frequencies.txt` when it has rows; otherwise use `stop_times` |
+| Emit | `src/data/agencies/nyc-dot-siferry-schedule.json` — terminals, shapes, calendars, calendar_dates, per-service departure lists |
+| Shapes | `shapes.txt` polylines St. George–Whitehall, nested under the ferry agency in static geo |
+| Refresh | Separate `.github/workflows/ferry-refresh.yml` weekly (Tuesday) + `workflow_dispatch`; opens a PR, does not auto-merge |
+| Runtime | **No upstream** calls; `nextSiferryDepartures` reads the committed JSON |
 
 #### NYC Ferry (Phase 2)
 
@@ -241,7 +243,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Caching and rate limits
 
-- New cache namespace prefixes in `src/mta/api-cache-keys.ts` → rename to `src/upstream/cache-keys.ts`.
+- New cache namespace prefixes in `src/mta/api-cache-keys.ts` → rename to `src/upstream/cache-keys.ts`. SI Ferry schedule responses currently use self-contained keys in `src/ferry/cache-keys.ts` until that split lands. Next-N is clock-dependent, so the edge TTL is 60 seconds (minute-bucketed), not hours.
 - New rate limit bucket `ferry-live` (e.g. 60/min per IP) **independent** of `mta-live`.
 - `gateMtaLiveTraffic` pattern: `gateUpstreamTraffic(c, { bucket, cost })` with **per-feed failure**: catch errors, return `{ ferries: null, error: "upstream" }` without failing bus payload.
 
@@ -455,13 +457,13 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 | **MM-01** | Scope refactor (SIM as default agency) | MM-00 | — | `config/scope.ts`, grep-driven call sites | No behavior change |
 | **MM-02** | `GET /api/agencies` | MM-00 | ✓ with MM-03 | `src/routes/agency-routes.ts`, `api.ts` | JSON list of enabled agencies |
 | **MM-03** | Cache keys + upstream gate split | MM-00 | ✓ with MM-02 | `src/security/upstream-gate.ts`, `api-cache-keys.ts` | Ferry bucket separate from MTA |
-| **MM-10** | SI Ferry fetch + build script | MM-00 | ✓ after MM-00 | `scripts/gtfs-fetch-siferry.mjs`, `src/data/agencies/` | Committed JSON from zip |
-| **MM-11** | SI Ferry departure engine | MM-10 | — | `src/ferry/siferry-schedule.ts`, tests | Next departures match fixture |
-| **MM-12** | `GET /api/schedule/departures` | MM-11 | ✓ with MM-13 | `src/routes/schedule-routes.ts` | API returns SIF times |
-| **MM-13** | Ferry geo + manifest | MM-10 | ✓ with MM-12 | `emit-static-map-data.mjs`, `gtfs-geo-static.json` | Terminals in static geo |
+| **MM-10** | SI Ferry fetch + build script | MM-00 | ✓ after MM-00 | `scripts/gtfs-fetch-siferry.mjs`, `src/data/agencies/` | Committed JSON from zip (explicit stop_times; frequencies expanded if present) |
+| **MM-11** | SI Ferry departure engine | MM-10 | — | `src/ferry/siferry-schedule.ts`, tests | Next departures match fixture; overnight uses the next calendar day |
+| **MM-12** | `GET /api/schedule/departures` | MM-11 | ✓ with MM-13 | `src/routes/schedule-routes.ts` | API returns SIF times for `sif:stgeorge` / `sif:whitehall` |
+| **MM-13** | Ferry geo + manifest | MM-10 | ✓ with MM-12 | `emit-static-map-data.mjs`, `gtfs-geo-static.json` | Terminals and SIF line under `agencies.nyc-dot-siferry`; bus `stops` unchanged |
 | **MM-14** | Map ferry layer + polyline | MM-13 | — | `client/lib/ferry-layers.ts`, `MapCanvas.tsx` | Toggle shows SIF line |
 | **MM-15** | Home + terminal UI (SI Ferry) | MM-12, MM-14 | — | `HomeView.tsx`, hub geofence hook | St. George shows departures |
-| **MM-16** | CI refresh SI Ferry | MM-10 | ✓ | `.github/workflows/gtfs-refresh.yml` | Weekly PR on zip change |
+| **MM-16** | CI refresh SI Ferry | MM-10 | ✓ | `.github/workflows/ferry-refresh.yml` | Weekly PR on zip change; separate from the Monday SIM refresh |
 | **MM-20** | NYC Ferry static ingest | MM-00 | After Phase 1 | `scripts/gtfs-fetch-nycferry.mjs` | SG route in JSON |
 | **MM-21** | GTFS-RT decode + cache | MM-03, MM-20 | — | `src/ferry/nyc-ferry-rt.ts`, `package.json` | Fixture → JSON |
 | **MM-22** | Extend `/api/live/board` | MM-21 | — | `live-board-routes.ts`, `client/lib/api.ts` | Ferries + buses combined |
@@ -477,7 +479,7 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 
 **MM-10 — SI Ferry build**
 
-> In `statentransit`, add `scripts/gtfs-fetch-siferry.mjs` that downloads `https://www.nyc.gov/html/dot/downloads/misc/siferry-gtfs.zip` with a browser User-Agent, parses nested folder CSVs, and writes `src/data/agencies/nyc-dot-siferry-schedule.json` with terminals, shapes, and precomputed departure windows from frequencies. Add vitest coverage with a minimal fixture. Wire into `npm run gtfs:build` behind a new `gtfs:build:ferries` script. Do not change UI.
+> In `statentransit`, add `scripts/gtfs-fetch-siferry.mjs` that downloads `https://www.nyc.gov/html/dot/downloads/misc/siferry-gtfs.zip` with a browser User-Agent, parses nested folder CSVs, and writes `src/data/agencies/nyc-dot-siferry-schedule.json` with terminals, shapes, calendars, and departure lists from `stop_times` (expand `frequencies.txt` only when it has rows). Add vitest coverage with `test/fixtures/siferry/`. Wire into `npm run gtfs:build` via `gtfs:build:ferries`. Do not change UI.
 
 **MM-15 — St. George hub UI**
 
