@@ -105,7 +105,7 @@ export function HomeView() {
 
 function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
   const at = useContext(ScheduleClock);
-  const { desktop, snap } = useSheet();
+  const { desktop } = useSheet();
   const dropdown = useRef<HTMLDivElement>(null);
   useSheetScrollAtHalf();
   const { setFocus, setScene, userLocationIsCustom } = useScene();
@@ -217,8 +217,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
         <div class="where-to-row where-to-row--home">
           <WhereToBar />
           <div class="where-to-row__tools" aria-label="Map shortcuts">
-            <LocationMenuControl placement="chrome" setAt={setAt}
-              dropdown={desktop || snap === "full" ? dropdown : undefined} />
+            <LocationMenuControl placement="chrome" setAt={setAt} dropdown={dropdown} />
             {!desktop ? <LayersToggleButton /> : null}
           </div>
         </div>

@@ -19,41 +19,26 @@ async function mockLocationDenied(page: Page) {
 
 async function waitForMenuAlignedToButton(page: Page) {
   await page.waitForFunction(() => {
-    const btn = document.querySelector(".where-to-row__tools .locate-dock__btn");
+    const tools = document.querySelector(".where-to-row__tools");
     const menu = document.getElementById("location-menu");
-    if (!btn || !menu) return false;
-    const br = btn.getBoundingClientRect();
+    const search = document.getElementById("where-to");
+    if (!tools || !menu || !search) return false;
+    if (!menu.closest(".where-to-dropdown")) return false;
+    const tr = tools.getBoundingClientRect();
     const mr = menu.getBoundingClientRect();
-    const desktop = window.matchMedia("(min-width: 1024px)").matches;
-    if (desktop) {
-      const search = document.getElementById("where-to");
-      if (!search) return false;
-      const sr = search.getBoundingClientRect();
-      // reveal-shortcut starts at translateY(-6px). getBoundingClientRect
-      // includes that transform, so the 8px search gap reads ~6.3px until
-      // the 150ms open animation finishes.
-      const animating = menu.getAnimations({ subtree: true }).some(
-        (animation) => animation.playState === "running" || animation.playState === "pending",
-      );
-      if (animating) return false;
-      return (
-        Math.abs(mr.right - br.right) < 2 &&
-        Math.abs(mr.top - br.bottom - 10) < 3 &&
-        Math.abs(mr.top - sr.bottom - 8) < 0.5
-      );
-    }
-    const snap = document.querySelector(".sheet")?.getAttribute("data-snap");
-    const above = mr.bottom <= br.top + 8;
-    const below = mr.top >= br.bottom - 8;
-    const status = document.querySelector(".shell-map__status");
-    if (status && snap !== "full") {
-      const pillTop = status.getBoundingClientRect().top;
-      if (mr.bottom > pillTop - 2) return false;
-    }
-    if (snap === "full") {
-      return (above || below) && Math.abs(mr.right - br.right) < 6;
-    }
-    return above && Math.abs(mr.right - br.right) < 6;
+    const sr = search.getBoundingClientRect();
+    // reveal-shortcut starts at translateY(-6px). getBoundingClientRect
+    // includes that transform, so the 8px search gap reads ~6.3px until
+    // the 150ms open animation finishes.
+    const animating = menu.getAnimations({ subtree: true }).some(
+      (animation) => animation.playState === "running" || animation.playState === "pending",
+    );
+    if (animating) return false;
+    return (
+      Math.abs(mr.left - sr.left) < 2 &&
+      Math.abs(mr.right - tr.right) < 2 &&
+      Math.abs(mr.top - sr.bottom - 8) < 0.5
+    );
   });
 }
 
@@ -85,30 +70,18 @@ async function expectMenuAnchoredToButton(page: Page) {
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   const btnBox = (await button.boundingBox())!;
-  const menuBox = (await menu.boundingBox())!;
-  const desktop = await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches);
-  if (desktop) {
-    await expect
-      .poll(async () => {
-        const search = (await page.locator("#where-to").boundingBox())!;
-        const latestMenu = (await menu.boundingBox())!;
-        const latestBtn = (await button.boundingBox())!;
-        expect(latestMenu.x).toBeCloseTo(search.x, 0);
-        expect(latestMenu.x + latestMenu.width).toBeCloseTo(latestBtn.x + latestBtn.width, 0);
-        return latestMenu.y - (search.y + search.height);
-      })
-      .toBeCloseTo(8, 0);
-    return;
-  }
-  const snap = await page.locator(".sheet").getAttribute("data-snap");
-  if (snap === "full") {
-    const above = menuBox.y + menuBox.height <= btnBox.y + 4;
-    const below = menuBox.y >= btnBox.y + btnBox.height - 4;
-    expect(above || below).toBe(true);
-  } else {
-    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(btnBox.y + 4);
-  }
-  expect(Math.abs(menuBox.x + menuBox.width - (btnBox.x + btnBox.width))).toBeLessThan(6);
+  await expect
+    .poll(async () => {
+      const search = (await page.locator("#where-to").boundingBox())!;
+      const tools = (await page.locator(".where-to-row__tools").boundingBox())!;
+      const latestMenu = (await menu.boundingBox())!;
+      expect(await menu.evaluate((el) => Boolean(el.closest(".where-to-dropdown")))).toBe(true);
+      expect(latestMenu.x).toBeCloseTo(search.x, 0);
+      expect(latestMenu.x + latestMenu.width).toBeCloseTo(tools.x + tools.width, 0);
+      expect(latestMenu.y).toBeGreaterThanOrEqual(btnBox.y + btnBox.height - 1);
+      return latestMenu.y - (search.y + search.height);
+    })
+    .toBeCloseTo(8, 0);
 }
 
 async function expectMenuClearOfSelector(page: Page, selector: string, label: string) {
@@ -179,17 +152,6 @@ async function expectMobileMenuClearOfHomeCopy(page: Page) {
   await expectMenuClearOfLocationDetail(page);
   await expectMenuClearOfSheetActionButtons(page);
   await expectMenuClearOfBusesStatus(page);
-}
-
-async function waitForMenuAboveStatusPill(page: Page) {
-  await page.waitForFunction(() => {
-    const menu = document.getElementById("location-menu");
-    const status = document.querySelector(".shell-map__status");
-    if (!menu || !status) return false;
-    const mr = menu.getBoundingClientRect();
-    const sr = status.getBoundingClientRect();
-    return mr.bottom <= sr.top - 1;
-  });
 }
 
 async function stubDelayedVehicleFailures(page: Page, delayMs: number) {
@@ -301,7 +263,6 @@ test.describe("location menu stays anchored to the home controls", () => {
       await expect.poll(() => vehicles.requests).toBeGreaterThanOrEqual(1);
       const status = page.locator(".shell-map__status");
       await expect(status).toContainText("Buses aren't on the map yet.", { timeout: 20_000 });
-      await waitForMenuAboveStatusPill(page);
       await waitForMenuAlignedToButton(page);
       await expectMobileMenuClearOfHomeCopy(page);
       mkdirSync(ARTIFACT_DIR, { recursive: true });
