@@ -2,7 +2,7 @@
 
 Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the ferry and rail options Staten Island riders use to reach Manhattan, Brooklyn, and New Jersey—without breaking the Workers Free budget or the bus-first experience.
 
-**Status:** planning document (no implementation in this PR).  
+**Status:** Phase 0 foundation merged in code (`config/agencies.ts`); later phases still planned below.  
 **Repo:** `jakedcl/statentransit` (Worker `statentransit`).  
 **Last validated:** 2026-12-30 (feed URLs curl-tested from Cloud Agent VM).
 
@@ -128,12 +128,16 @@ export type AgencyDef = {
   mode: TransitMode;
   feedStaticUrl: string;
   feedRt?: { vehiclePositions?: string; tripUpdates?: string; alerts?: string };
-  lineRefPrefix: string; // e.g. "MTA NYCT_SIM", "SIF", "NYC_FERRY_SG"
-  stopIdPrefix: string;  // e.g. "mta:", "sif:", "nycf:", "path:"
+  lineRefPrefix: string; // SIRI LineRef prefix or whole ref (e.g. "MTA NYCT_", "SIF", "NYC_FERRY_")
+  routeShortPrefix: string; // GTFS short_name filter (e.g. "SIM", "SIF", "SG" for NYC Ferry St. George)
+  stopIdPrefix: string;  // e.g. "mta:", "sif:", "nycf:", "path:" (includes trailing colon)
+  siriAgencyRef?: string; // OperatorRef for vehicle monitoring (MTA SIM: "MTA NYCT")
   defaultFareNote?: string; // "Free", "$4.00", etc.
   enabled: boolean;     // feature flags per phase
 };
 ```
+
+**Implementation note (Phase 0):** `config/agencies.ts` is the single registry. MTA SIM stop ids stay **bare numerics** in existing APIs; ferry/rail use `prefix:local` via `src/gtfs/agency-types.ts`. `config/scope.ts` and `config/network-map.ts` read `routeShortPrefix` / `siriAgencyRef` from the default agency — not duplicated literals.
 
 ### ID rules
 

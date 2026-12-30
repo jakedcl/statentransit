@@ -1,7 +1,10 @@
+import { getDefaultAgency } from "./agencies.ts";
 import {
   NETWORK_MAP_PAN_BOUNDS,
   NETWORK_MAP_ROUTE_BOUNDS,
 } from "./network-map-bounds.generated.ts";
+
+const defaultAgency = getDefaultAgency();
 
 /** Fit target: every SIM route polyline, with a hair of margin. */
 export const NETWORK_MAP_INITIAL_BOUNDS: [[number, number], [number, number]] = [
@@ -18,10 +21,10 @@ export const NETWORK_MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
 /** Do not zoom out past the fitted network home view. */
 export const NETWORK_MAP_MIN_ZOOM = 10;
 
-/** GTFS `route_short_name` prefix for routes on the network map (Staten Island SIM today). */
-export const NETWORK_MAP_ROUTE_PREFIX = "SIM";
+/** GTFS `route_short_name` prefix for routes on the network map (default agency). */
+export const NETWORK_MAP_ROUTE_PREFIX = defaultAgency.routeShortPrefix;
 
-export const NETWORK_MAP_AGENCY_ID = "MTA NYCT";
+export const NETWORK_MAP_AGENCY_ID = defaultAgency.siriAgencyRef ?? "MTA NYCT";
 
 /**
  * SIRI OperatorRef values to try for agency-wide vehicle feeds (first match wins).
