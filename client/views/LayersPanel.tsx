@@ -5,7 +5,7 @@ import { Switch } from "../components/ui/Switch";
 import { routeDisplayContext } from "../lib/route-line-display";
 import { useLineFilter } from "../lib/line-filter";
 import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
-import { siferryEnabled } from "@config/multimodal-hubs";
+import { nycferryEnabled, siferryEnabled } from "@config/multimodal-hubs";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
 
@@ -36,6 +36,7 @@ export function LayersPanel() {
     showFavoritesOnly,
     showBuses,
     showFerry,
+    showNycFerry,
     embedShowcase,
     setScene,
   } = useScene();
@@ -138,12 +139,23 @@ export function LayersPanel() {
           checked={showBuses}
           onToggle={() => setScene({ showBuses: !showBuses })}
         />
-        {siferryEnabled() && !embedShowcase ? (
-          <Switch
-            label="Show SI Ferry"
-            checked={showFerry}
-            onToggle={() => setScene({ showFerry: !showFerry })}
-          />
+        {(siferryEnabled() || nycferryEnabled()) && !embedShowcase ? (
+          <div class="layers-panel__ferry-switches">
+            {siferryEnabled() ? (
+              <Switch
+                label="Show SI Ferry"
+                checked={showFerry}
+                onToggle={() => setScene({ showFerry: !showFerry })}
+              />
+            ) : null}
+            {nycferryEnabled() ? (
+              <Switch
+                label="Show NYC Ferry"
+                checked={showNycFerry}
+                onToggle={() => setScene({ showNycFerry: !showNycFerry })}
+              />
+            ) : null}
+          </div>
         ) : null}
         <Switch
           label="Show lines not running now"

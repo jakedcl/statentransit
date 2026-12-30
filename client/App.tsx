@@ -19,6 +19,9 @@ const StopView = preloadable(() => import("./views/StopView").then((m) => m.Stop
 const FerryTerminalView = preloadable(() =>
   import("./views/FerryTerminalView").then((m) => m.FerryTerminalView),
 );
+const FerryVehicleView = preloadable(() =>
+  import("./views/FerryVehicleView").then((m) => m.FerryVehicleView),
+);
 const RouteView = preloadable(() => import("./views/RouteView").then((m) => m.RouteView));
 const PlanView = preloadable(() => import("./views/PlanView").then((m) => m.PlanView));
 const FeedbackView = preloadable(() =>
@@ -106,13 +109,18 @@ function HomeRoute() {
 function StopRoute() {
   const [, params] = useRoute("/stop/:id");
   const stopId = decodeURIComponent(params?.id ?? "");
-  return stopId.startsWith("sif:") ? <FerryTerminalView /> : <StopView />;
+  return stopId.startsWith("sif:") || stopId.startsWith("nycf:") ? (
+    <FerryTerminalView />
+  ) : (
+    <StopView />
+  );
 }
 
 function ShellRoutes() {
   useEffect(() => {
     const id = window.setTimeout(() => {
-      for (const page of [StopView, FerryTerminalView, RouteView, PlanView]) void page.preload();
+      for (const page of [StopView, FerryTerminalView, FerryVehicleView, RouteView, PlanView])
+        void page.preload();
     }, PRELOAD_AFTER_MS);
     return () => window.clearTimeout(id);
   }, []);
@@ -126,6 +134,7 @@ function ShellRoutes() {
         <Route path="/privacy" component={PrivacyView} />
         <Route path="/map" component={MapRedirect} />
         <Route path="/stop/:id" component={StopRoute} />
+        <Route path="/ferry/:id" component={FerryVehicleView} />
         <Route path="/route/:id" component={RouteView} />
         <Route component={NotFoundPage} />
       </Switch>

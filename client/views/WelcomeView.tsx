@@ -139,7 +139,7 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
 
           <footer class="welcome-footer">
             <p class="welcome-footer__trust">
-              Free. No ads. No account. Unofficial—not run by the MTA or NYC DOT.
+              Free. No ads. No account. Unofficial—not run by the MTA, NYC DOT, or NYC Ferry.
             </p>
             <nav class="welcome-footer__links" aria-label="Legal and feedback">
               <a href="/privacy">Privacy</a>

@@ -54,6 +54,9 @@ async function mockFerrySchedule(page: Page, status = 200) {
       return route.fulfill({ status, json: { error: "unavailable" } });
     }
     const stopId = new URL(route.request().url()).searchParams.get("stopId") ?? "sif:stgeorge";
+    if (!stopId.startsWith("sif:")) {
+      return route.fulfill({ status: 404, json: { error: "unknown_stop" } });
+    }
     return route.fulfill({ json: departuresFor(stopId) });
   });
 }

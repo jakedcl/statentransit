@@ -10,6 +10,9 @@ describe("spa route matching", () => {
     expect(isSpaAppPath("/stop/404197")).toBe(true);
     expect(isSpaAppPath("/stop/sif:stgeorge")).toBe(true);
     expect(isSpaAppPath("/stop/sif%3Awhitehall")).toBe(true);
+    expect(isSpaAppPath("/stop/nycf:137")).toBe(true);
+    expect(isSpaAppPath("/stop/nycf%3A87")).toBe(true);
+    expect(isSpaAppPath("/ferry/boat-1")).toBe(true);
     expect(isSpaAppPath("/route/SIM3C")).toBe(true);
     expect(isSpaAppPath("/nope")).toBe(false);
   });

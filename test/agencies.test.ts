@@ -17,15 +17,18 @@ import {
 } from "../src/gtfs/agency-types";
 
 describe("agency registry", () => {
-  it("enables MTA SIM and the Staten Island Ferry", () => {
+  it("enables MTA SIM, the Staten Island Ferry, and NYC Ferry", () => {
     expect(getDefaultAgency().id).toBe(DEFAULT_AGENCY_ID);
     expect(listEnabledAgencies().map((a) => a.id)).toEqual([
       DEFAULT_AGENCY_ID,
       "nyc-dot-siferry",
+      "nyc-ferry",
     ]);
     const ferry = getAgency("nyc-dot-siferry");
     expect(ferry.enabled).toBe(true);
     expect(ferry.stopIdPrefix).toBe("sif:");
+    expect(getAgency("nyc-ferry").enabled).toBe(true);
+    expect(getAgency("nyc-ferry").stopIdPrefix).toBe("nycf:");
     expect(listEnabledPublicAgencies()).toEqual([
       {
         id: DEFAULT_AGENCY_ID,
@@ -40,6 +43,13 @@ describe("agency registry", () => {
         mode: "ferry",
         attribution: "NYC DOT",
         fareNote: "Free",
+      },
+      {
+        id: "nyc-ferry",
+        name: "NYC Ferry",
+        mode: "ferry",
+        attribution: "NYC Ferry / Connexionz",
+        fareNote: "$5.00",
       },
     ]);
   });

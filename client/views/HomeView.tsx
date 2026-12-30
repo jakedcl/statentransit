@@ -33,7 +33,7 @@ import { applyDowntownHubLocation } from "../lib/downtown-hub";
 import { NearbyLocationNote } from "../components/NearbyLocationNote";
 import { NearbyStopsLocationLabel } from "../components/NearbyStopsLocationLabel";
 import { FerryNearbyCard } from "../components/FerryCard";
-import { useSiferryNearby } from "../hooks/useSiferryNearby";
+import { useFerryNearby } from "../hooks/useFerryNearby";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -135,7 +135,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
     atHub,
     gpsOutsideServiceArea,
   } = useArrivalsFeed(at);
-  const ferryNearby = useSiferryNearby(
+  const ferryNearby = useFerryNearby(
     geoPhase === "ready" ? coords : null,
     geoPhase === "ready",
   );
@@ -356,15 +356,23 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
           />
         ) : null}
 
-        {ferryNearby.terminal && !ferryNearby.failed ? (
-          <section class="nearby-stops" aria-label="Nearby ferry">
-            <FerryNearbyCard
-              terminal={ferryNearby.terminal}
-              departures={ferryNearby.departures}
-              loading={ferryNearby.loading}
-            />
-          </section>
-        ) : null}
+        {ferryNearby
+          .filter((row) => !row.failed)
+          .map((row) => (
+            <section
+              key={row.terminal.stopId}
+              class="nearby-stops"
+              aria-label={
+                row.terminal.agencyId === "nyc-ferry" ? "Nearby NYC Ferry" : "Nearby ferry"
+              }
+            >
+              <FerryNearbyCard
+                terminal={row.terminal}
+                departures={row.departures}
+                loading={row.loading}
+              />
+            </section>
+          ))}
 
         {showingStops ? (
           <section class="nearby-stops" aria-labelledby={NEARBY_TITLE_ID}>
@@ -421,7 +429,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
         ) : null}
 
         <footer class="home-footer">
-          <p>Unofficial app. Not run by the MTA or NYC DOT.</p>
+          <p>Unofficial app. Not run by the MTA, NYC DOT, or NYC Ferry.</p>
           <a class="home-footer__link" href="/privacy">
             Privacy
           </a>

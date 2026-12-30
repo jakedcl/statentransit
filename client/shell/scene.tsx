@@ -59,6 +59,10 @@ export type SceneState = {
   showBuses: boolean;
   /** Draw the Staten Island Ferry line and terminals. Default true. */
   showFerry: boolean;
+  /** Draw NYC Ferry lines, landings, and live boats. Default true. */
+  showNycFerry: boolean;
+  /** NYC Ferry vehicle id shown as selected. */
+  selectedFerryVehicleId: string | null;
   /** When true, idle lines use faded route colors; default grey via `route-line-display`. */
   showInactiveLines: boolean;
   /** When true, only favorite routes keep full line colors on the map and SIM grid. */
@@ -126,6 +130,8 @@ export const EMPTY_SCENE: SceneState = {
   layersOpen: false,
   showBuses: true,
   showFerry: true,
+  showNycFerry: true,
+  selectedFerryVehicleId: null,
   showInactiveLines: false,
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
@@ -163,6 +169,7 @@ function embedShowcaseInitialScene(): SceneState {
     showInactiveLines: true,
     showFavoritesOnly: false,
     showFerry: false,
+    showNycFerry: false,
     arrivalsNearMiles: ARRIVALS_NEAR_MILES,
   };
 }

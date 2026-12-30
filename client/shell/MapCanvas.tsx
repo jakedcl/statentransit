@@ -84,9 +84,23 @@ import {
 } from "../lib/line-choice-layout";
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
 import { readUserLocation } from "../lib/user-location";
-import { siferryEnabled, siferryTerminalByStopId } from "@config/multimodal-hubs";
+import { matchesFerryVehicle } from "@config/ferry-identity";
+import {
+  ferryLandingByStopId,
+  nycferryEnabled,
+  siferryEnabled,
+} from "@config/multimodal-hubs";
 import { stopPageHref } from "../lib/route-hrefs";
-import { ferryTerminalAt, siferryLayersReady, syncSiferryLayers } from "../lib/ferry-layers";
+import {
+  ferryTerminalAt,
+  ferryVehicleAt,
+  nycferryLayersReady,
+  setNycferryVehicles,
+  siferryLayersReady,
+  syncNycferryLayers,
+  syncSiferryLayers,
+} from "../lib/ferry-layers";
+import { fetchNycferryVehicles, type FerryVehicle } from "../lib/ferry-schedule";
 import type { DeviceGps } from "./scene";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
@@ -384,6 +398,7 @@ export default function MapCanvas() {
   const initialViewAppliedRef = useRef(false);
   const lastFitRouteRef = useRef<string | null>(null);
   const lastBusFocusRef = useRef<string | null>(null);
+  const lastFerryFocusRef = useRef<string | null>(null);
   const postLayoutRouteFitRef = useRef<string | null>(null);
   const lastHomeFitPadRef = useRef<{ top: number; bottom: number } | null>(null);
   const lastRouteFitKeyRef = useRef<string | null>(null);
@@ -447,6 +462,7 @@ export default function MapCanvas() {
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
   const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
   const [travelGeo, setTravelGeo] = useState<GtfsGeoBundle | null>(null);
+  const [ferryVehicles, setFerryVehicles] = useState<FerryVehicle[]>([]);
   const [busFailures, setBusFailures] = useState(0);
   /** Bumps when map zoom/center changes so screen-space bus offsets recompute. */
   const pendingVehicles = useRef<Promise<void> | null>(null);
@@ -875,8 +891,28 @@ export default function MapCanvas() {
     return true;
   }, []);
 
-  const pickRef = useRef({ pickStopByKey, clearOrHome, pickRoutes, pickBus, pickFerryTerminal });
-  pickRef.current = { pickStopByKey, clearOrHome, pickRoutes, pickBus, pickFerryTerminal };
+  const pickFerryVehicle = useCallback((vehicleId: string) => {
+    if (sceneRef.current.embedShowcase) return false;
+    navigateRef.current(`/ferry/${encodeURIComponent(vehicleId)}`);
+    return true;
+  }, []);
+
+  const pickRef = useRef({
+    pickStopByKey,
+    clearOrHome,
+    pickRoutes,
+    pickBus,
+    pickFerryTerminal,
+    pickFerryVehicle,
+  });
+  pickRef.current = {
+    pickStopByKey,
+    clearOrHome,
+    pickRoutes,
+    pickBus,
+    pickFerryTerminal,
+    pickFerryVehicle,
+  };
 
   // Test and tooling hooks (kept from the old network map page).
   useEffect(() => {
@@ -904,6 +940,7 @@ export default function MapCanvas() {
       handle = createNetworkMaplibre(host, {
         onStopKeyPick: (key) => pickRef.current.pickStopByKey(key),
         onFerryTerminalPick: (stopId) => pickRef.current.pickFerryTerminal(stopId),
+        onFerryVehiclePick: (vehicleId) => pickRef.current.pickFerryVehicle(vehicleId),
         onRouteLinePick: (routes, point) => pickRef.current.pickRoutes(routes, point),
         onMapClick: () => pickRef.current.clearOrHome(),
         // Picking a custom location: a tap anywhere moves the pin (dragging still works).
@@ -943,7 +980,10 @@ export default function MapCanvas() {
         __tapFerryAt?: (lat: number, lon: number) => boolean;
       }
     ).__tapFerryAt = (lat, lon) => {
-      const stopId = ferryTerminalAt(map, map.project([lon, lat]));
+      const point = map.project([lon, lat]);
+      const vehicleId = ferryVehicleAt(map, point);
+      if (vehicleId) return pickRef.current.pickFerryVehicle(vehicleId);
+      const stopId = ferryTerminalAt(map, point);
       if (!stopId) return false;
       return pickRef.current.pickFerryTerminal(stopId);
     };
@@ -1014,6 +1054,7 @@ export default function MapCanvas() {
           !s.locationPick &&
           !s.selectedStopKey &&
           !s.selectedBusId &&
+          !s.selectedFerryVehicleId &&
           readNetworkMapUrlZoom() === null
         ) {
           const pad = readMapPadding(host);
@@ -1095,7 +1136,8 @@ export default function MapCanvas() {
         s.focus ||
         s.locationPick ||
         s.selectedStopKey ||
-        s.selectedBusId
+        s.selectedBusId ||
+        s.selectedFerryVehicleId
       ) {
         return;
       }
@@ -1164,10 +1206,7 @@ export default function MapCanvas() {
           resolveStopClusterByKey(clustersRef.current, s.selectedStopKey) ??
           stopPlaceFromMap(mapData, s.selectedStopKey))
         : undefined;
-      const ferryTerminal =
-        s.selectedStopKey && siferryEnabled()
-          ? siferryTerminalByStopId(s.selectedStopKey)
-          : null;
+      const ferryTerminal = s.selectedStopKey ? ferryLandingByStopId(s.selectedStopKey) : null;
       let mode: string;
       if (s.focus) {
         camera.jumpTo({
@@ -1475,8 +1514,8 @@ export default function MapCanvas() {
   }, [scene.selectedStopKey, clusterByKey, clusters, mapData]);
 
   const selectedFerry = useMemo(() => {
-    if (!scene.selectedStopKey || !siferryEnabled()) return null;
-    return siferryTerminalByStopId(scene.selectedStopKey);
+    if (!scene.selectedStopKey) return null;
+    return ferryLandingByStopId(scene.selectedStopKey);
   }, [scene.selectedStopKey]);
 
   const lastStopKeyRef = useRef<string | null>(null);
@@ -1531,6 +1570,22 @@ export default function MapCanvas() {
     if (sceneRef.current.focus) return;
     framePointIfNeeded(v.lon, v.lat);
   }, [scene.selectedBusId, mapVehicles, viewReady, framePointIfNeeded]);
+
+  // Selected NYC Ferry boat: same camera rule as a tapped bus.
+  useEffect(() => {
+    if (!viewReady) return;
+    const id = scene.selectedFerryVehicleId;
+    if (!id) {
+      lastFerryFocusRef.current = null;
+      return;
+    }
+    if (lastFerryFocusRef.current === id) return;
+    const v = ferryVehicles.find((x) => matchesFerryVehicle(x, id));
+    if (!v) return;
+    lastFerryFocusRef.current = id;
+    if (sceneRef.current.focus) return;
+    framePointIfNeeded(v.lon, v.lat);
+  }, [scene.selectedFerryVehicleId, ferryVehicles, viewReady, framePointIfNeeded]);
 
   // Custom location pick pin (draggable).
   useEffect(() => {
@@ -1876,6 +1931,15 @@ export default function MapCanvas() {
           siferryEnabled() && scene.showFerry && !scene.embedShowcase;
         const ready = syncSiferryLayers(map, { visible, geo: travelGeo });
         host.dataset.ferryLayer = visible && ready && siferryLayersReady(map) ? "on" : "off";
+        const nycVisible =
+          nycferryEnabled() && scene.showNycFerry && !scene.embedShowcase;
+        const nycReady = syncNycferryLayers(map, { visible: nycVisible, geo: travelGeo });
+        host.dataset.nycFerryLayer =
+          nycVisible && nycReady && nycferryLayersReady(map) ? "on" : "off";
+        // Skip unchanged GeoJSON. setData on every idle retriggers styledata and
+        // stalls sheet drags.
+        if (nycVisible) setNycferryVehicles(map, ferryVehicles);
+        else setNycferryVehicles(map, []);
       } finally {
         applying = false;
       }
@@ -1889,7 +1953,37 @@ export default function MapCanvas() {
       map.off("idle", apply);
       map.off("load", apply);
     };
-  }, [mapReady, travelGeo, scene.showFerry, scene.embedShowcase]);
+  }, [mapReady, travelGeo, scene.showFerry, scene.showNycFerry, scene.embedShowcase, ferryVehicles]);
+
+  useEffect(() => {
+    if (!nycferryEnabled() || scene.embedShowcase || !scene.showNycFerry) {
+      setFerryVehicles([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      void fetchNycferryVehicles()
+        .then((payload) => {
+          if (!cancelled) setFerryVehicles(payload.vehicles);
+        })
+        .catch(() => {
+          if (!cancelled) setFerryVehicles([]);
+        });
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [scene.showNycFerry, scene.embedShowcase]);
+
+  useAdaptiveInterval(() => {
+    if (!nycferryEnabled() || sceneRef.current.embedShowcase || !sceneRef.current.showNycFerry) {
+      return;
+    }
+    void fetchNycferryVehicles()
+      .then((payload) => setFerryVehicles(payload.vehicles))
+      .catch(() => undefined);
+  }, NETWORK_VEHICLES_POLL_MS, [scene.showNycFerry, scene.embedShowcase]);
 
   useEffect(() => {
     if (!mapReady) return;
