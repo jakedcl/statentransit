@@ -2,15 +2,12 @@ import {
   formatNamespacedStopId,
   parseNamespacedStopId,
 } from "../gtfs/agency-types";
+import type { GtfsCalendar } from "../gtfs/schedule-data";
 import {
-  activeServiceIdsForDate,
-  dateAddDaysYmd,
-  nyParts,
-  nyServiceDayMinutesToUtcMs,
-  weekdayShortForYmd,
-} from "../gtfs/route-status-core";
-import type { GtfsCalendar, GtfsScheduleBundle } from "../gtfs/schedule-data";
-import { gtfsTimeToMinutes } from "../gtfs/time";
+  nextScheduleDepartures,
+  type ScheduleEngineBundle,
+  type ScheduleEngineDeparture,
+} from "./schedule-engine";
 
 export const SIFERRY_AGENCY_ID = "nyc-dot-siferry";
 
@@ -66,15 +63,13 @@ export type SiferryDeparture = {
   serviceDate: string;
 };
 
-const LOOKAHEAD_DAYS = 3;
-
-function asCalendarBundle(schedule: SiferryScheduleBundle): GtfsScheduleBundle {
+function asEngineBundle(schedule: SiferryScheduleBundle): ScheduleEngineBundle {
   return {
-    builtAt: schedule.builtAt,
-    sourceUrl: schedule.sourceUrl,
+    agencyId: schedule.agencyId,
     calendars: schedule.calendars,
     calendarDates: schedule.calendarDates,
-    routes: {},
+    stops: schedule.terminals,
+    departures: schedule.departures,
   };
 }
 
@@ -87,6 +82,18 @@ export function siferryTerminal(
   return (
     schedule.terminals.find((t) => t.localStopId === parsed.localStopId) ?? null
   );
+}
+
+function toSiferryDeparture(row: ScheduleEngineDeparture): SiferryDeparture {
+  return {
+    tripId: row.tripId,
+    stopId: row.stopId,
+    destinationStopId: row.destinationStopId,
+    departureTime: row.departureTime,
+    arrivalTime: row.arrivalTime,
+    serviceId: row.serviceId,
+    serviceDate: row.serviceDate,
+  };
 }
 
 /**
@@ -114,40 +121,15 @@ export function nextSiferryDepartures(
     return [];
   }
 
-  const calendarBundle = asCalendarBundle(schedule);
-  const nowMs = at.getTime();
-  const today = nyParts(at).ymd;
-  const found: SiferryDeparture[] = [];
+  return nextScheduleDepartures(
+    asEngineBundle(schedule),
+    terminal.stopId,
+    at,
+    limit,
+    destinationStopId,
+  ).map(toSiferryDeparture);
+}
 
-  for (let offset = 0; offset <= LOOKAHEAD_DAYS; offset++) {
-    const ymd = dateAddDaysYmd(today, offset);
-    const weekday = weekdayShortForYmd(ymd);
-    const services = activeServiceIdsForDate(calendarBundle, ymd, weekday);
-    for (const serviceId of services) {
-      const rows = schedule.departures[serviceId]?.[terminal.localStopId] ?? [];
-      for (const row of rows) {
-        const depMs = nyServiceDayMinutesToUtcMs(ymd, gtfsTimeToMinutes(row.t));
-        if (depMs < nowMs) continue;
-        const destStopId = formatNamespacedStopId(SIFERRY_AGENCY_ID, row.dest);
-        if (destinationStopId && destStopId !== destinationStopId) continue;
-        const arrMs = nyServiceDayMinutesToUtcMs(ymd, gtfsTimeToMinutes(row.arr));
-        found.push({
-          tripId: row.tripId,
-          stopId: terminal.stopId,
-          destinationStopId: destStopId,
-          departureTime: new Date(depMs).toISOString(),
-          arrivalTime: new Date(arrMs).toISOString(),
-          serviceId,
-          serviceDate: ymd,
-        });
-      }
-    }
-  }
-
-  found.sort(
-    (a, b) =>
-      a.departureTime.localeCompare(b.departureTime) ||
-      a.tripId.localeCompare(b.tripId),
-  );
-  return found.slice(0, limit);
+export function siferryDestinationStopId(localStopId: string): string {
+  return formatNamespacedStopId(SIFERRY_AGENCY_ID, localStopId);
 }

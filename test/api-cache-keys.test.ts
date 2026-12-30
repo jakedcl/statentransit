@@ -11,7 +11,11 @@ import {
   tripPlanMonitoringCacheKey,
   vehicleMonitoringCacheKey,
 } from "../src/upstream/cache-keys";
-import { siferryDeparturesCacheKey } from "../src/ferry/cache-keys";
+import {
+  nycferryDeparturesCacheKey,
+  nycferryRtCacheKey,
+  siferryDeparturesCacheKey,
+} from "../src/ferry/cache-keys";
 
 describe("API cache keys", () => {
   it("stop monitoring ignores unknown query params", () => {
@@ -64,5 +68,23 @@ describe("API cache keys", () => {
     expect(key.startsWith(agencyCachePrefix("nyc-dot-siferry"))).toBe(true);
     expect(key).toBe(scheduleDeparturesCacheKey("nyc-dot-siferry", input));
     expect(key).not.toContain("/agency/mta-nyct-sim/");
+  });
+
+  it("puts NYC Ferry schedule and RT keys under the nyc-ferry agency id", () => {
+    const input = {
+      stopId: "nycf:137",
+      limit: 6,
+      destinationStopId: "",
+      atBucket: "2026-12-30T12:10:00.000Z",
+      live: true,
+    };
+    const departures = nycferryDeparturesCacheKey(input);
+    expect(departures.startsWith(agencyCachePrefix("nyc-ferry"))).toBe(true);
+    expect(departures).toContain("live=1");
+    expect(departures).not.toContain("/agency/mta-nyct-sim/");
+    expect(nycferryRtCacheKey("tripupdate")).toBe(
+      `${agencyCachePrefix("nyc-ferry")}/rt/tripupdate`,
+    );
+    expect(nycferryRtCacheKey("alert")).not.toBe(busAlertsCacheKey());
   });
 });

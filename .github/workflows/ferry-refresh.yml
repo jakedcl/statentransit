@@ -1,4 +1,4 @@
-name: Refresh SI Ferry GTFS
+name: Refresh ferry GTFS
 
 # Weekly, offset from the Monday MTA SIM refresh.
 on:
@@ -11,7 +11,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  refresh:
+  siferry:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,7 +27,7 @@ jobs:
       - name: Fetch and rebuild SI Ferry schedule
         env:
           SIFERRY_REFRESH_STRICT: "1"
-        run: npm run gtfs:build:ferries
+        run: node --experimental-strip-types scripts/gtfs-fetch-siferry.mjs
 
       - name: Detect schedule changes
         id: diff
@@ -43,5 +43,40 @@ jobs:
           title: Refresh Staten Island Ferry schedule
           body: |
             Weekly rebuild of `src/data/agencies/nyc-dot-siferry-schedule.json` from NYC DOT `siferry-gtfs.zip`.
+          labels: |
+            gtfs-refresh
+
+  nycferry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch and rebuild NYC Ferry schedule
+        env:
+          NYCFERRY_REFRESH_STRICT: "1"
+        run: node --experimental-strip-types scripts/gtfs-fetch-nycferry.mjs
+
+      - name: Detect schedule changes
+        id: diff
+        run: node scripts/nycferry-refresh-diff.mjs
+
+      - name: Open or update refresh PR
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: refresh NYC Ferry schedule"
+          branch: chores/nycferry-data-refresh
+          delete-branch: false
+          title: Refresh NYC Ferry schedule
+          body: |
+            Weekly rebuild of `src/data/agencies/nyc-ferry-schedule.json` from NYC Ferry `gtfs.zip`.
           labels: |
             gtfs-refresh

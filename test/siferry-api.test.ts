@@ -38,6 +38,9 @@ describe("GET /api/schedule/departures", () => {
     expect(body.stopId).toBe("sif:stgeorge");
     expect(body.departures).toHaveLength(3);
     expect(body.departures[0]?.destinationStopId).toBe("sif:whitehall");
+    expect(
+      (body.departures[0] as { status?: string } | undefined)?.status ?? "scheduled",
+    ).toBe("scheduled");
     expect(res.headers.get("X-Cache")).toBe("MISS");
 
     const cached = await app.request(

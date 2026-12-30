@@ -29,8 +29,13 @@ async function waitForMenuAlignedToButton(page: Page) {
       const search = document.getElementById("where-to");
       if (!search) return false;
       const sr = search.getBoundingClientRect();
-      // The open animation starts 6px high. Button-gap slack of 3px can pass
-      // while the 8px search gap is still short of the later assertion.
+      // reveal-shortcut starts at translateY(-6px). getBoundingClientRect
+      // includes that transform, so the 8px search gap reads ~6.3px until
+      // the 150ms open animation finishes.
+      const animating = menu.getAnimations({ subtree: true }).some(
+        (animation) => animation.playState === "running" || animation.playState === "pending",
+      );
+      if (animating) return false;
       return (
         Math.abs(mr.right - br.right) < 2 &&
         Math.abs(mr.top - br.bottom - 10) < 3 &&
@@ -83,10 +88,16 @@ async function expectMenuAnchoredToButton(page: Page) {
   const menuBox = (await menu.boundingBox())!;
   const desktop = await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches);
   if (desktop) {
-    const search = (await page.locator("#where-to").boundingBox())!;
-    expect(menuBox.x).toBeCloseTo(search.x, 0);
-    expect(menuBox.x + menuBox.width).toBeCloseTo(btnBox.x + btnBox.width, 0);
-    expect(menuBox.y - (search.y + search.height)).toBeCloseTo(8, 0);
+    await expect
+      .poll(async () => {
+        const search = (await page.locator("#where-to").boundingBox())!;
+        const latestMenu = (await menu.boundingBox())!;
+        const latestBtn = (await button.boundingBox())!;
+        expect(latestMenu.x).toBeCloseTo(search.x, 0);
+        expect(latestMenu.x + latestMenu.width).toBeCloseTo(latestBtn.x + latestBtn.width, 0);
+        return latestMenu.y - (search.y + search.height);
+      })
+      .toBeCloseTo(8, 0);
     return;
   }
   const snap = await page.locator(".sheet").getAttribute("data-snap");

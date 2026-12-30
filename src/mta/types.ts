@@ -62,6 +62,8 @@ export interface ServiceAlert {
   publicationStart: string | null;
   publicationEnd: string | null;
   affectedLineRefs: string[];
+  /** Present on multi-agency alert unions; omitted on legacy bus payloads. */
+  agencyId?: string;
 }
 
 export interface StopMonitoringPayload {

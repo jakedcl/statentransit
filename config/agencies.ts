@@ -88,18 +88,20 @@ const AGENCIES: AgencyDef[] = [
     id: "nyc-ferry",
     shortName: "NYC Ferry",
     mode: "ferry",
-    feedStaticUrl: "http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip",
+    feedStaticUrl: "https://nycferry.connexionz.net/rtt/public/resource/gtfs.zip",
     feedRt: {
       vehiclePositions:
-        "http://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/vehicleposition",
+        "https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/vehicleposition",
       tripUpdates:
-        "http://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate",
-      alerts: "http://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/alert",
+        "https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate",
+      alerts:
+        "https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/alert",
     },
     lineRefPrefix: "NYC_FERRY_",
     routeShortPrefix: "SG",
     stopIdPrefix: "nycf:",
     attribution: "NYC Ferry",
+    defaultFareNote: "$5.00",
     liveRateLimitPerMinute: 60,
     enabled: false,
   },
