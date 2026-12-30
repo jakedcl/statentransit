@@ -11,6 +11,14 @@ const schedule = JSON.parse(readFileSync("src/data/gtfs-schedule.json", "utf8"))
 const DOWNTOWN = { lat: 40.7118, lon: -74.0107 };
 const SI_VICTORY = { lat: 40.6135, lon: -74.1235 };
 
+/** Stop ids seen across the primary live board and tail monitoring batches. */
+function uniqueMonitoredStopIds(
+  liveBoardBatches: string[][],
+  monitoringBatches: string[][],
+): number {
+  return new Set([...liveBoardBatches.flat(), ...monitoringBatches.flat()]).size;
+}
+
 test("Staten Island Victory (Both / all) batches 13 stops and still loads", async ({ page }) => {
   const nearby = findNearbyForTravelFilter(
     schedule,
@@ -117,9 +125,11 @@ test("nearby with more than 12 stops batches live board fetches and still loads"
   await expect(page.getByText("Couldn’t load arrivals.")).toHaveCount(0);
 
   expect(liveBoardBatches.length).toBeGreaterThanOrEqual(1);
-  const monitored = new Set([
-    ...liveBoardBatches.flat(),
-    ...monitoringBatches.flat(),
-  ]);
-  expect(monitored.size).toBe(nearby.stops.length);
+  // Nearby stop cards render when `setStops` runs, before tail monitoring batches finish.
+  await expect
+    .poll(() => uniqueMonitoredStopIds(liveBoardBatches, monitoringBatches), {
+      timeout: 20_000,
+    })
+    .toBe(nearby.stops.length);
+  expect(monitoringBatches.length).toBeGreaterThanOrEqual(1);
 });
