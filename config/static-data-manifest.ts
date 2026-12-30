@@ -3,5 +3,6 @@ export const STATIC_DATA_MANIFEST = {
   "builtAt": "2026-12-30T11:38:21.806Z",
   "networkMap": "/data/network-map-a8d68c8faf55d0e6.json",
   "networkLines": "/data/network-lines-a8d68c8faf55d0e6.json",
-  "gtfsGeo": "/data/gtfs-geo-e651047017bb.json"
+  "gtfsGeo": "/data/gtfs-geo-e651047017bb.json",
+  "welcomeLiveBoard": "/data/welcome-live-board-e19f778105d8.json"
 } as const;

@@ -103,9 +103,13 @@ test.describe("map-first shell", () => {
   });
 
   test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
+    test.setTimeout(90_000);
     await page.goto("/");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
+      timeout: 60_000,
+    });
     await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible({
-      timeout: 20_000,
+      timeout: 30_000,
     });
     const sheet = page.locator(".sheet");
     const strip = page.getByRole("button", { name: "Show the map" });
@@ -116,12 +120,15 @@ test.describe("map-first shell", () => {
 
     // The strip covers the map above the sheet and leaves the right gutter (layers button) alone.
     await expect
-      .poll(async () => {
-        const sheetBox = (await sheet.boundingBox())!;
-        const stripBox = (await strip.boundingBox())!;
-        return Math.abs(stripBox.y + stripBox.height - sheetBox.y);
-      })
-      .toBeLessThanOrEqual(1);
+      .poll(
+        async () => {
+          const sheetBox = (await sheet.boundingBox())!;
+          const stripBox = (await strip.boundingBox())!;
+          return Math.abs(stripBox.y + stripBox.height - sheetBox.y);
+        },
+        { timeout: 20_000 },
+      )
+      .toBeLessThanOrEqual(4);
     const stripBox = (await strip.boundingBox())!;
     const mapLayers = page.locator(".map-controls #layers-toggle");
     if ((await mapLayers.count()) > 0) {

@@ -10,6 +10,7 @@
 @import "./styles/embed.css";
 @import "./styles/motion.css";
 @import "./styles/casestudy.css";
+@import "./styles/welcome.css";
 
 * {
   box-sizing: border-box;
