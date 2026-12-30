@@ -22,7 +22,6 @@ test("Staten Island Victory (Both / all) batches 13 stops and still loads", asyn
 
   await page.addInitScript((home) => {
     localStorage.setItem("statentransit.resetGeoCache", "1");
-    localStorage.setItem("statentransit.travelDirectionFilter", "all");
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({ ...home, at: new Date().toISOString() }),
@@ -69,13 +68,12 @@ test("nearby with more than 12 stops batches live board fetches and still loads"
     schedule,
     DOWNTOWN.lat,
     DOWNTOWN.lon,
-    "to_staten_island",
+    "all",
   );
   expect(nearby.stops.length).toBeGreaterThan(STOP_MONITORING_BATCH_SIZE);
 
   await page.addInitScript((home) => {
     localStorage.setItem("statentransit.resetGeoCache", "1");
-    localStorage.setItem("statentransit.travelDirectionFilter", "to_staten_island");
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({ ...home, at: new Date().toISOString() }),

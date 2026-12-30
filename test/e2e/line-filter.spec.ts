@@ -100,7 +100,7 @@ async function openPicker(page: Page) {
 test.describe("line filter (mobile)", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test("filters Nearby stops and arrivals, persists, and clears from the list", async ({ page }) => {
+  test("filters Nearby stops and arrivals, and clears from the list", async ({ page }) => {
     await setup(page);
     await page.goto("/");
     const cards = page.locator(".nearby-stops .stop-card");
@@ -117,18 +117,10 @@ test.describe("line filter (mobile)", () => {
     await expect(note).toContainText("SIM33");
     await expect(page.getByTestId("line-filter-badge")).toHaveText("1");
 
-    // Same pattern as favorites: localStorage, restored on reload.
-    await page.reload();
-    await expect(page.locator(".network-map-host")).toHaveAttribute("data-line-filter", "SIM33", {
-      timeout: 20_000,
-    });
-    await expect(cards).toHaveCount(1, { timeout: 20_000 });
-
     await note.getByRole("button", { name: "Show all lines" }).click();
     await expect(cards).toHaveCount(2);
     await expect(note).toHaveCount(0);
     await expect(page.getByTestId("line-filter-badge")).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem("statentransit.lineFilter"))).toBe("[]");
   });
 
   test("picks several lines; arrivals on other lines at a kept stop are hidden", async ({ page }) => {

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
-import { persistShowInactiveLines } from "@config/map-layer-prefs";
 import { legendRouteOrder } from "@config/route-palette";
 import { LineChip } from "../components/LinePicker";
 import { Switch } from "../components/ui/Switch";
@@ -139,11 +138,7 @@ export function LayersPanel() {
         <Switch
           label="Show lines not running now"
           checked={showInactiveLines}
-          onToggle={() => {
-            const next = !showInactiveLines;
-            persistShowInactiveLines(next);
-            setScene({ showInactiveLines: next });
-          }}
+          onToggle={() => setScene({ showInactiveLines: !showInactiveLines })}
         />
       </div>
     </section>

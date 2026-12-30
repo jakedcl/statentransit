@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Show lines not running now switch persists and idle lines stay pickable in layers", async ({
+test("Show lines not running now switch works and idle lines stay pickable in layers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -50,7 +50,4 @@ test("Show lines not running now switch persists and idle lines stay pickable in
 
   await inactiveToggle.click();
   await expect(inactiveToggle).toHaveAttribute("aria-checked", "true");
-  await expect(
-    page.evaluate(() => localStorage.getItem("statentransit.showInactiveLines")),
-  ).resolves.toBe("true");
 });

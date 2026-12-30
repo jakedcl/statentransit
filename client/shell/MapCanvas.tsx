@@ -434,7 +434,7 @@ export default function MapCanvas() {
     [scene.showFavoritesOnly, favoriteSet, favoritesFocusRoute],
   );
 
-  // On a line's page its direction switch and the map's buttons are one control.
+  // Same value as the map's direction button (and, on a line's page, its direction switch).
   const mapDirection = mapDirectionFilter(scene);
 
   const linesForMap = useMemo(() => {

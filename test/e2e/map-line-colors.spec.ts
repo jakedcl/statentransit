@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
 import { fireMapClickAt } from "./helpers/map-click";
+import { setShowIdleLines } from "./helpers/layers-panel";
 import { waitForMapSettled } from "./helpers/network-map-ready";
 import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-viewport-padding";
 
@@ -113,9 +114,6 @@ test.describe("line colors by service", () => {
   });
 
   test("the Which line? chooser greys lines that are not running", async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem("statentransit.showInactiveLines", "true");
-    });
     await mockFeeds(page, {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
       status: "none-running",
@@ -124,6 +122,7 @@ test.describe("line colors by service", () => {
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
     await expect(host).toHaveAttribute("data-active-routes", /SIM22/);
+    await setShowIdleLines(page, true);
     // W 42nd St near Broadway: SIM8, SIM22, SIM25, SIM26 and SIM30 share the street.
     await jumpToLineTap(page, W42ND_SHARED_ST.lon, W42ND_SHARED_ST.lat);
     const chooser = await openSharedStreetChooser(page);

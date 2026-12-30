@@ -66,7 +66,8 @@ export type ArrivalsGeoPhase =
 
 export function useArrivalsFeed() {
   const {
-    travelDirectionFilter: layersDirectionFilter,
+    travelDirectionFilter: pickedDirectionFilter,
+    pageDirection,
     lineFilter,
     userLocation,
     userLocationIsCustom,
@@ -75,10 +76,10 @@ export function useArrivalsFeed() {
     embedShowcase,
     setScene,
   } = useScene();
-  // The Downtown hub is for catching a bus home: always Staten Island-bound there.
+  // The Downtown hub is for catching a bus home: Staten Island-bound, whatever filter was picked before.
   const travelDirectionFilter: TravelDirectionFilter = userLocationAtHub
-    ? "to_staten_island"
-    : layersDirectionFilter;
+    ? (pageDirection ?? "to_staten_island")
+    : pickedDirectionFilter;
   const lineFilterKey = lineFilter.join(",");
   const routeAllowed = useMemo(() => lineFilterPredicate(lineFilter), [lineFilterKey]);
   const customLocationRef = useRef(userLocationIsCustom);

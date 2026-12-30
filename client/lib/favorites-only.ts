@@ -1,8 +1,7 @@
 import { useCallback } from "preact/hooks";
-import { persistShowFavoritesOnly } from "@config/map-layer-prefs";
 import { useScene } from "../shell/scene";
 
-/** Map star “favorites only” mode; scene and localStorage stay in step. */
+/** Map star “favorites only” mode. Lasts while the app is open; the favorite lines themselves are saved. */
 export function useFavoritesOnly(): {
   active: boolean;
   set: (on: boolean) => void;
@@ -12,7 +11,6 @@ export function useFavoritesOnly(): {
   const { showFavoritesOnly, setScene } = useScene();
   const set = useCallback(
     (on: boolean) => {
-      persistShowFavoritesOnly(on);
       setScene({ showFavoritesOnly: on });
     },
     [setScene],

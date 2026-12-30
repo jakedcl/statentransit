@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { directionButton, openInApp, pickDirection } from "./helpers/filters";
 
 const NOW = () => new Date().toISOString();
 
@@ -145,6 +146,38 @@ test.describe("route timeline", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  test("the map's direction button and the page's switch stay together", async ({ page }) => {
+    const button = directionButton(page);
+    const group = page.getByRole("group", { name: "Route direction" });
+    const lit = group.locator('[aria-pressed="true"]');
+
+    // Opens on the picked filter, not the to-Manhattan commute side.
+    await page.goto("/");
+    await pickDirection(page, "To Staten Island");
+    await openInApp(page, "/route/SIM1");
+    await expect(lit).toContainText("To Staten Island");
+    await expect(button).toHaveAccessibleName("Travel direction: To Staten Island");
+
+    // Both directions on the map; the list stays where it was.
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: Both");
+    await expect(lit).toContainText("To Staten Island");
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Manhattan");
+    await expect(lit).toContainText("To Manhattan");
+    await group.getByRole("button", { name: /To Staten Island/ }).click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Staten Island");
+
+    // A bus going the other way brings the map with it; the picked filter is untouched.
+    await page.locator(".route-direction__btn", { hasText: "To Manhattan" }).click();
+    await page.locator(".route-bus__btn", { hasText: "1697" }).click();
+    await expect(page).toHaveURL(/bus=MTA%20NYCT_1697$/);
+    await expect(lit).toContainText("To Manhattan");
+    await expect(button).toHaveAccessibleName("Travel direction: To Manhattan");
+    await page.getByRole("button", { name: "Go home" }).click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Staten Island");
   });
 
   test("tapping a bus selects it (?bus=) and a stop opens the stop view", async ({ page }) => {

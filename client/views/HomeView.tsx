@@ -118,6 +118,13 @@ export function HomeView() {
     gpsOutsideServiceArea,
   } = useArrivalsFeed();
 
+  // The hub list is Staten Island-bound, so the map and its direction button start there too.
+  useEffect(() => {
+    if (!atHub) return;
+    setScene({ pageDirection: "to_staten_island" });
+    return () => setScene({ pageDirection: null });
+  }, [atHub, setScene]);
+
   // Point the map at you when the page opens or your location really changes. GPS updates
   // arrive every few seconds with a little drift; those must not drag the map back after you pan.
   const focusedAt = useRef<LatLon | null>(null);

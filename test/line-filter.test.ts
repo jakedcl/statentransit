@@ -3,7 +3,6 @@ import {
   effectiveLineFilter,
   lineFilterAllows,
   lineFilterPredicate,
-  parseLineFilter,
   sameLineFilter,
   toggleLineFilterRoute,
 } from "../config/line-filter";
@@ -17,13 +16,6 @@ import {
 import type { StopMonitoringPayload } from "../client/lib/types";
 
 describe("line filter state", () => {
-  it("parses stored JSON into a sorted, deduped list and ignores junk", () => {
-    expect(parseLineFilter('["SIM33","SIM3C","SIM3C"," ",5]')).toEqual(["SIM3C", "SIM33"]);
-    expect(parseLineFilter("not json")).toEqual([]);
-    expect(parseLineFilter('{"a":1}')).toEqual([]);
-    expect(parseLineFilter(null)).toEqual([]);
-  });
-
   it("no filter allows every route", () => {
     expect(lineFilterAllows([], "SIM22")).toBe(true);
     expect(lineFilterPredicate([])).toBeUndefined();
