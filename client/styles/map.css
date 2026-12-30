@@ -151,7 +151,8 @@
   pointer-events: none;
 }
 
-.network-user-location__halo {
+.network-user-location__halo,
+.network-location-pin__pulse {
   position: absolute;
   inset: -13px;
   border-radius: 50%;
@@ -195,7 +196,20 @@
   height: 40px;
 }
 
+/* Spreads over the map from the tip, so the pin itself stays still. */
+.network-location-pin__pulse {
+  inset: auto auto -28px -12px;
+  width: 56px;
+  height: 56px;
+}
+
+/* Only the spot in use pulses, not the old one while you pick another. */
+.shell:has(.network-location-pick) .network-location-pin__pulse {
+  display: none;
+}
+
 .network-location-pin svg {
+  position: relative;
   display: block;
   overflow: visible;
 }
@@ -229,7 +243,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .network-user-location__halo {
+  .network-user-location__halo,
+  .network-location-pin__pulse {
     animation: none;
     opacity: 0.18;
     transform: scale(0.85);
