@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { DOWNTOWN_HUB } from "../../config/downtown-hub.data";
 import { semanticDirectionForRouteGtfs } from "../../config/route-travel-semantic";
 import { mockNetworkMapApi, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
+import { directionButton, pickDirection } from "./helpers/filters";
 
 const SI_HOME = { lat: 40.6149, lon: -74.1345 };
 
@@ -89,7 +90,6 @@ test.describe("Downtown hub preset", () => {
         "statentransit.userLocation",
         JSON.stringify({ ...home, at: new Date().toISOString(), source: "gps" }),
       );
-      localStorage.setItem("statentransit.travelDirectionFilter", "to_manhattan");
     }, SI_HOME);
     // A device fix on Staten Island, for "Use my location".
     await page.addInitScript((home) => {
@@ -115,6 +115,7 @@ test.describe("Downtown hub preset", () => {
 
     await page.goto("/");
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 20_000 });
+    await pickDirection(page, "To Manhattan");
 
     await page
       .locator(".where-to-row__tools")
@@ -139,12 +140,15 @@ test.describe("Downtown hub preset", () => {
     );
     expect(stored).toMatchObject({ lat: DOWNTOWN_HUB.lat, lon: DOWNTOWN_HUB.lon, source: "hub" });
 
-    // Every card is Staten Island-bound, even with "To Manhattan" picked in Layers.
+    // Every card is Staten Island-bound, even with "To Manhattan" picked before.
     const cards = page.locator(".stop-card--arrivals");
     await expect(cards.first()).toBeVisible();
     await expect.poll(() => cards.count()).toBeGreaterThan(2);
     const directions = await page.locator(".stop-card--arrivals .stop-card__titles").allInnerTexts();
     for (const text of directions) expect(text).toContain("To Staten Island");
+    // The map's button agrees with the list.
+    const direction = directionButton(page);
+    await expect(direction).toHaveAccessibleName("Travel direction: To Staten Island");
 
     // Soonest first: the cards follow each stop's next bus, not distance.
     const ids = await page
@@ -195,6 +199,7 @@ test.describe("Downtown hub preset", () => {
       .toBe("gps");
     await expect(page.getByTestId("nearby-stops-location")).toHaveCount(0, { timeout: 20_000 });
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
+    await expect(direction).toHaveAccessibleName("Travel direction: To Manhattan");
   });
 
   test("offered when location is off", async ({ page, context }) => {

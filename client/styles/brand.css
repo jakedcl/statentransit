@@ -1,0 +1,103 @@
+/* SimBus chrome. One blue surface holds the brand and the controls that sit with it:
+   the sheet's handle, header and pinned search, and the welcome hero. */
+
+.sheet__handle,
+.sheet__header,
+.arrivals-panel-chrome,
+.welcome-hero {
+  --focus: var(--c-on-chrome);
+  background: var(--c-chrome);
+  color: var(--c-on-chrome);
+}
+
+/* Buttons that live on the blue: quiet until pressed or open. */
+.sheet__header .icon-btn,
+.sheet__header .map-controls__btn,
+.arrivals-panel-chrome .map-controls__btn {
+  border-color: transparent;
+  background: var(--c-chrome-control);
+  color: var(--c-on-chrome);
+  box-shadow: none;
+}
+
+.sheet__header .icon-btn--quiet {
+  background: transparent;
+}
+
+.sheet__header .map-controls__btn--active,
+.arrivals-panel-chrome .map-controls__btn--active {
+  background: var(--c-on-chrome);
+  color: var(--c-accent);
+}
+
+.sheet__header .map-controls__badge,
+.arrivals-panel-chrome .map-controls__badge {
+  background: var(--c-on-chrome);
+  color: var(--c-accent);
+  border-color: var(--c-chrome);
+}
+
+/* Wordmark: takes the colour of the surface it sits on. */
+.panel-brand-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--s-3);
+}
+
+.brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.brand-wordmark__lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+  flex-shrink: 0;
+  font-size: var(--brand-wordmark-size);
+  line-height: 1;
+}
+
+.brand-wordmark__name {
+  font-family: var(--font-brand);
+  font-weight: var(--fw-regular);
+  letter-spacing: -0.03em;
+}
+
+.brand-wordmark__live {
+  padding: 0.24em 0.42em;
+  border-radius: 0.3em;
+  background: var(--c-on-chrome);
+  color: var(--c-chrome);
+  font-size: 0.55em;
+  font-weight: var(--fw-num);
+}
+
+.brand-wordmark__tagline {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  color: var(--c-on-chrome-muted);
+}
+
+/* "N live": white so the green reads on blue, and the same badge everywhere. */
+.welcome-live-pill,
+.sheet__header .detail-meta--live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s-1) 10px;
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  color: var(--c-live-text);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}

@@ -10,30 +10,6 @@ import { sortSimRouteShortNames } from "./scope.ts";
  */
 export type LineFilter = readonly string[];
 
-export const LINE_FILTER_STORAGE_KEY = "statentransit.lineFilter";
-const MAX_LINE_FILTER = 40;
-
-/** Stored JSON → clean, sorted, deduped route list (bad input → no filter). */
-export function parseLineFilter(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(data)) return [];
-  const routes = new Set<string>();
-  for (const item of data) {
-    if (typeof item !== "string") continue;
-    const route = item.trim();
-    if (!route) continue;
-    routes.add(route);
-    if (routes.size >= MAX_LINE_FILTER) break;
-  }
-  return sortSimRouteShortNames([...routes]);
-}
-
 export function lineFilterActive(filter: LineFilter): boolean {
   return filter.length > 0;
 }

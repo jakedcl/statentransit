@@ -1,22 +1,23 @@
 import type { Context } from "hono";
-import { NETWORK_VEHICLES_CACHE_TTL_SECONDS } from "../../config/network-map";
+import {
+  LIVE_BOARD_VEHICLES_WAIT_MS,
+  NETWORK_VEHICLES_CACHE_TTL_SECONDS,
+} from "../../config/network-map";
 import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
 import { SERVICE_WINDOW_MINUTES } from "../../config/service-window";
 import { activeRoutesSoonForTravelFilter } from "../gtfs/timetable-active-travel";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { gtfsTimetable } from "../gtfs/timetable-data";
 import { BROWSER_CACHE_LIVE, matchCachedResponse } from "../mta/cache";
-import { stopMonitoringCacheKey } from "../mta/api-cache-keys";
 import {
   fetchNetworkVehicles,
   NETWORK_VEHICLES_BUNDLE_CACHE_URL,
 } from "../mta/network-vehicles";
-import { cachedStopMonitoringPayload } from "./stop-monitoring-shared";
+import { loadStopsMonitoring, readCachedStopsMonitoring } from "./stop-monitoring-shared";
 import { gateMtaLiveTraffic } from "../security/upstream-gate";
 import { isAllowedBrowserRequest } from "../security/origin";
 import { parseTravelDirectionFilter } from "./route-helpers";
 import type { AppEnv } from "./api";
-import type { StopMonitoringPayload } from "../mta/types";
 
 type LiveCtx = Context<AppEnv>;
 
@@ -32,6 +33,36 @@ function parseStopIds(raw: string | undefined): string[] | null {
   return [...new Set(ids)];
 }
 
+type VehiclesBody = {
+  vehicles: unknown[];
+  fetchedAt: string;
+  feedStatus?: string;
+};
+
+/**
+ * The agency-wide bus feed can take over 10 seconds when nothing is cached. Arrivals don't wait for
+ * it: past the deadline the board says "pending" and the feed finishes into the cache.
+ */
+async function vehiclesWithinDeadline(c: LiveCtx): Promise<VehiclesBody> {
+  const load = fetchNetworkVehicles(c.env, NETWORK_VEHICLES_CACHE_TTL_SECONDS, {
+    waitUntil: (work) => c.executionCtx.waitUntil(work),
+  }).then((response) => response.json() as Promise<VehiclesBody>);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), LIVE_BOARD_VEHICLES_WAIT_MS);
+  });
+  try {
+    const body = await Promise.race([load, deadline]);
+    if (body) return body;
+    c.executionCtx.waitUntil(load.catch(() => undefined));
+    return { vehicles: [], fetchedAt: new Date().toISOString(), feedStatus: "pending" };
+  } catch {
+    return { vehicles: [], fetchedAt: new Date().toISOString(), feedStatus: "operator_failed" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function liveBoardHandler(c: LiveCtx) {
   if (!isAllowedBrowserRequest(c.req.raw)) {
     return c.json({ error: "forbidden" }, 403);
@@ -42,16 +73,11 @@ export async function liveBoardHandler(c: LiveCtx) {
     return c.json({ error: "Provide 1 to 12 numeric stop IDs" }, 400);
   }
 
-  let monitoringMisses = 0;
-  for (const id of stopIds) {
-    if (!(await matchCachedResponse(stopMonitoringCacheKey(id, true)))) {
-      monitoringMisses += 1;
-    }
-  }
+  const cachedStops = await readCachedStopsMonitoring(stopIds);
   const vehiclesCached = await matchCachedResponse(NETWORK_VEHICLES_BUNDLE_CACHE_URL, {
     allowStale: true,
   });
-  const upstreamCost = monitoringMisses + (vehiclesCached ? 0 : 1);
+  const upstreamCost = stopIds.length - cachedStops.size + (vehiclesCached ? 0 : 1);
   const blocked = await gateMtaLiveTraffic(c, upstreamCost);
   if (blocked) return blocked;
 
@@ -66,20 +92,9 @@ export async function liveBoardHandler(c: LiveCtx) {
     routeDirectionPatterns: gtfsSchedule.routeDirectionPatterns,
   };
 
-  const [vehiclesResponse, monitoringEntries, activeRoutes] = await Promise.all([
-    fetchNetworkVehicles(c.env, NETWORK_VEHICLES_CACHE_TTL_SECONDS, {
-      waitUntil: (work) => c.executionCtx.waitUntil(work),
-    }),
-    Promise.all(
-      stopIds.map(async (id) => {
-        try {
-          const payload = await cachedStopMonitoringPayload(c.env, id, true);
-          return [id, payload] as const;
-        } catch {
-          return [id, null] as const;
-        }
-      }),
-    ),
+  const [vehiclesBody, monitoring, activeRoutes] = await Promise.all([
+    vehiclesWithinDeadline(c),
+    loadStopsMonitoring(c.env, stopIds, cachedStops),
     includeActive
       ? Promise.resolve(
           activeRoutesSoonForTravelFilter(
@@ -92,18 +107,6 @@ export async function liveBoardHandler(c: LiveCtx) {
         )
       : Promise.resolve(null),
   ]);
-
-  const vehiclesBody = (await vehiclesResponse.json()) as {
-    vehicles: unknown[];
-    fetchedAt: string;
-    feedStatus?: string;
-    error?: string;
-  };
-
-  const monitoring = Object.fromEntries(monitoringEntries) as Record<
-    string,
-    StopMonitoringPayload | null
-  >;
 
   return c.json(
     {

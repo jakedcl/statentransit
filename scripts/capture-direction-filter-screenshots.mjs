@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Mobile screenshots with persisted "To Staten Island" direction filter (375×812).
+ * Mobile screenshots with "To Staten Island" direction filter (375×812).
  * Requires: npm run build && npx vite preview --host 127.0.0.1 --port 4173
  */
 import { chromium } from "playwright";
@@ -20,7 +20,6 @@ const page = await browser.newPage({
 });
 
 await page.addInitScript(() => {
-  localStorage.setItem("statentransit.travelDirectionFilter", "to_staten_island");
   localStorage.setItem(
     "statentransit.userLocation",
     JSON.stringify({ lat: 40.6149, lon: -74.1345, at: new Date().toISOString() }),
@@ -35,6 +34,11 @@ for (let i = 0; i < 4; i++) {
   if ((await sheet.getAttribute("data-snap")) === "half") break;
   await handle.click({ force: true });
   await page.waitForTimeout(200);
+}
+const direction = page.locator(".direction-pill");
+while ((await direction.getAttribute("data-direction")) !== "to_staten_island") {
+  await direction.click();
+  await page.waitForTimeout(100);
 }
 await page.waitForTimeout(600);
 

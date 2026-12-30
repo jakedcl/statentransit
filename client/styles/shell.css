@@ -89,6 +89,10 @@ body:has(.shell) {
   margin-left: 0;
 }
 
+.shell:has(.plan-page):has(.sheet--full) .sheet-home-btn {
+  margin-left: auto;
+}
+
 .shell:has(.plan-page):has(.sheet--full)
   .sheet__header:has(.shell-map__status--in-sheet)
   .sheet__header-tools {
@@ -118,7 +122,7 @@ body:has(.shell) {
   z-index: 12;
   left: var(--s-3);
   right: auto;
-  width: calc(100% - var(--s-3) - var(--pad-x-right) - var(--tap-dense) - var(--s-2));
+  width: max-content;
   bottom: calc(var(--sheet-h) + var(--s-2) + env(safe-area-inset-bottom, 0px));
   top: auto;
   max-width: none;
@@ -152,64 +156,87 @@ body:has(.shell) {
   z-index: 14;
 }
 
-/* One track; the lit segment is the direction shown. */
-.map-filter-bar__panel {
-  display: flex;
-  gap: 2px;
-  width: 100%;
-  pointer-events: auto;
-  padding: 4px;
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--c-bg) 86%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: var(--elev-card);
+/* A planned trip has its own direction. (`nav` outranks the display rules below.) */
+.shell nav.map-filter-bar[hidden] {
+  display: none;
+}
+
+.shell:has(.map-filter-bar[hidden]) {
+  --map-filter-bar-h: 0px;
 }
 
 @media (max-width: 1023px) {
-  /* backdrop-filter repaints a huge opaque layer over the map after custom-pick search input updates. */
-  .map-filter-bar__panel {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: color-mix(in srgb, var(--c-bg) 94%, transparent);
-  }
-
   body:has(.locate-dock__float--pick-mobile) .map-filter-bar {
     display: none;
   }
 }
 
-.map-filter-pill:focus-visible {
+/* Staten Island, arrow, Manhattan; the island buses are heading to is filled in. */
+.direction-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--map-filter-bar-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--c-bg);
+  color: var(--c-text-muted);
+  box-shadow: var(--elev-float);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.direction-pill:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
 }
 
-.map-filter-toggle__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.direction-pill svg {
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.map-filter-pill {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 36px;
-  padding: 0 var(--s-2);
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-strong);
-  color: var(--c-text-muted);
-  cursor: pointer;
-  white-space: nowrap;
+/* Both islands at the scale they were drawn. */
+.direction-pill .direction-pill__si {
+  width: 21.4px;
+  height: 21.2px;
 }
 
-.map-filter-pill--active {
-  background: var(--c-accent);
-  color: var(--c-on-accent);
+.direction-pill .direction-pill__manhattan {
+  width: 12.8px;
+  height: 24.5px;
+}
+
+.direction-pill .direction-pill__arrow {
+  width: 20px;
+  height: 12px;
+  color: var(--c-accent);
+  stroke-width: 2;
+}
+
+.direction-pill path {
+  transition:
+    fill var(--dur-fast) linear,
+    stroke var(--dur-fast) linear,
+    opacity var(--dur-fast) linear;
+}
+
+.direction-pill[data-direction="to_staten_island"] .direction-pill__si path,
+.direction-pill[data-direction="to_manhattan"] .direction-pill__manhattan path {
+  fill: var(--c-accent);
+  stroke: var(--c-accent);
+}
+
+.direction-pill[data-direction="to_staten_island"] .direction-pill__head-manhattan,
+.direction-pill[data-direction="to_manhattan"] .direction-pill__head-si {
+  opacity: 0;
 }
 
 .shell:has(.map-filter-bar) .shell-map__status {
@@ -355,7 +382,7 @@ body:has(.shell) {
 }
 
 .shell .maplibregl-ctrl-group {
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   box-shadow: var(--elev-overlay);
   overflow: hidden;
   background: var(--c-bg);
@@ -371,7 +398,7 @@ body:has(.shell) {
   height: 30px;
   border-radius: 50%;
   border: 3px solid var(--c-accent);
-  background: rgba(0, 57, 166, 0.14);
+  background: color-mix(in srgb, var(--c-accent) 14%, transparent);
   box-shadow: 0 0 0 3px var(--c-bg);
   pointer-events: none;
 }
@@ -411,9 +438,9 @@ body:has(.shell) {
   max-width: calc(100% - var(--tap) - var(--s-2));
   margin: 0;
   padding: 4px 8px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-bg);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
   font-size: var(--fs-2);
   color: var(--c-text-muted);
 }
@@ -424,7 +451,6 @@ body:has(.shell) {
   width: calc(100% - var(--tap) - var(--s-2));
   max-width: calc(100% - var(--tap) - var(--s-2));
   pointer-events: none;
-  border-radius: var(--r-md);
 }
 
 @media (min-width: 480px) {
@@ -505,11 +531,11 @@ body:has(.shell) {
   min-width: var(--tap);
   min-height: var(--tap);
   padding: 0;
-  border: none;
-  border-radius: var(--r-md);
+  border: 0;
+  border-radius: var(--r-control);
   background: var(--c-bg);
-  color: var(--c-text);
-  box-shadow: var(--elev-card);
+  color: var(--c-accent);
+  box-shadow: var(--elev-float);
   cursor: pointer;
   position: relative;
 }
@@ -560,13 +586,13 @@ body:has(.shell) {
 }
 
 .map-controls__zoom .map-controls__btn--in-pill:first-child {
-  border-top-left-radius: var(--r-md);
-  border-top-right-radius: var(--r-md);
+  border-top-left-radius: var(--r-control);
+  border-top-right-radius: var(--r-control);
 }
 
 .map-controls__zoom .map-controls__btn--in-pill:last-child {
-  border-bottom-left-radius: var(--r-md);
-  border-bottom-right-radius: var(--r-md);
+  border-bottom-left-radius: var(--r-control);
+  border-bottom-right-radius: var(--r-control);
 }
 
 .map-controls__btn--locate {
@@ -578,8 +604,8 @@ body:has(.shell) {
   flex-direction: column;
   overflow: hidden;
   gap: 0;
-  border-radius: var(--r-md);
-  box-shadow: var(--elev-card);
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-float);
 }
 
 @media (min-width: 1024px) {
@@ -640,10 +666,10 @@ body:has(.shell) {
 .locate-dock__float--anchored .where-to-locate-msg {
   margin: 0;
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
   font-weight: var(--fw-strong);
   white-space: nowrap;
   text-align: right;
@@ -671,7 +697,7 @@ body:has(.shell) {
 .locate-dock__float--pick-mobile .locate-custom {
   max-height: min(46vh, 18.5rem);
   overflow: auto;
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
 }
 
 .locate-dock__btn {
@@ -681,10 +707,10 @@ body:has(.shell) {
 .locate-dock__status {
   margin: 0;
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-control);
   background: var(--c-bg);
   border: 1px solid var(--c-line);
-  box-shadow: var(--elev-card);
+  box-shadow: var(--elev-float);
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-strong);
@@ -794,7 +820,7 @@ body:has(.shell) {
   width: 22px;
   height: 22px;
   border-radius: 50% 50% 50% 0;
-  background: #0039a6;
+  background: var(--c-accent);
   border: 3px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transform: rotate(-45deg);
@@ -1023,7 +1049,6 @@ body:has(.shell) {
   border: 2px solid var(--c-line);
   font-family: inherit;
   cursor: pointer;
-  box-shadow: var(--elev-card);
   flex-shrink: 0;
 }
 
@@ -1039,8 +1064,7 @@ body:has(.shell) {
 .layers-line--selected {
   box-shadow:
     0 0 0 3px var(--c-bg),
-    0 0 0 5px var(--route-color, var(--c-text)),
-    var(--elev-overlay);
+    0 0 0 5px var(--route-color, var(--c-text));
 }
 
 /* --- Map strip hit area ---------------------------------------------------- */
@@ -1105,7 +1129,6 @@ body:has(.shell) {
   min-height: 28px;
   padding: 0;
   border: 0;
-  background: transparent;
   cursor: grab;
   touch-action: none;
 }
@@ -1118,7 +1141,7 @@ body:has(.shell) {
   width: 36px;
   height: 5px;
   border-radius: var(--r-pill);
-  background: #c3cde0;
+  background: var(--c-chrome-grabber);
 }
 
 .sheet__handle:focus-visible {
@@ -1135,7 +1158,7 @@ body:has(.shell) {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: 0 var(--pad-x-right) var(--s-2) var(--pad-x);
+  padding: 0 var(--pad-x-right) var(--s-3) var(--pad-x);
 }
 
 .sheet-home-btn {
@@ -1147,9 +1170,9 @@ body:has(.shell) {
   margin-right: calc(-1 * var(--s-3));
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--r-control);
   background: transparent;
-  color: var(--c-text-muted);
+  color: inherit;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1159,7 +1182,7 @@ body:has(.shell) {
 }
 
 .sheet-home-btn:focus-visible {
-  outline: 2px solid var(--c-accent);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -1176,16 +1199,6 @@ body:has(.shell) {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-}
-
-.sheet-route-tools .detail-meta--live {
-  white-space: nowrap;
-  font-size: var(--fs-2);
-}
-
-.sheet__back {
-  border-radius: 50%;
-  background: var(--c-bg);
 }
 
 .sheet__content {
@@ -1244,6 +1257,8 @@ body:has(.shell) {
 
   .sheet__content {
     overflow-y: auto;
+    /* No rubber-banding: it would open a gap above the blue header. */
+    overscroll-behavior: none;
     touch-action: auto;
   }
 
@@ -1284,18 +1299,6 @@ body:has(.shell) {
   .shell:has(.sheet--full) .map-filter-bar {
     display: block;
     opacity: 1;
-  }
-
-  .map-filter-bar__panel {
-    padding: 4px;
-    gap: 4px;
-  }
-
-  .map-filter-pill {
-    min-height: 32px;
-    font-size: var(--fs-1);
-    line-height: var(--lh-1);
-    padding: 0 var(--s-3);
   }
 
   .shell:has(.map-filter-bar) .shell-map__status {
@@ -1389,7 +1392,7 @@ body:has(.shell) {
     position: sticky;
     margin-left: calc(-1 * var(--pad-x));
     margin-right: calc(-1 * var(--pad-x-right));
-    padding: var(--s-2) var(--pad-x) var(--s-3) var(--pad-x);
+    padding: var(--s-5) var(--pad-x) var(--s-4) var(--pad-x);
   }
 
   .sheet .arrivals-panel-body {
@@ -1397,19 +1400,15 @@ body:has(.shell) {
     padding: 0;
   }
 
-  .sheet .arrivals-page {
-    overflow-x: clip;
-  }
-
   .sheet .plan-map-host {
     height: 280px;
-    border-radius: var(--r-md);
-    box-shadow: var(--elev-card);
+    border-radius: var(--r-card);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .map-filter-bar,
+  .direction-pill path,
   .map-controls__compass-needle {
     transition: none;
   }
@@ -1623,9 +1622,8 @@ body:has(.shell) {
 
 .line-choice__done {
   padding: 0 var(--s-3);
-  border-radius: var(--r-pill);
   background: var(--c-accent);
-  color: #fff;
+  color: var(--c-on-accent);
   min-height: var(--tap-dense);
 }
 
@@ -1666,13 +1664,5 @@ body:has(.shell) {
 
   .line-choice__head {
     margin-bottom: var(--s-2);
-  }
-}
-
-/* Too narrow for the map credit beside the direction bar: one row up. */
-@media (min-width: 1024px) and (max-width: 1199px) {
-  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right,
-  .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) {
-    bottom: calc(var(--map-filter-bar-h) + var(--s-4) + var(--s-3));
   }
 }

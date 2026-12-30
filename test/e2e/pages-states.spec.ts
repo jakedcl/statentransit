@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockGtfsGeoApi, mockGtfsGeoNearbyStops, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
+import { directionButton, openInApp, pickDirection } from "./helpers/filters";
 
 test.describe("404 and error boundary", () => {
   test("404 page copy and secondary link", async ({ page }) => {
@@ -92,6 +93,37 @@ test.describe("stop and route views", () => {
     await page.goto("/stop/200537");
     await expect(page.locator(".stop-view .detail-meta")).toContainText("To Manhattan");
     await expect(page.locator(".stop-view .detail-meta")).toContainText("Stop 200537");
+  });
+
+  test("a one-way stop shows its own direction over the opposite filter", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockGtfsGeoApi(page);
+    await page.route("**/api/stops/200537", (route) =>
+      route.fulfill({
+        json: {
+          id: "200537",
+          code: "200537",
+          name: "VICTORY BLVD/MANOR RD",
+          lat: 40.6142,
+          lon: -74.1335,
+          direction: null,
+          routes: [],
+        },
+      }),
+    );
+    await page.goto("/");
+    await pickDirection(page, "To Staten Island");
+    await openInApp(page, "/stop/200537");
+    const button = directionButton(page);
+    await expect(page.locator(".stop-view .detail-meta")).toContainText("To Manhattan");
+    await expect(button).toHaveAccessibleName("Travel direction: To Manhattan");
+    // Still a working button here, and leaving brings the picked filter back.
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Staten Island");
+    await button.click();
+    await expect(button).toHaveAccessibleName("Travel direction: Both");
+    await page.getByRole("button", { name: "Go home" }).click();
+    await expect(button).toHaveAccessibleName("Travel direction: To Staten Island");
   });
 
   test("route view shows the bus under its stop and meets tap size", async ({ page }) => {

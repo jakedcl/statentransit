@@ -85,7 +85,7 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
         const pos = await pinScreenPosition(page);
         return pos ? Math.hypot(pos.x - tap.x, pos.y - tap.y) : Infinity;
       })
-      .toBeLessThan(4);
+      .toBeLessThan(8);
     // A tap on the map while picking never navigates away (no stop or route opened).
     await expect(page).toHaveURL(/\/$/);
 

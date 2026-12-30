@@ -1,21 +1,28 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   mockGtfsGeoNearbyStops,
   mockNetworkMapApi,
   routeArrivalsPollBatchStatic,
 } from "./helpers/mock-network-map-api";
+import { directionButton, openInApp, pickDirection, showFavoritesOnly } from "./helpers/filters";
+import { openLayersPanel } from "./helpers/layers-panel";
 
 test.describe("travel direction filter (mobile)", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test("persisted direction lights the map bar and Both clears it", async ({ page }) => {
+  test("filters last while you move around the app, and a new visit starts clean", async ({ page }) => {
     await mockNetworkMapApi(page);
     await page.addInitScript(() => {
       localStorage.setItem(
         "statentransit.userLocation",
         JSON.stringify({ lat: 40.6149, lon: -74.1345, at: new Date().toISOString() }),
       );
+      // Left behind by versions that saved these.
       localStorage.setItem("statentransit.travelDirectionFilter", "to_staten_island");
+      localStorage.setItem("statentransit.lineFilter", JSON.stringify(["SIM33"]));
+      localStorage.setItem("statentransit.showInactiveLines", "true");
+      localStorage.setItem("statentransit.showFavoritesOnly", "true");
+      localStorage.setItem("st.favoriteRoutes", JSON.stringify(["SIM8"]));
     });
     await mockGtfsGeoNearbyStops(
       page,
@@ -33,17 +40,41 @@ test.describe("travel direction filter (mobile)", () => {
       },
     });
 
-    await page.goto("/");
-    const bar = page.getByTestId("map-filter-bar");
-    await expect(bar).toBeVisible({ timeout: 20_000 });
-    const lit = bar.locator('[aria-pressed="true"]');
-    await expect(lit).toHaveText(["To Staten Island"]);
-    await expect(page.getByTestId("travel-direction-filter-note")).toHaveCount(0);
+    const favorites = page.getByRole("button", {
+      name: "Show only my favorite lines",
+      exact: true,
+    });
+    const badge = page.getByTestId("line-filter-badge");
+    const idleSwitch = (panel: Locator) =>
+      panel.getByRole("switch", { name: "Show lines not running now" });
+    // On Staten Island, so it starts to Manhattan.
+    const expectClean = async () => {
+      await expect(directionButton(page)).toHaveAccessibleName("Travel direction: To Manhattan", {
+        timeout: 20_000,
+      });
+      await expect(favorites).toHaveAttribute("aria-pressed", "false");
+      await expect(badge).toHaveCount(0);
+      const panel = await openLayersPanel(page);
+      await expect(idleSwitch(panel)).toHaveAttribute("aria-checked", "false");
+      return panel;
+    };
 
-    await bar.getByRole("button", { name: "Both", exact: true }).click();
-    await expect(lit).toHaveText(["Both"]);
-    expect(await page.evaluate(() => localStorage.getItem("statentransit.travelDirectionFilter"))).toBe(
-      "all",
-    );
+    await page.goto("/");
+    const panel = await expectClean();
+    await idleSwitch(panel).click();
+    await panel.getByRole("button", { name: "SIM3C", exact: true }).click();
+    await panel.getByRole("button", { name: "Close layers" }).click();
+    await showFavoritesOnly(page);
+    await pickDirection(page, "To Staten Island");
+
+    await openInApp(page, "/route/SIM8");
+    await expect(page.locator(".route-view")).toBeVisible();
+    await openInApp(page, "/");
+    await expect(directionButton(page)).toHaveAccessibleName("Travel direction: To Staten Island");
+    await expect(badge).toHaveText("1");
+    await expect(favorites).toHaveAttribute("aria-pressed", "true");
+
+    await page.reload();
+    await expectClean();
   });
 });

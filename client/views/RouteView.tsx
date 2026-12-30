@@ -1,5 +1,5 @@
 import { distinctVehicles, matchesVehicle } from "@config/arrival-identity";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeColorForTone, routeLabel } from "../lib/route-display";
 import { isInRouteScope } from "@config/scope";
@@ -36,6 +36,7 @@ import { useSheetHeaderTools } from "../shell/SheetHeaderTools";
 import { useScene } from "../shell/scene";
 import { routeStopSections } from "../lib/route-stop-sections";
 import {
+  commuteDirectionForTravelFilter,
   gtfsDirectionIdForTravelFilter,
   travelFilterFromGtfsDirectionId,
 } from "@config/travel-direction-filter";
@@ -60,7 +61,7 @@ export function RouteView() {
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
   const [geo, setGeo] = useState(loadedGtfsGeoBundle);
-  const { userLocation: sceneUserLocation, routeDirection, setScene } = useScene();
+  const { userLocation: sceneUserLocation, pageDirection, travelDirectionFilter, setScene } = useScene();
   const userLocation = useMemo(() => {
     if (sceneUserLocation) return sceneUserLocation;
     const stored = readUserLocation();
@@ -75,11 +76,12 @@ export function RouteView() {
 
   useSheetSnap("half");
   useSheetScrollAtHalf();
-  const { direction: commute } = useCommuteDirection();
-  // In the scene, so the map shows the direction picked here (and its buttons change this list).
-  const pickedDirection = routeDirection ? gtfsDirectionIdForTravelFilter(routeDirection) : null;
+  const { direction: commuteFromLocation } = useCommuteDirection();
+  const commute = commuteDirectionForTravelFilter(travelDirectionFilter) ?? commuteFromLocation;
+  // In the scene, so the map shows the direction picked here (and its button changes this list).
+  const pickedDirection = pageDirection ? gtfsDirectionIdForTravelFilter(pageDirection) : null;
   const pickDirection = (directionId: number) =>
-    setScene({ routeDirection: travelFilterFromGtfsDirectionId(directionId === 1 ? 1 : 0) });
+    setScene({ pageDirection: travelFilterFromGtfsDirectionId(directionId === 1 ? 1 : 0) });
 
   const { data, loading, error, refresh } = useRouteVehicles(routeId, !riding);
 
@@ -110,8 +112,8 @@ export function RouteView() {
 
   // A new route or a newly selected bus re-opens on that bus's direction.
   useEffect(() => {
-    setScene({ routeDirection: null });
-    return () => setScene({ routeDirection: null });
+    setScene({ pageDirection: null });
+    return () => setScene({ pageDirection: null });
   }, [routeId, selectedBusId, setScene]);
 
   useEffect(() => {
@@ -145,10 +147,24 @@ export function RouteView() {
     () => defaultDirectionId(directions, vehicles, selectedBusId, commute),
     [directions, vehicles, selectedBusId, commute],
   );
+  // Switching the map to both directions keeps the list on the one being read.
+  const lastShownId = useRef<number | null>(null);
+  const keptDirection = pageDirection === "all" ? lastShownId.current : null;
   const activeDirection =
-    directions.find((d) => d.directionId === (pickedDirection ?? autoDirection)) ??
+    directions.find((d) => d.directionId === (pickedDirection ?? keptDirection ?? autoDirection)) ??
     directions[0] ??
     null;
+  const activeId = activeDirection?.directionId ?? null;
+  lastShownId.current = activeId;
+
+  // A tapped bus can run against the direction filter: the map follows it instead of hiding it.
+  useEffect(() => {
+    if (pageDirection !== null || travelDirectionFilter === "all") return;
+    if (activeId !== 0 && activeId !== 1) return;
+    const shown = travelFilterFromGtfsDirectionId(activeId);
+    if (shown !== travelDirectionFilter) setScene({ pageDirection: shown });
+  }, [pageDirection, travelDirectionFilter, activeId, setScene]);
+
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
 
   const selectBus = (ref: string) => {

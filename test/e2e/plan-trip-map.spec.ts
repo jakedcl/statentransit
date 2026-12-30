@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { TripPlanOption } from "../../client/lib/types";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { openInApp, pickDirection } from "./helpers/filters";
 
 const start = { latitude: 40.7359, longitude: -73.9905 };
 const trip: TripPlanOption = {
@@ -88,10 +89,14 @@ test("plan greys other routes and only draws approaching buses", async ({ page }
     }),
   );
 
-  await page.goto("/plan");
+  // The trip rides to Staten Island: the direction filter must not strip its line from the map.
+  await page.goto("/");
+  await pickDirection(page, "To Manhattan");
+  await openInApp(page, "/plan");
   await page.getByLabel("To", { exact: true }).fill("33 Sawyer");
   await page.getByRole("option", { name: /33 sawyer/i }).click();
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM33C");
+  await expect(page.getByTestId("map-filter-bar")).toBeHidden();
 
   await expect.poll(() => page.locator(".bus-marker").count(), { timeout: 15_000 }).toBe(1);
   await expect.poll(async () => {

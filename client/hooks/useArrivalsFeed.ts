@@ -11,7 +11,9 @@ import {
   fetchGtfsGeoBundle,
   fetchHealth,
   fetchLiveBoard,
+  fetchNetworkVehicles,
   loadedGtfsGeoBundle,
+  type LiveBoardPayload,
 } from "../lib/api";
 import { prepareNearbyArrivalsDisplay } from "../lib/nearby-feed-display";
 import type { GtfsGeoBundle, NearbySimStop, StopMonitoringPayload } from "../lib/types";
@@ -32,6 +34,8 @@ import { useVisiblePolling } from "./useVisiblePolling";
 
 const NEARBY_POLL_MS = 30_000;
 const LOCATION_STALE_MS = 2 * 60_000;
+/** By now a bus feed that was still loading has usually landed in the Worker's cache. */
+const PENDING_BUSES_RETRY_MS = 12_000;
 
 type NearbySnapshot = {
   /** Place and filters the list was built for. */
@@ -66,7 +70,8 @@ export type ArrivalsGeoPhase =
 
 export function useArrivalsFeed() {
   const {
-    travelDirectionFilter: layersDirectionFilter,
+    travelDirectionFilter: pickedDirectionFilter,
+    pageDirection,
     lineFilter,
     userLocation,
     userLocationIsCustom,
@@ -75,10 +80,10 @@ export function useArrivalsFeed() {
     embedShowcase,
     setScene,
   } = useScene();
-  // The Downtown hub is for catching a bus home: always Staten Island-bound there.
+  // The Downtown hub is for catching a bus home: Staten Island-bound, whatever filter was picked before.
   const travelDirectionFilter: TravelDirectionFilter = userLocationAtHub
-    ? "to_staten_island"
-    : layersDirectionFilter;
+    ? (pageDirection ?? "to_staten_island")
+    : pickedDirectionFilter;
   const lineFilterKey = lineFilter.join(",");
   const routeAllowed = useMemo(() => lineFilterPredicate(lineFilter), [lineFilterKey]);
   const customLocationRef = useRef(userLocationIsCustom);
@@ -115,6 +120,8 @@ export function useArrivalsFeed() {
   const [beyondRange, setBeyondRange] = useState(snapshot?.beyondRange ?? false);
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(snapshot?.lastFetchedAt ?? null);
   const latestNearbyRequest = useRef(0);
+  const pendingBusesTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(pendingBusesTimer.current), []);
   const [nearestMode, setNearestMode] = useState(false);
   const offline = useOnlineStatus();
   const offlineRef = useRef(offline);
@@ -206,6 +213,7 @@ export function useArrivalsFeed() {
   const loadNearby = useCallback(async () => {
     if (!coords || !geo) return;
     const request = ++latestNearbyRequest.current;
+    window.clearTimeout(pendingBusesTimer.current);
     try {
       const bundle = geo;
       const payload = nearestMode
@@ -255,13 +263,26 @@ export function useArrivalsFeed() {
       });
       if (request !== latestNearbyRequest.current) return;
       setLastFetchedAt(board.asOf);
-      const operatorFailed = board.feedStatus === "operator_failed";
-      setScene({
-        networkVehicles: operatorFailed ? [] : board.vehicles,
-        networkVehiclesFetchedAt: board.vehiclesFetchedAt,
-        networkVehiclesFeedFailed: operatorFailed,
-        activeRoutes: board.activeRoutes ? new Set(board.activeRoutes) : null,
-      });
+      const showBuses = (vehicles: LiveBoardPayload["vehicles"], fetchedAt: string, failed: boolean) =>
+        setScene({
+          networkVehicles: failed ? [] : vehicles,
+          networkVehiclesFetchedAt: fetchedAt,
+          networkVehiclesFeedFailed: failed,
+        });
+      setScene({ activeRoutes: board.activeRoutes ? new Set(board.activeRoutes) : null });
+      if (board.feedStatus === "pending") {
+        // Keep any buses already on the map, and ask again before the next full poll.
+        pendingBusesTimer.current = window.setTimeout(() => {
+          void fetchNetworkVehicles()
+            .then((feed) => {
+              if (request !== latestNearbyRequest.current) return;
+              showBuses(feed.vehicles, feed.fetchedAt, feed.feedStatus === "operator_failed");
+            })
+            .catch(() => undefined);
+        }, PENDING_BUSES_RETRY_MS);
+      } else {
+        showBuses(board.vehicles, board.vehiclesFetchedAt, board.feedStatus === "operator_failed");
+      }
       setMonitoring((previous) =>
         mergeMonitoringBatch(previous, board.monitoring, {
           retainExistingOnNull: offlineRef.current,

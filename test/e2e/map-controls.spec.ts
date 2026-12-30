@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { showFavoritesOnly } from "./helpers/filters";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -51,7 +52,6 @@ test.describe("map controls column", () => {
     await context.clearPermissions();
     await page.addInitScript(() => {
       localStorage.removeItem("statentransit.userLocation");
-      localStorage.setItem("statentransit.showFavoritesOnly", "true");
       localStorage.setItem("st.favoriteRoutes", JSON.stringify(["SIM8", "SIM1"]));
       const error = { code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError;
       navigator.geolocation.getCurrentPosition = (_ok, no) => no?.(error);
@@ -62,6 +62,7 @@ test.describe("map controls column", () => {
     });
     await page.goto("/");
     await expect(page.getByText("Find your bus.")).toBeVisible({ timeout: 10_000 });
+    await showFavoritesOnly(page);
     await expect(page.getByTestId("favorites-only-filter-note")).toBeVisible();
     await expect(page.locator(".sheet__content.sheet__content--scroll")).toBeVisible();
     const search = page.locator(".state-block").getByRole("button", {

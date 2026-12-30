@@ -216,7 +216,6 @@ async function contextHelper(
 ) {
   await page.addInitScript(() => {
     localStorage.setItem("statentransit.resetGeoCache", "1");
-    localStorage.setItem("statentransit.travelDirectionFilter", "all");
   });
   await mockGtfsGeoNearbyStops(
     page,

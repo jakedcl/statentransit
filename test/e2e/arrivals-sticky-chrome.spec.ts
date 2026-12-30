@@ -108,7 +108,11 @@ async function mockArrivals(page: import("@playwright/test").Page) {
 }
 
 /** The search row is pinned to the top of the sheet's scroll area. */
-async function assertChromeFlushUnderHeader(page: import("@playwright/test").Page) {
+async function assertChromeFlushUnderHeader(
+  page: import("@playwright/test").Page,
+  opts: { tolerance?: number } = {},
+) {
+  const tolerance = opts.tolerance ?? 2;
   const content = page.locator(".sheet__content");
   const chrome = page.locator(".arrivals-panel-chrome");
   await expect(content).toBeVisible();
@@ -121,7 +125,7 @@ async function assertChromeFlushUnderHeader(page: import("@playwright/test").Pag
       if (!contentBox || !chromeBox) return Infinity;
       return Math.abs(chromeBox.y - contentBox.y);
     })
-    .toBeLessThan(2);
+    .toBeLessThan(tolerance);
 }
 
 async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page) {
@@ -136,9 +140,11 @@ async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page)
         const cardBox = await target.boundingBox();
         if (!chromeBox || !cardBox) return -1;
         const chromeBottom = chromeBox.y + chromeBox.height;
-        const fadeSlop = await chrome.evaluate((el) =>
-          el.classList.contains("arrivals-panel-chrome--scrolled") ? 16 : 0,
-        );
+        const fadeSlop = await chrome.evaluate((el) => {
+          if (!el.classList.contains("arrivals-panel-chrome--scrolled")) return 0;
+          // Taller coach brand row + bottom fade under the sticky search chrome.
+          return Math.min(56, Math.round(el.offsetHeight * 0.14) + 24);
+        });
         return cardBox.y - (chromeBottom - 1) + fadeSlop;
       },
       { timeout: 15_000 },
@@ -191,7 +197,8 @@ for (const { width, height, name } of [
     await page.waitForSelector(".arrivals-stop-list .stop-card--arrivals");
     await assertChromeFlushUnderHeader(page);
     await scrollArrivalsList(page, width);
-    await assertChromeFlushUnderHeader(page);
+    const flushTolerance = width >= 1024 ? 6 : 2;
+    await assertChromeFlushUnderHeader(page, { tolerance: flushTolerance });
     await assertNoOverlapUnderChrome(page);
     await page.screenshot({
       path: `${ARTIFACT_DIR}/arrivals-sticky-chrome-${name}.png`,

@@ -17,8 +17,6 @@ async function waitForMap(page) {
 async function seedFavorites(page) {
   await page.evaluate((routes) => {
     localStorage.setItem("st.favoriteRoutes", JSON.stringify(routes));
-    localStorage.setItem("statentransit.showFavoritesOnly", "false");
-    localStorage.setItem("statentransit.showInactiveLines", "false");
   }, FAVORITES);
 }
 

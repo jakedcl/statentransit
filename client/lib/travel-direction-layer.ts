@@ -1,27 +1,35 @@
 import { useCallback } from "preact/hooks";
 import {
-  persistTravelDirectionFilter,
   travelDirectionFilterActive,
   travelDirectionFilterLabel,
   type TravelDirectionFilter,
 } from "@config/travel-direction-filter";
 import { useScene, type SceneState } from "../shell/scene";
 
-/** Map bar direction choices, in order; exactly one is always lit. */
+/** Map direction choices, in the order tapping the map's direction button steps through them. */
 export const MAP_DIRECTION_FILTERS = [
   "all",
   "to_manhattan",
   "to_staten_island",
 ] as const satisfies readonly TravelDirectionFilter[];
 
-/** The direction the map shows: the open line page's own choice, else the saved filter. */
-export function mapDirectionFilter(
-  scene: Pick<SceneState, "routeDirection" | "travelDirectionFilter">,
-): TravelDirectionFilter {
-  return scene.routeDirection ?? scene.travelDirectionFilter;
+export function nextMapDirection(current: TravelDirectionFilter): TravelDirectionFilter {
+  const i = MAP_DIRECTION_FILTERS.indexOf(current);
+  return MAP_DIRECTION_FILTERS[(i + 1) % MAP_DIRECTION_FILTERS.length]!;
 }
 
-/** Read and change the Layers travel-direction filter; scene and localStorage stay in step. */
+/**
+ * The direction the map shows: the open page's own, else the rider's filter. A planned trip has
+ * its own direction, so nothing is filtered under it (its ride line comes from these shapes).
+ */
+export function mapDirectionFilter(
+  scene: Pick<SceneState, "pageDirection" | "travelDirectionFilter" | "trip">,
+): TravelDirectionFilter {
+  if (scene.trip) return "all";
+  return scene.pageDirection ?? scene.travelDirectionFilter;
+}
+
+/** Read and change the travel-direction filter. Lasts while the app is open. */
 export function useTravelDirectionFilter(): {
   filter: TravelDirectionFilter;
   active: boolean;
@@ -32,7 +40,6 @@ export function useTravelDirectionFilter(): {
   const { travelDirectionFilter, setScene } = useScene();
   const set = useCallback(
     (filter: TravelDirectionFilter) => {
-      persistTravelDirectionFilter(filter);
       setScene({ travelDirectionFilter: filter });
     },
     [setScene],

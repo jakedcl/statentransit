@@ -1,25 +1,36 @@
 :root {
-  /* Color — brand & status */
-  --c-accent: #0039a6;
-  --c-accent-press: #002d7a;
-  --c-accent-soft: #e8eef9;
+  /* Color — brand. Blue is the app chrome and anything you can act on; ink is text;
+     green only ever means a bus is reporting live. */
+  --c-brand: #1f5fbf;
+  --c-ink: #17191c;
+  --c-accent: var(--c-brand);
+  --c-accent-press: #1c3f78;
+  --c-accent-soft: #e8f0fa;
   --c-on-accent: #ffffff;
-  --c-live: #00933c;
-  --c-live-text: #007a33;
-  --c-warn: #fccc0a;
-  --c-warn-soft: #fff3c4;
+  --c-live: #0d7a38;
+  --c-live-text: #0d7a38;
+  --c-warn: #e0a800;
+  --c-warn-soft: #fff6d8;
   --c-danger: #c8102e;
+  --c-control-border: #d5dbe2;
+
+  /* Color — chrome (the blue surface: sheet header, welcome hero) */
+  --c-chrome: var(--c-brand);
+  --c-on-chrome: #ffffff;
+  --c-on-chrome-muted: #dbe6f6;
+  --c-chrome-control: rgb(255 255 255 / 0.16);
+  --c-chrome-grabber: rgb(255 255 255 / 0.55);
 
   /* Color — surfaces (elevation 0 = flat on parent) */
   --c-bg: #ffffff;
-  --c-surface: #f4f6fa;
-  --c-surface-muted: #e9eef5;
-  --c-line: #dce3ee;
-  --c-scrim: rgba(11, 31, 61, 0.4);
+  --c-surface: #f4f4f2;
+  --c-surface-muted: #ececea;
+  --c-line: #e2e5e8;
+  --c-scrim: rgba(23, 25, 28, 0.45);
 
   /* Color — text */
-  --c-text: #0b1f3d;
-  --c-text-muted: #4a6085;
+  --c-text: var(--c-ink);
+  --c-text-muted: #5c6770;
 
   /* Color — map */
   --c-map-water: #bcd5f0;
@@ -31,6 +42,8 @@
 
   /* Typography — scale */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-brand: "Archivo Black", var(--font);
+  --brand-wordmark-size: 22px;
   --fs-1: 15px;
   --lh-1: 20px;
   --fs-2: 13px;
@@ -90,7 +103,7 @@
   --space-inset: var(--s-4);
   --space-inset-compact: var(--s-3);
 
-  /* Radii */
+  /* Radii — controls 8, cards and popovers 12, route pills 6; full rounds are for status only */
   --r-xs: 6px;
   --r-sm: 8px;
   --r-md: 12px;
@@ -98,24 +111,26 @@
   --r-xl: 20px;
   --r-pill: 999px;
   --r-sheet-top: var(--r-lg);
-  --r-control: var(--r-md);
+  --r-control: var(--r-sm);
+  --r-control-inner: 5px;
   --r-card: var(--r-md);
   --r-panel: var(--r-md);
   --r-popover: var(--r-md);
+  --r-route: var(--r-xs);
 
-  /* Elevation — quiet surfaces */
+  /* Elevation — cards in the sheet are flat; only what floats over the map casts a shadow */
   --elev-0: none;
-  --elev-1: 0 1px 2px rgba(11, 31, 61, 0.06);
-  --elev-2: 0 1px 3px rgba(11, 31, 61, 0.08);
-  --elev-3: 0 2px 8px rgba(11, 31, 61, 0.1);
-  --elev-sheet: 0 -2px 12px rgba(11, 31, 61, 0.1);
-  --elev-chrome: 0 4px 12px rgba(11, 31, 61, 0.06);
-  --elev-card: var(--elev-2);
-  --elev-overlay: var(--elev-3);
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --elev-2: 0 3px 12px rgba(0, 0, 0, 0.14);
+  --elev-3: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --elev-sheet: 0 -2px 12px rgba(0, 0, 0, 0.1);
+  --elev-float: 0 1px 2px rgb(23 25 28 / 0.1), 0 2px 10px rgb(23 25 28 / 0.12);
+  --elev-card: var(--elev-0);
+  --elev-overlay: 0 4px 20px rgb(23 25 28 / 0.18);
   --elev-focus: 0 0 0 2px var(--c-accent);
 
   /* Legacy shadow names → elevation */
-  --shadow-1: var(--elev-card);
+  --shadow-1: var(--elev-1);
   --shadow-2: var(--elev-overlay);
   --shadow-soft: var(--elev-1);
   --shadow: var(--elev-overlay);

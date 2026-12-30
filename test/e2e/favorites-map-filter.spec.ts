@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { FAVORITES_MODE_EMPTY_LINES } from "../../config/favorite-routes-messages.ts";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { openInApp, showFavoritesOnly } from "./helpers/filters";
+import { openLayersPanel } from "./helpers/layers-panel";
 
 const IDLE_LINE = "#bcc7d8";
 const FAVORITES = ["SIM1", "SIM8", "SIM22"];
@@ -54,8 +56,6 @@ test.describe("favorites mode on the map", () => {
       if (sessionStorage.getItem("favorites-spec-seeded")) return;
       sessionStorage.setItem("favorites-spec-seeded", "1");
       localStorage.setItem("st.favoriteRoutes", JSON.stringify(favorites));
-      localStorage.setItem("statentransit.showFavoritesOnly", "false");
-      localStorage.setItem("statentransit.showInactiveLines", "false");
     }, FAVORITES);
     await mockNetworkMapApi(page);
     await page.route("**/api/health", (r) =>
@@ -146,10 +146,7 @@ test.describe("favorites mode on the map", () => {
     await expect(idle.locator('[data-route="SIM1"]')).toBeVisible();
     await expect(idle.locator('[data-route="SIM8"]')).toHaveCount(0);
 
-    // Persists across reloads, and turning it off restores everything.
-    await page.reload();
-    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    // Turning it off restores everything.
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "false");
     await expect(strip).toHaveCount(0);
@@ -164,14 +161,15 @@ test.describe("favorites mode on the map", () => {
   test("composes with the line filter: the filter hides, favorites mode greys", async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem("statentransit.lineFilter", JSON.stringify(["SIM8", "SIM3C"]));
-      localStorage.setItem("statentransit.showFavoritesOnly", "true");
-    });
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
     await expect(host).toHaveAttribute("data-active-routes", /SIM8/);
+    const panel = await openLayersPanel(page);
+    await panel.getByRole("button", { name: "SIM8", exact: true }).click();
+    await panel.getByRole("button", { name: "SIM3C", exact: true }).click();
+    await panel.getByRole("button", { name: "Close layers" }).click();
+    await showFavoritesOnly(page);
 
     // Only the filtered lines' buses remain; the non-favorite one is grey.
     await expect(page.locator(".bus-marker")).toHaveCount(2);
@@ -200,9 +198,14 @@ test.describe("favorites mode on the map", () => {
     await expect(page.locator(".bus-marker")).toHaveCount(4, { timeout: 20_000 });
     await expect(button).toHaveCount(0);
 
-    await page.evaluate(() => localStorage.setItem("statentransit.showFavoritesOnly", "true"));
-    await page.reload();
+    // Un-saving the last favorite while the mode is on must leave a way to turn it off.
+    await openInApp(page, "/route/SIM8");
+    const save = page.locator(".route-view .detail-header").getByRole("button");
+    await save.click();
+    await showFavoritesOnly(page);
+    await save.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
+    await openInApp(page, "/");
     await expect(page.locator(".favorites-strip--empty")).toContainText(
       FAVORITES_MODE_EMPTY_LINES,
     );

@@ -20,6 +20,30 @@ export function isOnStatenIsland(lat: number, lon: number): boolean {
   );
 }
 
+/** Manhattan's shoreline, roughly ([lon, lat]); close enough to tell it from Brooklyn, Queens and NJ. */
+const MANHATTAN_OUTLINE: readonly (readonly [number, number])[] = [
+  [-74.022, 40.698],
+  [-74.013, 40.752],
+  [-73.935, 40.882],
+  [-73.905, 40.879],
+  [-73.933, 40.835],
+  [-73.927, 40.8],
+  [-73.941, 40.775],
+  [-73.97, 40.745],
+  [-73.971, 40.712],
+  [-74.0, 40.703],
+  [-74.012, 40.698],
+];
+
+export function isInManhattan(lat: number, lon: number): boolean {
+  let inside = false;
+  MANHATTAN_OUTLINE.forEach(([x1, y1], i) => {
+    const [x2, y2] = MANHATTAN_OUTLINE[(i + 1) % MANHATTAN_OUTLINE.length]!;
+    if (y1 > lat !== y2 > lat && lon < x1 + ((lat - y1) / (y2 - y1)) * (x2 - x1)) inside = !inside;
+  });
+  return inside;
+}
+
 export type NearMeDirectionHint = {
   kind: "switch_direction";
   message: string;

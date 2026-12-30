@@ -13,6 +13,8 @@ export type CachedFetchOptions = {
   /** An isolate can already have a stale copy even if the edge evicted it. */
   staleFallback?: Response;
   onStore?: (response: Response, body: ArrayBuffer) => void;
+  /** Skip the cache read: the caller just looked and found nothing. */
+  knownMiss?: boolean;
   /** Overrides Cache-Control on responses returned to the client. */
   browserCacheControl?: string;
 };
@@ -84,7 +86,7 @@ export async function cachedFetch(
   const staleKey = new Request(staleCacheUrl(key), { method: "GET" });
   const swr = options?.staleWhileRevalidateSeconds ?? 0;
 
-  const cached = await cache.match(cacheKey);
+  const cached = options?.knownMiss ? undefined : await cache.match(cacheKey);
   if (cached) {
     const headers = new Headers(cached.headers);
     headers.set("X-Cache", "HIT");
@@ -113,7 +115,8 @@ export async function cachedFetch(
       headers.set("Cache-Control", `public, max-age=${ttl + swr}`);
       writes.push(cache.put(staleKey, new Response(body.slice(0), { headers })));
     }
-    await Promise.all(writes);
+    // A failed cache write must not lose an answer we already have.
+    await Promise.allSettled(writes);
     return fresh;
   };
 
