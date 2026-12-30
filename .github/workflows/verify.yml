@@ -15,22 +15,19 @@ on:
         default: true
 
 jobs:
-  verify:
+  # Docs-only PRs skip the (slow) browser tests; `verify` below still reports.
+  scope:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      playwright: ${{ steps.pw.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           ref: ${{ inputs.ref || github.sha }}
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      # Docs-only PRs skip the (slow) browser steps but the job still runs and
-      # reports success, so required-status checks keep working.
       - name: Detect docs-only change
         id: scope
         env:
@@ -46,6 +43,23 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
+      - name: Get Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -54,26 +68,49 @@ jobs:
         run: npm run gtfs:build:smoke
       - run: npm run build
 
-      - name: Get Playwright version
-        if: inputs.run_e2e && steps.scope.outputs.code == 'true'
-        id: pw
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        if: inputs.run_e2e && steps.scope.outputs.code == 'true'
-        id: pw-cache
-        uses: actions/cache@v4
+  e2e:
+    needs: scope
+    if: inputs.run_e2e && needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    # Browsers and system packages come preinstalled at the lockfile's version.
+    # Installing them with apt hung for minutes when the Ubuntu mirror was slow.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.scope.outputs.playwright }}-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install Playwright browsers (cache miss)
-        if: inputs.run_e2e && steps.scope.outputs.code == 'true' && steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium webkit --with-deps
-        timeout-minutes: 8
-      - name: Install Playwright system deps (cache hit)
-        if: inputs.run_e2e && steps.scope.outputs.code == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium webkit
-        timeout-minutes: 10
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build:client
       - name: E2E tests
-        if: inputs.run_e2e && steps.scope.outputs.code == 'true'
-        run: npm run test:e2e
-        timeout-minutes: 12
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+
+  # One result for the whole workflow, under the check name "verify / verify".
+  verify:
+    needs: [scope, checks, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every job passed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "scope=$SCOPE checks=$CHECKS e2e=$E2E"
+          [ "$SCOPE" = "success" ] && [ "$CHECKS" = "success" ] || exit 1
+          # e2e is skipped on purpose for docs-only PRs and the GTFS refresh.
+          [ "$E2E" = "success" ] || [ "$E2E" = "skipped" ]

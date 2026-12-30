@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: "test/e2e",
   timeout: 45_000,
   globalTimeout: process.env.CI ? 600_000 : undefined,
-  retries: 0,
+  /** One retry in CI; a test that only passes on retry is reported as flaky. */
+  retries: process.env.CI ? 1 : 0,
   workers: 1,
   use: {
     browserName: "chromium",

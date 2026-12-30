@@ -104,6 +104,7 @@ test.describe("map-first shell", () => {
 
   test("at full, tapping the strip of map above the sheet drops the sheet to peek", async ({ page }) => {
     test.setTimeout(90_000);
+    await page.route("**/api/routes/active*", (route) => route.fulfill({ json: { routes: [] } }));
     await page.goto("/");
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 60_000,
@@ -112,10 +113,15 @@ test.describe("map-first shell", () => {
       timeout: 30_000,
     });
     const sheet = page.locator(".sheet");
+    // data-snap changes at the start of the spring. The strip resizes at the end.
+    const waitForSnap = async (snap: "peek" | "half" | "full") => {
+      await expect(sheet).toHaveAttribute("data-snap", snap);
+      await expect(page.locator(".shell")).not.toHaveAttribute("data-sheet-moving", "");
+    };
     const strip = page.getByRole("button", { name: "Show the map" });
     await expect(strip).toHaveCount(0);
     await page.locator(".sheet__handle").click();
-    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await waitForSnap("full");
     await expect(strip).toBeVisible();
 
     // The strip covers the map above the sheet and leaves the right gutter (layers button) alone.
@@ -135,21 +141,22 @@ test.describe("map-first shell", () => {
       const layersX = await mapLayers.evaluate((el) => el.getBoundingClientRect().left);
       expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(layersX);
     }
-    await strip.click({ position: { x: stripBox.width / 2, y: Math.max(4, stripBox.height / 2) } });
-    await expect(sheet).toHaveAttribute("data-snap", "peek");
+    await strip.click();
+    await waitForSnap("peek");
     await expect(strip).toHaveCount(0);
 
     // The layers button still works at full.
     await page.locator(".sheet__handle").click();
+    await waitForSnap("half");
     await page.locator(".sheet__handle").click();
-    await expect(sheet).toHaveAttribute("data-snap", "full");
+    await waitForSnap("full");
     const layersBtn = page.locator(".where-to-row__tools").getByRole("button", {
       name: "Choose lines",
       exact: true,
     });
     await layersBtn.click();
     await expect(layersBtn).toHaveAttribute("aria-expanded", "true");
-    await expect(sheet).toHaveAttribute("data-snap", "half");
+    await waitForSnap("half");
   });
 
   test("/map redirects to / and keeps the map", async ({ page }) => {
