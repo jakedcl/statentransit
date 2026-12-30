@@ -147,9 +147,17 @@ export function measureMapObstacles(mapHost: HTMLElement): ScreenRect[] {
   if (!shell) return [];
 
   const obstacles: ScreenRect[] = [];
+  const mapRect = mapHost.getBoundingClientRect();
   for (const el of shell.querySelectorAll(SHELL_OBSTACLE_SELECTORS)) {
     const r = rectOf(el);
-    if (r) obstacles.push(r);
+    if (!r) continue;
+    // The control column sits inset from the edge; reserve through the map edge so a
+    // fitted route or bus does not land under those buttons.
+    if (el.matches("[data-map-controls]") && r.left > mapRect.left + mapRect.width / 2) {
+      obstacles.push({ ...r, right: Math.max(r.right, mapRect.right) });
+    } else {
+      obstacles.push(r);
+    }
   }
   return obstacles;
 }
@@ -402,7 +410,17 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       // Keep the route center stable when the shell reapplies its padding after layout.
       map.setPadding(options.relaxMaxBounds ? base : { top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(bounds, {
-        padding: options.relaxMaxBounds ? margin : addPaddingMargin(base, margin),
+        // Route fits relax max bounds and already apply sheet padding on the camera.
+        // Camera padding shifts the center by half the inset, so the fit reserves the
+        // other half of the control column and a northern terminal stays clear of it.
+        padding: options.relaxMaxBounds
+          ? {
+              top: margin,
+              right: margin + Math.ceil(base.right / 2),
+              bottom: margin,
+              left: margin,
+            }
+          : addPaddingMargin(base, margin),
         maxZoom: options.maxZoom,
         duration: options.duration ?? 0,
       });
