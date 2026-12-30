@@ -26,12 +26,16 @@ export function useAdaptivePolling(
   load: () => Promise<void>,
   baseIntervalMs: number = POLL_IDLE_TIERS_MS[0],
   deps: unknown[] = [],
+  /** False keeps the base rate with no touches, for a rider watching for their stop. */
+  idleBackoff = true,
 ): AdaptivePollingResult {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const idleBackoffRef = useRef(idleBackoff);
+  idleBackoffRef.current = idleBackoff;
 
   const backoffUntil = useRef(0);
   const frozenRef = useRef(false);
@@ -123,7 +127,9 @@ export function useAdaptivePolling(
       if (isPollingSuspended() || frozenRef.current) return;
       const idleFor = Date.now() - lastInteractionRef.current;
       const maxTier = idleTiersForBase(baseIntervalMs).length - 1;
-      const steps = Math.min(maxTier, Math.floor(idleFor / POLL_IDLE_STEP_MS));
+      const steps = idleBackoffRef.current
+        ? Math.min(maxTier, Math.floor(idleFor / POLL_IDLE_STEP_MS))
+        : 0;
       if (steps !== idleTierRef.current) {
         idleTierRef.current = steps;
         scheduleNext();

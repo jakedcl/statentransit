@@ -1,4 +1,4 @@
-import { distinctVehicles } from "@config/arrival-identity";
+import { distinctVehicles, matchesVehicle } from "@config/arrival-identity";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { routeColorForTone, routeLabel } from "../lib/route-display";
@@ -6,6 +6,7 @@ import { isInRouteScope } from "@config/scope";
 import type { StopRouteServiceSource } from "@config/stop-route-service";
 import { SITE_BRAND, SITE_TITLE } from "@config/site-share";
 import { AlertChip } from "../components/AlertChip";
+import { RideCard } from "../components/RideCard";
 import { RouteStopsList } from "../components/RouteStopsList";
 import { VehicleList } from "../components/VehicleList";
 import { FavoriteRouteButton } from "../components/FavoriteRouteButton";
@@ -50,7 +51,11 @@ export function RouteView() {
   const [, params] = useRoute("/route/:id");
   const routeId = routeLabel(decodeURIComponent(params?.id ?? ""));
   const [path, navigate] = useLocation();
-  const selectedBusId = new URLSearchParams(useSearch()).get("bus");
+  const query = new URLSearchParams(useSearch());
+  const selectedBusId = query.get("bus");
+  // "I'm on this bus" lives in the URL, so a reload or Back keeps the ride.
+  const riding = Boolean(selectedBusId) && query.get("ride") === "1";
+  const getOffStopId = riding ? query.get("off") : null;
   const [layout, setLayout] = useState<RouteLayoutPayload | null>(() => cachedRouteLayout(routeId));
   const [feedAlerts, setFeedAlerts] = useState<ServiceAlert[]>([]);
   const [layoutSettled, setLayoutSettled] = useState(false);
@@ -78,7 +83,7 @@ export function RouteView() {
   const pickDirection = (directionId: number) =>
     setScene({ pageDirection: travelFilterFromGtfsDirectionId(directionId === 1 ? 1 : 0) });
 
-  const { data, loading, error, refresh } = useRouteVehicles(routeId);
+  const { data, loading, error, refresh } = useRouteVehicles(routeId, !riding);
 
   useEffect(() => {
     void fetchBusAlerts([routeId])
@@ -162,8 +167,17 @@ export function RouteView() {
 
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
 
-  const selectBus = (ref: string) =>
+  const selectBus = (ref: string) => {
+    if (riding && ref === selectedBusId) return;
     navigate(`${path}?bus=${encodeURIComponent(ref)}`, { replace: true });
+  };
+  const rideBus = (ref: string, offStopId?: string) =>
+    navigate(
+      `${path}?bus=${encodeURIComponent(ref)}&ride=1${
+        offStopId ? `&off=${encodeURIComponent(offStopId)}` : ""
+      }`,
+      { replace: true },
+    );
 
   if (routeMissing) {
     return (
@@ -198,6 +212,20 @@ export function RouteView() {
         <FavoriteRouteButton route={routeId} />
       </header>
 
+      {riding && selectedBusId && directions.length ? (
+        <RideCard
+          key={selectedBusId}
+          busId={selectedBusId}
+          vehicle={data ? (data.vehicles.find((v) => matchesVehicle(v, selectedBusId)) ?? null) : undefined}
+          directions={directions}
+          routeId={routeId}
+          service={geo ?? undefined}
+          offStopId={getOffStopId}
+          onPickStop={(stopId) => rideBus(selectedBusId, stopId)}
+          onDone={() => navigate(`${path}?bus=${encodeURIComponent(selectedBusId)}`, { replace: true })}
+        />
+      ) : null}
+
       {mergedAlerts.length ? <AlertChip alerts={mergedAlerts} lineFilter={[routeId]} /> : null}
 
       {error ? (
@@ -231,6 +259,8 @@ export function RouteView() {
             vehicles={vehicles}
             selectedBusId={selectedBusId}
             onSelectBus={selectBus}
+            onRideBus={rideBus}
+            riding={riding}
             routeId={routeId}
             service={geo ?? undefined}
             userLocation={userLocation}

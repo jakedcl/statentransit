@@ -96,6 +96,11 @@ export async function fetchStopMonitoring(
   return payload;
 }
 
+/** Every live bus headed to a stop, not just the next few per route, to find one the rider is on. */
+export function fetchStopLiveBuses(stopId: string): Promise<StopMonitoringPayload> {
+  return getJson(`/api/stops/${encodeURIComponent(stopId)}/monitoring?buses=all`);
+}
+
 export async function fetchStopInfo(stopId: string): Promise<StopInfoPayload> {
   return getJson(`/api/stops/${encodeURIComponent(stopId)}`);
 }

@@ -189,6 +189,54 @@ test.describe("route timeline", () => {
     await expect(page).toHaveURL(/\/stop\/103$/);
   });
 
+  test("a rider on the bus picks a stop and sees how far it is", async ({ page }) => {
+    let stopsAway = 3;
+    await page.route("**/api/stops/1010/monitoring?buses=all", (route) =>
+      route.fulfill({
+        json: {
+          stopCode: "1010",
+          responseTimestamp: NOW(),
+          fetchedAt: NOW(),
+          alerts: [],
+          arrivals: [
+            bus({
+              vehicleRef: "MTA NYCT_1697",
+              tripId: "MTA NYCT_run-1",
+              numberOfStopsAway: stopsAway,
+              minutesAway: stopsAway * 2,
+              expectedArrivalTime: "2026-12-30T08:22:00-05:00",
+            }),
+          ],
+        },
+      }),
+    );
+    await page.goto("/route/SIM1");
+    await expect(page.getByRole("button", { name: "I’m on this bus" })).toHaveCount(0);
+    await page.locator(".route-bus__btn", { hasText: "1697" }).click();
+    await page.getByRole("button", { name: "I’m on this bus" }).click();
+
+    const card = page.getByRole("region", { name: "Your ride" });
+    await expect(card).toBeInViewport();
+    await expect(card).toContainText("You’re on bus 1697");
+    const select = card.getByLabel("Where are you getting off?");
+    await expect(select.locator("option", { hasText: "Stop 3 St" })).toHaveCount(0);
+    await select.selectOption("1010");
+    await expect(card).toContainText("3 stops before yours");
+    await expect(card).toContainText("in about 6 min (8:22 AM)");
+    if (process.env.RIDE_SHOTS) await page.screenshot({ path: `${process.env.RIDE_SHOTS}/ride.png` });
+
+    // A reload keeps the ride, and the card says when the stop is next.
+    stopsAway = 0;
+    await page.reload();
+    await expect(card).toContainText("Your stop is next");
+    await expect(card).toBeInViewport();
+    if (process.env.RIDE_SHOTS) await page.screenshot({ path: `${process.env.RIDE_SHOTS}/next.png` });
+
+    await card.getByRole("button", { name: "End ride" }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page).toHaveURL(/\/route\/SIM1\?bus=MTA%20NYCT_1697$/);
+  });
+
   test("the stop list scrolls inside the half-height sheet on phones", async ({ page }) => {
     await page.goto("/route/SIM1");
     const sheet = page.locator(".sheet");
