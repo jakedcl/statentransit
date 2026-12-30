@@ -1,7 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import {
+  mockGtfsGeoNearbyStops,
+  mockNetworkMapApi,
+  routeArrivalsPollBatchStatic,
+} from "./helpers/mock-network-map-api";
 
 const OUT = "/opt/cursor/artifacts/map-filter-notes";
 const LABEL = process.env.SCREENSHOT_LABEL ?? "shot";
@@ -27,19 +31,15 @@ test.describe("direction filter PR screenshots", () => {
       "to_city",
       { "200535": ["SIM3C"] },
     );
-    await page.route("**/api/stops/monitoring?*", (r) =>
-      r.fulfill({
-        json: {
-          "200535": {
-            stopCode: "200535",
-            responseTimestamp: new Date().toISOString(),
-            fetchedAt: new Date().toISOString(),
-            arrivals: [],
-            alerts: [],
-          },
-        },
-      }),
-    );
+    await routeArrivalsPollBatchStatic(page, {
+      "200535": {
+        stopCode: "200535",
+        responseTimestamp: new Date().toISOString(),
+        fetchedAt: new Date().toISOString(),
+        arrivals: [],
+        alerts: [],
+      },
+    });
 
     await page.goto("/");
     await page.waitForSelector(".network-map-host[data-map-init]", { timeout: 60_000 });

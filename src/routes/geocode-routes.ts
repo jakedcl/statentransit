@@ -8,7 +8,7 @@ import {
   type GeocodeFeature,
 } from "../mta/geosearch";
 import { searchPlaces, searchPlacesLoosely } from "../mta/places";
-import { cachedFetch } from "../mta/cache";
+import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import { isAllowedBrowserRequest } from "../security/origin";
 import { rateLimitByIp, retryAfterSeconds } from "../security/rate-limit";
 import { gtfsSchedule } from "../gtfs/schedule-data";
@@ -32,13 +32,14 @@ const ADDRESS_SEARCH_TIMEOUT_MS = 5_000;
 
 /** Named places from our own list, plus street addresses from the city's search when it is up. */
 async function resolveGeocodeResults(
+  env: AppEnv["Bindings"],
   query: string,
   focus?: { lat: number; lon: number },
 ): Promise<{ results: GeocodeFeature[]; complete: boolean }> {
   const places = searchPlaces(query, focus);
   try {
     const signal = AbortSignal.timeout(ADDRESS_SEARCH_TIMEOUT_MS);
-    const addresses = await fetchGeosearch(query, focus, signal);
+    const addresses = await fetchGeosearch(query, focus, signal, env);
     const results = [...places, ...addresses];
     return {
       results: results.length ? results : searchPlacesLoosely(query, focus),
@@ -61,10 +62,31 @@ async function geocodeSearchHandler(c: GeoCtx) {
       403,
     );
   }
+  const rawQ = c.req.query("q")?.trim() ?? "";
+  const q = rawQ.toLowerCase().replace(/\s+/g, " ");
+  if (q.length < 2) {
+    return c.json({ error: "q required (min 2 characters)" }, 400);
+  }
+  if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
+    return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
+  }
+
+  const focus = parseGeocodeFocus(c);
+  let geocodeCached = false;
+  try {
+    if (typeof caches !== "undefined") {
+      geocodeCached = Boolean(
+        await matchCachedResponse(geocodeCacheKey(q, focus)),
+      );
+    }
+  } catch {
+    geocodeCached = false;
+  }
   const limited = await rateLimitByIp(c.req.raw, {
-    limit: 40,
+    limit: 80,
     windowSeconds: 60,
     namespace: "geocode",
+    cost: geocodeCached ? 0 : 1,
   });
   if (!limited.ok) {
     const retryAfter = retryAfterSeconds(limited);
@@ -80,23 +102,12 @@ async function geocodeSearchHandler(c: GeoCtx) {
       { "Retry-After": String(retryAfter) },
     );
   }
-
-  const rawQ = c.req.query("q")?.trim() ?? "";
-  const q = rawQ.toLowerCase().replace(/\s+/g, " ");
-  if (q.length < 2) {
-    return c.json({ error: "q required (min 2 characters)" }, 400);
-  }
-  if (q.length > MAX_GEOCODE_QUERY_LENGTH) {
-    return c.json({ error: `q must be ${MAX_GEOCODE_QUERY_LENGTH} characters or fewer`, results: [] }, 400);
-  }
-
-  const focus = parseGeocodeFocus(c);
   const cacheRequest = new Request(geocodeCacheKey(q, focus));
   try {
     const response = await cachedFetch(
       cacheRequest,
       async () => {
-        const { results, complete } = await resolveGeocodeResults(q, focus);
+        const { results, complete } = await resolveGeocodeResults(c.env, q, focus);
         return new Response(JSON.stringify({ results }), {
           headers: {
             "Content-Type": "application/json; charset=utf-8",

@@ -3,6 +3,8 @@ import { DOWNTOWN_HUB_NEAR_STOP } from "../client/lib/downtown-hub";
 import {
   CUSTOM_LOCATION_LABEL,
   nearestNearbyStopDisplayName,
+  nearbyLocationHeaderAriaLabel,
+  nearbyLocationHeaderLabel,
   nearbyLocationNoteNearPlace,
   nearbyLocationNoteSubline,
   nearbyLocationNoteTitle,
@@ -74,5 +76,16 @@ describe("nearby location note copy", () => {
     expect(nearbyLocationNoteSubline(false, "to_staten_island", null)).toBe("To Staten Island");
     expect(nearbyLocationNoteSubline(false, "all", "to_city")).toBe("To Manhattan");
     expect(nearbyLocationNoteSubline(false, "all", null)).toBe("Nearby SIM stops");
+  });
+
+  it("header label omits direction and prefers nearest stop", () => {
+    const stops = [stop("a", "5 Av/W 40 St", 50)];
+    expect(nearbyLocationHeaderLabel(false, stops)).toBe("Near 5 Av / W 40 St");
+    expect(nearbyLocationHeaderLabel(true, stops)).toBe("Downtown Manhattan");
+    expect(nearbyLocationHeaderAriaLabel("Near 5 Av / W 40 St")).toBe(
+      "Location: Near 5 Av / W 40 St. Change location",
+    );
+    saveCustomUserLocation(40.7, -74, "Test pin");
+    expect(nearbyLocationHeaderLabel(false, [])).toBe("Test pin");
   });
 });

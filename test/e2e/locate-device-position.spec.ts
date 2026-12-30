@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 import { chooseMyLocation, homeLocationButton } from "./helpers/home-location";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const SI = { lat: 40.6149, lon: -74.1345 };
 
@@ -138,9 +138,7 @@ test.describe("use my location: slow or flaky device GPS", () => {
     await mockGtfsGeoNearbyStops(page, [
       { stopId: "200535", name: "VICTORY BLVD/MOUNTAINVIEW AV", lat: SI.lat, lon: SI.lon },
     ]);
-    await page.route("**/api/stops/monitoring?*", (route) =>
-      route.fulfill({ json: { "200535": { arrivals: [], alerts: [] } } }),
-    );
+    await routeArrivalsPollBatchStatic(page, { "200535": { arrivals: [], alerts: [] } });
     await scriptDevice(page, { quick: { ms: 50, error: 3 }, precise: { ms: 50, error: 3 } });
     await openMap(page);
     await expect(page.getByText("Couldn’t find you.")).toBeVisible({ timeout: 10_000 });

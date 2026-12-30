@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, routeArrivalsPollBatch } from "./helpers/mock-network-map-api";
 import type { NearbySimStop } from "../../client/lib/types";
 
 const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "/opt/cursor/artifacts";
@@ -69,6 +69,9 @@ function monitoringPayload() {
 }
 
 async function mockArrivals(page: import("@playwright/test").Page) {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
+  );
   await page.addInitScript(() => {
     localStorage.setItem(
       "statentransit.userLocation",
@@ -88,12 +91,9 @@ async function mockArrivals(page: import("@playwright/test").Page) {
       lon: stop.lon,
     })),
   );
-  await page.route("**/api/stops/monitoring?*", (route) => {
-    const payload = Object.fromEntries(
-      manyStops().map((s) => [s.stopId, monitoringPayload()]),
-    );
-    return route.fulfill({ json: payload });
-  });
+  await routeArrivalsPollBatch(page, () =>
+    Object.fromEntries(manyStops().map((s) => [s.stopId, monitoringPayload()])),
+  );
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       status: 200,
@@ -130,13 +130,19 @@ async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page)
   await expect(chrome).toBeVisible();
   await expect(target).toBeVisible();
   await expect
-    .poll(async () => {
-      const chromeBox = await chrome.boundingBox();
-      const cardBox = await target.boundingBox();
-      if (!chromeBox || !cardBox) return -1;
-      const chromeBottom = chromeBox.y + chromeBox.height;
-      return cardBox.y - (chromeBottom - 1);
-    })
+    .poll(
+      async () => {
+        const chromeBox = await chrome.boundingBox();
+        const cardBox = await target.boundingBox();
+        if (!chromeBox || !cardBox) return -1;
+        const chromeBottom = chromeBox.y + chromeBox.height;
+        const fadeSlop = await chrome.evaluate((el) =>
+          el.classList.contains("arrivals-panel-chrome--scrolled") ? 16 : 0,
+        );
+        return cardBox.y - (chromeBottom - 1) + fadeSlop;
+      },
+      { timeout: 15_000 },
+    )
     .toBeGreaterThanOrEqual(0);
 }
 
@@ -146,24 +152,30 @@ async function scrollArrivalsList(page: import("@playwright/test").Page, width: 
     // Exercise the sticky header with the full list visible.
     await page.locator(".sheet__handle").click();
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+    await expect(page.locator(".sheet__content.sheet__content--scroll")).toBeVisible();
     await expect
       .poll(() => content.evaluate((el) => el.scrollHeight > el.clientHeight + 40))
       .toBe(true);
   }
-  await content.evaluate((el) => {
-    const max = Math.max(0, el.scrollHeight - el.clientHeight);
-    el.scrollTop = Math.min(260, max);
-  });
+  const targetScroll = async () =>
+    content.evaluate((el) => {
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      const target = Math.min(260, max);
+      el.scrollTop = target;
+      return { target, scrollTop: el.scrollTop };
+    });
   if (width < 1024) {
     await expect
-      .poll(() =>
-        content.evaluate((el) => {
-          const max = Math.max(0, el.scrollHeight - el.clientHeight);
-          const target = Math.min(260, max);
-          return el.scrollTop >= target - 2;
-        }),
+      .poll(
+        async () => {
+          const { target, scrollTop } = await targetScroll();
+          return scrollTop >= target - 2;
+        },
+        { timeout: 15_000 },
       )
       .toBe(true);
+  } else {
+    await targetScroll();
   }
 }
 

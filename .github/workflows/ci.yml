@@ -1,16 +1,16 @@
 name: CI
 
-# push only on main; every other branch (including lurk/**) is covered by its
-# pull_request run, so a push to a PR branch no longer runs the suite twice.
+# push on main always; lurk/** push runs verify when PR synchronize does not fire
+# (e.g. some automation tokens). Same branch share one concurrency group.
 on:
   push:
-    branches: [main]
+    branches: [main, "lurk/**"]
   pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   verify:

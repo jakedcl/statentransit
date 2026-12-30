@@ -21,35 +21,40 @@ async function seedCustom(page: Page) {
   await expect(page.locator(".stop-card--arrivals").first()).toBeVisible({ timeout: 20_000 });
 }
 
-test.describe("custom location banner (mobile)", () => {
+test.describe("custom location header label (mobile)", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test("banner under Nearby, no caption under location button", async ({ page }) => {
+  test("label in Nearby header, no banner card", async ({ page }) => {
     await seedCustom(page);
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     await expect(page.locator(".locate-dock__custom")).toHaveCount(0);
-    const note = page.getByTestId("hub-note");
-    await expect(note).toBeVisible();
-    await expect(note).toContainText("Picked spot");
-    await expect(note.getByRole("button", { name: "Use my location" })).toBeVisible();
-    const tools = page.locator(".where-to-row__tools");
-    const locateBtn = tools.getByRole("button", { name: "Location options" });
-    const locateBox = await locateBtn.boundingBox();
-    const noteBox = await note.boundingBox();
-    expect(locateBox).not.toBeNull();
-    expect(noteBox).not.toBeNull();
-    expect(noteBox!.y).toBeGreaterThan(locateBox!.y + locateBox!.height);
+    await expect(page.getByTestId("hub-note")).toHaveCount(0);
+    const label = page.getByTestId("nearby-stops-location");
+    await expect(label).toBeVisible();
+    await expect(label).toContainText(/^Near /);
+    const head = page.locator(".nearby-stops__head");
+    const refresh = head.getByRole("button", { name: "Refresh arrivals" });
+    await expect(refresh).toBeVisible();
+    const headBox = await head.boundingBox();
+    const labelBox = await label.boundingBox();
+    const refreshBox = await refresh.boundingBox();
+    expect(headBox).not.toBeNull();
+    expect(labelBox).not.toBeNull();
+    expect(refreshBox).not.toBeNull();
+    expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(refreshBox!.x + 2);
+    await label.click();
+    await expect(page.getByRole("menuitem", { name: "Use my location" })).toBeVisible();
   });
 });
 
-test.describe("custom location banner (desktop)", () => {
+test.describe("custom location header label (desktop)", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false });
 
-  test("banner visible with aligned chrome tools", async ({ page }) => {
+  test("label visible with aligned chrome tools", async ({ page }) => {
     await seedCustom(page);
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
-    const note = page.getByTestId("hub-note");
-    await expect(note).toContainText("Picked spot");
+    await expect(page.getByTestId("hub-note")).toHaveCount(0);
+    await expect(page.getByTestId("nearby-stops-location")).toBeVisible();
     const bar = page.locator(".where-to-row--home");
     const search = bar.locator(".search-field");
     const locate = bar.getByRole("button", { name: "Location options" });

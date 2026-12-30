@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoNearbyStops, mockNetworkMapApi, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 const SI = { lat: 40.6149, lon: -74.1345 };
 
@@ -26,9 +26,7 @@ test("scheduled times that are not today say which day", async ({ page }) => {
     aimedArrivalTime: inHours(hours),
     expectedArrivalTime: null,
   });
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [
             {
@@ -45,9 +43,7 @@ test("scheduled times that are not today say which day", async ({ page }) => {
           ],
           alerts: [],
         },
-      },
-    }),
-  );
+      });
   await page.route("**/api/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [], routes: [] } }),
   );

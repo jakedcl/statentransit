@@ -59,3 +59,15 @@ export function nearbyLocationNoteSubline(
   if (commute) return commuteDirectionLabel(commute);
   return "Nearby SIM stops";
 }
+
+/** One-line label in the Nearby stops header (custom pin or Downtown hub). */
+export function nearbyLocationHeaderLabel(atHub: boolean, stops: NearbySimStop[]): string {
+  if (atHub) return DOWNTOWN_HUB_LABEL;
+  const nearPlace = nearbyLocationNoteNearPlace(false, stops);
+  if (nearPlace) return `Near ${nearPlace}`;
+  return nearbyLocationNoteTitle(false);
+}
+
+export function nearbyLocationHeaderAriaLabel(shortLabel: string): string {
+  return `Location: ${shortLabel}. Change location`;
+}

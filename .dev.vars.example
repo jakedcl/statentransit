@@ -1,6 +1,8 @@
 # Copy to .dev.vars for local wrangler dev (never commit .dev.vars).
 # Production: wrangler secret put MTA_BUSTIME_API_KEY
 MTA_BUSTIME_API_KEY=
+# Load tests only (see loadtest/README.md): mock upstream HTTP instead of MTA/OSM/geosearch.
+# UPSTREAM_MOCK_ORIGIN=http://127.0.0.1:8799
 # Where feedback form mail goes. Leave empty locally: the form then says it isn't connected.
 # Production: wrangler secret put INQUIRY_TO_EMAIL
 INQUIRY_TO_EMAIL=

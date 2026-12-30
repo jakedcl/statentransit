@@ -90,9 +90,10 @@ test("merged stop cluster opens one stop view for all merged ids", async ({
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mapLoaded = page.waitForResponse((r) =>
-    r.url().includes("/api/network/map"),
-  );
+  const mapLoaded = page.waitForResponse((r) => {
+    const path = new URL(r.url()).pathname;
+    return path.includes("/api/network/map") || path.includes("/data/network-map-");
+  });
   await page.goto("/map?zoom=14");
   await mapLoaded;
   await page

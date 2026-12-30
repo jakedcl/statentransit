@@ -72,7 +72,7 @@ jobs:
       - name: Install Playwright system deps (cache hit)
         if: inputs.run_e2e && steps.scope.outputs.code == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium webkit
-        timeout-minutes: 5
+        timeout-minutes: 10
       - name: E2E tests
         if: inputs.run_e2e && steps.scope.outputs.code == 'true'
         run: npm run test:e2e

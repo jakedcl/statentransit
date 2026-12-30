@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { GTFS_DIRECTION_ID, type CommuteDirection } from "../../../config/favorites.ts";
 
 const FULL_JSON = readFileSync("src/data/gtfs-network-map.json", "utf8");
@@ -79,26 +79,136 @@ export async function mockGtfsGeoNearbyStops(
 ) {
   const json = gtfsGeoPayloadForNearbyStops(rows, commute, routeForStopId);
   await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json }));
+  await page.route("**/data/gtfs-geo-*.json", (route) => route.fulfill({ json }));
 }
 
 /** GTFS stop catalog for client-side nearby stop lookup. */
 export async function mockGtfsGeoApi(page: Page) {
-  await page.route("**/api/gtfs/geo", (route) =>
+  const geoJson = {
+    stops: schedule.stops ?? {},
+    routeDirectionStops: schedule.routeDirectionStops ?? {},
+    routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
+    routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
+    routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+  };
+  await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json: geoJson }));
+  await page.route("**/data/gtfs-geo-*.json", (route) => route.fulfill({ json: geoJson }));
+}
+
+export function defaultLiveBoardJson(
+  monitoring: Record<string, unknown> = {},
+) {
+  return {
+    asOf: new Date().toISOString(),
+    vehicles: [],
+    vehiclesFetchedAt: new Date().toISOString(),
+    feedStatus: "ok",
+    monitoring,
+    activeRoutes: [],
+  };
+}
+
+/** Home arrivals poll (`/api/live/board`); still mocks legacy batch URL for older tests. */
+/** Override `/api/live/board` vehicles feed (home map uses live board, not `/api/vehicles`). */
+export async function stubLiveBoardVehicles(
+  page: Page,
+  options: {
+    vehicles?: unknown[];
+    feedStatus?: string;
+    delayMs?: number;
+    error?: string;
+  } = {},
+) {
+  let requests = 0;
+  const fulfillVehiclesFeed = async (route: Route) => {
+    requests++;
+    if (options.delayMs) {
+      await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+    }
+    const base = defaultLiveBoardJson();
+    const feedStatus = options.feedStatus ?? base.feedStatus;
+    const vehicles = options.vehicles ?? base.vehicles;
+    const fetchedAt = new Date().toISOString();
+    await route.fulfill({
+      json: {
+        ...base,
+        vehicles,
+        feedStatus,
+        error: options.error,
+        fetchedAt,
+      },
+    });
+  };
+  await page.route("**/api/live/board?*", fulfillVehiclesFeed);
+  // Location-off home still polls `/api/vehicles` (live board only runs with nearby coords).
+  await page.route("**/api/vehicles", fulfillVehiclesFeed);
+  return {
+    get requests() {
+      return requests;
+    },
+  };
+}
+
+export async function mockLiveBoardApi(
+  page: Page,
+  monitoring: Record<string, unknown> = {},
+) {
+  const json = defaultLiveBoardJson(monitoring);
+  await page.route("**/api/live/board?*", (route) => route.fulfill({ json }));
+  await page.route("**/api/vehicles", (route) =>
     route.fulfill({
       json: {
-        stops: schedule.stops ?? {},
-        routeDirectionStops: schedule.routeDirectionStops ?? {},
-        routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
-        routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
-        routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+        vehicles: [],
+        fetchedAt: new Date().toISOString(),
+        feedStatus: "ok",
       },
     }),
   );
 }
 
+/** Same batch monitoring JSON for legacy `/api/stops/monitoring` and `/api/live/board`. */
+export async function routeArrivalsPollBatchStatic(
+  page: Page,
+  monitoring: Record<string, unknown>,
+) {
+  await routeArrivalsPollBatch(page, () => monitoring);
+}
+
+export async function routeArrivalsPollBatch(
+  page: Page,
+  buildMonitoring: (stopIds: string[]) => Record<string, unknown>,
+  hooks?: {
+    onLegacyBatch?: () => void;
+    onLiveBoard?: () => void;
+    liveBoardExtra?: (stopIds: string[]) => Record<string, unknown>;
+  },
+) {
+  await page.route("**/api/stops/monitoring?*", (route) => {
+    hooks?.onLegacyBatch?.();
+    const ids =
+      new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    return route.fulfill({ json: buildMonitoring(ids) });
+  });
+  await page.route("**/api/live/board?*", (route) => {
+    hooks?.onLiveBoard?.();
+    const ids =
+      new URL(route.request().url()).searchParams.get("ids")?.split(",") ?? [];
+    return route.fulfill({
+      json: {
+        ...defaultLiveBoardJson(buildMonitoring(ids)),
+        ...(hooks?.liveBoardExtra?.(ids) ?? {}),
+      },
+    });
+  });
+}
+
 /** Mock slim /api/network/map + precomputed /api/network/lines for e2e. */
 export async function mockNetworkMapApi(page: Page, mapBody?: string) {
   await mockGtfsGeoApi(page);
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
+  );
+  await mockLiveBoardApi(page);
   await page.route("**/api/network/lines", (route) =>
     route.fulfill({
       status: 200,
@@ -106,17 +216,32 @@ export async function mockNetworkMapApi(page: Page, mapBody?: string) {
       body: LINES_JSON,
     }),
   );
+  const mapBodyResolved = mapBody ?? JSON.stringify(slim);
   await page.route("**/api/network/map", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: mapBody ?? JSON.stringify(slim),
+      body: mapBodyResolved,
+    }),
+  );
+  await page.route("**/data/network-map-*.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: mapBodyResolved,
     }),
   );
 }
 
 export async function mockNetworkMapLinesOnly(page: Page) {
   await page.route("**/api/network/lines", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: LINES_JSON,
+    }),
+  );
+  await page.route("**/data/network-lines-*.json", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",

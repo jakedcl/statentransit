@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockGtfsGeoNearbyStops, mockGtfsGeoApi } from "./helpers/mock-network-map-api";
+import { mockGtfsGeoApi, mockGtfsGeoNearbyStops, routeArrivalsPollBatchStatic } from "./helpers/mock-network-map-api";
 
 test.describe("404 and error boundary", () => {
   test("404 page copy and secondary link", async ({ page }) => {
@@ -176,16 +176,12 @@ test("show nearest loads unlimited nearby stops", async ({ page }) => {
       lon: -74.1345,
     },
   ]);
-  await page.route("**/api/stops/monitoring?*", (route) =>
-    route.fulfill({
-      json: {
+  await routeArrivalsPollBatchStatic(page, {
         "200535": {
           arrivals: [],
           alerts: [],
         },
-      },
-    }),
-  );
+      });
   await page.addInitScript(() => {
     localStorage.setItem(
       "statentransit.userLocation",
