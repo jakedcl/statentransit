@@ -68,6 +68,7 @@ export function prepareNearbyArrivalsDisplay(
   filter: TravelDirectionFilter,
   geo: GtfsGeoBundle,
   options: {
+    now?: Date;
     monitoringLoading?: boolean;
     /** Layers line filter (`lineFilterPredicate`). */
     routeAllowed?: (route: string) => boolean;
@@ -105,6 +106,7 @@ export function prepareNearbyArrivalsDisplay(
   }
 
   mergedStops = sortNearbyStopsByService(mergedStops, mergedMonitoring, {
+    now: options.now,
     monitoringLoading: options.monitoringLoading,
     order: options.order,
   });

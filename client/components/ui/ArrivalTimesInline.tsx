@@ -1,3 +1,5 @@
+import { useContext } from "preact/hooks";
+import { ScheduleClock } from "../../lib/schedule-clock";
 import { Fragment } from "preact";
 import {
   formatInlineLiveMinutes,
@@ -42,7 +44,7 @@ export function ScheduledTimesInline({
 }: {
   aimedTimes: Array<string | null>;
 }) {
-  const { ariaLabel, timeSegments } = formatInlineScheduledTimes(aimedTimes);
+  const { ariaLabel, timeSegments } = formatInlineScheduledTimes(aimedTimes, useContext(ScheduleClock));
   return (
     <span class="arrival-scheduled" role="img" aria-label={ariaLabel}>
       <span aria-hidden="true">

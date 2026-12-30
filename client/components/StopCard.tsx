@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { ScheduleClock } from "../lib/schedule-clock";
+import { useContext, useEffect, useMemo, useState } from "preact/hooks";
 import type { CommuteDirection, StopFavorite } from "@config/favorites";
 import { fetchRoutesStatus, fetchStopMonitoring } from "../lib/api";
 import { isInRouteScope } from "@config/scope";
@@ -165,14 +166,15 @@ function NearbyStopCard({
     stop.distanceMeters > 0
       ? stop.distanceMeters
       : walkDistanceMetersForStop(stop.stopId);
+  const now = useContext(ScheduleClock);
   const hasSoonService =
     data != null &&
-    stopHasServiceWithinMinutes(data, SERVICE_WINDOW_MINUTES, undefined, highlightRoute);
+    stopHasServiceWithinMinutes(data, SERVICE_WINDOW_MINUTES, now, highlightRoute);
   const deferred = Boolean(data && !loading && !hasSoonService);
   const nextBusIso = deferred
-    ? stopNextServiceIso(data, highlightRoute)
+    ? stopNextServiceIso(data, highlightRoute, now)
     : null;
-  const nextBusLine = nextBusIso ? formatNextBusAt(nextBusIso) : null;
+  const nextBusLine = nextBusIso ? formatNextBusAt(nextBusIso, now) : null;
 
   return (
     <section

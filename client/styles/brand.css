@@ -101,3 +101,104 @@
   font-weight: var(--fw-strong);
   white-space: nowrap;
 }
+
+.arrivals-panel-chrome .locate-dock .map-controls__btn[aria-expanded="true"] {
+  background: var(--c-on-chrome);
+  color: var(--c-accent);
+}
+
+.locate-dock--chrome > button {
+  border-radius: var(--r-control) 3px 3px var(--r-control);
+}
+
+.locate-dock--chrome .locate-dock__btn button {
+  border-radius: 3px var(--r-control) var(--r-control) 3px;
+}
+
+.schedule-reset {
+  margin: -8px 0 -8px auto;
+  padding: 8px 0 8px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--c-on-chrome);
+  font: var(--fw-strong) var(--fs-2)/var(--lh-2) var(--font);
+  text-align: right;
+  cursor: pointer;
+}
+
+@media (max-width: 390px) {
+  .arrivals-panel-chrome .where-to-row--home,
+  .arrivals-panel-chrome .where-to-row__tools {
+    gap: 4px;
+  }
+}
+
+.panel-brand-row:has(.schedule-reset) .brand-wordmark {
+  flex: none;
+}
+
+.schedule-reset span {
+  display: block;
+  color: var(--c-on-chrome-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.where-to-dropdown__slide {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.where-to-dropdown__content {
+  min-height: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  --focus: var(--c-accent);
+}
+
+.where-to-dropdown__content > :is(.locate-menu, .locate-custom) {
+  margin-top: var(--s-2);
+  width: 100%;
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  border: 0;
+  border-radius: var(--r-control);
+  box-shadow: none;
+}
+
+.where-to-dropdown__content .where-to-locate-msg {
+  margin-top: var(--s-2);
+  color: var(--c-on-chrome);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .where-to-dropdown__slide {
+    transition: grid-template-rows var(--dur-panel) var(--ease-standard);
+  }
+
+  .where-to-dropdown__slide[inert] {
+    grid-template-rows: 0fr;
+  }
+
+  @starting-style {
+    .where-to-dropdown__slide { grid-template-rows: 0fr; }
+  }
+
+  .where-to-dropdown__content > * {
+    animation: reveal-shortcut var(--dur-fast) var(--ease-standard);
+  }
+
+  .locate-dock__float--anchored > :is(.locate-menu, #schedule-picker) {
+    transform-origin: bottom right;
+    animation: raise-shortcut var(--dur-fast) var(--ease-standard);
+  }
+}
+
+@keyframes reveal-shortcut {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes raise-shortcut {
+  from { opacity: 0; transform: translateY(5px) scale(0.98); }
+}

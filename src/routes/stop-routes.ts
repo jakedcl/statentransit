@@ -1,3 +1,8 @@
+import { parseOptionalAtParam } from "../security/query-params";
+import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
+import { gtfsSchedule } from "../gtfs/schedule-data";
+import { mergeStopArrivalsWithSchedule } from "../mta/stop-arrivals-merge";
+import type { StopMonitoringPayload } from "../mta/types";
 import type { Context } from "hono";
 import { cachedFetch, matchCachedResponse } from "../mta/cache";
 import {
@@ -32,6 +37,25 @@ export async function stopsMonitoringBatchHandler(c: StopCtx) {
     return c.json({ error: "Provide 1 to 12 numeric stop IDs" }, 400);
   }
   const unique = [...new Set(ids)];
+
+  const at = c.req.query("at");
+  if (at !== undefined) {
+    const parsed = parseOptionalAtParam(at);
+    if (!at || !parsed.ok || !isScheduleReliableForDate(gtfsSchedule, parsed.date)) {
+      return c.json({ error: "invalid_at" }, 400);
+    }
+    const now = parsed.date;
+    const responseTimestamp = now.toISOString();
+    const fetchedAt = new Date().toISOString();
+    const monitoring: Record<string, StopMonitoringPayload> = {};
+    for (const stopCode of unique) {
+      monitoring[stopCode] = {
+        stopCode, responseTimestamp, fetchedAt, cacheAgeSeconds: null, alerts: [],
+        arrivals: mergeStopArrivalsWithSchedule([], stopCode, responseTimestamp, now),
+      };
+    }
+    return c.json(monitoring, 200, { "Cache-Control": "no-store" });
+  }
 
   const cached = await readCachedStopsMonitoring(unique);
   const blocked = await gateMtaLiveTraffic(c, unique.length - cached.size);

@@ -141,3 +141,28 @@ export function IconRefresh(p: IconProps) {
     </Svg>
   );
 }
+
+export function IconClock(p: IconProps) {
+  return <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 6.5V12l3.5 2" /></Svg>;
+}
+
+export function IconSkyline(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M2 21h20M4 21V10h5m0 11V5h6v16m0-9h5v9M12 5V2" />
+    </Svg>
+  );
+}
+
+export function IconPin(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </Svg>
+  );
+}
+
+export function IconCheck(p: IconProps) {
+  return <Svg {...p}><path d="m5 12 4 4L19 6" /></Svg>;
+}
