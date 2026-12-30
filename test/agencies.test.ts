@@ -17,11 +17,14 @@ import {
 } from "../src/gtfs/agency-types";
 
 describe("agency registry", () => {
-  it("lists MTA SIM as the only enabled agency in Phase 0", () => {
+  it("enables MTA SIM and the Staten Island Ferry", () => {
     expect(getDefaultAgency().id).toBe(DEFAULT_AGENCY_ID);
-    expect(listEnabledAgencies().map((a) => a.id)).toEqual([DEFAULT_AGENCY_ID]);
+    expect(listEnabledAgencies().map((a) => a.id)).toEqual([
+      DEFAULT_AGENCY_ID,
+      "nyc-dot-siferry",
+    ]);
     const ferry = getAgency("nyc-dot-siferry");
-    expect(ferry.enabled).toBe(false);
+    expect(ferry.enabled).toBe(true);
     expect(ferry.stopIdPrefix).toBe("sif:");
     expect(getAgency("path").enabled).toBe(false);
     expect(getAgency("path").stopIdPrefix).toBe("path:");
@@ -32,6 +35,13 @@ describe("agency registry", () => {
         mode: "bus",
         attribution: "MTA Bus Time",
         fareNote: null,
+      },
+      {
+        id: "nyc-dot-siferry",
+        name: "SI Ferry",
+        mode: "ferry",
+        attribution: "NYC DOT",
+        fareNote: "Free",
       },
     ]);
   });

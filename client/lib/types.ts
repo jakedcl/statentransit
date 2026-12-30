@@ -187,6 +187,14 @@ export type GtfsGeoBundle = {
     string,
     Record<string, Array<{ patternId: string; stopIds: string[] }>>
   >;
+  agencies?: Record<
+    string,
+    {
+      agencyId: string;
+      stops: Record<string, { name: string; lat: number; lon: number }>;
+      lines: Record<string, Array<[number, number]>>;
+    }
+  >;
 };
 
 export type GeocodeResult = {

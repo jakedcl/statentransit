@@ -84,6 +84,9 @@ import {
 } from "../lib/line-choice-layout";
 import { isUserInitiatedMapEvent } from "../lib/map-user-gesture";
 import { readUserLocation } from "../lib/user-location";
+import { siferryEnabled } from "@config/multimodal-hubs";
+import { stopPageHref } from "../lib/route-hrefs";
+import { ferryTerminalAt, siferryLayersReady, syncSiferryLayers } from "../lib/ferry-layers";
 import type { DeviceGps } from "./scene";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
@@ -866,8 +869,14 @@ export default function MapCanvas() {
     );
   }, []);
 
-  const pickRef = useRef({ pickStopByKey, clearOrHome, pickRoutes, pickBus });
-  pickRef.current = { pickStopByKey, clearOrHome, pickRoutes, pickBus };
+  const pickFerryTerminal = useCallback((stopId: string) => {
+    if (sceneRef.current.embedShowcase) return false;
+    navigateRef.current(stopPageHref(stopId));
+    return true;
+  }, []);
+
+  const pickRef = useRef({ pickStopByKey, clearOrHome, pickRoutes, pickBus, pickFerryTerminal });
+  pickRef.current = { pickStopByKey, clearOrHome, pickRoutes, pickBus, pickFerryTerminal };
 
   // Test and tooling hooks (kept from the old network map page).
   useEffect(() => {
@@ -894,6 +903,7 @@ export default function MapCanvas() {
     try {
       handle = createNetworkMaplibre(host, {
         onStopKeyPick: (key) => pickRef.current.pickStopByKey(key),
+        onFerryTerminalPick: (stopId) => pickRef.current.pickFerryTerminal(stopId),
         onRouteLinePick: (routes, point) => pickRef.current.pickRoutes(routes, point),
         onMapClick: () => pickRef.current.clearOrHome(),
         // Picking a custom location: a tap anywhere moves the pin (dragging still works).
@@ -928,6 +938,15 @@ export default function MapCanvas() {
     };
     hostWithHooks.__maplibreMap = map;
     hostWithHooks.__readMapPadding = () => readMapPadding(host);
+    (
+      hostWithHooks as HTMLDivElement & {
+        __tapFerryAt?: (lat: number, lon: number) => boolean;
+      }
+    ).__tapFerryAt = (lat, lon) => {
+      const stopId = ferryTerminalAt(map, map.project([lon, lat]));
+      if (!stopId) return false;
+      return pickRef.current.pickFerryTerminal(stopId);
+    };
     hostWithHooks.__tapStopAt = (lat, lon) => {
       if (
         pickNetworkStopAt(map, lat, lon, (key) => {
@@ -1815,6 +1834,34 @@ export default function MapCanvas() {
       tripRef.current = null;
     };
   }, [mapReady]);
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    if (!mapReady || !map || !host) return;
+    let applying = false;
+    const apply = () => {
+      if (applying) return;
+      applying = true;
+      try {
+        const visible =
+          siferryEnabled() && scene.showFerry && !scene.embedShowcase;
+        const ready = syncSiferryLayers(map, { visible, geo: travelGeo });
+        host.dataset.ferryLayer = visible && ready && siferryLayersReady(map) ? "on" : "off";
+      } finally {
+        applying = false;
+      }
+    };
+    apply();
+    map.on("styledata", apply);
+    map.on("idle", apply);
+    map.on("load", apply);
+    return () => {
+      map.off("styledata", apply);
+      map.off("idle", apply);
+      map.off("load", apply);
+    };
+  }, [mapReady, travelGeo, scene.showFerry, scene.embedShowcase]);
+
   useEffect(() => {
     if (!mapReady) return;
     syncNearbyRadius(handleRef.current, path, scene);

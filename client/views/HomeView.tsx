@@ -32,6 +32,8 @@ import { useLineFilter } from "../lib/line-filter";
 import { applyDowntownHubLocation } from "../lib/downtown-hub";
 import { NearbyLocationNote } from "../components/NearbyLocationNote";
 import { NearbyStopsLocationLabel } from "../components/NearbyStopsLocationLabel";
+import { FerryNearbyCard } from "../components/FerryCard";
+import { useSiferryNearby } from "../hooks/useSiferryNearby";
 
 const SAVED_COLLAPSED = 2;
 const MAP_ZOOM = 14;
@@ -133,6 +135,10 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
     atHub,
     gpsOutsideServiceArea,
   } = useArrivalsFeed(at);
+  const ferryNearby = useSiferryNearby(
+    geoPhase === "ready" ? coords : null,
+    geoPhase === "ready",
+  );
 
   // The hub list is Staten Island-bound, so the map and its direction button start there too.
   useEffect(() => {
@@ -350,6 +356,16 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
           />
         ) : null}
 
+        {ferryNearby.terminal && !ferryNearby.failed ? (
+          <section class="nearby-stops" aria-label="Nearby ferry">
+            <FerryNearbyCard
+              terminal={ferryNearby.terminal}
+              departures={ferryNearby.departures}
+              loading={ferryNearby.loading}
+            />
+          </section>
+        ) : null}
+
         {showingStops ? (
           <section class="nearby-stops" aria-labelledby={NEARBY_TITLE_ID}>
             <div class="nearby-stops__head">
@@ -405,7 +421,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
         ) : null}
 
         <footer class="home-footer">
-          <p>Unofficial app. Not run by the MTA.</p>
+          <p>Unofficial app. Not run by the MTA or NYC DOT.</p>
           <a class="home-footer__link" href="/privacy">
             Privacy
           </a>

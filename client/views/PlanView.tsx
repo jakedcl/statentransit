@@ -24,6 +24,7 @@ import {
 import { geocodeFocusForPlanner } from "@config/planner-suggestions";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
+import { siferryPlannerHint } from "@config/multimodal-hubs";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDetail, suggestionDisplayLabel } from "../lib/plan-labels";
 import {
@@ -412,6 +413,9 @@ export function PlanView() {
   );
   useSheetHeaderTools(headerLayers);
 
+  const ferryHint =
+    isReady(start) && isReady(end) ? siferryPlannerHint(start, end) : null;
+
   const noRouteDetail = phase === "no-route"
     ? tripPlanNoRouteDetail(
         noRouteReason,
@@ -553,6 +557,12 @@ export function PlanView() {
 
       {phase === "idle" && !lookup && !endQuery.trim() && !suggestions.length ? (
         <p class="plan-hint">Type an address, a place like a store or hospital, or a stop.</p>
+      ) : null}
+
+      {ferryHint ? (
+        <p class="plan-hint" role="status">
+          {ferryHint}
+        </p>
       ) : null}
 
       {phase === "no-route" ? (

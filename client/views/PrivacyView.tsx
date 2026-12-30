@@ -22,7 +22,14 @@ export function PrivacyView() {
       <div class="detail-body privacy-body">
         <p>
           {SITE_BRAND} ({SITE_ORIGIN}) is an unofficial Staten Island express bus
-          viewer. It is not run by the MTA and does not use accounts or sign-in.
+          and ferry viewer. It is not run by the MTA or NYC DOT and does not use
+          accounts or sign-in.
+        </p>
+        <h2 class="privacy-heading">Sources</h2>
+        <p>
+          Live express bus arrivals come from the MTA Bus Time service. Staten
+          Island Ferry departure times come from the NYC DOT published schedule.
+          Map tiles are from OpenFreeMap and Esri.
         </p>
         <h2 class="privacy-heading">Location</h2>
         <p>

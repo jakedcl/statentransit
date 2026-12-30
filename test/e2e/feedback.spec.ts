@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 test("home says the app is unofficial and links to the form", async ({ page }) => {
   await page.goto("/");
   const footer = page.locator(".home-footer");
-  await expect(footer).toContainText("Not run by the MTA");
+  await expect(footer).toContainText("Not run by the MTA or NYC DOT");
   await footer.getByRole("link", { name: "Send feedback" }).click();
   await expect(page).toHaveURL(/\/feedback$/);
   await expect(page.getByRole("heading", { name: "Send feedback" })).toBeVisible();

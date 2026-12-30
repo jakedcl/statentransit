@@ -628,6 +628,22 @@
   color: var(--c-text);
 }
 
+.ferry-card .section-title {
+  margin-top: var(--s-3);
+}
+
+.ferry-card__times {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ferry-card__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+
 /* Nearby location note (hub, custom, out-of-area): stack inside the panel at every width. */
 .hub-note {
   display: flex;

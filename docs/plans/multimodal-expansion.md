@@ -2,7 +2,7 @@
 
 Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the ferry and rail options Staten Island riders use to reach Manhattan, Brooklyn, and New Jersey—without breaking the Workers Free budget or the bus-first experience.
 
-**Status:** Phase 0–2 backends merged (agency registry, SI Ferry, NYC Ferry, `/api/agencies`, per-agency cache/rate buckets). PATH schedule backend is in progress; ferry and PATH agencies stay `enabled: false` until the UI package.
+**Status:** Phase 0–2 backends merged (agency registry, SI Ferry, NYC Ferry, `/api/agencies`, per-agency cache/rate buckets). PATH schedule backend is on main with `path` still `enabled: false`. Phase 1 UI enables `nyc-dot-siferry` and ships the map layer, terminal cards, and nearby ferry row. NYC Ferry and PATH stay off until their UI packages.
 **Repo:** `jakedcl/statentransit` (Worker `statentransit`).  
 **Last validated:** 2026-12-30 (feed URLs curl-tested from Cloud Agent VM).
 
@@ -246,7 +246,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 | Endpoint | Phase | Purpose |
 |----------|-------|---------|
 | `GET /api/schedule/departures?agency=&stopId=` | 1–2 | Next ferry departures. SI Ferry is schedule-only. NYC Ferry merges GTFS-RT when `at` is omitted (`status`: `live` or `scheduled`). |
-| `GET /api/terminals/nearby?lat=&lon=` | 1 | Ferry terminals within radius (hub logic) |
+| Nearby ferry terminals | 1 | Client geofence in `config/multimodal-hubs.ts` (0.4 mi). No `/api/terminals/nearby`. |
 | `GET /api/live/board` | 2 | Unchanged in the NYC Ferry backend PR (bus-only). |
 | `GET /api/alerts` (extend) | 2 | Union MTA bus + NYC Ferry alerts with `agencyId`. Current SIM UI filters by line, so ferry rows stay hidden until the UI PR. |
 | `GET /api/agencies` | MM-02 | List enabled agencies (`id`, `name`, `mode`, `attribution`, `fareNote`); HTTP-cached; no client visit fetch |
@@ -287,25 +287,25 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Map layers
 
-- Extend `scene.tsx` / `LayersPanel.tsx`: toggles **Buses** | **SI Ferry** | **NYC Ferry** (PATH later).
-- New MapLibre sources: ferry route polylines from static shapes (not OSM decorative line only).
-- Terminal markers: icon layer at St. George / Whitehall / Pier 79 / Battery Park City — `client/lib/ferry-layers.ts`.
+- Layers panel toggle **Show SI Ferry** (Phase 1). NYC Ferry / PATH toggles wait for later phases.
+- MapLibre sources in `client/lib/ferry-layers.ts`: SIF polyline from hashed geo `agencies.nyc-dot-siferry.lines.SIF`, styled as a dashed boat route in the feed orange (`#FF8330`).
+- Terminal circle markers at St. George and Whitehall. While the ferry layer is on, the decorative OSM `staten-island-ferry` stroke is hidden so the crossing is not drawn twice.
+- Embed (`?embed=1`) stays buses only.
 
 ### Nearby logic
 
-- At St. George / Whitehall (geofence ~400 m): show **ferry departures** in home sheet **above** “no SIM stops within 0.5 mi” (`docs/review/agent-handoff.md` empty-state context).
-- `config/multimodal-hubs.ts`: hub definitions with `preferModes: ["ferry", "bus"]`.
-- Extend `/api/stops/nearby` or parallel `/api/terminals/nearby` — client merges in `useArrivalsFeed.ts`.
+- At St. George / Whitehall (0.4 mi): compact ferry row with the next 2–3 boats, alongside bus stops.
+- `config/multimodal-hubs.ts` holds terminal coordinates and the geofence. No `/api/terminals/nearby`.
+- One `GET /api/schedule/departures` per terminal, cached in memory for 10 minutes. Not tied to the bus live-board poll. Ferry errors never block bus arrivals.
 
 ### Stop / terminal cards
 
-- Reuse `StopCard` patterns with `mode` badge and **Scheduled vs Live** label (`config/arrivals.ts` already distinguishes tracking states for buses).
-- Fare line: “Free — SI Ferry” / “Paid — NYC Ferry” from `AgencyDef.defaultFareNote`.
-- Route view for `SIF` and `SG`: simplified (two terminals, no dense stop list).
+- `/stop/sif:stgeorge` and `/stop/sif:whitehall` reuse stop-card typography. Next 6 boats each way, labelled **Scheduled · Free**, with a 25 min crossing note.
+- No live ferry tracking in Phase 1.
 
 ### Trip planner
 
-- Phase 1: planner **hints** at ferry when origin/destination near terminals and bus plan fails (`config/trip-plan-messages.ts`).
+- Phase 1: if one end is St. George and the other is Whitehall or Lower Manhattan, show a short hint that the free ferry is another option. SIM planning is unchanged.
 - Phase 2: **2–3 leg plans**: walk → SIM → walk → SI Ferry; rankings by total time + transfer penalty.
 - Do not claim subway one-seat rides; link to nearest subway station as walking destination after Whitehall.
 
@@ -319,7 +319,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Existing ferry landmark
 
-- Keep basemap ferry styling; align color with `config/route-palette.ts` entry for `SIF`.
+- Replace the OSM ferry stroke with the GTFS SIF line while the ferry layer is on; restore the OSM stroke when the layer is off.
 
 ---
 
@@ -374,7 +374,8 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 - St. George shows next **6** SI Ferry departures (both directions) from static schedule without live API key.
 - Map shows SIF line; layer can hide ferries.
 - `/api/live/board` unchanged for bus-only clients.
-- Privacy / home disclaimer mentions NYC DOT ferry schedule (still unofficial app).
+- Nearby ferry uses one cached schedule request, not a second poll loop.
+- Home disclaimer: “Unofficial app. Not run by the MTA or NYC DOT.” Privacy lists NYC DOT ferry schedule as a source.
 
 **Risks:** NYC.gov 403 without User-Agent in CI — fix in fetch script. Frequency-based GTFS → verify departure times match DOT published schedule (spot-check holidays).
 
@@ -482,7 +483,7 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 | **MM-22** | Merge RT into schedule departures | MM-21 | — | `schedule-routes.ts`, `nyc-ferry-merge.ts` | Live/scheduled flag; live board unchanged |
 | **MM-23** | NYC Ferry alerts union | MM-21 | ✓ with MM-22 | `alerts-routes.ts` | Agency-tagged alerts |
 | **MM-24** | Terminal live labels | MM-22 | ✓ with MM-23 | Stop card components | Live vs scheduled |
-| **MM-25** | Planner ferry hints | MM-12 | — | `trip-plan-service.ts`, messages config | Suggest ferry when relevant |
+| **MM-25** | Planner ferry hints | MM-12 | — | `config/multimodal-hubs.ts`, `PlanView.tsx` | Phase 1 client hint when one end is St. George and the other is Whitehall or Lower Manhattan; SIM itinerary unchanged |
 | **MM-30** | PATH static ingest + schedule API | MM-12 | Phase 3 | `scripts/gtfs-fetch-path.mjs`, `src/path/*`, `path-schedule.json` | WTC departures via shared engine; agency stays disabled |
 | **MM-31** | NJT portal fetch (CI) | MM-00 | ✓ with MM-30 | GitHub secrets, workflow | Zips in artifacts |
 | **MM-40** | Privacy + case study + disclaimer | MM-15 or MM-24 | ✓ | `PrivacyView.tsx`, `casestudy-data.ts`, `HomeView.tsx` | Sources listed |
