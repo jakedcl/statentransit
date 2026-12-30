@@ -8,16 +8,42 @@ import {
   type RouteTravelSemanticSource,
 } from "@config/route-travel-semantic";
 import {
+  alightStopsSource,
   stopAllowsDropoff,
   stopAllowsPickup,
   stopHasBoardableServiceForFilter,
 } from "@config/stop-route-service";
-import { isInRouteScope } from "@config/scope";
+import { haversineMeters } from "@config/geo";
+import { isInRouteScope, sortSimRouteShortNames } from "@config/scope";
 import type {
   CompactNetworkVehicle,
   NetworkMapData,
   NetworkMapLinesPayload,
 } from "./types";
+
+const DROP_OFF_MERGE_METERS = 40;
+
+function routeServesWantedDirection(
+  geo: RouteTravelSemanticSource,
+  route: string,
+  gtfsDir: 0 | 1,
+  wanted: 0 | 1,
+): boolean {
+  if (geo.routeDirectionPatterns?.[route]) {
+    return semanticDirectionForRouteGtfs(geo, route, gtfsDir) === wanted;
+  }
+  return gtfsDir === wanted;
+}
+
+function shownStopIds(stops: GeoJSON.FeatureCollection): Set<string> {
+  const ids = new Set<string>();
+  for (const feature of stops.features) {
+    for (const id of String(feature.properties?.key ?? "").split("+")) {
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
 
 function stopClusterServesGtfsDirection(
   map: NetworkMapData,
@@ -133,8 +159,115 @@ export function filterNetworkStopFeatures(
 }
 
 /**
- * The map normally shows only stops you can board at. With a line open, add that line's
- * drop-off stops for the direction shown, so its whole trip is on the map.
+ * Both ways shows boarding stops only. A chosen direction also shows that direction's
+ * drop-off stops, kept on their own curb so they do not merge with the boarding stop
+ * across the street.
+ */
+export function withDirectionDropOffs(
+  stops: GeoJSON.FeatureCollection,
+  map: NetworkMapData,
+  geo: RouteTravelSemanticSource | null | undefined,
+  filter: TravelDirectionFilter,
+): GeoJSON.FeatureCollection {
+  // The map file lists only stops you can board at, but flags some that another line just drops
+  // off at. Here they are all boarding stops.
+  const boarding = stops.features.map((f) =>
+    f.properties?.dropOff === 1 ? { ...f, properties: { ...f.properties, dropOff: 0 } } : f,
+  );
+  const wanted = gtfsDirectionIdForTravelFilter(filter);
+  if (wanted === null || !geo?.routeDirectionAlightStops) {
+    return { ...stops, features: boarding };
+  }
+
+  const shown = shownStopIds(stops);
+  const points: {
+    id: string;
+    name: string;
+    lat: number;
+    lon: number;
+    routes: Set<string>;
+  }[] = [];
+
+  for (const route of Object.keys(alightStopsSource(geo))) {
+    if (!isInRouteScope(route)) continue;
+    for (const gtfsDir of [0, 1] as const) {
+      if (!routeServesWantedDirection(geo, route, gtfsDir, wanted)) continue;
+      for (const id of alightStopsSource(geo)[route]?.[String(gtfsDir)] ?? []) {
+        if (shown.has(id)) continue;
+        if (stopAllowsPickup(geo, id, route, gtfsDir)) continue;
+        if (!stopAllowsDropoff(geo, id, route, gtfsDir)) continue;
+        const row = map.stops[id];
+        if (!row) continue;
+        let point = points.find((p) => p.id === id);
+        if (!point) {
+          point = { id, name: row[0], lat: row[1], lon: row[2], routes: new Set() };
+          points.push(point);
+        }
+        point.routes.add(route);
+      }
+    }
+  }
+
+  const clusters: {
+    name: string;
+    lat: number;
+    lon: number;
+    stopIds: string[];
+    routes: string[];
+  }[] = [];
+  for (const point of points) {
+    let cluster = clusters.find(
+      (c) =>
+        c.name === point.name &&
+        haversineMeters(c.lat, c.lon, point.lat, point.lon) <= DROP_OFF_MERGE_METERS,
+    );
+    if (!cluster) {
+      cluster = {
+        name: point.name,
+        lat: point.lat,
+        lon: point.lon,
+        stopIds: [],
+        routes: [],
+      };
+      clusters.push(cluster);
+    }
+    if (!cluster.stopIds.includes(point.id)) cluster.stopIds.push(point.id);
+    for (const route of point.routes) {
+      if (!cluster.routes.includes(route)) cluster.routes.push(route);
+    }
+  }
+
+  const features = [...boarding];
+  for (const cluster of clusters) {
+    cluster.stopIds.sort();
+    let latSum = 0;
+    let lonSum = 0;
+    for (const id of cluster.stopIds) {
+      const row = map.stops[id];
+      if (!row) continue;
+      latSum += row[1];
+      lonSum += row[2];
+    }
+    const n = cluster.stopIds.length || 1;
+    features.push({
+      type: "Feature",
+      properties: {
+        key: cluster.stopIds.join("+"),
+        dropOff: 1,
+        routes: sortSimRouteShortNames(cluster.routes),
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [lonSum / n, latSum / n],
+      },
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/**
+ * With a line open, mark that line's drop-off stops for the direction shown.
+ * Both ways stays boarding-only; a chosen direction already added the drop-offs.
  */
 export function withRouteDropOffs(
   stops: GeoJSON.FeatureCollection,
@@ -146,6 +279,7 @@ export function withRouteDropOffs(
   const directions = map.routes[route]?.directions;
   if (!geo?.routeDirectionAlightStops || !directions) return stops;
   const wanted = gtfsDirectionIdForTravelFilter(filter);
+  if (wanted === null) return stops;
   const boards = new Set<string>();
   const alights = new Set<string>();
   for (const dir of directions) {

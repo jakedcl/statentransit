@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsoRoutesAtStop } from "../config/stop-also-routes.ts";
+import { alsoDropOffRoutesAtStop, alsoRoutesAtStop } from "../config/stop-also-routes.ts";
 import { gtfsSchedule } from "../src/gtfs/schedule-data.ts";
 
 describe("alsoRoutesAtStop", () => {
@@ -15,5 +15,10 @@ describe("alsoRoutesAtStop", () => {
     const all = alsoRoutesAtStop("200400", "all", gtfsSchedule, new Set());
     const routes = alsoRoutesAtStop("200400", "all", gtfsSchedule, new Set(all));
     expect(routes).toEqual([]);
+  });
+
+  it("lists lines that drop off at 200586 toward Staten Island", () => {
+    const routes = alsoDropOffRoutesAtStop("200586", "to_staten_island", gtfsSchedule, new Set());
+    expect(routes).toEqual(expect.arrayContaining(["SIM3", "SIM3C"]));
   });
 });

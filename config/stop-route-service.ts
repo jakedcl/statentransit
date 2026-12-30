@@ -118,3 +118,61 @@ export function arrivalBoardableAtStop(
   }
   return stopAllowsPickup(source, stopId, arrival.routeShortName, dir);
 }
+
+/** Lines that let riders off at `stopId` going the way `filter` says ("all": either way). */
+export function dropOffRoutesAtStop(
+  stopId: string,
+  filter: TravelDirectionFilter,
+  source: StopRouteServiceSource,
+  inScope: (route: string) => boolean,
+): string[] {
+  return Object.keys(alightStopsSource(source)).filter(
+    (route) =>
+      inScope(route) &&
+      ([0, 1] as const).some((d) => routeDropsOffAtStop(stopId, route, d, filter, source)),
+  );
+}
+
+function routeDropsOffAtStop(
+  stopId: string,
+  route: string,
+  directionId: 0 | 1,
+  filter: TravelDirectionFilter,
+  source: StopRouteServiceSource,
+): boolean {
+  if (!stopAllowsDropoff(source, stopId, route, directionId)) return false;
+  const wanted = gtfsDirectionIdForTravelFilter(filter);
+  return wanted === null || semanticDirectionForRouteGtfs(source, route, directionId) === wanted;
+}
+
+/** Whether a bus lets riders off at `stopId` going the way `filter` says. */
+export function arrivalDropsOffAtStop(
+  arrival: {
+    routeShortName: string;
+    directionId?: 0 | 1 | null;
+  },
+  stopId: string,
+  filter: TravelDirectionFilter,
+  source: StopRouteServiceSource,
+): boolean {
+  const dir = arrival.directionId;
+  return (dir === 0 || dir === 1 ? [dir] : ([0, 1] as const)).some((d) =>
+    routeDropsOffAtStop(stopId, arrival.routeShortName, d, filter, source),
+  );
+}
+
+/**
+ * True when riders going the way `filter` says can get off here but not on. One stop can be a
+ * boarding stop one way and a drop-off the other (Richmond Av / Hylan Blvd).
+ */
+export function stopIsDropOff(
+  stopId: string,
+  filter: TravelDirectionFilter,
+  source: StopRouteServiceSource,
+  inScope: (route: string) => boolean,
+): boolean {
+  return (
+    !stopHasBoardableServiceForFilter(stopId, filter, source, inScope) &&
+    dropOffRoutesAtStop(stopId, filter, source, inScope).length > 0
+  );
+}

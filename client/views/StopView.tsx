@@ -26,8 +26,12 @@ import { useScene, useSceneFields } from "../shell/scene";
 import { useSheetSnap } from "../shell/BottomSheet";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { directionLabelForSimStop } from "@config/nearby-sim-stops";
-import { semanticDirectionsAtStop } from "@config/route-travel-semantic";
+import {
+  semanticAlightDirectionsAtStop,
+  semanticDirectionsAtStop,
+} from "@config/route-travel-semantic";
 import { isInRouteScope } from "@config/scope";
+import { stopIsDropOff } from "@config/stop-route-service";
 import { travelFilterFromGtfsDirectionId } from "@config/travel-direction-filter";
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import { MapFilterNotes } from "../components/MapFilterNotes";
@@ -145,12 +149,15 @@ export function StopView() {
   useSceneFields({ focus });
   useSheetSnap("half");
 
-  // Set when every bus here goes one way. The page and the map then say that way, even if the
-  // direction filter is the other one; read once, so the map's button still works on this page.
+  // Set when every bus here goes one way, boarding or dropping off. The page and the map then say
+  // that way, even if the direction filter is the other one; read once, so the map's button still works on this page.
   const onlyDirection = useMemo(() => {
     if (!geo) return null;
     const ways = new Set(
-      stopIds.flatMap((id) => [...semanticDirectionsAtStop(id, geo, isInRouteScope)]),
+      stopIds.flatMap((id) => [
+        ...semanticDirectionsAtStop(id, geo, isInRouteScope),
+        ...semanticAlightDirectionsAtStop(id, geo, isInRouteScope),
+      ]),
     );
     return ways.size === 1 ? travelFilterFromGtfsDirectionId([...ways][0]!) : null;
   }, [idsKey, geo]);
@@ -163,6 +170,12 @@ export function StopView() {
     return () => setScene({ pageDirection: null });
   }, [idsKey, onlyDirection, setScene]);
   const stopDirection = onlyDirection ?? mapDirectionFilter(scene);
+  const dropOff = useMemo(
+    () =>
+      geo != null &&
+      stopIds.every((id) => stopIsDropOff(id, stopDirection, geo, isInRouteScope)),
+    [idsKey, geo, stopDirection],
+  );
 
   const directionLabel = useMemo(() => {
     if (!geo || !info) return "";
@@ -210,6 +223,12 @@ export function StopView() {
             {mtaLabelForWrappedDisplay(name)}
           </h1>
           <p class="detail-meta">
+            {dropOff ? (
+              <>
+                Drop-off only
+                {" · "}
+              </>
+            ) : null}
             {directionLabel ? (
               <>
                 {directionLabel}
@@ -229,6 +248,7 @@ export function StopView() {
         highlightRoute={highlightRoute}
         service={geo ?? undefined}
         travelDirectionFilter={stopDirection}
+        dropOff={dropOff}
         detail
       />
     </section>

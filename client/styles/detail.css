@@ -331,7 +331,7 @@
   border: 2px solid var(--route-line, var(--c-accent));
 }
 
-/* Getting off here: a gray dot, like the drop-off stops on the map. */
+/* Getting off here: a gray dot, matching the drop-off stops on the map. */
 .route-timeline__stop--dropoff > .route-timeline__link::before {
   border-color: var(--c-text-muted);
 }

@@ -4,7 +4,7 @@ import {
   routesAtStopForDirection,
   type RouteDirectionStops,
 } from "./travel-direction-filter.ts";
-import { boardStopsSource } from "./stop-route-service.ts";
+import { alightStopsSource, boardStopsSource } from "./stop-route-service.ts";
 
 export type RouteDirectionPatterns = Record<
   string,
@@ -99,6 +99,28 @@ export function semanticDirectionsAtStop(
   return out;
 }
 
+export function semanticAlightDirectionsAtStop(
+  stopId: string,
+  source: RouteTravelSemanticSource,
+  inScope: (route: string) => boolean,
+): Set<SemanticTravelDirectionId> {
+  const out = new Set<SemanticTravelDirectionId>();
+  const byRoute = alightStopsSource(source);
+  for (const route of Object.keys(byRoute)) {
+    if (!inScope(route)) continue;
+    for (const gtfsDir of gtfsDirectionsForRouteAtStop(
+      stopId,
+      route,
+      byRoute,
+      inScope,
+    )) {
+      const semantic = semanticDirectionForRouteGtfs(source, route, gtfsDir);
+      if (semantic === 0 || semantic === 1) out.add(semantic);
+    }
+  }
+  return out;
+}
+
 export function nearbyStopDirectionLabel(
   stopId: string,
   filter: import("./travel-direction-filter.ts").TravelDirectionFilter,
@@ -111,6 +133,12 @@ export function nearbyStopDirectionLabel(
   const legs = semanticDirectionsAtStop(stopId, source, inScope);
   if (legs.size === 1) {
     return legs.has(0) ? "To Manhattan" : "To Staten Island";
+  }
+  if (legs.size === 0) {
+    const dropOff = semanticAlightDirectionsAtStop(stopId, source, inScope);
+    if (dropOff.size === 1) {
+      return dropOff.has(0) ? "To Manhattan" : "To Staten Island";
+    }
   }
   return fallbackCommuteLabel;
 }
