@@ -23,6 +23,9 @@ html.welcome-doc #app {
 }
 
 .welcome-shell {
+  --welcome-dock-reserve: calc(
+    2 * var(--tap) + var(--s-2) + 2 * var(--s-3) + env(safe-area-inset-bottom, 0px)
+  );
   min-height: 100dvh;
 }
 
@@ -30,28 +33,20 @@ html.welcome-doc #app {
   margin: 0 auto;
   max-width: 26rem;
   padding: max(var(--s-4), env(safe-area-inset-top, 0px)) var(--pad-x)
-    calc(var(--s-8) + 7.5rem + env(safe-area-inset-bottom, 0px));
+    calc(var(--s-6) + var(--welcome-dock-reserve));
   padding-right: var(--pad-x-right);
   color: var(--c-text);
 }
 
-@media (min-width: 768px) {
-  .welcome-page {
-    max-width: 36rem;
-    padding-bottom: max(var(--s-8), env(safe-area-inset-bottom, 0px));
-  }
+.welcome-hero {
+  display: grid;
+  gap: var(--s-4);
+}
 
-  .welcome-cta-bar {
-    position: static;
-    max-width: 26rem;
-    margin: 0 auto var(--s-6);
-    padding: 0 var(--pad-x);
-    padding-right: var(--pad-x-right);
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
+.welcome-hero__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
 }
 
 .welcome-top {
@@ -118,7 +113,7 @@ html.welcome-doc #app {
 }
 
 .welcome-app-preview {
-  margin: var(--s-4) 0 var(--s-5);
+  margin: var(--s-2) 0 var(--s-5);
   display: flex;
   justify-content: center;
 }
@@ -243,13 +238,28 @@ html.welcome-doc #app {
 }
 
 .welcome-cta-bar {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.welcome-cta-bar .ui-btn {
+  width: 100%;
+  min-height: var(--tap);
+  font-size: var(--text-section);
+  font-weight: var(--fw-strong);
+}
+
+/* Mobile: sticky dock; hero CTAs hidden */
+.welcome-cta-bar--hero {
+  display: none;
+}
+
+.welcome-cta-bar--dock {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 20;
-  display: grid;
-  gap: var(--s-2);
   padding: var(--s-3) var(--pad-x) max(var(--s-3), env(safe-area-inset-bottom, 0px));
   padding-right: var(--pad-x-right);
   background: rgba(255, 255, 255, 0.92);
@@ -259,9 +269,100 @@ html.welcome-doc #app {
   -webkit-backdrop-filter: blur(12px);
 }
 
-.welcome-cta-bar .ui-btn {
-  width: 100%;
-  min-height: var(--tap);
-  font-size: var(--text-section);
-  font-weight: var(--fw-strong);
+@media (min-width: 900px) {
+  .welcome-page {
+    max-width: 72rem;
+    padding: max(var(--s-8), env(safe-area-inset-top, 0px)) var(--pad-x) var(--s-10);
+    padding-right: var(--pad-x-right);
+  }
+
+  .welcome-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 19.5rem);
+    align-items: center;
+    gap: clamp(var(--s-6), 4vw, var(--s-10));
+    margin-bottom: var(--s-8);
+  }
+
+  .welcome-hero__copy {
+    gap: var(--s-5);
+  }
+
+  .welcome-top {
+    text-align: left;
+  }
+
+  .welcome-brand {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--s-3);
+  }
+
+  .welcome-brand__wordmark {
+    justify-content: flex-start;
+  }
+
+  .welcome-brand .brand-wordmark__name {
+    font-size: clamp(1.75rem, 2.4vw, 2.1rem);
+  }
+
+  .welcome-headline {
+    margin-top: var(--s-5);
+    font-size: clamp(2rem, 3.2vw, 2.75rem);
+    max-width: 22ch;
+  }
+
+  .welcome-live-pill {
+    margin-top: var(--s-4);
+  }
+
+  .welcome-cta-bar--hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-3);
+    max-width: 28rem;
+  }
+
+  .welcome-cta-bar--dock {
+    display: none;
+  }
+
+  .welcome-app-preview {
+    margin: 0;
+    justify-content: flex-end;
+  }
+
+  .welcome-app-preview__frame {
+    width: 100%;
+    max-width: 17.25rem;
+    border-radius: 1.65rem;
+    box-shadow:
+      0 0 0 3px var(--c-belt),
+      0 0 0 5px color-mix(in srgb, var(--c-belt) 12%, transparent),
+      0 24px 56px color-mix(in srgb, var(--c-belt) 18%, transparent);
+  }
+
+  .welcome-benefits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-4);
+    padding: var(--s-5) var(--s-6);
+  }
+
+  .welcome-install {
+    max-width: 32rem;
+  }
+
+  .welcome-footer {
+    text-align: left;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+
+  .welcome-footer__links {
+    margin: 0;
+    justify-content: flex-end;
+  }
 }

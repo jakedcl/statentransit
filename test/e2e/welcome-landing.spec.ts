@@ -24,6 +24,22 @@ test.describe("welcome landing", () => {
     await expect(page.locator(".panel-brand-row .brand-wordmark__name")).toBeVisible();
   });
 
+  test("desktop welcome uses a two-column hero without sticky dock", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/welcome");
+    await expect(page.locator(".welcome-cta-bar--dock")).toBeHidden();
+    await expect(page.locator(".welcome-cta-bar--hero")).toBeVisible();
+    await expect(page.locator(".welcome-hero")).toBeVisible();
+    const overlap = await page.evaluate(() => {
+      const dock = document.querySelector(".welcome-cta-bar--dock");
+      const benefits = document.querySelector(".welcome-benefits");
+      if (!benefits || dock) return false;
+      const br = benefits.getBoundingClientRect();
+      return br.bottom <= window.innerHeight + 2;
+    });
+    expect(overlap).toBe(true);
+  });
+
   test("/welcome is always reachable", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("st.welcomeSeen", "1");

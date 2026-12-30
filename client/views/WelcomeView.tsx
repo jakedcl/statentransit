@@ -38,6 +38,26 @@ function IosShareIcon() {
   );
 }
 
+function WelcomeCtaBar({
+  onEnterApp,
+  variant,
+}: WelcomeViewProps & { variant: "hero" | "dock" }) {
+  return (
+    <div
+      class={`welcome-cta-bar welcome-cta-bar--${variant}`}
+      role="group"
+      aria-label="Get started"
+    >
+      <Button type="button" onClick={() => onEnterApp({ withGps: true })}>
+        Show buses near me
+      </Button>
+      <Button type="button" variant="secondary" onClick={() => onEnterApp()}>
+        Open the app
+      </Button>
+    </div>
+  );
+}
+
 export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
   const { isIos, showInstallSection, canInstall, promptInstall } = usePwaInstall();
   const liveBuses = useWelcomeLiveBuses();
@@ -54,41 +74,46 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
   return (
     <div class="welcome-shell">
       <main class="welcome-page">
-        <header class="welcome-top">
-          <div class="welcome-brand">
-            <img
-              class="welcome-brand__icon"
-              src="/apple-touch-icon.png"
-              alt=""
-              width={60}
-              height={60}
-              decoding="async"
-            />
-            <div class="welcome-brand__wordmark">
-              <BrandWordmark />
-            </div>
+        <div class="welcome-hero">
+          <div class="welcome-hero__copy">
+            <header class="welcome-top">
+              <div class="welcome-brand">
+                <img
+                  class="welcome-brand__icon"
+                  src="/apple-touch-icon.png"
+                  alt=""
+                  width={60}
+                  height={60}
+                  decoding="async"
+                />
+                <div class="welcome-brand__wordmark">
+                  <BrandWordmark />
+                </div>
+              </div>
+              <h1 class="welcome-headline">Know exactly when your express bus is coming</h1>
+              {liveBuses != null ? (
+                <p class="welcome-live-pill" role="status">
+                  <span class="welcome-live-pill__dot" aria-hidden="true" />
+                  {liveBuses} SIM {liveBuses === 1 ? "bus" : "buses"} running now
+                </p>
+              ) : null}
+            </header>
+            <WelcomeCtaBar variant="hero" onEnterApp={onEnterApp} />
           </div>
-          <h1 class="welcome-headline">Know exactly when your express bus is coming</h1>
-          {liveBuses != null ? (
-            <p class="welcome-live-pill" role="status">
-              <span class="welcome-live-pill__dot" aria-hidden="true" />
-              {liveBuses} SIM {liveBuses === 1 ? "bus" : "buses"} running now
-            </p>
-          ) : null}
-        </header>
 
-        <figure class="welcome-app-preview">
-          <div class="welcome-app-preview__frame">
-            <img
-              src={WELCOME_APP_PREVIEW_PATH}
-              alt="SimBus map with live express buses and nearby arrival times"
-              width={375}
-              height={812}
-              decoding="async"
-              fetchpriority="high"
-            />
-          </div>
-        </figure>
+          <figure class="welcome-app-preview">
+            <div class="welcome-app-preview__frame">
+              <img
+                src={WELCOME_APP_PREVIEW_PATH}
+                alt="SimBus map with live express buses and nearby arrival times"
+                width={375}
+                height={812}
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+          </figure>
+        </div>
 
         <ul class="welcome-benefits" aria-label="What you get">
           {BENEFITS.map((row) => (
@@ -131,14 +156,7 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
         </footer>
       </main>
 
-      <div class="welcome-cta-bar" role="group" aria-label="Get started">
-        <Button type="button" onClick={() => onEnterApp({ withGps: true })}>
-          Show buses near me
-        </Button>
-        <Button type="button" variant="secondary" onClick={() => onEnterApp()}>
-          Open the app
-        </Button>
-      </div>
+      <WelcomeCtaBar variant="dock" onEnterApp={onEnterApp} />
     </div>
   );
 }
