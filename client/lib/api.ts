@@ -318,6 +318,7 @@ export type LiveBoardPayload = {
   asOf: string;
   vehicles: NetworkVehiclesPayload["vehicles"];
   vehiclesFetchedAt: string;
+  /** "pending": arrivals came back first and the bus feed is still loading. */
   feedStatus: string;
   monitoring: Record<string, StopMonitoringPayload | null>;
   activeRoutes: string[] | null;

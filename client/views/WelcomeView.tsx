@@ -82,12 +82,14 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
                   <BrandWordmark />
                 </div>
                 <h1 class="welcome-headline">Know exactly when your express bus is coming</h1>
-                {liveBuses != null ? (
-                  <p class="welcome-live-pill" role="status">
-                    <span class="welcome-live-pill__dot" aria-hidden="true" />
-                    {liveBuses} SIM {liveBuses === 1 ? "bus" : "buses"} running now
-                  </p>
-                ) : null}
+                <div class="welcome-live" role="status">
+                  {liveBuses != null ? (
+                    <p class="welcome-live-pill">
+                      <span class="welcome-live-pill__dot" aria-hidden="true" />
+                      {liveBuses} SIM {liveBuses === 1 ? "bus" : "buses"} running now
+                    </p>
+                  ) : null}
+                </div>
               </header>
               <WelcomeCtaBar variant="hero" onEnterApp={onEnterApp} />
             </div>
