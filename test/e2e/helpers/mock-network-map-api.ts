@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { GTFS_DIRECTION_ID, type CommuteDirection } from "../../../config/favorites.ts";
 
 const FULL_JSON = readFileSync("src/data/gtfs-network-map.json", "utf8");
@@ -120,21 +120,28 @@ export async function stubLiveBoardVehicles(
   } = {},
 ) {
   let requests = 0;
-  await page.route("**/api/live/board?*", async (route) => {
+  const fulfillVehiclesFeed = async (route: Route) => {
     requests++;
     if (options.delayMs) {
       await new Promise((resolve) => setTimeout(resolve, options.delayMs));
     }
     const base = defaultLiveBoardJson();
+    const feedStatus = options.feedStatus ?? base.feedStatus;
+    const vehicles = options.vehicles ?? base.vehicles;
+    const fetchedAt = new Date().toISOString();
     await route.fulfill({
       json: {
         ...base,
-        vehicles: options.vehicles ?? base.vehicles,
-        feedStatus: options.feedStatus ?? base.feedStatus,
+        vehicles,
+        feedStatus,
         error: options.error,
+        fetchedAt,
       },
     });
-  });
+  };
+  await page.route("**/api/live/board?*", fulfillVehiclesFeed);
+  // Location-off home still polls `/api/vehicles` (live board only runs with nearby coords).
+  await page.route("**/api/vehicles", fulfillVehiclesFeed);
   return {
     get requests() {
       return requests;
@@ -198,6 +205,9 @@ export async function routeArrivalsPollBatch(
 /** Mock slim /api/network/map + precomputed /api/network/lines for e2e. */
 export async function mockNetworkMapApi(page: Page, mapBody?: string) {
   await mockGtfsGeoApi(page);
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
+  );
   await mockLiveBoardApi(page);
   await page.route("**/api/network/lines", (route) =>
     route.fulfill({

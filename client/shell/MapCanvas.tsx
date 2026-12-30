@@ -1719,7 +1719,9 @@ export default function MapCanvas() {
     ? { text: overlay, role: "alert" as const, extraClass: "" }
     : !mapReady
       ? { text: "Loading map…", role: undefined, extraClass: "" }
-      : busFailures >= 2 && !scene.trip
+      : (busFailures >= 2 ||
+          (scene.liveBoardPolling && scene.networkVehiclesFeedFailed)) &&
+          !scene.trip
         ? {
             text: "Buses aren't on the map yet.",
             role: "status" as const,

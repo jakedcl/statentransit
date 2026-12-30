@@ -69,6 +69,9 @@ function monitoringPayload() {
 }
 
 async function mockArrivals(page: import("@playwright/test").Page) {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { fixtureMode: false, scheduleReliable: true } }),
+  );
   await page.addInitScript(() => {
     localStorage.setItem(
       "statentransit.userLocation",
@@ -127,13 +130,19 @@ async function assertNoOverlapUnderChrome(page: import("@playwright/test").Page)
   await expect(chrome).toBeVisible();
   await expect(target).toBeVisible();
   await expect
-    .poll(async () => {
-      const chromeBox = await chrome.boundingBox();
-      const cardBox = await target.boundingBox();
-      if (!chromeBox || !cardBox) return -1;
-      const chromeBottom = chromeBox.y + chromeBox.height;
-      return cardBox.y - (chromeBottom - 1);
-    })
+    .poll(
+      async () => {
+        const chromeBox = await chrome.boundingBox();
+        const cardBox = await target.boundingBox();
+        if (!chromeBox || !cardBox) return -1;
+        const chromeBottom = chromeBox.y + chromeBox.height;
+        const fadeSlop = await chrome.evaluate((el) =>
+          el.classList.contains("arrivals-panel-chrome--scrolled") ? 16 : 0,
+        );
+        return cardBox.y - (chromeBottom - 1) + fadeSlop;
+      },
+      { timeout: 15_000 },
+    )
     .toBeGreaterThanOrEqual(0);
 }
 

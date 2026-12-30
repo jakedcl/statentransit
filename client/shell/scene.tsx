@@ -87,6 +87,8 @@ export type SceneState = {
   /** Latest `/api/vehicles` payload for the map (route sheet reuses this instead of per-route polls). */
   networkVehicles: CompactNetworkVehicle[] | null;
   networkVehiclesFetchedAt: string | null;
+  /** Set when `/api/live/board` reports `operator_failed` (map status while arrivals may still load). */
+  networkVehiclesFeedFailed: boolean;
   /** Home arrivals feed drives `/api/live/board` (map skips its own vehicle poll). */
   liveBoardPolling: boolean;
   /** Blue "you are here" dot. Owned by the shell (locate button); views leave it alone. */
@@ -127,6 +129,7 @@ export const EMPTY_SCENE: SceneState = {
   activeRoutes: null,
   networkVehicles: null,
   networkVehiclesFetchedAt: null,
+  networkVehiclesFeedFailed: false,
   liveBoardPolling: false,
   userLocation: null,
   userLocationIsCustom: false,

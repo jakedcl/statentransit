@@ -266,9 +266,9 @@ test.describe("location menu opens beside the home button", () => {
       page,
     }) => {
       await page.setViewportSize({ width: 375, height });
-      const vehicles = await stubDelayedVehicleFailures(page, 500);
       await mockLocationDenied(page);
       await mockNetworkMapApi(page);
+      const vehicles = await stubDelayedVehicleFailures(page, 500);
       const menuClicked = page.goto("/").then(() =>
         page.locator('[data-testid="home-location-control"] button').click(),
       );

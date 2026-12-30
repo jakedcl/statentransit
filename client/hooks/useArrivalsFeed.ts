@@ -249,12 +249,11 @@ export function useArrivalsFeed() {
       });
       if (request !== latestNearbyRequest.current) return;
       setLastFetchedAt(board.asOf);
-      if (board.feedStatus === "operator_failed") {
-        throw new Error("Bus positions unavailable");
-      }
+      const operatorFailed = board.feedStatus === "operator_failed";
       setScene({
-        networkVehicles: board.vehicles,
+        networkVehicles: operatorFailed ? [] : board.vehicles,
         networkVehiclesFetchedAt: board.vehiclesFetchedAt,
+        networkVehiclesFeedFailed: operatorFailed,
         activeRoutes: board.activeRoutes ? new Set(board.activeRoutes) : null,
       });
       setMonitoring((previous) =>
