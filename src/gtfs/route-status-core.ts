@@ -36,6 +36,25 @@ export function nyParts(date: Date) {
   };
 }
 
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/**
+ * Instant of `minutes` after the GTFS service-day origin for `ymd`.
+ * Origin is noon America/New_York minus 12h (local midnight except on DST days).
+ */
+export function nyServiceDayMinutesToUtcMs(ymd: string, minutes: number): number {
+  const y = Number(ymd.slice(0, 4));
+  const m = Number(ymd.slice(4, 6)) - 1;
+  const d = Number(ymd.slice(6, 8));
+  // Probe mid-afternoon UTC: DST switches at 2am local, so the offset there is
+  // the offset at local noon.
+  const probeLocal = nyParts(new Date(Date.UTC(y, m, d, 16)));
+  const offsetMs = (probeLocal.minutes - 16 * 60) * MINUTE_MS;
+  const origin = Date.UTC(y, m, d, 12) - offsetMs - 12 * HOUR_MS;
+  return origin + minutes * MINUTE_MS;
+}
+
 export function dateAddDaysYmd(ymd: string, delta: number): string {
   const y = Number(ymd.slice(0, 4));
   const m = Number(ymd.slice(4, 6)) - 1;
