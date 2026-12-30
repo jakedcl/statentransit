@@ -318,7 +318,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
           [lonMin, latMin],
           [lonMax, latMax],
         ],
-        { margin: options.margin ?? 12, maxZoom: options.maxZoom ?? 13 },
+        { margin: options.margin ?? 8, maxZoom: options.maxZoom ?? 13.5 },
       );
       clampNetworkMinZoom(map);
     },

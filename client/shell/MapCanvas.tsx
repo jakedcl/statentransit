@@ -380,8 +380,8 @@ export default function MapCanvas() {
           embed ||
           (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches);
         camera.fitNetwork({
-          margin: desktop ? 12 : 20,
-          maxZoom: desktop ? 13 : 10.85,
+          margin: desktop ? 6 : 18,
+          maxZoom: desktop ? 13.5 : 10.85,
         });
       }
       lastHomeFitPadRef.current = { top: pad.top, bottom: pad.bottom };

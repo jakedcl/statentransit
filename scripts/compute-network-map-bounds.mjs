@@ -8,7 +8,10 @@ import { join } from "node:path";
 
 const OUT_PATH = join(import.meta.dirname, "../config/network-map-bounds.generated.ts");
 
-const ROUTE_PAD_DEG = 0.03;
+/** Extra fit envelope beyond line geometry (degrees). South kept tight — routes end at Tottenville, not open bay. */
+const ROUTE_PAD_SOUTH_DEG = 0.01;
+const ROUTE_PAD_NORTH_DEG = 0.022;
+const ROUTE_PAD_LON_DEG = 0.022;
 const PAN_PAD_DEG = 0.12;
 
 /** @param {import('../src/data/network-map-lines.json').lines} lines */
@@ -40,10 +43,10 @@ export function boundsFromLineFeatures(lines) {
 
 export function writeNetworkMapBoundsFile({ south, north, west, east }) {
   const initial = {
-    latMin: round(south - ROUTE_PAD_DEG),
-    latMax: round(north + ROUTE_PAD_DEG),
-    lonMin: round(west - ROUTE_PAD_DEG),
-    lonMax: round(east + ROUTE_PAD_DEG),
+    latMin: round(south - ROUTE_PAD_SOUTH_DEG),
+    latMax: round(north + ROUTE_PAD_NORTH_DEG),
+    lonMin: round(west - ROUTE_PAD_LON_DEG),
+    lonMax: round(east + ROUTE_PAD_LON_DEG),
   };
   const max = {
     latMin: round(south - PAN_PAD_DEG),
