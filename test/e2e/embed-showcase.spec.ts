@@ -87,6 +87,7 @@ test.describe("SimBus Lite embed", () => {
     await expect(page.locator(".where-to-row")).toHaveCount(0);
     await expect(page.locator(".network-map-host")).toBeVisible();
     await expect(page.locator(".nearby-stops__head")).toContainText("Nearby stops");
+    await expect(page.locator(".welcome-page")).toHaveCount(0);
     await expect(page.locator(".arrivals-stop-list .stop-card--arrivals").first()).toBeVisible({
       timeout: 30_000,
     });

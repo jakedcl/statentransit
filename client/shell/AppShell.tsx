@@ -19,6 +19,7 @@ import {
 import { useDeviceGps } from "../hooks/useDeviceGps";
 import { SheetHeaderToolsProvider, SheetHeaderToolsSlot } from "./SheetHeaderTools";
 import { EmbedScaleRoot } from "./EmbedScaleRoot";
+import { WelcomeGpsOnEnter } from "../components/WelcomeGpsOnEnter";
 import { isEmbedSearch } from "../lib/embed-mode";
 import { SceneProvider, useScene } from "./scene";
 import { ServiceBusyBanner } from "./ServiceBusyBanner";
@@ -320,6 +321,7 @@ export function AppShell({
   const inner = (
     <SceneProvider>
       {embedShowcase ? null : <DeviceGpsSync />}
+      {embedShowcase ? null : <WelcomeGpsOnEnter />}
       <SheetProvider forceDesktop={embedShowcase}>
         <SheetHeaderToolsProvider>
           <Shell embedShowcase={embedShowcase}>{children}</Shell>
