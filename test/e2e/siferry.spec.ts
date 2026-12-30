@@ -242,7 +242,7 @@ test.describe("Staten Island Ferry", () => {
     await waitForMapSettled(page);
     expectCameraClose(await readCamera(page), before);
 
-    await page.locator(".sheet__back").tap();
+    await page.locator(".sheet__back").click();
     await expect(page).toHaveURL(/\/$/);
     await waitForMapSettled(page);
     expectCameraClose(await readCamera(page), before);
@@ -278,7 +278,7 @@ test.describe("Staten Island Ferry", () => {
     ).toBe(true);
     await expect.poll(() => terminalIsComfortablyVisible(page)).toBe(true);
 
-    await page.locator(".sheet__back").tap();
+    await page.locator(".sheet__back").click();
     await expect(page).toHaveURL(/\/$/);
     await waitForMapSettled(page);
     expectCameraClose(await readCamera(page), before);
