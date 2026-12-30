@@ -14,6 +14,20 @@ test.describe("welcome landing", () => {
     await expect(page.locator(".shell-map")).toHaveCount(0);
   });
 
+  test("counts buses from the live feed, and shows nothing when it is down", async ({ page }) => {
+    let feed: Record<string, unknown> = { feedStatus: "ok", vehicles: Array(35).fill({ route: "SIM1" }) };
+    await page.route("**/api/vehicles", (route) => route.fulfill({ json: feed }));
+    await page.goto("/welcome");
+    await expect(page.locator(".welcome-live-pill")).toHaveText("35 SIM buses running now");
+
+    feed = { feedStatus: "operator_failed", error: "feed_unavailable", vehicles: [] };
+    const answered = page.waitForResponse("**/api/vehicles");
+    await page.reload();
+    await answered;
+    await expect(page.locator(".welcome-headline")).toBeVisible();
+    await expect(page.locator(".welcome-live-pill")).toHaveCount(0);
+  });
+
   test("returning visitor with welcome seen goes straight to arrivals", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("st.welcomeSeen", "1");

@@ -35,6 +35,9 @@ export const NETWORK_VEHICLE_OPERATOR_REF = NETWORK_VEHICLE_OPERATOR_REFS[0];
 /** Worker Cache API TTL for bundled vehicle positions (seconds). */
 export const NETWORK_VEHICLES_CACHE_TTL_SECONDS = 30;
 
+/** How long the live board holds arrivals back for the bus feed before sending them without it. */
+export const LIVE_BOARD_VEHICLES_WAIT_MS = 2_000;
+
 /**
  * After fresh TTL expires, serve the last good bundle immediately and refresh in the background.
  */

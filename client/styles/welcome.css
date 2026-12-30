@@ -65,8 +65,14 @@ html.welcome-doc #app {
   text-wrap: balance;
 }
 
+/* Holds the pill's space, so a slow count doesn't push the buttons down. */
+.welcome-live {
+  min-height: calc(var(--lh-2) + 2 * var(--s-1));
+  margin-top: var(--s-4);
+}
+
 .welcome-live-pill {
-  margin: var(--s-4) 0 0;
+  margin: 0;
 }
 
 .welcome-live-pill__dot {
