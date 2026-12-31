@@ -84,8 +84,8 @@ test.describe("map filter bar", () => {
     await page.locator("#layers-toggle").click();
     const panel = page.getByRole("group", { name: "Choose lines" });
     await expect(page.getByTestId("map-filter-bar").getByRole("switch")).toHaveCount(0);
-    await expect(panel.getByRole("switch", { name: "Show buses" })).toBeVisible();
-    await expect(panel.getByRole("switch", { name: "Show lines not running now" })).toBeVisible();
+    await expect(panel.getByRole("switch", { name: "Show buses", exact: true })).toBeVisible();
+    await expect(panel.getByRole("switch", { name: "Show buses not running now" })).toBeVisible();
   });
 });
 

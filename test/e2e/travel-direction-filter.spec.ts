@@ -46,7 +46,7 @@ test.describe("travel direction filter (mobile)", () => {
     });
     const badge = page.getByTestId("line-filter-badge");
     const idleSwitch = (panel: Locator) =>
-      panel.getByRole("switch", { name: "Show lines not running now" });
+      panel.getByRole("switch", { name: "Show buses not running now" });
     // On Staten Island, so it starts to Manhattan.
     const expectClean = async () => {
       await expect(directionButton(page)).toHaveAccessibleName("Travel direction: To Manhattan", {
