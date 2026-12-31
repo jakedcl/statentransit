@@ -24,6 +24,21 @@ export const GTFS_DATA_FILES = [
   `${DATA_DIR}/network-map-lines.packed.json`,
   `${DATA_DIR}/mta-route-shapes.json`,
   `${DATA_DIR}/net/mta-nyct-sim.json`,
+  // `gtfs:build` also rebuilds the ferry schedules and planner files.
+  `${DATA_DIR}/agencies/nyc-dot-siferry-schedule.json`,
+  `${DATA_DIR}/agencies/nyc-ferry-schedule.json`,
+  `${DATA_DIR}/net/nyc-dot-siferry.json`,
+  `${DATA_DIR}/net/nyc-ferry.json`,
+];
+
+export const SIFERRY_REFRESH_FILES = [
+  `${DATA_DIR}/agencies/nyc-dot-siferry-schedule.json`,
+  `${DATA_DIR}/net/nyc-dot-siferry.json`,
+];
+
+export const NYCFERRY_REFRESH_FILES = [
+  `${DATA_DIR}/agencies/nyc-ferry-schedule.json`,
+  `${DATA_DIR}/net/nyc-ferry.json`,
 ];
 
 export function readJsonFile(root, relPath) {

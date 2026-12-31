@@ -3,6 +3,10 @@ name: Refresh GTFS data
 # Daily: MTA can publish the next service period before the current one ends.
 # 14:00 UTC catches East-coast morning and avoids overlapping nightly deploys.
 # A no-op refresh opens no PR.
+# Scheduled runs use GITHUB_TOKEN with the permissions below so they can open
+# and squash-merge chores/gtfs-data-refresh. workflow_dispatch stays available
+# for a dry run; a token that cannot start Actions gets 403 and does not change
+# the schedule trigger.
 on:
   schedule:
     - cron: "0 14 * * *"
@@ -21,6 +25,9 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
       pull_request_number: ${{ steps.openpr.outputs.pull-request-number }}
@@ -84,6 +91,8 @@ jobs:
   verify:
     needs: refresh
     if: needs.refresh.outputs.changed == 'true'
+    permissions:
+      contents: read
     uses: ./.github/workflows/verify.yml
     with:
       ref: chores/gtfs-data-refresh
@@ -97,6 +106,9 @@ jobs:
       needs.verify.result == 'success' &&
       (github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Squash-merge refresh PR to main
         env:
@@ -114,6 +126,8 @@ jobs:
     needs: [refresh, verify]
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Fail when refresh or verify did not succeed
         run: |
