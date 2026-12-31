@@ -446,9 +446,32 @@
 }
 
 .route-timeline__name {
+  flex: 1 1 8rem;
+  min-width: 0;
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   overflow-wrap: anywhere;
+}
+
+.route-timeline__when {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.route-timeline__when--scheduled {
+  color: var(--c-text-muted);
+  font-weight: var(--fw-regular);
+}
+
+.route-stops__none {
+  margin: 0 0 var(--s-3);
+  color: var(--c-text-muted);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
 }
 
 .route-timeline__link {
