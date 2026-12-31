@@ -18,4 +18,9 @@ if (typeof buildNetworkMapLinesArtifact !== "function") {
   throw new Error("build-network-map-lines.mjs did not export buildNetworkMapLinesArtifact");
 }
 
+const { buildAgencyNet } = await import("./net-patterns.mjs");
+if (typeof buildAgencyNet !== "function") {
+  throw new Error("net-patterns.mjs did not export buildAgencyNet");
+}
+
 console.log("gtfs build script imports ok");

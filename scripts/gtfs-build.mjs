@@ -26,6 +26,7 @@ import {
 import { isOnStatenIsland } from "../config/borough.ts";
 import { DEFAULT_AGENCY_ID, getAgency } from "../config/agencies.ts";
 import { mergeGtfsPeriods, nyYmd } from "./gtfs-period-merge.mjs";
+import { writeAgencyNetFile } from "./net-patterns.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 /** Commute-anchor stops for first/last departure windows in stopDepartures. */
@@ -34,6 +35,7 @@ const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
 /** Per-stop SIM timetable (separate file; format documented in gtfs-timetable.mjs). */
 const TIMETABLE_PATH = join(import.meta.dirname, "../src/data/gtfs-timetable.json");
+const NET_PATH = join(import.meta.dirname, "../src/data/net/mta-nyct-sim.json");
 /** Must match config/network-map.ts NETWORK_MAP_ROUTE_PREFIX (from agency registry). */
 const NETWORK_MAP_ROUTE_PREFIX = getAgency(DEFAULT_AGENCY_ID).routeShortPrefix;
 
@@ -754,6 +756,10 @@ async function main() {
   writeFileSync(NETWORK_MAP_PATH, JSON.stringify(merged.networkMap));
   console.log(
     `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(merged.networkMap).length / 1024).toFixed(1)} KiB) geometry=${merged.networkMap.geometry?.source}`,
+  );
+  const plannerNet = writeAgencyNetFile(gtfsDir, NET_PATH, { agency: "mta-nyct-sim" });
+  console.log(
+    `Wrote ${NET_PATH} (${(plannerNet.json.length / 1024).toFixed(1)} KiB) patterns=${plannerNet.net.patterns.length}`,
   );
 
   execSync(

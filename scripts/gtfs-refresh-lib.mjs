@@ -23,6 +23,7 @@ export const GTFS_DATA_FILES = [
   `${DATA_DIR}/network-map-lines.json`,
   `${DATA_DIR}/network-map-lines.packed.json`,
   `${DATA_DIR}/mta-route-shapes.json`,
+  `${DATA_DIR}/net/mta-nyct-sim.json`,
 ];
 
 export function readJsonFile(root, relPath) {
