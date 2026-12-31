@@ -1259,7 +1259,7 @@ body:has(.shell) {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 28px;
+  min-height: 32px;
   padding: 0;
   border: 0;
   cursor: grab;
@@ -1271,10 +1271,15 @@ body:has(.shell) {
 }
 
 .sheet__grabber {
-  width: 36px;
+  width: 44px;
   height: 5px;
   border-radius: var(--r-pill);
   background: var(--c-chrome-grabber);
+}
+
+.sheet[data-dragging] .sheet__grabber,
+.sheet__handle:active .sheet__grabber {
+  background: var(--c-on-chrome);
 }
 
 .sheet__handle:focus-visible {

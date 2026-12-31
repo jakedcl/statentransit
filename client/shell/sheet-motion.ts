@@ -105,6 +105,7 @@ export function createSheetMotion(sheet: HTMLElement, shell: HTMLElement): Sheet
 
   const rest = (h: number) => {
     stopAnimations();
+    delete sheet.dataset.dragging;
     moving = false;
     current = restHeight = h;
     setTarget(h);
@@ -131,10 +132,12 @@ export function createSheetMotion(sheet: HTMLElement, shell: HTMLElement): Sheet
     isMoving: () => moving,
     grab,
     drag(h) {
+      if (!("dragging" in sheet.dataset)) sheet.dataset.dragging = "";
       begin();
       place(h);
     },
     settle(h, velocity) {
+      delete sheet.dataset.dragging;
       grab();
       setTarget(h);
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

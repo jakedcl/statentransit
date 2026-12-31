@@ -120,11 +120,12 @@ test.describe("sheet touch drag", () => {
     await touch("touchStart", y);
     for (let d = 20; d <= 200; d += 20) await touch("touchMove", y - d);
 
-    // The first step only decides that this is a drag, so the sheet trails by at most that.
-    await expect.poll(async () => before.top - (await read()).top).toBeGreaterThan(175);
+    // Even a large first step costs only the small drag threshold.
+    await expect.poll(async () => before.top - (await read()).top).toBeGreaterThan(194);
     const during = await read();
     expect(before.top - during.top).toBeLessThanOrEqual(201);
     // Writing --sheet-h restyles every bus on the map, so it must wait for the landing.
+    await expect(sheet).toHaveAttribute("data-dragging", "");
     expect(during.sheetH).toBe(before.sheetH);
 
     await touch("touchMove", y - 260);
@@ -132,8 +133,35 @@ test.describe("sheet touch drag", () => {
     await expect(sheet).toHaveAttribute("data-snap", "full");
     await expect.poll(async () => (await read()).moving).toBe(false);
     const after = await read();
+    await expect(sheet).not.toHaveAttribute("data-dragging");
     expect(after.transform).toBe("");
     expect(after.sheetH).not.toBe(before.sheetH);
+  });
+
+  test("an upward swipe on short content expands the sheet", async ({ page }) => {
+    await page.addStyleTag({ content: ".arrivals-panel-body { display: none }" });
+    const content = page.locator(".sheet__content");
+    expect(await content.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+    await cdpTouchSwipe(page, 180, 720, 180, 460);
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "full");
+  });
+
+  test("a short fast flick from full stops halfway", async ({ page }) => {
+    const handle = page.locator(".sheet__handle");
+    await handle.click();
+    await expect(page.locator("[data-sheet-moving]")).toHaveCount(0);
+    const box = (await handle.boundingBox())!;
+    await touchSwipe(page, 150, box.y + 10, 150, box.y + 80, 3, 8);
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
+  });
+
+  test("sideways motion leaves the sheet in place on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const handle = page.locator(".sheet__handle");
+    const box = (await handle.boundingBox())!;
+    await touchSwipe(page, 60, box.y + 10, 260, box.y - 100, 4);
+    await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
   test("going back returns to where the list was", async ({ page }) => {

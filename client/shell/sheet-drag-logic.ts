@@ -20,9 +20,10 @@ export function releaseVelocity(samples: { t: number; y: number }[], now: number
 
 /** Rubber-band resistance when dragging past peek/full. */
 export function rubberBandHeight(height: number, min: number, max: number): number {
-  if (height < min) return min - (min - height) * 0.28;
-  if (height > max) return max + (height - max) * 0.28;
-  return height;
+  const edge = Math.max(min, Math.min(height, max));
+  const extra = height - edge;
+  // Gradually stiffen, keeping the handle reachable even after a long pull.
+  return edge + extra / (3 + Math.abs(extra) / 48);
 }
 
 export function nearestSnap(
@@ -46,8 +47,11 @@ export function snapFromRelease(
   velocityPxPerMs: number,
   heights: Record<SheetSnap, number>,
 ): SheetSnap {
-  // Positive velocity = finger moved up → sheet grows.
-  return nearestSnap(releasedHeight + velocityPxPerMs * 300, heights);
+  // Momentum adds at most one step. Crossing the middle still allows a long
+  // swipe to travel all the way between peek and full.
+  const step = Math.min(heights.half - heights.peek, heights.full - heights.half);
+  const travel = Math.sign(velocityPxPerMs) * Math.min(Math.abs(velocityPxPerMs) * 240, step);
+  return nearestSnap(releasedHeight + travel, heights);
 }
 
 export type DragIntent = "sheet" | "scroll";
@@ -100,14 +104,14 @@ export function pointerShouldYieldToNativeScroll(
 /** `touch-action` for the sheet body when content may use native overflow scrolling. */
 export const SHEET_SCROLL_TOUCH_ACTION = "pan-y";
 
-export type TouchCollapsePhase = "pending" | "collapse" | "yield";
+export type TouchDragPhase = "pending" | "drag" | "yield";
 
 /**
  * After the touch drag threshold on scrollable sheet content, decide whether to
- * take over the gesture for sheet collapse or leave native scrolling (momentum).
+ * take over the gesture for a sheet drag or leave native scrolling (momentum).
  * Uses `startScrollTop` from touchstart; `scrollTop` is current when threshold crossed.
  */
-export function touchCollapsePhaseAfterThreshold(opts: {
+export function touchDragPhaseAfterThreshold(opts: {
   startScrollTop: number;
   scrollTop: number;
   dy: number;
@@ -115,10 +119,10 @@ export function touchCollapsePhaseAfterThreshold(opts: {
   scrollAtHalf: boolean;
   scrollHeight: number;
   clientHeight: number;
-}): TouchCollapsePhase {
+}): TouchDragPhase {
   if (opts.startScrollTop > 0) return "yield";
   if (Math.abs(opts.dy) < SHEET_DRAG_THRESHOLD_PX) return "pending";
-  if (opts.dy < 0) return "yield";
+  if (opts.dy < 0 && opts.snap === "full") return "yield";
   const intent = dragIntentAfterThreshold({
     snap: opts.snap,
     scrollAtHalf: opts.scrollAtHalf,
@@ -128,5 +132,5 @@ export function touchCollapsePhaseAfterThreshold(opts: {
     fromHandleOrHeader: false,
     dy: opts.dy,
   });
-  return intent === "sheet" ? "collapse" : "yield";
+  return intent === "sheet" ? "drag" : "yield";
 }

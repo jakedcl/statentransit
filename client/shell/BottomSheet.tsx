@@ -20,7 +20,7 @@ import {
   SHEET_SCROLL_TOUCH_ACTION,
   sheetContentScrollable,
   snapFromRelease,
-  touchCollapsePhaseAfterThreshold,
+  touchDragPhaseAfterThreshold,
   type SheetSnap,
 } from "./sheet-drag-logic";
 import { createSheetMotion, type SheetMotion } from "./sheet-motion";
@@ -147,6 +147,7 @@ export function useSheetScrollAtHalf(): void {
 
 type DragState = {
   pointerId: number;
+  startX: number;
   startY: number;
   startH: number;
   active: boolean;
@@ -156,12 +157,13 @@ type DragState = {
   samples: { t: number; y: number }[];
 };
 
-type TouchCollapseState = {
+type TouchDragState = {
   identifier: number;
+  startX: number;
   startY: number;
   startScrollTop: number;
   startH: number;
-  phase: "pending" | "collapse" | "yield";
+  phase: "pending" | "drag" | "yield";
   samples: { t: number; y: number }[];
 };
 
@@ -179,7 +181,7 @@ export function BottomSheet({
   const sheetRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLElement>(null);
   const dragRef = useRef<DragState | null>(null);
-  const touchCollapseRef = useRef<TouchCollapseState | null>(null);
+  const touchDragRef = useRef<TouchDragState | null>(null);
   const suppressClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
   const motionRef = useRef<SheetMotion | null>(null);
@@ -243,7 +245,7 @@ export function BottomSheet({
       if (!motion) return;
       suppressClicks();
       const h = heightsRef.current;
-      const velocity = releaseVelocity(samples, performance.now());
+      const velocity = Math.max(-3, Math.min(3, releaseVelocity(samples, performance.now())));
       const target = snapFromRelease(motion.grab(), velocity, h);
       motion.settle(h[target], velocity);
       setSnap(target);
@@ -265,7 +267,9 @@ export function BottomSheet({
         /* gone */
       }
     }
-    if (drag.active) releaseSheet(drag.samples);
+    if (e.type === "pointercancel" && drag.active) {
+      motionRef.current?.settle(heightsRef.current[snapRef.current], 0);
+    } else if (drag.active) releaseSheet(drag.samples);
     // Caught mid-spring and let go without dragging: carry on to where it was headed.
     else if (drag.caught) motionRef.current?.settle(heightsRef.current[snapRef.current], 0);
   };
@@ -276,14 +280,19 @@ export function BottomSheet({
   ) => {
     if (desktop || layersOpenRef.current) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (!source.handleOrHeader && isInteractiveSheetTarget(e.target)) return;
+    if (dragRef.current || isInteractiveSheetTarget(e.target)) return;
 
     const motion = motionRef.current;
     if (!motion) return;
     const caught = motion.isMoving();
+    // Touch gets implicit capture. A mouse can leave the handle in one frame.
+    if (e.pointerType === "mouse" && e.isTrusted) {
+      (e.target as Element).setPointerCapture(e.pointerId);
+    }
 
     dragRef.current = {
       pointerId: e.pointerId,
+      startX: e.clientX,
       startY: e.clientY,
       startH: motion.grab(),
       active: false,
@@ -291,21 +300,13 @@ export function BottomSheet({
       fromHandleOrHeader: source.handleOrHeader,
       samples: [{ t: performance.now(), y: e.clientY }],
     };
-    if (source.handleOrHeader && !(e.target as Element).closest("[data-sheet-header]")) {
-      try {
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      } catch {
-        /* pointer already released */
-      }
-    }
   };
 
   const onPointerDown = (e: PointerEvent) => {
     // The click to swallow belongs to the last gesture; a new press is a real tap.
     suppressClickRef.current = false;
-    if ((e.target as Element).closest?.(".sheet__handle")) return;
-    const header = (e.target as Element).closest?.(".sheet__header");
-    if (header && (e.target as Element).closest("button, a, [role='button']")) return;
+
+    const header = (e.target as Element).closest?.(".sheet__handle, .sheet__header");
     const pinnedHeader = (e.target as Element).closest?.("[data-sheet-header]");
     const inContent = (e.target as Element).closest?.(".sheet__content");
     const scrollableNow = sheetContentScrollable(
@@ -325,10 +326,6 @@ export function BottomSheet({
     });
   };
 
-  const onHandlePointerDown = (e: PointerEvent) => {
-    beginPointerDrag(e, { handleOrHeader: true });
-  };
-
   const onPointerMove = (e: PointerEvent) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
@@ -337,7 +334,14 @@ export function BottomSheet({
       const threshold = drag.fromHandleOrHeader
         ? SHEET_HANDLE_THRESHOLD_PX
         : SHEET_DRAG_THRESHOLD_PX;
-      if (Math.abs(dy) < threshold) return;
+      const dx = Math.abs(e.clientX - drag.startX);
+      if (Math.max(dx, Math.abs(dy)) < threshold) return;
+      if (dx > Math.abs(dy)) {
+        suppressClicks();
+        dragRef.current = null;
+        if (drag.caught) motionRef.current?.settle(heightsRef.current[snapRef.current], 0);
+        return;
+      }
 
       const metrics = contentScrollMetrics();
       if (
@@ -356,14 +360,13 @@ export function BottomSheet({
         return;
       }
       drag.active = true;
-      // Start from here, not from the press, or the sheet jumps by the threshold.
-      drag.startY = e.clientY;
-      if (!drag.fromHandleOrHeader) {
-        try {
-          sheetRef.current?.setPointerCapture(e.pointerId);
-        } catch {
-          /* gone */
-        }
+      // Keep the first movement even if several frames arrived together.
+      drag.startY += Math.sign(dy) * threshold;
+      // Wait until a drag is certain so header buttons still receive taps.
+      try {
+        sheetRef.current?.setPointerCapture(e.pointerId);
+      } catch {
+        /* gone */
       }
     }
 
@@ -416,8 +419,9 @@ export function BottomSheet({
       const touch = e.touches[0];
       const motion = motionRef.current;
       if (!motion) return;
-      touchCollapseRef.current = {
+      touchDragRef.current = {
         identifier: touch.identifier,
+        startX: touch.clientX,
         startY: touch.clientY,
         startScrollTop: el.scrollTop,
         startH: motion.target(),
@@ -426,17 +430,18 @@ export function BottomSheet({
       };
     };
 
-    const finishTouchCollapse = (touch: Touch) => {
-      const state = touchCollapseRef.current;
+    const finishTouchDrag = (touch: Touch, cancelled: boolean) => {
+      const state = touchDragRef.current;
       if (!state || state.identifier !== touch.identifier) return;
       const phase = state.phase;
-      touchCollapseRef.current = null;
-      if (phase !== "collapse") return;
-      releaseSheet(state.samples);
+      touchDragRef.current = null;
+      if (phase !== "drag") return;
+      if (cancelled) motionRef.current?.settle(heightsRef.current[snapRef.current], 0);
+      else releaseSheet(state.samples);
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      const state = touchCollapseRef.current;
+      const state = touchDragRef.current;
       if (!state) return;
       const touch = Array.from(e.touches).find((t) => t.identifier === state.identifier);
       if (!touch) return;
@@ -444,9 +449,14 @@ export function BottomSheet({
 
       const dy = touch.clientY - state.startY;
       if (state.phase === "pending") {
-        if (Math.abs(dy) < SHEET_DRAG_THRESHOLD_PX) return;
+        const dx = Math.abs(touch.clientX - state.startX);
+        if (Math.max(dx, Math.abs(dy)) < SHEET_DRAG_THRESHOLD_PX) return;
+        if (dx > Math.abs(dy) || !e.cancelable) {
+          state.phase = "yield";
+          return;
+        }
         const metrics = contentScrollMetrics();
-        const phase = touchCollapsePhaseAfterThreshold({
+        const phase = touchDragPhaseAfterThreshold({
           startScrollTop: state.startScrollTop,
           scrollTop: metrics.scrollTop,
           dy,
@@ -459,9 +469,9 @@ export function BottomSheet({
           state.phase = "yield";
           return;
         }
-        if (phase !== "collapse") return;
-        state.phase = "collapse";
-        state.startY = touch.clientY;
+        if (phase !== "drag") return;
+        state.phase = "drag";
+        state.startY += Math.sign(dy) * SHEET_DRAG_THRESHOLD_PX;
         state.startH = motionRef.current?.grab() ?? state.startH;
       }
 
@@ -477,7 +487,7 @@ export function BottomSheet({
 
     const onTouchEnd = (e: TouchEvent) => {
       for (const touch of Array.from(e.changedTouches)) {
-        finishTouchCollapse(touch);
+        finishTouchDrag(touch, e.type === "touchcancel");
       }
     };
 
@@ -524,10 +534,6 @@ export function BottomSheet({
           aria-label={`Resize panel, now ${snap}`}
           onClick={onHandleClick}
           onKeyDown={onKeyDown}
-          onPointerDown={onHandlePointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
         >
           <span class="sheet__grabber" aria-hidden="true" />
         </button>

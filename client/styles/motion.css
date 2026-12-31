@@ -106,8 +106,10 @@
     scale: none;
   }
 
+  .sheet[data-dragging] .sheet__grabber,
   .sheet__handle:active .sheet__grabber {
-    scale: 1.25 1;
+    transition-duration: 90ms;
+    scale: 1.22 1.2;
   }
 
   /* --- Enter ------------------------------------------------------------- */
