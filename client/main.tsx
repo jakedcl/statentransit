@@ -6,3 +6,7 @@ import { App } from "./App";
 document.addEventListener("touchstart", () => undefined, { passive: true });
 
 render(<App />, document.getElementById("app")!);
+
+if (new URLSearchParams(location.search).get("planSpeed") === "1") {
+  void import("./lib/plan-speed").then((mod) => mod.runPlanSpeedCheck());
+}
