@@ -1,6 +1,6 @@
 import { Hono } from "hono";
+import { applySecurityHeaders } from "../config/security-headers";
 import { api, type AppEnv } from "./routes/api";
-import { EMBED_FRAME_ANCESTORS } from "./security/embed-framing";
 import { isSpaAppPath, isStaticAssetPath, ROBOTS_TXT } from "./spa-routes";
 
 const app = new Hono<AppEnv>();
@@ -34,7 +34,7 @@ app.all("*", async (c) => {
   const headers = new Headers(index.headers);
   headers.set("Cache-Control", "no-cache");
   if (isSpaAppPath(path)) {
-    headers.set("Content-Security-Policy", EMBED_FRAME_ANCESTORS);
+    applySecurityHeaders(headers);
   }
   return new Response(index.body, {
     status: isSpaAppPath(path) ? 200 : 404,
