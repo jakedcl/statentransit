@@ -1,6 +1,9 @@
 import "./fonts.css";
 import { render } from "preact";
 import { App } from "./App";
+import { installChunkReloadGuard } from "./lib/reload-once";
+
+installChunkReloadGuard();
 
 // iOS Safari only applies :active styles when the page listens for touches.
 document.addEventListener("touchstart", () => undefined, { passive: true });

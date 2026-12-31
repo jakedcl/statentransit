@@ -260,6 +260,11 @@ export async function fetchRoutesStatus(
   return getJson(`/api/routes/status${q}`);
 }
 
+const activeRouteRequests = new Map<
+  string,
+  Promise<{ routes: string[]; byDirection?: [string[], string[]] }>
+>();
+
 /** Routes with a scheduled departure in the service window (every SIM route). */
 export async function fetchActiveRoutes(
   travelDirection: import("@config/travel-direction-filter").TravelDirectionFilter = "all",
@@ -270,7 +275,14 @@ export async function fetchActiveRoutes(
       ? `?travelDirection=${encodeURIComponent(travelDirection)}`
       : "";
   const time = at ? `${q ? "&" : "?"}at=${encodeURIComponent(at.toISOString())}` : "";
-  return getJson(`/api/routes/active${q}${time}`);
+  const path = `/api/routes/active${q}${time}`;
+  const pending = activeRouteRequests.get(path);
+  if (pending) return pending;
+  const request = getJson<{ routes: string[]; byDirection?: [string[], string[]] }>(path).finally(
+    () => activeRouteRequests.delete(path),
+  );
+  activeRouteRequests.set(path, request);
+  return request;
 }
 
 export async function fetchNearbyRoutes(
