@@ -1,0 +1,4 @@
+service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
+CA_D6-Weekday-SDon,1,1,1,1,1,0,0,20261012,20261231
+CA_D6-Saturday,0,0,0,0,0,1,0,20261017,20270102
+CA_D6-Sunday,0,0,0,0,0,0,1,20261018,20270101

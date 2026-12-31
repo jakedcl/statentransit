@@ -1,0 +1,15 @@
+service_id,date,exception_type
+CA_D6-Weekday-SDon,20261126,2
+CA_D6-Weekday-SDon,20261127,2
+CA_D6-Weekday-SDon,20261225,2
+CA_D6-Weekday-SDon,20261012,2
+CA_D6-Weekday-SDon,20261103,2
+CA_D6-Weekday-SDon,20261111,2
+CA_D6-Weekday-SDon,20261224,2
+CA_D6-Weekday-SDon,20261228,2
+CA_D6-Weekday-SDon,20261229,2
+CA_D6-Weekday-SDon,20261230,2
+CA_D6-Weekday-SDon,20261231,2
+CA_D6-Sunday,20261126,1
+CA_D6-Sunday,20261225,1
+CA_D6-Sunday,20270101,1

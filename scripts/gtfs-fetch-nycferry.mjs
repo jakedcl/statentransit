@@ -26,6 +26,7 @@ import { pathToFileURL } from "node:url";
 import { getAgency } from "../config/agencies.ts";
 import { formatNamespacedStopId } from "../src/gtfs/agency-types.ts";
 import { parseCsv } from "./gtfs-csv.mjs";
+import { writeAgencyNetFile } from "./net-patterns.mjs";
 
 const AGENCY_ID = "nyc-ferry";
 const FEED_URL = getAgency(AGENCY_ID).feedStaticUrl;
@@ -35,6 +36,7 @@ const OUT_PATH = join(
   import.meta.dirname,
   "../src/data/agencies/nyc-ferry-schedule.json",
 );
+const NET_PATH = join(import.meta.dirname, "../src/data/net/nyc-ferry.json");
 const STRICT =
   process.env.NYCFERRY_REFRESH_STRICT === "1" ||
   process.env.GTFS_REFRESH_STRICT === "1";
@@ -263,6 +265,15 @@ function main() {
     writeFileSync(outPath, json);
     console.log(
       `Wrote ${outPath} (${(json.length / 1024).toFixed(1)} KiB) stops=${bundle.terminals.length} routes=${bundle.routes.length} sg=${Object.values(bundle.departures).reduce((n, byStop) => n + (byStop["137"]?.length ?? 0), 0)}`,
+    );
+    const netOut =
+      argValue("--net-out") ??
+      (outPath === OUT_PATH ? NET_PATH : join(dirname(outPath), "nyc-ferry-net.json"));
+    const plannerNet = writeAgencyNetFile(gtfsDir, netOut, {
+      agency: "nyc-ferry",
+    });
+    console.log(
+      `Wrote ${netOut} (${(plannerNet.json.length / 1024).toFixed(1)} KiB) patterns=${plannerNet.net.patterns.length}`,
     );
   } catch (err) {
     if (!STRICT && existsSync(OUT_PATH) && !fromDir) {
