@@ -111,6 +111,26 @@ export async function fetchStopInfo(stopId: string): Promise<StopInfoPayload> {
   return getJson(`/api/stops/${encodeURIComponent(stopId)}`);
 }
 
+export type LiveFerryStop = [stopId: string, at: number, skipped?: 1];
+
+export type LiveFerryTrip = {
+  id: string;
+  canceled?: true;
+  boat?: string;
+  stops: LiveFerryStop[];
+};
+
+export type LiveFerryPayload = {
+  at: number;
+  feedAt: number | null;
+  trips: LiveFerryTrip[] | null;
+};
+
+/** NYC Ferry trip updates for the planner. `trips: null` means the feed failed. */
+export function fetchLiveFerry(): Promise<LiveFerryPayload> {
+  return getJson<LiveFerryPayload>("/api/live/ferry");
+}
+
 export async function fetchStopsMonitoring(
   stopIds: string[],
   at?: Date,

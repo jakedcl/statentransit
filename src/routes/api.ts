@@ -22,6 +22,7 @@ import {
 } from "./route-routes";
 import { liveBoardHandler } from "./live-board-routes";
 import { scheduleDeparturesHandler } from "./schedule-routes";
+import { ferryLiveHandler } from "./ferry-live-routes";
 import { ferryVehiclesHandler } from "./ferry-vehicles-routes";
 import {
   stopInfoHandler,
@@ -73,6 +74,7 @@ api.get("/network/lines", networkMapLinesHandler);
 api.get("/routes/:routeRef/layout", routeLayoutHandler);
 api.get("/vehicles", networkVehiclesHandler);
 api.get("/live/board", liveBoardHandler);
+api.get("/live/ferry", ferryLiveHandler);
 api.get("/schedule/departures", scheduleDeparturesHandler);
 api.get("/ferry/vehicles", ferryVehiclesHandler);
 
