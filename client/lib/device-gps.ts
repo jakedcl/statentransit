@@ -9,7 +9,22 @@ export type DeviceGpsFix = {
   accuracyMeters: number;
   /** Degrees clockwise from true north; null when the device did not report heading. */
   heading: number | null;
+  /** When we heard it (ms). */
+  at: number;
 };
+
+/**
+ * `live`: a recent reading. `checking`: asking the device now, and the last one is old.
+ * `lost`: it didn't answer. `denied`: location is turned off for this site.
+ */
+export type GpsState = "live" | "checking" | "lost" | "denied";
+
+/** Older than this, the dot goes gray until the device answers again. */
+export const GPS_RECENT_MS = 2 * 60_000;
+
+export function gpsFixIsRecent(fix: DeviceGpsFix | null, now = Date.now()): boolean {
+  return fix != null && now - fix.at < GPS_RECENT_MS;
+}
 
 export const MIN_ACCURACY_CIRCLE_METERS = 8;
 export const MAX_ACCURACY_CIRCLE_METERS = 4_000;
@@ -34,6 +49,7 @@ export function deviceGpsFromCoords(
     lon: longitude,
     accuracyMeters,
     heading: headingDeg,
+    at: Date.now(),
   };
 }
 
@@ -52,7 +68,7 @@ export function applyDeviceGpsFix(
   if (options.updateUserLocation) {
     saveGpsUserLocation(fix.lat, fix.lon);
   }
-  const patch: Partial<SceneState> = { deviceGps: fix };
+  const patch: Partial<SceneState> = { deviceGps: fix, gpsState: "live" };
   if (options.updateUserLocation) {
     patch.userLocation = { lat: fix.lat, lon: fix.lon };
     patch.userLocationIsCustom = false;

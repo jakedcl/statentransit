@@ -27,7 +27,6 @@ import { isInSimServiceArea } from "@config/sim-service-area";
 import { locateDevice } from "../lib/device-position";
 import { useScene } from "../shell/scene";
 import {
-  isCustomUserLocation,
   readUserLocation,
   saveNearMeWalkContext,
 } from "../lib/user-location";
@@ -36,7 +35,6 @@ import { useOnlineStatus } from "./useOnlineStatus";
 import { useVisiblePolling } from "./useVisiblePolling";
 
 const NEARBY_POLL_MS = 30_000;
-const LOCATION_STALE_MS = 2 * 60_000;
 /** By now a bus feed that was still loading has usually landed in the Worker's cache. */
 const PENDING_BUSES_RETRY_MS = 12_000;
 
@@ -408,18 +406,6 @@ export function useArrivalsFeed(at?: Date) {
     routeAllowed,
     userLocationAtHub,
   ]);
-
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState !== "visible") return;
-      const stored = readUserLocation();
-      if (!stored?.at || isCustomUserLocation(stored)) return;
-      const age = Date.now() - new Date(stored.at).getTime();
-      if (age >= LOCATION_STALE_MS) requestLocation();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [requestLocation]);
 
   return {
     fixtureMode,

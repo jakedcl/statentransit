@@ -15,6 +15,7 @@ import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
 import { defaultMapAgencyToggles } from "@config/agencies";
 import type { Trip } from "@planner";
+import type { DeviceGpsFix, GpsState } from "../lib/device-gps";
 import type { CompactNetworkVehicle } from "../lib/types";
 import { isEmbedSearch } from "../lib/embed-mode";
 import {
@@ -30,12 +31,7 @@ import {
 
 export type LatLon = { lat: number; lon: number };
 
-export type DeviceGps = {
-  lat: number;
-  lon: number;
-  accuracyMeters: number;
-  heading: number | null;
-};
+export type DeviceGps = DeviceGpsFix;
 
 /** A planned trip the map should draw. */
 export type SceneTrip = {
@@ -129,6 +125,8 @@ export type SceneState = {
   locationPick: LatLon | null;
   /** Live device fix for the blue map dot (independent of a saved custom pin). */
   deviceGps: DeviceGps | null;
+  /** Whether the GPS dot can be trusted. Setting `checking` asks the device again. */
+  gpsState: GpsState;
   /**
    * Nearby arrivals search radius in miles (`null` = uncapped nearest list).
    * Drives the map ring via `arrivalsNearRadiusMeters`.
@@ -170,6 +168,7 @@ export const EMPTY_SCENE: SceneState = {
   locateMenuOpenRequest: false,
   locationPick: null,
   deviceGps: null,
+  gpsState: "live",
   arrivalsNearMiles: null,
 };
 
@@ -208,6 +207,7 @@ function initialScene(): SceneState {
     ...followLocation(EMPTY_SCENE, userLocation),
     ...ferryToggles,
     userLocation,
+    gpsState: userLocation ? "checking" : "live",
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     userLocationAtHub: stored ? isHubUserLocation(stored) : false,
     gpsOutsideServiceArea: stored ? storedOutsideServiceArea(stored) : false,

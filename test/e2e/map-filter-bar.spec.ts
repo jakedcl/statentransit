@@ -164,7 +164,14 @@ test.describe("map filter bar layout desktop", () => {
       ".maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib",
       "attribution strip",
     );
-    // In the corner, level with the bar.
+    // The button is in the map's top-left corner, beside the panel and level with the controls.
+    const bar = (await page.locator("#map-filter-bar").boundingBox())!;
+    const panel = (await page.locator(".sheet").boundingBox())!;
+    const controls = (await page.locator("[data-map-controls]").boundingBox())!;
+    expect(bar.x - (panel.x + panel.width)).toBeGreaterThanOrEqual(0);
+    expect(bar.x - (panel.x + panel.width)).toBeLessThanOrEqual(24);
+    expect(Math.abs(bar.y - controls.y)).toBeLessThanOrEqual(2);
+    // The map credit stays in the bottom-right corner.
     const credit = (await page.locator(".maplibregl-ctrl-attrib").boundingBox())!;
     expect(1280 - (credit.x + credit.width)).toBeLessThanOrEqual(16);
     expect(800 - (credit.y + credit.height)).toBeLessThanOrEqual(16);

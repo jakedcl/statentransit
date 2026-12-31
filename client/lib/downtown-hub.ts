@@ -13,7 +13,7 @@ export const DOWNTOWN_HUB_NEAR_STOP = titleCaseMtaLabel(DOWNTOWN_HUB.nearStopNam
 /** One tap: make the Downtown hub the app's location (Nearby + map), until GPS or a pin replaces it. */
 export function applyDowntownHubLocation(
   setScene: (patch: Partial<SceneState>) => void,
-  options?: { outsideServiceArea?: boolean },
+  options?: { outsideServiceArea?: boolean; keepView?: boolean },
 ): void {
   const { lat, lon } = DOWNTOWN_HUB;
   const outsideServiceArea = options?.outsideServiceArea ?? false;
@@ -24,6 +24,6 @@ export function applyDowntownHubLocation(
     userLocationAtHub: true,
     gpsOutsideServiceArea: outsideServiceArea,
     locationPick: null,
-    focus: { lat, lon, zoom: 15 },
+    ...(options?.keepView ? {} : { focus: { lat, lon, zoom: 15 } }),
   });
 }

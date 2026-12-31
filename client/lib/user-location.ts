@@ -108,11 +108,43 @@ export function storedLocationPrefillsTripStart(
   return row.source === "custom" && Boolean(row.label?.trim());
 }
 
-/** Stored coords locateStart may use; hub/out-of-area explore coords are ignored. */
+/** How long ago the spot was saved; Infinity when the row has no usable time. */
+export function storedLocationAgeMs(row: StoredUserLocation, now = Date.now()): number {
+  const at = Date.parse(row.at);
+  return Number.isFinite(at) ? now - at : Number.POSITIVE_INFINITY;
+}
+
+/** A trip must not start from where you were this long ago. */
+const TRIP_START_MAX_AGE_MS = 5 * 60_000;
+/** A picked spot this old may be left over from an earlier trip. */
+export const PICKED_SPOT_OLD_MS = 3 * 60 * 60_000;
+
+/** True when a picked spot is hours old, so it is worth asking whether you still want it. */
+export function pickedSpotIsOld(
+  row: StoredUserLocation | null | undefined,
+  now = Date.now(),
+): boolean {
+  return (
+    row != null &&
+    isCustomUserLocation(row) &&
+    !storedOutsideServiceArea(row) &&
+    storedLocationAgeMs(row, now) >= PICKED_SPOT_OLD_MS
+  );
+}
+
+/** Keep the picked spot: restarts its clock. */
+export function touchStoredUserLocation() {
+  const row = readUserLocation();
+  if (row) safeWrite(LOCATION_KEY, { ...row, at: new Date().toISOString() });
+}
+
+/** Stored coords locateStart may use; hub, out-of-area and old GPS coords are ignored. */
 export function storedLocationForTripPlannerLocate(
   row: StoredUserLocation | null | undefined,
+  now = Date.now(),
 ): StoredUserLocation | null {
   if (!row) return null;
+  if (!isCustomUserLocation(row) && storedLocationAgeMs(row, now) > TRIP_START_MAX_AGE_MS) return null;
   if (storedOutsideServiceArea(row) || isHubUserLocation(row)) return null;
   return row;
 }

@@ -163,6 +163,11 @@
   will-change: transform, opacity;
 }
 
+/* Where you last were, until the device answers again. */
+.network-user-location--old .network-user-location__halo {
+  display: none;
+}
+
 .network-user-location__cone {
   position: absolute;
   left: 50%;
@@ -186,6 +191,7 @@
   border-radius: 50%;
   background: var(--c-map-location);
   border: 3px solid #fff;
+  transition: background-color var(--dur-fast) linear;
   box-shadow:
     0 0 0 0.5px rgba(11, 31, 61, 0.12),
     0 2px 6px rgba(11, 31, 61, 0.32);
@@ -196,6 +202,10 @@
   content: "";
   position: absolute;
   inset: -11px;
+}
+
+.network-user-location--old .network-user-location__dot {
+  background: var(--c-text-muted);
 }
 
 .network-location-pick .network-user-location__halo {

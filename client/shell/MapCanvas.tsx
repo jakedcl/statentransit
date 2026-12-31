@@ -264,6 +264,11 @@ function gpsDotPosition(deviceGps: DeviceGps | null, fallback: { lat: number; lo
   return null;
 }
 
+/** False when the GPS dot marks where you were, not where you are. */
+function dotIsLive(scene: SceneState): boolean {
+  return scene.userLocationIsCustom || scene.gpsState === "live";
+}
+
 function syncNearbyRadius(
   handle: ReturnType<typeof createNetworkMaplibre> | null,
   path: string,
@@ -275,6 +280,7 @@ function syncNearbyRadius(
   const show =
     onHome &&
     Boolean(loc) &&
+    dotIsLive(scene) &&
     !scene.locationPick &&
     scene.trip == null &&
     !scene.embedShowcase;
@@ -1453,6 +1459,7 @@ export default function MapCanvas() {
           camera.restorePose(saved);
           const clear = () => {
             restoringCameraRef.current = false;
+            if (homeMap && cameraPathRef.current === path) cameraRef.current?.limitPan();
             if (cameraRef.current) {
               const pose = cameraRef.current.readPose();
               saveCameraPose(cameraKeyRef.current, pose);
@@ -1464,9 +1471,11 @@ export default function MapCanvas() {
         } else {
           // Pose can already match while detail chrome still owns map padding.
           camera.syncPadding();
+          if (homeMap) camera.limitPan();
         }
       } else {
         camera.syncPadding();
+        if (homeMap) camera.limitPan();
       }
     } else {
       cameraPathRef.current = path;
@@ -1681,7 +1690,7 @@ export default function MapCanvas() {
     if (!mapReady || !map) return;
     const showGpsDot =
       !scene.locationPick && !scene.userLocationIsCustom && Boolean(scene.deviceGps ?? scene.userLocation);
-    handleRef.current?.setGpsAccuracy(showGpsDot ? scene.deviceGps : null);
+    handleRef.current?.setGpsAccuracy(showGpsDot && dotIsLive(scene) ? scene.deviceGps : null);
 
     if (!showGpsDot) {
       userMarkerRef.current?.remove();
@@ -1705,9 +1714,11 @@ export default function MapCanvas() {
     }
     const userEl = userMarkerRef.current.getElement();
     syncUserLocationMarkerStacking(userEl);
-    syncUserDotHeading(userEl, pos.heading);
+    userEl.classList.toggle("network-user-location--old", !dotIsLive(scene));
+    syncUserDotHeading(userEl, dotIsLive(scene) ? pos.heading : null);
   }, [
     scene.deviceGps,
+    scene.gpsState,
     scene.userLocation,
     scene.userLocationIsCustom,
     scene.locationPick,
@@ -2006,6 +2017,7 @@ export default function MapCanvas() {
     scene.userLocation,
     scene.userLocationIsCustom,
     scene.deviceGps,
+    scene.gpsState,
     scene.locationPick,
     scene.trip,
     scene.arrivalsNearMiles,
