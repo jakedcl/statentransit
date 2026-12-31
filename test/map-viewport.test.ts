@@ -8,6 +8,7 @@ import {
   NETWORK_MAP_MAX_BOUNDS,
 } from "../config/network-map.ts";
 import {
+  panBoundsAroundView,
   addPaddingMargin,
   boundsLngLatAroundPoint,
   paddingFromObstacles,
@@ -117,5 +118,19 @@ describe("network map bounds", () => {
     expect(west).toBeLessThan(-74);
     expect(east).toBeGreaterThan(-74);
     expect(east).toBeLessThan(-73.84);
+  });
+});
+
+describe("panBoundsAroundView", () => {
+  const usual: [[number, number], [number, number]] = [[-74.4, 40.4], [-73.8, 40.9]];
+
+  it("keeps the usual limits when the view is well inside them", () => {
+    expect(panBoundsAroundView(usual, [[-74.2, 40.6], [-74.1, 40.7]])).toEqual(usual);
+  });
+
+  it("widens only the sides the view crosses", () => {
+    const [[west, south], [east, north]] = panBoundsAroundView(usual, [[-74.2, 40.2], [-74, 40.6]]);
+    expect([west, east, north]).toEqual([-74.4, -73.8, 40.9]);
+    expect(south).toBeCloseTo(40);
   });
 });

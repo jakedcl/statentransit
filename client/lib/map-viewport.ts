@@ -276,7 +276,26 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   return padding;
 }
 
+/**
+ * Pan limits after a fit that had to leave the usual ones: those plus what is on screen now,
+ * with half a screen to spare so the sheet can still move the center.
+ */
+export function panBoundsAroundView(
+  usual: [[number, number], [number, number]],
+  view: [[number, number], [number, number]],
+): [[number, number], [number, number]] {
+  const [[west, south], [east, north]] = view;
+  const lon = (east - west) / 2;
+  const lat = (north - south) / 2;
+  return [
+    [Math.min(usual[0][0], west - lon), Math.min(usual[0][1], south - lat)],
+    [Math.max(usual[1][0], east + lon), Math.max(usual[1][1], north + lat)],
+  ];
+}
+
 export type MapCamera = {
+  /** Back to the usual pan limits, after a route or trip fit widened them. */
+  limitPan: () => void;
   getPadding: () => Required<PaddingOptions>;
   syncPadding: () => Required<PaddingOptions>;
   readPose: () => CameraPose;
@@ -370,7 +389,28 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
     mapHost.dataset.cameraAnim = String(n);
   };
 
+  // Only the latest fit may set the limits: stopping an old one fires its moveend too.
+  let panLimit = 0;
+  const limitPanAfterFit = (limit: number, duration: number) => {
+    const apply = () => {
+      if (limit !== panLimit) return;
+      const [[west, south], [east, north]] = map.getBounds().toArray() as [
+        [number, number],
+        [number, number],
+      ];
+      map.setMaxBounds(
+        panBoundsAroundView(networkMapMaxBoundsLngLat(), [[west, south], [east, north]]),
+      );
+    };
+    if (duration <= 0) apply();
+    else map.once("moveend", apply);
+  };
+
   return {
+    limitPan() {
+      panLimit += 1;
+      map.setMaxBounds(networkMapMaxBoundsLngLat());
+    },
     getPadding: () => padding,
     syncPadding: refresh,
     readPose: () => readCameraPose(map),
@@ -443,6 +483,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       padding = base;
       const margin = options.margin ?? 0;
       const savedMinZoom = options.relaxMaxBounds ? map.getMinZoom() : null;
+      const limit = ++panLimit;
       if (options.relaxMaxBounds) {
         map.setMaxBounds(null);
         map.setMinZoom(0);
@@ -468,6 +509,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       });
       if (options.relaxMaxBounds && savedMinZoom != null) {
         map.setMinZoom(savedMinZoom);
+        limitPanAfterFit(limit, options.duration ?? 0);
       }
     },
     fitNetwork(options = {}) {
@@ -508,6 +550,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       padding = base;
       const margin = options.margin ?? TRIP_FIT_MARGIN_PX;
       const savedMinZoom = map.getMinZoom();
+      const limit = ++panLimit;
       map.setMaxBounds(null);
       map.setMinZoom(0);
       // Keep camera padding on the measured insets so a later syncPadding() is a no-op
@@ -526,6 +569,7 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       };
       if (ms <= 0) restoreFloor();
       else map.once("moveend", restoreFloor);
+      limitPanAfterFit(limit, ms);
     },
     frameRouteBuses(buses) {
       if (!buses.length) return false;
@@ -537,7 +581,11 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
       padding = base;
       const pad = { ...base };
       if (controls?.width) pad.right = Math.max(pad.right, rect.right - controls.left);
-      if (bar?.height) pad.bottom = Math.max(pad.bottom, rect.bottom - bar.top);
+      if (bar?.height) {
+        // Above the sheet on phones, in the top corner on desktop.
+        if (bar.top - rect.top < rect.height / 4) pad.top = Math.max(pad.top, bar.bottom - rect.top);
+        else pad.bottom = Math.max(pad.bottom, rect.bottom - bar.top);
+      }
       const safe = addPaddingMargin(pad, 28);
       map.setPadding(base);
       if (rect.width <= safe.left + safe.right || rect.height <= safe.top + safe.bottom) {

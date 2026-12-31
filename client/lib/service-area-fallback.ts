@@ -9,8 +9,9 @@ export const STATEN_ISLAND_EXPLORE_LABEL = "Staten Island";
 /** Downtown hub as the default Nearby view when live GPS is outside the SIM corridor. */
 export function applyOutOfAreaGpsFallback(
   setScene: (patch: Partial<SceneState>) => void,
+  options?: { keepView?: boolean },
 ): void {
-  applyDowntownHubLocation(setScene, { outsideServiceArea: true });
+  applyDowntownHubLocation(setScene, { outsideServiceArea: true, ...options });
   setScene({ deviceGps: null });
 }
 

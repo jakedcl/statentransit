@@ -118,7 +118,7 @@ export function useSheetSnap(snap: SheetSnap | null): void {
  * goes back to the snap it had before when the mode ends (confirm or cancel). Desktop has
  * a sidebar instead of a sheet, so nothing moves there.
  */
-export function useSheetCollapsedWhile(active: boolean): void {
+export function useSheetCollapsedWhile(active: boolean): () => SheetSnap | null {
   const { snap, setSnap, desktop } = useSheet();
   const snapRef = useRef(snap);
   snapRef.current = snap;
@@ -135,6 +135,12 @@ export function useSheetCollapsedWhile(active: boolean): void {
       restoreRef.current = null;
     }
   }, [active, desktop, setSnap]);
+  /** Forget the snap to go back to, and return it, when the caller moves the sheet itself. */
+  return useCallback(() => {
+    const restore = restoreRef.current;
+    restoreRef.current = null;
+    return restore;
+  }, []);
 }
 
 export function useSheetScrollAtHalf(): void {

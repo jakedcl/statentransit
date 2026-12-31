@@ -33,6 +33,7 @@ import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { useLineFilter } from "../lib/line-filter";
 import { applyDowntownHubLocation } from "../lib/downtown-hub";
 import { NearbyLocationNote } from "../components/NearbyLocationNote";
+import { LocationFreshnessNote } from "../components/LocationFreshnessNote";
 import { NearbyStopsLocationLabel } from "../components/NearbyStopsLocationLabel";
 import { FerryNearbyCard } from "../components/FerryCard";
 import { useFerryNearby } from "../hooks/useFerryNearby";
@@ -253,6 +254,10 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
         ) : null}
 
         <MapFilterNotes />
+
+        {!at && geoPhase === "ready" ? (
+          <LocationFreshnessNote onUseMyLocation={requestLocation} />
+        ) : null}
 
         {showingSkeletons ? (
           <section class="nearby-stops" aria-busy="true" aria-labelledby={NEARBY_TITLE_ID}>

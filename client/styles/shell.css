@@ -1426,14 +1426,21 @@ body:has(.shell) {
     right: var(--s-4);
   }
 
+  /* The favorites strip starts after the direction button. */
+  .shell:has(.map-filter-bar:not([hidden])) .floating-bar {
+    left: calc(var(--panel-w) + var(--s-4) + 110px + var(--s-2));
+  }
+
   .shell {
     --map-filter-bar-h: 44px;
   }
 
+  /* Top-left corner of the map, level with the controls on the right. */
   .map-filter-bar {
     left: calc(var(--panel-w) + var(--s-4));
     right: auto;
-    bottom: var(--s-4);
+    top: var(--map-chrome-inset-top);
+    bottom: auto;
     width: max-content;
     max-width: calc(100vw - var(--panel-w) - 2 * var(--s-4));
     overflow: visible;
@@ -1449,7 +1456,7 @@ body:has(.shell) {
   }
 
   .shell:has(.map-filter-bar) .shell-map__status {
-    bottom: calc(var(--s-4) + var(--map-filter-bar-h) + var(--s-3) + 2.75rem);
+    bottom: var(--s-4);
   }
 
   .shell-map__status {
@@ -1481,7 +1488,7 @@ body:has(.shell) {
   }
 
   .shell:has(.map-filter-bar) .maplibregl-ctrl-bottom-left {
-    bottom: calc(var(--map-filter-bar-h) + var(--s-4) + var(--s-3));
+    bottom: var(--s-4);
     margin-bottom: 0;
   }
 

@@ -265,7 +265,14 @@ export function LocationMenuControl({
 
   const pickSuggestions = useLocationPickerSuggestions(pickQuery, customOpen);
   const pickPoint = locationPick ?? userLocation;
-  useSheetCollapsedWhile(customOpen);
+  const takePickRestoreSnap = useSheetCollapsedWhile(customOpen);
+  // The menu raised the sheet from peek, so it goes back there when the menu closes.
+  const raisedFromPeek = useRef(false);
+  useEffect(() => {
+    if (panel || !raisedFromPeek.current) return;
+    raisedFromPeek.current = false;
+    if (snap === "half") setSnap("peek");
+  }, [panel, snap, setSnap]);
 
   useLayoutEffect(() => {
     if (!customOpen) return;
@@ -338,18 +345,18 @@ export function LocationMenuControl({
     });
   }, [setScene]);
 
-  const onLocateClick = useCallback(() => {
-    setPanel((open) => open === "location" ? null : "location");
-  }, []);
-
   const openCustomPicker = useCallback(() => {
     setPanel(null);
+    if (raisedFromPeek.current) {
+      raisedFromPeek.current = false;
+      setSnap("peek");
+    }
     const seed = userLocation ?? { lat: 40.579, lon: -74.15 };
     setScene({ locationPick: seed, focus: { ...seed, zoom: 14 } });
     setPickQuery("");
     setPickLabel(null);
     setCustomOpen(true);
-  }, [setScene, userLocation]);
+  }, [setScene, setSnap, userLocation]);
 
   useEffect(() => {
     if (!locateCustomPickerOpen) return;
@@ -368,6 +375,24 @@ export function LocationMenuControl({
     setScene({ locationPick: null });
     setPickQuery("");
     setPickLabel(null);
+  };
+
+  const togglePanel = (next: "location" | "clock") => {
+    if (panel === next) {
+      setPanel(null);
+      return;
+    }
+    // The panel folds out under the search row. With the sheet at peek that is below the
+    // screen, and the button looks dead. (The clock raises the sheet itself.)
+    if (placement === "chrome" && !desktop && snap === "peek") {
+      const before = customOpen ? (takePickRestoreSnap() ?? "peek") : "peek";
+      if (customOpen || next === "location") {
+        raisedFromPeek.current = before === "peek";
+        setSnap(before === "peek" ? "half" : before);
+      }
+    }
+    if (customOpen) closeCustomPicker();
+    setPanel(next);
   };
 
   const movePick = (lat: number, lon: number, label?: string) => {
@@ -575,7 +600,7 @@ export function LocationMenuControl({
           class={`map-controls__btn${(at && !menuOpen) || clockOpen ? " map-controls__btn--active" : ""}`}
           aria-label="Choose date and time" title="Choose date and time"
           aria-haspopup="dialog" aria-expanded={clockOpen} aria-controls="schedule-picker"
-          onClick={() => setPanel(clockOpen ? null : "clock")}>
+          onClick={() => togglePanel("clock")}>
           <IconClock />
         </button>
       )}
@@ -588,7 +613,7 @@ export function LocationMenuControl({
           menu
           expanded={menuOpen}
           controls={LOCATION_MENU_ID}
-          onClick={onLocateClick}
+          onClick={() => togglePanel("location")}
         />
       </span>
       {dockPopovers}
