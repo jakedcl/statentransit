@@ -121,7 +121,10 @@ test.describe("Downtown hub preset", () => {
       .locator(".where-to-row__tools")
       .getByRole("button", { name: "Location options" })
       .click();
-    const hubItem = page.getByRole("menuitem", { name: /Downtown Manhattan/ });
+    await expect(page.getByRole("menuitem", { name: /Downtown Manhattan/ })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Pick another spot" }).click();
+    const picker = page.getByRole("dialog", { name: "Pick another spot" });
+    const hubItem = picker.getByRole("button", { name: /Downtown Manhattan/ });
     await expect(hubItem).toContainText(`${DOWNTOWN_HUB.routes.length} lines to Staten Island`);
     const monitoringAfterHub = page.waitForResponse(
       (r) =>
@@ -130,6 +133,7 @@ test.describe("Downtown hub preset", () => {
     );
     await hubItem.click();
     await monitoringAfterHub;
+    await expect(picker).toHaveCount(0);
 
     await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
     const label = page.getByTestId("nearby-stops-location");

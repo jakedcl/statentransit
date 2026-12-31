@@ -415,7 +415,7 @@ export function LocationMenuControl({
   };
 
   const goToHub = () => {
-    setPanel(null);
+    closeCustomPicker();
     applyDowntownHubLocation(setScene);
     setMessage(null);
   };
@@ -465,6 +465,17 @@ export function LocationMenuControl({
           </li>
         ))}
       </ul>
+      {pickQuery.trim() ? null : (
+        <button type="button" class="locate-menu__item locate-custom__suggested"
+          aria-current={userLocationAtHub ? "true" : undefined} onClick={goToHub}>
+          <span class="locate-menu__icon"><IconSkyline /></span>
+          <span>
+            {DOWNTOWN_HUB_LABEL}
+            <span class="locate-menu__sub">{DOWNTOWN_HUB.routes.length} lines to Staten Island</span>
+          </span>
+          {userLocationAtHub && <IconCheck />}
+        </button>
+      )}
       <p class="locate-custom__hint">Tap the map or drag the blue dot, then confirm.</p>
       <div class="locate-custom__actions">
         <Button variant="secondary" onClick={closeCustomPicker}>
@@ -478,10 +489,9 @@ export function LocationMenuControl({
   const choices = [
     { label: LOCATION_USE_MY_LABEL, icon: IconLocate, action: resetToGps,
       selected: userLocation && !userLocationIsCustom && !userLocationAtHub },
-    { label: DOWNTOWN_HUB_LABEL, icon: IconSkyline, action: goToHub,
-      selected: userLocationAtHub, detail: `${DOWNTOWN_HUB.routes.length} lines to Staten Island` },
     { label: "Pick another spot", icon: IconPin, action: openCustomPicker,
-      selected: userLocationIsCustom && !userLocationAtHub },
+      selected: userLocationIsCustom || userLocationAtHub,
+      detail: userLocationAtHub ? DOWNTOWN_HUB_LABEL : undefined },
   ];
   const visiblePanel = panel ?? (message ? null : closing);
   const menuBlock = visiblePanel === "location" ? (

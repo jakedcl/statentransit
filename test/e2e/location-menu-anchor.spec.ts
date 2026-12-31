@@ -45,7 +45,7 @@ async function waitForMenuAlignedToButton(page: Page) {
 async function expectMenuItemsHitTest(page: Page) {
   const menu = page.locator("#location-menu");
   await expect(menu).toBeVisible();
-  for (const name of ["Use my location", /Downtown Manhattan/, "Pick another spot"]) {
+  for (const name of ["Use my location", "Pick another spot"]) {
     const item = menu.getByRole("menuitem", { name });
     await expect(item).toBeVisible();
     const box = (await item.boundingBox())!;
@@ -192,7 +192,7 @@ async function openHomeMenuLocationOff(page: Page) {
 test.describe("location menu stays anchored to the home controls", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test("location off shows all three actions next to the button (mobile)", async ({ page }) => {
+  test("location off shows both actions next to the button (mobile)", async ({ page }) => {
     await openHomeMenuLocationOff(page);
     await expectMobileMenuClearOfHomeCopy(page);
 

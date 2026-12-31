@@ -226,6 +226,18 @@ function mobileBottomMapInset(mapHost: HTMLElement, map: ScreenRect): number {
   return Math.min(sheetH, Math.round(mapH * MAX_BOTTOM_PAD_SHARE));
 }
 
+/** Least map height to leave between the pick card and the sheet, so the dot always has room. */
+const PICK_MIN_MAP_PX = 64;
+
+/** Mobile: bottom edge of the "Pick another spot" card, so the dot is centered below it. */
+function mobilePickCardInset(map: ScreenRect, bottomInset: number): number {
+  // Portaled to <body>, so it is not inside the shell.
+  const card = document.querySelector(".locate-dock__float--pick-mobile .locate-custom");
+  if (!card) return 0;
+  const room = map.bottom - map.top - bottomInset - PICK_MIN_MAP_PX;
+  return Math.max(0, Math.round(Math.min(card.getBoundingClientRect().bottom - map.top, room)));
+}
+
 export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
   const map = mapHost.getBoundingClientRect();
   const measured = paddingFromObstacles(
@@ -254,6 +266,7 @@ export function readMapPadding(mapHost: HTMLElement): Required<PaddingOptions> {
     }),
     left: measured.left,
   };
+  if (!desktop) padding.top = Math.max(padding.top, mobilePickCardInset(map, padding.bottom));
   if (desktop) {
     const sheet = shell?.querySelector(".sheet");
     if (sheet?.getAttribute("data-snap") === "sidebar") {
