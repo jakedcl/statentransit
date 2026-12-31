@@ -8,11 +8,18 @@ import {
   type Plan,
   type Point,
 } from "@planner";
+import { getAgency } from "@config/agencies";
 import { STOP_MONITORING_BATCH_SIZE } from "@config/arrivals";
 import { simbusPlannerConfig } from "@config/planner";
 import { isPollingSuspended } from "./adaptive-poll-schedule";
-import { fetchStopsMonitoring } from "./api";
-import { createSimLiveAdapter, liveIndexAgeMs, type PlanLiveIndex } from "./plan-live";
+import { fetchLiveFerry, fetchStopsMonitoring, type LiveFerryPayload } from "./api";
+import {
+  createPlanLiveAdapter,
+  dropSkippedFerryExits,
+  liveIndexAgeMs,
+  nycFerryWithinReach,
+  type PlanLiveIndex,
+} from "./plan-live";
 import {
   beginPlanNetUse,
   endPlanNetUse,
@@ -40,6 +47,7 @@ export type PlanRunQuery = {
   at: number;
   now?: number;
   fetchLive?: (stopIds: string[]) => Promise<Record<string, StopMonitoringPayload | null>>;
+  fetchFerry?: () => Promise<LiveFerryPayload>;
 };
 
 function dateKeyNy(at: number): string {
@@ -116,6 +124,12 @@ async function defaultFetchLive(
   return fetchStopsMonitoring(stopIds.slice(0, PLAN_LIVE_STOP_LIMIT));
 }
 
+function ferryUsable(feed: LiveFerryPayload | null, now: number): boolean {
+  if (!feed || feed.trips == null) return false;
+  const stamp = feed.feedAt ?? feed.at;
+  return now - stamp <= PLAN_LIVE_MAX_AGE_MS;
+}
+
 /** Schedule plan, then live SIM times, then diagnose if nothing is found. */
 export async function runPlan(query: PlanRunQuery): Promise<PlanRunResult> {
   const now = query.now ?? Date.now();
@@ -139,17 +153,43 @@ export async function runPlan(query: PlanRunQuery): Promise<PlanRunResult> {
     let usedLive = false;
 
     const wantLive = planUsesLive(query.at, now);
-    if (wantLive && result.trips.length) {
-      const stopIds = simBoardStops(result);
+    const wantFerry =
+      wantLive &&
+      getAgency("nyc-ferry").enabled &&
+      nycFerryWithinReach(net, query.from, query.to);
+    if (wantLive && (result.trips.length || wantFerry)) {
+      const stopIds = result.trips.length ? simBoardStops(result) : [];
       try {
         const fetchLive = query.fetchLive ?? defaultFetchLive;
-        const stops = await fetchLive(stopIds);
-        const failed = stopIds.some((id) => stops[id] == null);
-        const index: PlanLiveIndex = { fetchedAt: query.now ?? Date.now(), stops };
-        if (!failed && liveUsable(index, query.at, query.now ?? Date.now())) {
-          const adapter = createSimLiveAdapter(net, index, simbusPlannerConfig.timeZone);
+        const fetchFerry = query.fetchFerry ?? fetchLiveFerry;
+        const [stops, ferry] = await Promise.all([
+          stopIds.length
+            ? fetchLive(stopIds)
+            : Promise.resolve({} as Record<string, StopMonitoringPayload | null>),
+          wantFerry ? fetchFerry().catch(() => null) : Promise.resolve(null),
+        ]);
+        const simFailed = stopIds.some((id) => stops[id] == null);
+        const index: PlanLiveIndex | null =
+          stopIds.length && !simFailed
+            ? { fetchedAt: now, stops }
+            : null;
+        const simOk = liveUsable(index, query.at, now);
+        const ferryOk = ferryUsable(ferry, now);
+        if (simOk || ferryOk) {
+          const adapter = createPlanLiveAdapter(
+            net,
+            simOk ? index : null,
+            ferryOk ? ferry : null,
+            simbusPlannerConfig.timeZone,
+          );
           const liveDeps = bindDepartures(net, adapter, simbusPlannerConfig.timeZone);
           result = plan(net, liveDeps, simbusPlannerConfig, query.from, query.to, query.at);
+          if (ferryOk) {
+            result = {
+              ...result,
+              trips: dropSkippedFerryExits(result.trips, net, ferry, simbusPlannerConfig.timeZone),
+            };
+          }
           usedLive = true;
         }
       } catch {

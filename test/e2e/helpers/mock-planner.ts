@@ -29,6 +29,20 @@ BASE.patterns.splice(1, 0, {
 });
 const FIXTURE = JSON.stringify(BASE);
 
+function withNearbyFerry(fixture: string, enabled: boolean | undefined): string {
+  if (!enabled) return fixture;
+  const net = JSON.parse(fixture) as {
+    stops: Record<string, { name: string; lat: number; lon: number; mode: string }>;
+  };
+  net.stops["nycf:137"] = {
+    name: "St. George",
+    lat: ELTINGVILLE.lat + 0.001,
+    lon: ELTINGVILLE.lon,
+    mode: "ferry",
+  };
+  return JSON.stringify(net);
+}
+
 function eveningFixture(): string {
   const net = JSON.parse(FIXTURE) as {
     patterns: { route: string; trips: unknown[] }[];
@@ -77,6 +91,8 @@ export async function mockPlanner(
     delayScheduleMs?: number;
     /** Adds a 5:00 PM SIM4 so a future-time plan still has a trip. */
     eveningTrip?: boolean;
+    /** Puts a NYC Ferry landing next to Eltingville so the planner asks for live boats. */
+    ferryNearby?: boolean;
   },
 ): Promise<void> {
   await page.route("**/data/transit-net.json", async (route) => {
@@ -92,12 +108,17 @@ export async function mockPlanner(
       body: JSON.stringify(PLANNER_FIXTURE_POINTER),
     });
   });
-  const fixture = opts?.eveningTrip ? eveningFixture() : FIXTURE;
+  const fixture = withNearbyFerry(opts?.eveningTrip ? eveningFixture() : FIXTURE, opts?.ferryNearby);
   await page.route(`**/data/transit-net-${HASH}.json`, (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
       body: fixture,
+    }),
+  );
+  await page.route("**/api/live/ferry", (route) =>
+    route.fulfill({
+      json: { at: PLANNER_CLOCK.getTime(), feedAt: PLANNER_CLOCK.getTime(), trips: [] },
     }),
   );
   await page.route("**/api/stops/monitoring?*", (route) => {
@@ -136,6 +157,7 @@ export async function mockPlannerTrip(
     delayScheduleMs?: number;
     scheduleStatus?: number;
     eveningTrip?: boolean;
+    ferryNearby?: boolean;
   },
 ): Promise<void> {
   const from = opts?.from ?? ELTINGVILLE;
@@ -146,6 +168,7 @@ export async function mockPlannerTrip(
     delayScheduleMs: opts?.delayScheduleMs,
     scheduleStatus: opts?.scheduleStatus,
     eveningTrip: opts?.eveningTrip,
+    ferryNearby: opts?.ferryNearby,
   });
   await page.clock.setFixedTime(PLANNER_CLOCK);
   await page.context().setGeolocation({ latitude: from.lat, longitude: from.lon });
