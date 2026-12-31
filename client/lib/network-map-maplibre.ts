@@ -28,12 +28,13 @@ import { ensureMaplibreCss } from "./maplibre-css";
 import {
   MAX_STRIPES,
   activityFor,
+  directionalStreetSegments,
   overlapStripeFeatures,
   sharedStreetSegments,
   styledLineFeatures,
 } from "./network-line-style";
 import { ferryTerminalAt, ferryVehicleAt } from "./ferry-layers";
-import { routeDisplayContext } from "./route-line-display";
+import { routeDisplayContext, type RouteLineDisplayContext } from "./route-line-display";
 import type { RouteDirectionShapes } from "./bus-route-bearing";
 import type { NetworkMapLinesPayload } from "./types";
 
@@ -57,6 +58,8 @@ const overlapBundleLayer = (n: number, k: number) => `network-overlap-bundle-n${
 /** White edge under every line, so routes stand off the streets. */
 const LINE_EDGE_LAYER = "network-line-edge";
 const OVERLAP_EDGE_LAYER = "network-overlap-edge";
+const GLOW_LAYER = "network-line-glow";
+const ROUTE_LABEL_LAYER = "network-route-label";
 const NETWORK_LINE_CASING_LAYER = "network-line-highlight-casing";
 export const NETWORK_STOP_LAYER = "network-stop-circles";
 const NETWORK_STOP_SELECTED_LAYER = "network-stop-circles-selected";
@@ -115,19 +118,12 @@ const MAX_ZOOM = 19;
 
 const NO_ROUTE = "";
 
-/**
- * Color property for the current state: full route colors while nothing is highlighted,
- * muted (same hue, less saturated) while a route is. `k` picks a stripe on shared streets.
- */
-const lineColor = (muted: boolean, k?: number): ExpressionSpecification =>
-  ["get", k === undefined ? (muted ? "lm" : "lc") : `${muted ? "m" : "c"}${k}`];
-const mutedWidth: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], 9, 1.7, 11, 2.5, 13, 3.4, 16, 5, 19, 7,
-];
-/** Other routes stay readable while one line is highlighted (trip or route view). */
-const mutedWidthWhileSelected: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], 8, 2, 10, 2.4, 13, 3, 16, 4.5, 19, 6,
-];
+const lineWidth = [
+  "interpolate", ["linear"], ["zoom"],
+  ...[[9, 1.7], [11, 2.5], [13, 3.4], [16, 5], [19, 7]].flatMap(
+    ([zoom, width]) => [zoom, ["*", width, ["get", "weight"]]],
+  ),
+] as ExpressionSpecification;
 /** One line of a bundle on a shared street (n of them sit side by side). */
 const BUNDLE_STOPS: ReadonlyArray<readonly [number, number]> = [
   [9, 1.5],
@@ -137,13 +133,13 @@ const BUNDLE_STOPS: ReadonlyArray<readonly [number, number]> = [
   [19, 3.6],
 ];
 const bundleWidth: ExpressionSpecification = [
-  "interpolate", ["linear"], ["zoom"], ...BUNDLE_STOPS.flat(),
+  "interpolate", ["linear"], ["zoom"], ...BUNDLE_STOPS.flatMap(([z, w]) => [z, ["*", w, ["get", "weight"]]]),
 ] as ExpressionSpecification;
 /** Offset of line `k` of `n` from the street's center line, in pixels. */
 const bundleOffset = (n: number, k: number): ExpressionSpecification =>
   [
     "interpolate", ["linear"], ["zoom"],
-    ...BUNDLE_STOPS.flatMap(([z, w]) => [z, (k - (n - 1) / 2) * w]),
+    ...BUNDLE_STOPS.flatMap(([z, w]) => [z, ["*", (k - (n - 1) / 2) * w, ["get", "weight"]]]),
   ] as ExpressionSpecification;
 
 /** White edge width around lines, by zoom. */
@@ -169,7 +165,7 @@ const casingWidth: ExpressionSpecification = [
 ];
 
 function routeFilter(route: string): FilterSpecification {
-  return ["==", ["get", "route"], route];
+  return ["all", ["==", ["get", "route"], route], ["!=", ["get", "opposite"], true]];
 }
 
 function stopServesRoute(route: string): ExpressionSpecification {
@@ -183,17 +179,7 @@ export type NetworkMaplibreHandle = {
     route: string | null,
     options?: { highlight?: boolean },
   ) => void;
-  /** Routes that are running; `null` (unknown yet) draws every line in its color. */
-  setActiveRoutes: (
-    routes: ReadonlySet<string> | null,
-    options?: {
-      showInactiveLines?: boolean;
-      showFavoritesOnly?: boolean;
-      favoriteRoutes?: ReadonlySet<string>;
-      /** The opened route: favorites mode never greys it. */
-      focusRoute?: string | null;
-    },
-  ) => void;
+  setLineDisplay: (display: RouteLineDisplayContext) => void;
   /** Ring around the search area; a null center clears it. */
   setNearbyRadius: (center: { lon: number; lat: number } | null, nearMiles: number | null) => void;
   /** Circle for how far off the GPS fix could be; null clears it. */
@@ -364,7 +350,7 @@ function overlapBundleLayers(): LayerSpecification[] {
         filter: ["==", ["get", "n"], n],
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
-          "line-color": lineColor(false, k),
+          "line-color": ["get", `c${k}`],
           "line-width": bundleWidth,
           "line-offset": bundleOffset(n, k),
         },
@@ -407,7 +393,7 @@ function initialStyle(): StyleSpecification {
         type: "line",
         source: LINE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": lineColor(false), "line-width": mutedWidth },
+        paint: { "line-color": ["get", "lc"], "line-width": lineWidth },
       },
       {
         id: OVERLAP_SOLID_LAYER,
@@ -415,9 +401,20 @@ function initialStyle(): StyleSpecification {
         source: OVERLAP_SOURCE,
         filter: ["==", ["get", "n"], 1],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": lineColor(false, 0), "line-width": mutedWidth },
+        paint: { "line-color": ["get", "c0"], "line-width": lineWidth },
       },
       ...overlapBundleLayers(),
+      {
+        id: GLOW_LAYER,
+        type: "line",
+        source: LINE_SOURCE,
+        filter: routeFilter(NO_ROUTE),
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": ["get", "color"], "line-opacity": 0.55, "line-blur": 6,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 12, 16, 20, 19, 26],
+        },
+      },
       {
         id: NETWORK_LINE_CASING_LAYER,
         type: "line",
@@ -433,6 +430,18 @@ function initialStyle(): StyleSpecification {
         filter: routeFilter(NO_ROUTE),
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": highlightWidth },
+      },
+      {
+        id: ROUTE_LABEL_LAYER,
+        type: "symbol",
+        source: LINE_SOURCE,
+        filter: routeFilter(NO_ROUTE),
+        layout: {
+          "symbol-placement": "line", "symbol-spacing": 290,
+          "text-field": ["get", "route"], "text-font": ["Noto Sans Bold"],
+          "text-size": 13, "text-offset": [0, -1.1], "text-padding": 6,
+        },
+        paint: { "text-color": "#14263c", "text-halo-color": "#fff", "text-halo-width": 2 },
       },
       {
         id: NETWORK_STOP_LAYER,
@@ -579,12 +588,7 @@ export function createNetworkMaplibre(
   let highlightSelectedRoute = true;
   let payload: NetworkMapLinesPayload | null = null;
   let segments: ReturnType<typeof sharedStreetSegments> = [];
-  let activeRoutes: ReadonlySet<string> | null = null;
-  let showInactiveLines = false;
-  let showFavoritesOnly = false;
-  let favoriteRoutes: ReadonlySet<string> = new Set();
-  let focusRoute: string | null = null;
-  let mutedState = false;
+  let display = routeDisplayContext(null, false);
 
   map.on("load", () => {
     container.dataset.mapLines = "maplibre";
@@ -669,69 +673,43 @@ export function createNetworkMaplibre(
     else pending.push(fn);
   };
 
-  const setLineColors = (muted: boolean) => {
-    mutedState = muted;
-    map.setPaintProperty(NETWORK_LINE_BASE_LAYER, "line-color", lineColor(muted));
-    map.setPaintProperty(OVERLAP_SOLID_LAYER, "line-color", lineColor(muted, 0));
-    for (let n = 2; n <= MAX_STRIPES; n++) {
-      for (let k = 0; k < n; k++) {
-        map.setPaintProperty(overlapBundleLayer(n, k), "line-color", lineColor(muted, k));
-      }
-    }
-  };
-
   const applySelection = () => {
     const route = selectedRoute ?? NO_ROUTE;
     const highlightRoute =
       selectedRoute !== null && highlightSelectedRoute ? route : NO_ROUTE;
+    map.setFilter(GLOW_LAYER, routeFilter(highlightRoute));
+    map.setFilter(ROUTE_LABEL_LAYER, routeFilter(highlightRoute));
     map.setFilter(NETWORK_LINE_CASING_LAYER, routeFilter(highlightRoute));
     map.setFilter(NETWORK_LINE_HIGHLIGHT_LAYER, routeFilter(highlightRoute));
     map.setFilter(NETWORK_STOP_SELECTED_LAYER, stopServesRoute(route));
-    const muted = selectedRoute !== null;
-    if (muted !== mutedState) setLineColors(muted);
-    map.setPaintProperty(
-      NETWORK_LINE_BASE_LAYER,
-      "line-width",
-      muted ? mutedWidthWhileSelected : mutedWidth,
-    );
-    map.setPaintProperty(
-      OVERLAP_SOLID_LAYER,
-      "line-width",
-      muted ? mutedWidthWhileSelected : mutedWidth,
-    );
-    map.setPaintProperty(
-      NETWORK_LINE_BASE_LAYER,
-      "line-opacity",
-      muted ? 0.92 : 1,
-    );
     container.dataset.selectedRoute = selectedRoute ?? "";
   };
 
   /** Colors depend on which routes are running, so the line sources are rebuilt when that changes. */
   const applyLines = () => {
     if (!payload) return;
+    const { activeRoutes } = display;
     const isActive = activityFor(activeRoutes);
-    const display = routeDisplayContext(
-      activeRoutes,
-      showInactiveLines,
-      showFavoritesOnly,
-      favoriteRoutes,
-      focusRoute,
-    );
     (map.getSource(LINE_SOURCE) as GeoJSONSource | undefined)?.setData(
       styledLineFeatures(payload.lines, isActive, display),
     );
     (map.getSource(OVERLAP_SOURCE) as GeoJSONSource | undefined)?.setData(
-      overlapStripeFeatures(segments, display),
+      overlapStripeFeatures(
+        display.byDirection ? directionalStreetSegments(payload.lines) : segments,
+        display,
+      ),
     );
     container.dataset.activeRoutes = activeRoutes ? [...activeRoutes].sort().join(",") : "";
   };
 
   const setGeometry = (next: NetworkMapLinesPayload) => {
     whenStyleReady(() => {
+      const changed = payload?.lines !== next.lines || payload.overlapSets !== next.overlapSets;
       payload = next;
-      segments = sharedStreetSegments(next.lines, next.overlapSets);
-      applyLines();
+      if (changed) {
+        segments = sharedStreetSegments(next.lines, next.overlapSets);
+        applyLines();
+      }
       (map.getSource(STOP_SOURCE) as GeoJSONSource | undefined)?.setData(next.stops);
       applySelection();
     });
@@ -750,30 +728,8 @@ export function createNetworkMaplibre(
     whenStyleReady(applySelection);
   };
 
-  const setActiveRoutes = (
-    routes: ReadonlySet<string> | null,
-    options?: {
-      showInactiveLines?: boolean;
-      showFavoritesOnly?: boolean;
-      favoriteRoutes?: ReadonlySet<string>;
-      focusRoute?: string | null;
-    },
-  ) => {
-    activeRoutes = routes;
-    if (options) {
-      if (typeof options.showInactiveLines === "boolean") {
-        showInactiveLines = options.showInactiveLines;
-      }
-      if (typeof options.showFavoritesOnly === "boolean") {
-        showFavoritesOnly = options.showFavoritesOnly;
-      }
-      if (options.favoriteRoutes !== undefined) {
-        favoriteRoutes = options.favoriteRoutes;
-      }
-      if (options.focusRoute !== undefined) {
-        focusRoute = options.focusRoute;
-      }
-    }
+  const setLineDisplay = (next: RouteLineDisplayContext) => {
+    display = next;
     whenStyleReady(applyLines);
   };
 
@@ -792,7 +748,7 @@ export function createNetworkMaplibre(
     map,
     setGeometry,
     setSelectedRoute,
-    setActiveRoutes,
+    setLineDisplay,
     setNearbyRadius,
     setGpsAccuracy,
     destroy,

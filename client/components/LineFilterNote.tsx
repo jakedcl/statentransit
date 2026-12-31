@@ -1,5 +1,5 @@
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
-import { RoutePill } from "./ui/RoutePill";
+import { RoutePillLink } from "./ui/RoutePill";
 import { useLineFilter } from "../lib/line-filter";
 import { useScene } from "../shell/scene";
 
@@ -8,7 +8,7 @@ const MAX_PILLS = 4;
 /**
  * "Only these lines" note for lists the Layers line filter narrows (Nearby, stop page).
  * Nothing renders without a filter, so lists look exactly as before. Picked lines with no
- * service right now are grey and called out, like the favorites strip.
+ * service keep their color and have a separate status.
  */
 export function LineFilterNote() {
   const { filter, active, clear } = useLineFilter();
@@ -24,13 +24,13 @@ export function LineFilterNote() {
       <span class="line-filter-note__label">Only</span>
       <span class="line-filter-note__routes">
         {running.map((route) => (
-          <RoutePill key={route} route={route} size="badge" />
+          <RoutePillLink key={route} route={route} size="badge" />
         ))}
         {idle.length > 0 ? (
           <span class="line-filter-note__idle">
             {running.length > 0 ? <span>Not running</span> : null}
             {idle.map((route) => (
-              <RoutePill key={route} route={route} size="badge" tone="inactive" />
+              <RoutePillLink key={route} route={route} size="badge" aria-label={`Route ${route}, not running now`} />
             ))}
             {running.length === 0 ? <span>Not running</span> : null}
           </span>

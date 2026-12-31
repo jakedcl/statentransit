@@ -4,7 +4,7 @@ import { sortSimRouteShortNames } from "./scope.ts";
  * Rider-picked SIM lines (Layers → tap a line chip). An empty list means
  * "no filter": every line shows, exactly as before the filter existed.
  *
- * The filter hides other lines from the map (lines, stops, buses) and from the
+ * The filter greys other lines, hiding their stops and buses from the map and the
  * Nearby stops list and stop cards. It never hides a line the rider explicitly
  * opened (route page, `?route=` highlight); see `effectiveLineFilter`.
  */

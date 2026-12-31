@@ -1030,6 +1030,12 @@ body:has(.shell) {
   }
 }
 
+@media (max-width: 350px) {
+  .layers-panel .route-pill--chip .route-pill__label.bus-marker-code--double {
+    font-size: 11px;
+  }
+}
+
 .layers-panel .layers-line-chip__star {
   width: 10px;
   height: 10px;
@@ -1162,8 +1168,30 @@ body:has(.shell) {
 }
 
 .layers-line--dimmed {
-  opacity: 0.45;
+  background: var(--c-bg) !important;
+  border-color: color-mix(in srgb, var(--route-color) 55%, var(--c-line)) !important;
+  color: var(--c-text) !important;
   box-shadow: none;
+}
+
+.layers-line-chip__check {
+  position: absolute;
+  bottom: -2px;
+  left: -2px;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--c-text);
+  color: var(--c-bg);
+  border-radius: 50%;
+  font: 700 10px/14px system-ui;
+  width: 14px;
+  text-align: center;
+}
+
+.layers-line--focused {
+  outline: 2px solid var(--route-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 10px var(--route-color);
 }
 
 .layers-line--selected {

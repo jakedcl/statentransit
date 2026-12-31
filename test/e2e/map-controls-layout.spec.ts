@@ -55,7 +55,7 @@ test.describe("desktop", () => {
     const labels = await page
       .locator(".map-controls .map-controls__btn:visible")
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    expect(labels).toEqual(["Zoom in", "Zoom out", "Show only my favorite lines", "Choose lines"]);
+    expect(labels).toEqual(["Zoom in", "Zoom out", "Show only my favorite lines", "Highlight lines"]);
     await expect(
       page
         .locator(".where-to-row__tools")

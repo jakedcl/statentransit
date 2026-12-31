@@ -1,15 +1,17 @@
 import {
   MAX_STRIPES,
+  addLineOverlaps,
+  type OverlapLineFeature,
   overlapSegments,
   type LonLat,
   type OverlapSegment,
 } from "@config/line-overlaps";
 import { legendRouteOrder, routeMapColor } from "@config/route-palette";
-import { INACTIVE_LINE_COLOR, mutedColor } from "./route-line-colors";
+import { INACTIVE_LINE_COLOR } from "./route-line-colors";
 import {
   distinctOverlapDisplayColors,
   routeDisplayContext,
-  routeLineMapColors,
+  routeLineBaseColor,
   type RouteLineDisplayContext,
 } from "./route-line-display";
 
@@ -31,25 +33,30 @@ export function activityFor(active: ReadonlySet<string> | null): LineActivity {
 type LineFeature = GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>;
 
 /**
- * Base line source: one feature per route-direction with `lc` / `lm` from
- * `routeLineMapColors`. Running routes are listed last so they draw over idle ones.
+ * Keep every geometry available for taps. Paint background strokes first.
  */
 export function styledLineFeatures(
   lines: GeoJSON.FeatureCollection,
   isActive: LineActivity,
   display: RouteLineDisplayContext = routeDisplayContext(null, false),
 ): GeoJSON.FeatureCollection {
+  const background: GeoJSON.Feature[] = [];
   const live: GeoJSON.Feature[] = [];
   const idle: GeoJSON.Feature[] = [];
   for (const f of lines.features as LineFeature[]) {
     const route = String(f.properties?.route ?? "");
-    const active = isActive(route);
+    const directional = display.byDirection?.[Number(f.properties?.dir)];
+    const active = directional ? directional.has(route) : isActive(route);
     const color = String(f.properties?.color ?? routeMapColor(route));
-    const { lc, lm } = routeLineMapColors(route, display);
-    const props = { route, dir: f.properties?.dir, color, lc, lm };
-    (active ? live : idle).push({ type: "Feature", properties: props, geometry: f.geometry });
+    const opposite = Boolean(f.properties?.opposite);
+    const context = directional ? { ...display, activeRoutes: directional } : display;
+    const lc = opposite ? INACTIVE_LINE_COLOR : routeLineBaseColor(route, context);
+    const weight = lc === INACTIVE_LINE_COLOR ? 0.68 : display.picked.includes(route) ? 1.24 : 1;
+    const props = { route, dir: f.properties?.dir, color, lc, opposite, weight };
+    const group = lc === INACTIVE_LINE_COLOR ? background : active || weight > 1 ? live : idle;
+    group.push({ type: "Feature", properties: props, geometry: f.geometry });
   }
-  return { type: "FeatureCollection", features: [...idle, ...live] };
+  return { type: "FeatureCollection", features: [...background, ...idle, ...live] };
 }
 
 /**
@@ -108,9 +115,9 @@ function pointToSegmentM(p: LonLat, a: LonLat, b: LonLat): number {
 
 function stripeColorKey(props: GeoJSON.GeoJsonProperties): string {
   const n = Number(props?.n ?? 1);
-  const parts = [String(n)];
+  const parts = [String(n), String(props?.weight)];
   for (let k = 0; k < n; k++) {
-    parts.push(String(props?.[`c${k}`] ?? ""), String(props?.[`m${k}`] ?? ""));
+    parts.push(String(props?.[`c${k}`] ?? ""));
   }
   return parts.join("|");
 }
@@ -235,19 +242,52 @@ export function dedupeParallelStripeFeatures(features: readonly StripeFeature[])
   return keep;
 }
 
-/** Every `c{k}` / `m{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
+type StreetSegment = OverlapSegment & { members?: { route: string; dir: number }[] };
+const directionalSegments = new WeakMap<GeoJSON.FeatureCollection, StreetSegment[]>();
+
+/** The prebuilt bundles store route names only. Split where a direction joins or
+ * leaves a street once per network, keeping service updates out of the geometry pass. */
+export function directionalStreetSegments(lines: GeoJSON.FeatureCollection): StreetSegment[] {
+  const cached = directionalSegments.get(lines);
+  if (cached) return cached;
+  const source = lines.features as OverlapLineFeature[];
+  const indexed = source.map((feature, index) => ({
+    ...feature, properties: { ...feature.properties, route: String(index) },
+  }));
+  const { features, overlapSets } = addLineOverlaps(indexed);
+  const result: StreetSegment[] = [];
+  for (const segment of overlapSegments(features, overlapSets)) {
+    const members = segment.routes.map((index) => source[Number(index)].properties);
+    const routes = [...new Set(members.map((m) => m.route))];
+    if (routes.length < 2) continue;
+    result.push({ ...segment, routes: legendRouteOrder(routes), members });
+  }
+  directionalSegments.set(lines, result);
+  return result;
+}
+
+/** Every `c{k}` property is a color; `n` is how many stripes (1..MAX_STRIPES). */
 export function overlapStripeFeatures(
-  segments: readonly OverlapSegment[],
+  segments: readonly StreetSegment[],
   display: RouteLineDisplayContext = routeDisplayContext(null, false),
 ): GeoJSON.FeatureCollection {
   const features: StripeFeature[] = [];
   for (const seg of segments) {
-    const list = distinctOverlapDisplayColors(seg.routes, display, MAX_STRIPES);
+    let context = display;
+    if (seg.members && display.byDirection) {
+      const activeRoutes = new Set<string>();
+      for (const { route, dir } of seg.members) {
+        if (display.byDirection[dir]?.has(route)) activeRoutes.add(route);
+      }
+      context = { ...display, activeRoutes };
+    }
+    const list = distinctOverlapDisplayColors(seg.routes, context, MAX_STRIPES);
     if (!list.length) continue;
-    const props: Record<string, string | number> = { n: list.length };
+    const picked = seg.routes.some((r) => display.picked.includes(r));
+    const weight = list[0] === INACTIVE_LINE_COLOR ? 0.68 : picked ? 1.24 : 1;
+    const props: Record<string, string | number> = { n: list.length, weight };
     list.forEach((c, k) => {
       props[`c${k}`] = c;
-      props[`m${k}`] = c === INACTIVE_LINE_COLOR ? c : mutedColor(c);
     });
     features.push({
       type: "Feature",

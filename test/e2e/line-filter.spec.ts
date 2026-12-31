@@ -123,6 +123,27 @@ test.describe("line filter (mobile)", () => {
     await expect(page.getByTestId("line-filter-badge")).toHaveCount(0);
   });
 
+  test("a sidebar pill focuses one highlighted route without changing the picks", async ({ page }) => {
+    await setup(page);
+    await page.goto("/");
+    const panel = await openPicker(page);
+    for (const route of ["SIM33", "SIM3C"]) {
+      await panel.getByRole("button", { name: route, exact: true }).click();
+    }
+    await page.keyboard.press("Escape");
+    await page.locator(".line-filter-note").getByRole("link", { name: /Route SIM33/ }).click();
+    await expect(page).toHaveURL(/route\/SIM33$/);
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-selected-route", "SIM33");
+    await expect.poll(() => page.evaluate(() => {
+      const host = document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+      };
+      return JSON.stringify(host.__maplibreMap?.getFilter("network-line-glow"));
+    })).toContain("SIM33");
+    await page.getByRole("button", { name: "Go home" }).click();
+    await expect(page.getByTestId("line-filter-badge")).toHaveText("2");
+  });
+
   test("picks several lines; arrivals on other lines at a kept stop are hidden", async ({ page }) => {
     await setup(page);
     await page.goto("/");
@@ -172,7 +193,7 @@ test.describe("line filter (mobile)", () => {
     await panel.getByRole("button", { name: "SIM22", exact: true }).click();
     await expect(page.locator(".bus-marker")).toHaveCount(1);
     await expect(page.locator('.bus-marker-disc[title="SIM8"]')).toHaveCount(0);
-    await panel.getByRole("button", { name: "Show all lines" }).click();
+    await panel.getByRole("button", { name: "Clear selection" }).click();
     await expect(page.locator(".bus-marker")).toHaveCount(2);
   });
 });

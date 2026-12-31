@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const SIZES = [
+  { width: 320, height: 568, minFont: 11, maxFont: 14, minChip: 24 },
   { width: 375, height: 812, minFont: 14, maxFont: 14.5, minChip: 36 },
   { width: 375, height: 567, minFont: 12, maxFont: 14, minChip: 26 },
   { width: 621, height: 952, minFont: 14, maxFont: 14.5, minChip: 36 },
@@ -16,7 +17,7 @@ for (const { width, height, minFont, maxFont, minChip } of SIZES) {
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 20_000,
     });
-    await page.getByRole("button", { name: "Choose lines", exact: true }).click();
+    await page.getByRole("button", { name: "Highlight lines", exact: true }).click();
     const chips = page.locator(".layers-panel__routes .layers-line");
     await expect(chips.first()).toBeVisible();
     const metrics = await chips.evaluateAll((els) =>
@@ -40,8 +41,11 @@ for (const { width, height, minFont, maxFont, minChip } of SIZES) {
       }).length,
     );
     expect(overflow).toBe(0);
-    const panel = page.getByRole("group", { name: "Choose lines" });
+    const panel = page.getByRole("group", { name: "Highlight lines" });
     const fits = await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
     expect(fits).toBe(true);
+    await chips.first().click();
+    await expect(panel.getByRole("button", { name: "Clear selection" })).toBeVisible();
+    expect(await panel.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   });
 }

@@ -158,7 +158,7 @@ test.describe("favorites mode on the map", () => {
     await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
   });
 
-  test("composes with the line filter: the filter hides, favorites mode greys", async ({
+  test("manual highlights temporarily override favorites", async ({
     page,
   }) => {
     await page.goto("/");
@@ -171,22 +171,16 @@ test.describe("favorites mode on the map", () => {
     await panel.getByRole("button", { name: "Close layers" }).click();
     await showFavoritesOnly(page);
 
-    // Only the filtered lines' buses remain; the non-favorite one is grey.
     await expect(page.locator(".bus-marker")).toHaveCount(2);
-    await expect(
-      page.locator('.bus-marker-root.bus-marker--idle .bus-marker-disc[title="SIM3C"]'),
-    ).toHaveCount(1);
-    await expect(
-      page.locator('.bus-marker-root:not(.bus-marker--idle) .bus-marker-disc[title="SIM8"]'),
-    ).toHaveCount(1);
-
-    await expect.poll(async () => Object.keys(await lineColors(page)).sort()).toEqual([
-      "SIM3C",
-      "SIM8",
-    ]);
-    const colors = await lineColors(page);
-    expect(colors["SIM3C"]).toBe(IDLE_LINE);
-    expect(colors["SIM8"]).not.toBe(IDLE_LINE);
+    await expect(page.locator(".bus-marker-root.bus-marker--idle")).toHaveCount(0);
+    await expect.poll(async () => Object.entries(await lineColors(page))
+      .filter(([, color]) => color !== IDLE_LINE).map(([route]) => route).sort())
+      .toEqual(["SIM3C", "SIM8"]);
+    await expect(page.getByTestId("favorites-strip")).toHaveCount(0);
+    const reopened = await openLayersPanel(page);
+    await reopened.getByRole("button", { name: "Clear selection" }).click();
+    await expect.poll(async () => (await lineColors(page)).SIM3C).toBe(IDLE_LINE);
+    await expect(page.getByTestId("favorites-strip")).toBeVisible();
   });
 
   test("with no favorites saved there is no button, unless the mode was left on", async ({ page }) => {

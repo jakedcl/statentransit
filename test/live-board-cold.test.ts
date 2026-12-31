@@ -63,6 +63,17 @@ describe("12 stops with nothing cached", () => {
     expect(next.vehicles.length).toBeGreaterThan(0);
   });
 
+  it("reports both service directions on the map and arrivals endpoints", async () => {
+    busFeed = async () => Response.json(await loadFixture("vehicle-monitoring-operator-MTA"));
+    for (const path of ["/api/routes/active", "/api/live/board?ids=200535&activeRoutes=1"]) {
+      const result = await (await get(path)).json() as {
+        routes?: string[]; activeRoutes?: string[]; byDirection: string[][];
+      };
+      expect(result.byDirection).toHaveLength(2);
+      expect([...new Set(result.byDirection.flat())].sort()).toEqual(result.routes ?? result.activeRoutes);
+    }
+  });
+
   it.each(["/api/live/board", "/api/stops/monitoring"])(
     "%s loads every stop within the free plan's limit",
     async (path) => {

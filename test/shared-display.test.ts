@@ -11,7 +11,7 @@ it("uses exact route names for alerts and the same color on the map and pill", (
   const ref = " MTA NYCT_sim3c ";
   expect(sameRoute(ref, "SIM3C")).toBe(true);
   expect(routeLabel(ref, true)).toBe("3C");
-  expect(routeLineBaseColor(ref, routeDisplayContext(new Set(), true)))
+  expect(routeLineBaseColor(ref, routeDisplayContext(new Set(), false)))
     .toBe(routePillColors("SIM3C", "idle-colored").background);
   const alerts = [{ summary: "Detour", affectedLineRefs: ["MTA NYCT_SIM10"] }];
   expect(shouldSuppressScheduledForRoute(alerts, "SIM1")).toBe(false);

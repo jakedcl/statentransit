@@ -6,7 +6,9 @@ import {
   jumpToWithMapPadding,
   waitE2eMapPaddingReady,
 } from "./helpers/map-viewport-padding";
-import { openInApp } from "./helpers/filters";
+import { routeMapColor } from "../../config/route-palette";
+import { inactiveRouteColor, INACTIVE_LINE_COLOR } from "../../client/lib/route-line-colors";
+import { openInApp, pickDirection } from "./helpers/filters";
 
 type MapHost = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
@@ -48,7 +50,7 @@ async function tapMapAt(page: Page, at: { lat: number; lon: number }) {
   await fireMapClickAt(page, at);
 }
 
-test.describe("faded network selection", () => {
+test.describe("network selection", () => {
   test.beforeEach(async ({ page }) => {
     await mockNetworkMapApi(page);
   });
@@ -163,29 +165,58 @@ test.describe("faded network selection", () => {
     await expect(host).toHaveAttribute("data-selected-route", "SIM22");
   });
 
-  test("the line filter hides other lines but never the route you opened", async ({ page }) => {
+  test("Both distinguishes one-way service and direction switches keep the other path", async ({ page }) => {
+    await page.route("**/api/vehicles", r => r.fulfill({ json: { vehicles: [] } }));
+    await page.route("**/api/routes/active*", r => {
+      const reverse = r.request().url().includes("to_staten_island");
+      const routes = reverse ? [] : ["SIM8"];
+      return r.fulfill({ json: { routes, byDirection: [routes, []] } });
+    });
+    await openMap(page);
+    const colors = () => page.evaluate(() => {
+      const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
+      const src = map.getSource("network-lines") as import("maplibre-gl").GeoJSONSource;
+      const data = src.serialize().data as GeoJSON.FeatureCollection;
+      return data.features.filter(f => f.properties?.route === "SIM8")
+        .sort((a,b) => a.properties?.dir - b.properties?.dir).map(f => f.properties?.lc);
+    });
+    const orange = routeMapColor("SIM8");
+    const tint = inactiveRouteColor(orange);
+    await pickDirection(page, "Both");
+    await expect.poll(colors).toEqual([orange, tint]);
+    await pickDirection(page, "To Manhattan");
+    await expect.poll(colors).toEqual([orange, INACTIVE_LINE_COLOR]);
+    await pickDirection(page, "To Staten Island");
+    await expect.poll(colors).toEqual([INACTIVE_LINE_COLOR, tint]);
+  });
+
+  test("Layers keeps all routes tappable and restores picks after focus", async ({ page }) => {
     await page.route("**/api/vehicles", (route) => route.fulfill({ json: { vehicles: [] } }));
     const host = await openMap(page);
-    await page.getByRole("button", { name: "Choose lines" }).click();
-    const panel = page.getByRole("group", { name: "Choose lines" });
+    await page.getByRole("button", { name: "Highlight lines" }).click();
+    const panel = page.getByRole("group", { name: "Highlight lines" });
     await panel.getByRole("button", { name: "SIM8", exact: true }).click();
     await expect(host).toHaveAttribute("data-line-filter", "SIM8");
-    const routesDrawn = () =>
+    const highlighted = () =>
       page.evaluate(() => {
         const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
         const src = map.getSource("network-lines") as unknown as {
-          serialize: () => { data: { features: { properties?: { route?: string } }[] } };
+          serialize: () => { data: { features: { properties?: { route?: string; lc?: string } }[] } };
         };
-        return [...new Set(src.serialize().data.features.map((f) => f.properties?.route))].sort();
+        const lines = src.serialize().data.features;
+        if (new Set(lines.map(f => f.properties?.route)).size < 20) return [];
+        return [...new Set(lines.filter(f => f.properties?.lc !== "#bcc7d8").map(f => f.properties?.route))].sort();
       });
-    await expect.poll(routesDrawn).toEqual(["SIM8"]);
+    await expect.poll(highlighted).toEqual(["SIM8"]);
 
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await openInApp(page, "/route/SIM22");
     await expect(host).toHaveAttribute("data-selected-route", "SIM22", { timeout: 20_000 });
     await expect(host).toHaveAttribute("data-line-filter", "SIM8,SIM22");
-    await expect.poll(routesDrawn).toEqual(["SIM22", "SIM8"]);
+    await expect.poll(highlighted).toEqual(["SIM22", "SIM8"]);
+    await openInApp(page, "/");
+    await expect.poll(highlighted).toEqual(["SIM8"]);
   });
 
   test("?route= opens with that route highlighted", async ({ page }) => {

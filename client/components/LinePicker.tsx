@@ -3,27 +3,21 @@ import { useEffect, useRef } from "preact/hooks";
 import { RoutePill, RoutePillButton } from "./ui/RoutePill";
 import { IconStar } from "./ui/Icons";
 import { IconClose } from "../shell/shell-icons";
-import {
-  routeLineDisplayKind,
-  type RouteLineDisplayContext,
-} from "../lib/route-line-display";
+import type { RouteLineDisplayContext } from "../lib/route-line-display";
 import type { RoutePillTone } from "../lib/route-display";
 
 function linePillTone(route: string, display: RouteLineDisplayContext): RoutePillTone {
-  switch (routeLineDisplayKind(route, display)) {
-    case "idle-grey":
-      return "inactive";
-    case "idle-colored":
-      return "idle-colored";
-    default:
-      return "default";
+  // Keep the route recognizable in the chooser even when its map stroke is grey.
+  if (display.focusRoute === route || display.picked.includes(route)) return "default";
+  if (display.showAllRouteColors || !display.activeRoutes || display.activeRoutes.has(route)) {
+    return "default";
   }
+  return "idle-colored";
 }
 
 function idleTitle(route: string, display: RouteLineDisplayContext): string | undefined {
-  const kind = routeLineDisplayKind(route, display);
-  if (kind === "idle-grey") return "Not running in the next 60 minutes (shown in grey)";
-  if (kind === "idle-colored") return "Not running in the next 60 minutes (route color)";
+  if (display.activeRoutes === null) return "Service status unavailable";
+  if (!display.activeRoutes.has(route)) return "No service expected in the next hour";
   return undefined;
 }
 
@@ -55,10 +49,12 @@ export function LineChip({
           <IconStar filled />
         </span>
       ) : null}
+      {selected && display.picked.includes(route) ? <span class="layers-line-chip__check" aria-hidden="true">✓</span> : null}
       <RoutePillButton
         route={route}
         size="chip"
         tone={linePillTone(route, display)}
+        class={display.focusRoute === route ? "layers-line--focused" : ""}
         selected={selected}
         dimmed={dimmed}
         title={idleTitle(route, display)}

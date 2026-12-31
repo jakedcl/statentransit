@@ -16,6 +16,8 @@ import {
   INACTIVE_LINE_COLOR,
   inactiveRouteColor,
   mutedColor,
+  styledLineFeatures,
+  directionalStreetSegments,
   overlapStripeFeatures,
   stitchStripeFeatures,
   dedupeParallelStripeFeatures,
@@ -107,25 +109,49 @@ describe("distinctOverlapDisplayColors", () => {
     ]);
   });
 
-  it("all grey when nothing is running (pill off)", () => {
-    const ctx = routeDisplayContext(new Set(), false);
-    expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM31", "SIM4"], ctx)).toEqual([
-      INACTIVE_LINE_COLOR,
-    ]);
+  it("retains distinct tints until the full color switch is on", () => {
+    const routes = ["SIM1", "SIM3", "SIM4"];
+    const active = new Set(["SIM22"]);
+    const colors = [routeMapColor("SIM1"), routeMapColor("SIM3")];
+    expect(distinctOverlapDisplayColors(routes, routeDisplayContext(active, false)))
+      .toEqual(colors.map(inactiveRouteColor));
+    expect(distinctOverlapDisplayColors(routes, routeDisplayContext(active, true))).toEqual(colors);
   });
 
-  it("collapses idle routes to one grey when the Inactive lines pill is off", () => {
-    const ctx = routeDisplayContext(new Set(["SIM22"]), false);
-    expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM4"], ctx)).toEqual([
-      INACTIVE_LINE_COLOR,
-    ]);
+  it("keeps picks colored during focus and restores them on close", () => {
+    const routes = ["SIM1", "SIM3", "SIM8"];
+    const display = { ...routeDisplayContext(new Set(), false), picked: ["SIM1"] };
+    expect(distinctOverlapDisplayColors(routes, { ...display, focusRoute: "SIM8" }))
+      .toEqual([routeMapColor("SIM1"), routeMapColor("SIM8")]);
+    expect(distinctOverlapDisplayColors(routes, display)).toEqual([routeMapColor("SIM1")]);
   });
 
-  it("gives each distinct idle hue when the Inactive lines pill is on", () => {
-    const ctx = routeDisplayContext(new Set(["SIM22"]), true);
-    expect(distinctOverlapDisplayColors(["SIM1", "SIM3", "SIM4"], ctx)).toEqual([
-      inactiveRouteColor(routeMapColor("SIM1")),
-      inactiveRouteColor(routeMapColor("SIM3")),
+  it("retains both paths but never highlights opposite-direction geometry", () => {
+    const a = feature("SIM1", [A, B]);
+    const b = feature("SIM1", [C, D]);
+    b.properties.dir = 1;
+    const lines = { type: "FeatureCollection" as const, features: [a, b] };
+    const ctx = { ...routeDisplayContext(new Set(["SIM1"]), false),
+      byDirection: [new Set(["SIM1"]), new Set<string>()] };
+    const colors = styledLineFeatures(lines, () => true, ctx).features.map(f => f.properties?.lc);
+    expect(colors).toEqual([inactiveRouteColor(routeMapColor("SIM1")), routeMapColor("SIM1")]);
+    b.properties.opposite = true;
+    const picked = styledLineFeatures(lines, () => true, { ...ctx, picked: ["SIM1"] });
+    expect(picked.features.map(f => f.properties?.lc)).toEqual([INACTIVE_LINE_COLOR, routeMapColor("SIM1")]);
+  });
+
+  it("a shared street uses service on that branch only", () => {
+    const a = feature("SIM1", [A, B, C]);
+    const b = feature("SIM8", [A, B, C]);
+    const reverse = feature("SIM8", [C, B]);
+    reverse.properties.dir = 1;
+    const shared = directionalStreetSegments({ type: "FeatureCollection", features: [a,b,reverse] });
+    const stripes = overlapStripeFeatures(shared, {
+      ...routeDisplayContext(new Set(["SIM8"]), false),
+      byDirection: [new Set<string>(), new Set(["SIM8"])],
+    });
+    expect(stripes.features.map(f => f.properties?.c0)).toEqual([
+      inactiveRouteColor(routeMapColor("SIM1")), routeMapColor("SIM8"),
     ]);
   });
 
@@ -158,7 +184,7 @@ describe("overlapStripeFeatures", () => {
       routes: ["SIM1", "SIM3", "SIM31", "SIM4"],
       coordinates: [A, B] as LonLat[],
     };
-    const grey = overlapStripeFeatures([seg], routeDisplayContext(new Set(), false));
+    const grey = overlapStripeFeatures([seg], { ...routeDisplayContext(new Set(), false), picked: ["SIM8"] });
     expect(grey.features).toHaveLength(1);
     expect(grey.features[0].properties?.n).toBe(1);
     expect(grey.features[0].properties?.c0).toBe(INACTIVE_LINE_COLOR);

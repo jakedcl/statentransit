@@ -4,8 +4,7 @@ import {
   NETWORK_VEHICLES_CACHE_TTL_SECONDS,
 } from "../../config/network-map";
 import { STOP_MONITORING_BATCH_SIZE } from "../../config/arrivals";
-import { SERVICE_WINDOW_MINUTES } from "../../config/service-window";
-import { activeRoutesSoonForTravelFilter } from "../gtfs/timetable-active-travel";
+import { activeServiceForTravelFilter } from "../gtfs/timetable-active-travel";
 import { gtfsSchedule } from "../gtfs/schedule-data";
 import { gtfsTimetable } from "../gtfs/timetable-data";
 import { BROWSER_CACHE_LIVE, matchCachedResponse } from "../mta/cache";
@@ -92,17 +91,16 @@ export async function liveBoardHandler(c: LiveCtx) {
     routeDirectionPatterns: gtfsSchedule.routeDirectionPatterns,
   };
 
-  const [vehiclesBody, monitoring, activeRoutes] = await Promise.all([
+  const [vehiclesBody, monitoring, service] = await Promise.all([
     vehiclesWithinDeadline(c),
     loadStopsMonitoring(c.env, stopIds, cachedStops),
     includeActive
       ? Promise.resolve(
-          activeRoutesSoonForTravelFilter(
+          activeServiceForTravelFilter(
             gtfsTimetable,
             scheduleSource,
             travelDirection,
             new Date(),
-            SERVICE_WINDOW_MINUTES,
           ),
         )
       : Promise.resolve(null),
@@ -115,7 +113,8 @@ export async function liveBoardHandler(c: LiveCtx) {
       vehiclesFetchedAt: vehiclesBody.fetchedAt,
       feedStatus: vehiclesBody.feedStatus ?? "ok",
       monitoring,
-      activeRoutes,
+      activeRoutes: service?.routes ?? null,
+      byDirection: service?.byDirection,
     },
     200,
     { "Cache-Control": BROWSER_CACHE_LIVE },

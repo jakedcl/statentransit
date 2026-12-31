@@ -33,7 +33,7 @@ test.describe("layers panel inline line filter", () => {
     await expect(page.locator("#line-filter-picker")).toHaveCount(0);
     const panel = page.locator("#layers-panel");
     await expect(panel).toBeVisible();
-    const clear = panel.getByRole("button", { name: "Show all lines" });
+    const clear = panel.getByRole("button", { name: "Clear selection" });
     await expect(clear).toBeVisible();
 
     await clear.click();

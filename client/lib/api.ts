@@ -243,7 +243,7 @@ export async function fetchRoutesStatus(
 export async function fetchActiveRoutes(
   travelDirection: import("@config/travel-direction-filter").TravelDirectionFilter = "all",
   at?: Date,
-): Promise<{ routes: string[] }> {
+): Promise<{ routes: string[]; byDirection?: [string[], string[]] }> {
   const q =
     travelDirection !== "all"
       ? `?travelDirection=${encodeURIComponent(travelDirection)}`
@@ -394,6 +394,7 @@ export type LiveBoardPayload = {
   feedStatus: string;
   monitoring: Record<string, StopMonitoringPayload | null>;
   activeRoutes: string[] | null;
+  byDirection?: [string[], string[]];
 };
 
 /** Dedupe and drop non-numeric stop ids before Worker batch endpoints. */
@@ -474,7 +475,6 @@ export async function fetchLiveBoard(
         ? fetchActiveRoutes(
             travelDirection as import("@config/travel-direction-filter").TravelDirectionFilter,
           )
-            .then((r) => r.routes)
             .catch(() => null)
         : Promise.resolve(null),
     ]);
@@ -496,7 +496,8 @@ export async function fetchLiveBoard(
       vehiclesFetchedAt: fetchedAt,
       feedStatus: vehicles.feedStatus ?? "ok",
       monitoring,
-      activeRoutes,
+      activeRoutes: activeRoutes?.routes ?? null,
+      byDirection: activeRoutes?.byDirection,
     };
   }
 

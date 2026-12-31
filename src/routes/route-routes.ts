@@ -15,7 +15,7 @@ import { gtfsSchedule } from "../gtfs/schedule-data";
 import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
 import { computeAllRouteStatuses } from "../gtfs/route-status";
 import { SERVICE_WINDOW_MINUTES } from "../../config/service-window.ts";
-import { activeRoutesSoonForTravelFilter } from "../gtfs/timetable-active-travel.ts";
+import { activeServiceForTravelFilter } from "../gtfs/timetable-active-travel.ts";
 import { gtfsTimetable } from "../gtfs/timetable-data";
 import { isInRouteScope, sortSimRouteShortNames } from "../../config/scope";
 import type { AgencyRoute, VehicleMonitoringPayload } from "../mta/types";
@@ -76,13 +76,7 @@ export function routesActiveHandler(c: RouteCtx) {
     asOf: now.toISOString(),
     windowMinutes: SERVICE_WINDOW_MINUTES,
     travelDirection,
-    routes: activeRoutesSoonForTravelFilter(
-      gtfsTimetable,
-      scheduleSource,
-      travelDirection,
-      now,
-      SERVICE_WINDOW_MINUTES,
-    ),
+    ...activeServiceForTravelFilter(gtfsTimetable, scheduleSource, travelDirection, now),
   });
 }
 

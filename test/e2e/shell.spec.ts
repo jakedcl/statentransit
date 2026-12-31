@@ -37,7 +37,7 @@ test.describe("map-first shell", () => {
     await expect(page.locator("nav a[href='/plan']")).toHaveCount(0);
     await expect(page.locator(".nav-pill")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "SimBus home" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Highlight lines" })).toBeVisible();
     await expect(
       page.locator(".where-to-row__tools").getByRole("button", {
         name: "Location options",
@@ -110,7 +110,7 @@ test.describe("map-first shell", () => {
     await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
       timeout: 60_000,
     });
-    await expect(page.getByRole("button", { name: "Choose lines" })).toBeVisible({
+    await expect(page.getByRole("button", { name: "Highlight lines" })).toBeVisible({
       timeout: 30_000,
     });
     const sheet = page.locator(".sheet");
@@ -152,7 +152,7 @@ test.describe("map-first shell", () => {
     await page.locator(".sheet__handle").click();
     await waitForSnap("full");
     const layersBtn = page.locator(".where-to-row__tools").getByRole("button", {
-      name: "Choose lines",
+      name: "Highlight lines",
       exact: true,
     });
     await layersBtn.click();
@@ -211,7 +211,7 @@ test.describe("map-first shell", () => {
     });
     const locate = (await homeLocationButton(page).boundingBox())!;
     const zoomIn = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
-    const layers = (await page.getByRole("button", { name: "Choose lines" }).boundingBox())!;
+    const layers = (await page.getByRole("button", { name: "Highlight lines" }).boundingBox())!;
     const compass = (await page.getByRole("button", { name: "Reset map to north" }).boundingBox())!;
     for (const b of [zoomIn, compass, layers]) expect(b.x).toBeGreaterThan(1280 - 120);
     expect(locate.x).toBeLessThan(500);

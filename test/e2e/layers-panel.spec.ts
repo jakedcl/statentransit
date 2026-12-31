@@ -22,7 +22,7 @@ test.describe("layers panel", () => {
     const host = page.locator(".network-map-host");
     await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
     const toggle = page.locator("#layers-toggle");
-    const panel = page.getByRole("group", { name: "Choose lines" });
+    const panel = page.getByRole("group", { name: "Highlight lines" });
 
     await expect(panel).toHaveCount(0);
     await toggle.click();
@@ -43,8 +43,8 @@ test.describe("layers panel", () => {
     await expect(host).toHaveAttribute("data-line-filter", "SIM22");
     await expect(page).toHaveURL(/\/$/);
 
-    await expect(panel.getByRole("button", { name: "Show all lines" })).toBeVisible();
-    await panel.getByRole("button", { name: "Show all lines" }).click();
+    await expect(panel.getByRole("button", { name: "Clear selection" })).toBeVisible();
+    await panel.getByRole("button", { name: "Clear selection" }).click();
     await expect(host).toHaveAttribute("data-line-filter", "");
     await expect(page).toHaveURL(/\/$/);
 
@@ -60,7 +60,7 @@ test.describe("layers panel", () => {
       timeout: 20_000,
     });
     await page.locator("#layers-toggle").click();
-    const panel = page.getByRole("group", { name: "Choose lines" });
+    const panel = page.getByRole("group", { name: "Highlight lines" });
     await panel.getByRole("button", { name: "Close layers" }).click();
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/\/stop\/200535$/);
@@ -108,7 +108,7 @@ test.describe("layers panel", () => {
     });
     const tools = page.locator(".where-to-row__tools");
     const locate = tools.getByRole("button", { name: "Location options" });
-    const layers = tools.getByRole("button", { name: "Choose lines" });
+    const layers = tools.getByRole("button", { name: "Highlight lines" });
     const sheet = page.locator(".sheet");
     for (const snap of ["half", "full"] as const) {
       if (snap === "full") {
