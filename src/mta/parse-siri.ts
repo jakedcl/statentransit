@@ -29,6 +29,13 @@ function asArray<T = JsonObject>(value: JsonValue | undefined): T[] {
   return value.filter((item) => item && typeof item === "object") as T[];
 }
 
+/** SIRI ProgressStatus is a string or a list of strings. */
+function stringList(value: JsonValue | undefined): string[] {
+  if (typeof value === "string") return [value];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
 function firstString(value: JsonValue | undefined): string | null {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) {
@@ -85,9 +92,7 @@ export function isJourneyCancelled(journey: JsonObject): boolean {
     return true;
   }
 
-  const progress = asArray<string>(journey.ProgressStatus as JsonValue).map(
-    (p) => String(p).toLowerCase(),
-  );
+  const progress = stringList(journey.ProgressStatus).map((p) => p.toLowerCase());
   if (progress.some((p) => p.includes("cancel"))) return true;
 
   const call = asObject(journey.MonitoredCall);
@@ -203,7 +208,7 @@ function parseVisit(
     vehicleRef: firstString(journey.VehicleRef),
     tripId: firstString(asObject(journey.FramedVehicleJourneyRef)?.DatedVehicleJourneyRef),
     monitored: journeyMonitored(journey),
-    progressStatus: asArray<string>(journey.ProgressStatus as JsonValue).map(String),
+    progressStatus: stringList(journey.ProgressStatus),
     ...punctuality,
     observationAgeSeconds: vehicleObservationAgeSeconds(
       recordedAt,

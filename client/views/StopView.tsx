@@ -45,7 +45,10 @@ function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPaylo
   const arrivals = dedupeArrivals(sorted, { onDuplicate: preferLiveOverScheduled });
   const alerts = new Map<string, ServiceAlert>();
   for (const p of payloads) for (const al of p.alerts) alerts.set(al.situationId, al);
-  return { ...payloads[0], arrivals, alerts: [...alerts.values()] };
+  const canceledTripIds = [
+    ...new Set(payloads.flatMap((p) => p.canceledTripIds ?? [])),
+  ].sort();
+  return { ...payloads[0], arrivals, alerts: [...alerts.values()], canceledTripIds };
 }
 
 type StopBasics = Pick<StopInfoPayload, "name" | "lat" | "lon">;

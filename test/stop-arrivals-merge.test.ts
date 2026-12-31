@@ -4,6 +4,7 @@ import { stopAllowsPickup } from "../config/stop-route-service";
 import { gtfsSchedule } from "../src/gtfs/schedule-data";
 import { gtfsTimetable } from "../src/gtfs/timetable-data";
 import {
+  canceledTripIdsAtStop,
   matchesScheduledPair,
   mergeStopArrivalsWithSchedule,
 } from "../src/mta/stop-arrivals-merge";
@@ -125,6 +126,37 @@ describe("mergeStopArrivalsWithSchedule", () => {
       1,
     );
     expect(allows).toBe(false);
+  });
+
+  it("hides a canceled timetable trip and keeps the next trip on that route", () => {
+    const stopId = "200097";
+    const at = "2026-12-09T17:00:00Z";
+    const scheduled = mergeStopArrivalsWithSchedule([], stopId, at, new Date(at)).filter(
+      (a) => a.trackingState === "scheduled" && a.tripId && a.aimedArrivalTime,
+    );
+    const target = scheduled[0];
+    expect(target).toBeTruthy();
+    const neighbor = scheduled.find(
+      (a) =>
+        a.routeShortName === target!.routeShortName &&
+        a.directionId === target!.directionId &&
+        a.tripId !== target!.tripId,
+    );
+    expect(neighbor).toBeTruthy();
+    const canceled = liveArrival({
+      routeShortName: target!.routeShortName,
+      directionId: target!.directionId ?? 0,
+      aimedArrivalTime: target!.aimedArrivalTime,
+      expectedArrivalTime: target!.aimedArrivalTime,
+      tripId: `MTA NYCT_${target!.tripId}`,
+      trackingState: "cancelled",
+      monitored: false,
+    });
+    const merged = mergeStopArrivalsWithSchedule([canceled], stopId, at, new Date(at));
+    expect(merged.some((a) => a.tripId === target!.tripId)).toBe(false);
+    expect(merged.some((a) => a.trackingState === "cancelled")).toBe(false);
+    expect(merged.some((a) => a.tripId === neighbor!.tripId)).toBe(true);
+    expect(canceledTripIdsAtStop([canceled], stopId, new Date(at))).toContain(target!.tripId);
   });
 
   it(`caps at most ${3} visits per route after merge`, () => {

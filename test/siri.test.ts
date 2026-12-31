@@ -25,6 +25,18 @@ describe("parseStopMonitoringResponse", () => {
     expect(sim3c?.observationAgeSeconds).not.toBeNull();
   });
 
+  it("marks a ProgressStatus cancellation as cancelled", () => {
+    const body = loadFixture("stop-monitoring-200535-v2.json") as {
+      Siri: { ServiceDelivery: { StopMonitoringDelivery: Array<{ MonitoredStopVisit: unknown[] }> } };
+    };
+    const visit = body.Siri.ServiceDelivery.StopMonitoringDelivery[0]!.MonitoredStopVisit[0] as {
+      MonitoredVehicleJourney: { ProgressStatus?: string[] };
+    };
+    visit.MonitoredVehicleJourney.ProgressStatus = ["cancelled"];
+    const result = parseStopMonitoringResponse(body, "200535");
+    expect(result.arrivals.some((a) => a.trackingState === "cancelled")).toBe(true);
+  });
+
   it("deduplicates service alerts by situation id", () => {
     const body = loadFixture("stop-monitoring-203614.json");
     const result = parseStopMonitoringResponse(body, "203614");

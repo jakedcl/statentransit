@@ -64,6 +64,7 @@ export interface StopMonitoringPayload {
   fetchedAt: string;
   arrivals: StopArrival[];
   alerts: ServiceAlert[];
+  canceledTripIds?: string[];
 }
 
 export interface StopInfoPayload {
