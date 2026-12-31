@@ -22,7 +22,7 @@ flowchart TB
   Map --> Tiles["OpenFreeMap / Esri tiles"]
   Client <-->|"HTTPS /api/* · JSON"| API
   subgraph Edge["Cloudflare Worker"]
-    API["Hono · src/routes/api.ts"] --> Geo["Stop catalog and trip planner"]
+    API["Hono · src/routes/api.ts"] --> Geo["Stop catalog"]
     API --> Live["Arrivals and vehicles"]
     API --> Search["Address search"]
     Live <--> Cache["Cache API · vehicle memory cache"]
@@ -146,7 +146,6 @@ All under `/api`; the browser never sees the MTA key.
 | `GET /gtfs/geo` | Stop coordinates + per-route stop lists (cached) |
 | `GET /network/map`, `GET /network/lines` | Network map stops and line geometry |
 | `GET /geocode`, `GET /geocode/stops` | Address and stop search |
-| `GET /trip/plan` | Trip planner |
 | `POST /feedback` | Emails the feedback form (JSON only, same site only) |
 | `GET /agencies/:agencyId/routes` | Routes for an agency |
 

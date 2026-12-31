@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isOnStatenIsland } from "../config/borough";
 import {
   GTFS_DIRECTION_ID,
   MANHATTAN_ROUTE_STOPS,
@@ -6,6 +7,7 @@ import {
   defaultCommuteDirection,
   stopFavoritesForDirection,
 } from "../config/favorites";
+import { gtfsSchedule } from "../src/gtfs/schedule-data";
 
 describe("GTFS direction mapping", () => {
   it("maps commute legs to GTFS direction_id", () => {
@@ -25,6 +27,15 @@ describe("GTFS direction mapping", () => {
       expect(MANHATTAN_ROUTE_STOPS[route as keyof typeof MANHATTAN_ROUTE_STOPS].stopId).toMatch(
         /^\d+$/,
       );
+    }
+  });
+
+  it("uses configured Manhattan pickup stops outside Staten Island", () => {
+    for (const route of Object.keys(MANHATTAN_ROUTE_STOPS)) {
+      const id = MANHATTAN_ROUTE_STOPS[route as keyof typeof MANHATTAN_ROUTE_STOPS].stopId;
+      const stop = gtfsSchedule.stops?.[id];
+      expect(stop).toBeTruthy();
+      expect(isOnStatenIsland(stop!.lat, stop!.lon)).toBe(false);
     }
   });
 
