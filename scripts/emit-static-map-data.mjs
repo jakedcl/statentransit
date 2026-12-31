@@ -3,12 +3,20 @@
  * Writes hashed map/geo JSON under client/public/data for free Workers static serving.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { unpackLinesArtifact } from "../src/gtfs/lines-pack.ts";
 import { siferryGeoPayload } from "../src/ferry/siferry-geo.ts";
 import { nycferryGeoPayload } from "../src/ferry/nyc-ferry-geo.ts";
+import {
+  PLANNER_NET_AGENCY_FILES,
+  PLANNER_NET_GZIP_LIMIT,
+  joinPlannerNets,
+  plannerNetHash,
+  plannerNetPointer,
+} from "./join-planner-net.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(root, "client", "public", "data");
@@ -62,6 +70,33 @@ function writeJson(name, body) {
   writeFileSync(join(publicDir, name), JSON.stringify(body));
   return path;
 }
+
+const plannerNets = PLANNER_NET_AGENCY_FILES.map((rel) =>
+  JSON.parse(readFileSync(join(root, rel), "utf8")),
+);
+const plannerNet = joinPlannerNets(plannerNets);
+const plannerJson = JSON.stringify(plannerNet);
+const plannerHash = plannerNetHash(plannerJson);
+const plannerGzip = gzipSync(plannerJson).length;
+if (plannerGzip > PLANNER_NET_GZIP_LIMIT) {
+  throw new Error(
+    `transit-net gzip ${plannerGzip} B exceeds ${PLANNER_NET_GZIP_LIMIT} B`,
+  );
+}
+const plannerFile = `transit-net-${plannerHash}.json`;
+for (const name of readdirSync(publicDir)) {
+  if (name.startsWith("transit-net-") && name.endsWith(".json") && name !== plannerFile) {
+    unlinkSync(join(publicDir, name));
+  }
+}
+writeFileSync(join(publicDir, plannerFile), plannerJson);
+writeFileSync(
+  join(publicDir, "transit-net.json"),
+  JSON.stringify(plannerNetPointer(plannerNet, plannerHash)),
+);
+console.log(
+  `planner net: ${plannerFile} raw=${plannerJson.length} gzip=${plannerGzip}`,
+);
 
 const manifest = {
   builtAt: new Date().toISOString(),
