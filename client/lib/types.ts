@@ -236,35 +236,6 @@ export type NearestScopedStop = {
   routes: string[];
 };
 
-export type TripPlanOption = {
-  routeShortName: string;
-  directionId: 0 | 1;
-  patternId: string;
-  boardStopId: string;
-  boardStopName: string;
-  alightStopId: string;
-  alightStopName: string;
-  stopCount?: number;
-  walkToMinutes: number;
-  walkFromMinutes: number;
-  walkToMeters: number;
-  walkFromMeters: number;
-  rideMinutesEstimate: number;
-  waitMinutes: number | null;
-  waitSource: "live" | "scheduled";
-  totalMinutesEstimate: number | null;
-  /** Next timetable departures (ISO) when there is no live wait; never implies a wait. */
-  scheduledDepartures?: string[];
-  nextArrivals: StopArrival[];
-  boardLat: number;
-  boardLon: number;
-  alightLat: number;
-  alightLon: number;
-  pathCoords: Array<{ lat: number; lon: number; name: string }>;
-  pathStopIds: string[];
-  patternStopIds?: string[];
-};
-
 export type NetworkMapDirection = {
   directionId: number;
   shapeRef: string | null;
@@ -355,27 +326,4 @@ export type NetworkVehiclesPayload = {
   upstreamCalls?: number;
   fetchMode?: "operator" | "batched-lines";
   partialErrors?: string[];
-};
-
-export type TripPlanPayload = {
-  asOf: string;
-  scheduleBuiltAt?: string;
-  scheduleReliable?: boolean;
-  options: TripPlanOption[];
-  noGoodRoute?: boolean;
-  reason?: "not_running" | "no_stops_nearby" | "schedule_unavailable";
-  nextServiceAt?: string | null;
-  message?: string;
-  noStopsNearbyEnd?: "start" | "destination" | "both";
-  nearestOriginStop?: NearestScopedStop | null;
-  nearestDestinationStop?: NearestScopedStop | null;
-  limits: {
-    walkRadiusMiles?: number;
-    originWalkMaxMiles?: number;
-    destWalkMaxMiles?: number;
-    monitoredBoardStops: number;
-    waitSource?: string;
-    rideTimeEstimate?: string;
-    note?: string;
-  };
 };

@@ -29,7 +29,6 @@ import {
   stopMonitoringHandler,
   stopsMonitoringBatchHandler,
 } from "./stop-routes";
-import { trip } from "./trip-plan-routes";
 
 export type AppEnv = {
   Bindings: {
@@ -67,7 +66,6 @@ api.get("/gtfs/geo", gtfsGeoHandler);
 
 api.get("/geocode", geocodeSearchHandler);
 api.get("/geocode/stops", geocodeStopsHandler);
-api.route("/trip", trip);
 
 api.get("/network/map", networkMapHandler);
 api.get("/network/lines", networkMapLinesHandler);

@@ -56,7 +56,7 @@ import {
   type PlanUrlState,
 } from "../lib/plan-url";
 import type { NearestScopedStop } from "../lib/types";
-import type { NoStopsNearbyEnd } from "@config/trip-planner";
+import type { NoStopsNearbyEnd } from "@config/trip-plan-messages";
 import {
   isCustomUserLocation,
   readUserLocation,

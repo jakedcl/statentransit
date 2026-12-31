@@ -151,6 +151,28 @@ describe("planner config and named trips", () => {
     expect(result.trips[0]?.legs.map((leg) => leg.departure.route.short)).toEqual(["SIM4", "ER"]);
   });
 
+  it("plans Flatiron to 33 Sawyer Ave as SIM3 or SIM3C", () => {
+    const joined = JSON.parse(
+      readFileSync("client/public/data/transit-net-44488ff35274.json", "utf8"),
+    ) as RawNet;
+    const net = buildNet(joined, plannerRegionOf);
+    const at = dayStart("20270105", simbusPlannerConfig.timeZone) + 12 * 60 * 60_000;
+    const result = plan(
+      net,
+      bindDepartures(net, null, simbusPlannerConfig.timeZone),
+      simbusPlannerConfig,
+      { lat: 40.7396, lon: -73.9897 },
+      { lat: 40.617394, lon: -74.126424 },
+      at,
+    );
+    expect(result.trips.length).toBeGreaterThan(0);
+    expect(
+      result.trips.some((trip) =>
+        trip.legs.some((leg) => leg.departure.route.short === "SIM3" || leg.departure.route.short === "SIM3C"),
+      ),
+    ).toBe(true);
+  });
+
   it("returns nothing from Tottenville to Eltingville on the real schedule", () => {
     const joined = JSON.parse(
       readFileSync("client/public/data/transit-net-44488ff35274.json", "utf8"),

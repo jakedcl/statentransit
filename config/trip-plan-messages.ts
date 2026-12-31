@@ -1,6 +1,8 @@
 import { formatDistanceImperial } from "./distance-format.ts";
 import type { Diagnosis } from "../shared/planner/types.ts";
-import type { NearestScopedStop, NoStopsNearbyEnd } from "./trip-planner.ts";
+import type { NearestScopedStop } from "./trip-planner.ts";
+
+export type NoStopsNearbyEnd = "start" | "destination" | "both";
 
 export type TripPlanNoRouteReason =
   | "not_running"

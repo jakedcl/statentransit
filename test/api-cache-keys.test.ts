@@ -8,7 +8,6 @@ import {
   scheduleDeparturesCacheKey,
   stopInfoCacheKey,
   stopMonitoringCacheKey,
-  tripPlanMonitoringCacheKey,
   vehicleMonitoringCacheKey,
 } from "../src/upstream/cache-keys";
 import {
@@ -44,7 +43,6 @@ describe("API cache keys", () => {
     expect(agencyRoutesCacheKey("MTA NYCT", undefined).startsWith(mta)).toBe(true);
     expect(networkVehiclesCacheKey().startsWith(mta)).toBe(true);
     expect(busAlertsCacheKey().startsWith(mta)).toBe(true);
-    expect(tripPlanMonitoringCacheKey("200535").startsWith(mta)).toBe(true);
   });
 
   it("does not collide the same resource path across agencies", () => {

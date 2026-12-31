@@ -48,26 +48,10 @@ async function shotSuggestions(page, name, query) {
 
 async function shotNoRoute(page) {
   await openPlanner(page);
-  await page.route("**/api/trip/plan?*", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        scheduleReliable: true,
-        options: [],
-        noGoodRoute: true,
-        reason: "not_running",
-        nextServiceAt: new Date(Date.now() + 6 * 3600_000).toISOString(),
-        message: "No good direct SIM route to this destination",
-        nearestDestinationStop: null,
-        limits: { originWalkMaxMiles: 0.5, destWalkMaxMiles: 0.4, monitoredBoardStops: 5 },
-      }),
-    });
-  });
   await page.locator("#trip-end").fill("80 Wall Street");
   await page.waitForSelector(".plan-suggestions:not([hidden])", { timeout: 30_000 });
   await page.getByRole("option").first().click();
-  await page.getByText("No direct SIM for this trip.").waitFor({ timeout: 15_000 });
+  await page.getByText("No trip found.").waitFor({ timeout: 15_000 });
   await page.waitForTimeout(300);
   const path = join(OUT, `${outPrefix}-no-direct-sim.png`);
   await page.screenshot({ path, fullPage: false });

@@ -91,52 +91,6 @@ await page.route("**/api/geocode?*", (route) =>
     json: { results: [{ label: "33 Sawyer Ave", lat: 40.608772, lon: -74.153263 }] },
   }),
 );
-const patternStopIds = ["s1", "s2", "board-bway", "s4", "board-park", "s6", "alight-sawyer"];
-const planBase = {
-  routeShortName: "SIM3C",
-  directionId: 0,
-  patternId: "shot",
-  alightStopId: "alight-sawyer",
-  alightStopName: "33 SAWYER AVE",
-  alightLat: 40.608772,
-  alightLon: -74.153263,
-  walkFromMinutes: 5,
-  rideMinutesEstimate: 40,
-  waitSource: "live",
-  nextArrivals: [],
-  patternStopIds,
-  pathCoords: [],
-};
-await page.route("**/api/trip/plan?*", (route) =>
-  route.fulfill({
-    json: {
-      options: [
-        {
-          ...planBase,
-          boardStopId: "board-bway",
-          boardStopName: "BROADWAY/E 13 ST",
-          boardLat: 40.7345,
-          boardLon: -73.991,
-          walkToMinutes: 4,
-          waitMinutes: 1,
-          totalMinutesEstimate: 50,
-          pathStopIds: ["board-bway", "board-park", "alight-sawyer"],
-        },
-        {
-          ...planBase,
-          boardStopId: "board-park",
-          boardStopName: "PARK AV S/E 22 ST",
-          boardLat: 40.738,
-          boardLon: -73.986,
-          walkToMinutes: 10,
-          waitMinutes: 9,
-          totalMinutesEstimate: 58,
-          pathStopIds: ["board-park", "alight-sawyer"],
-        },
-      ],
-    },
-  }),
-);
 await page.route("**/api/routes/*/vehicles", (route) =>
   route.fulfill({
     json: {

@@ -12,7 +12,6 @@ import type {
   NetworkMapData,
   NetworkMapLinesPayload,
   NetworkVehiclesPayload,
-  TripPlanPayload,
   RouteLayoutPayload,
   StopInfoPayload,
   VehicleMonitoringPayload,
@@ -538,20 +537,6 @@ export async function fetchGtfsGeoBundle(): Promise<GtfsGeoBundle> {
   return gtfsGeoPromise;
 }
 
-export async function fetchTripPlan(
-  startLat: number,
-  startLon: number,
-  endLat: number,
-  endLon: number,
-): Promise<TripPlanPayload> {
-  const params = new URLSearchParams({
-    startLat: String(startLat),
-    startLon: String(startLon),
-    endLat: String(endLat),
-    endLon: String(endLon),
-  });
-  return getJson(`/api/trip/plan?${params}`);
-}
 /** Sends the feedback form. Null means it was delivered; otherwise, what to tell the person. */
 export async function sendFeedback(payload: FeedbackPayload): Promise<string | null> {
   try {

@@ -54,13 +54,6 @@ export function busAlertsCacheKey(agencyId: string = DEFAULT_AGENCY_ID): string 
   return `${agencyCachePrefix(agencyId)}/bus-gtfs-alerts`;
 }
 
-export function tripPlanMonitoringCacheKey(
-  stopId: string,
-  agencyId: string = DEFAULT_AGENCY_ID,
-): string {
-  return `${agencyCachePrefix(agencyId)}/trip-plan/monitoring/${stopId}`;
-}
-
 export function scheduleDeparturesCacheKey(
   agencyId: string,
   input: {
