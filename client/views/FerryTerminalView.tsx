@@ -8,9 +8,11 @@ import {
   ferryLandingByStopId,
 } from "@config/multimodal-hubs";
 import { FerryTerminalCard } from "../components/FerryCard";
+import { StopExtras } from "../components/StopExtras";
 import { StateBlock } from "../components/ui/StateBlock";
 import { useSheetSnap } from "../shell/BottomSheet";
-import { fetchBusAlerts } from "../lib/api";
+import { fetchBusAlerts, fetchGtfsGeoBundle, loadedGtfsGeoBundle } from "../lib/api";
+import type { GtfsGeoBundle } from "../lib/types";
 import {
   fetchFerryDepartures,
   upcomingFerryDepartures,
@@ -31,8 +33,15 @@ export function FerryTerminalView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [geo, setGeo] = useState<GtfsGeoBundle | null>(loadedGtfsGeoBundle);
 
   useSheetSnap("half");
+
+  useEffect(() => {
+    void fetchGtfsGeoBundle()
+      .then(setGeo)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     document.title = terminal ? `${terminal.name} · ${SITE_BRAND}` : SITE_TITLE;
@@ -133,6 +142,7 @@ export function FerryTerminalView() {
         error={error}
         alerts={alerts}
       />
+      <StopExtras lat={terminal.lat} lon={terminal.lon} mode="ferry" geo={geo} />
     </section>
   );
 }
