@@ -19,6 +19,8 @@ for (const width of [320, 1280]) {
     await page.goto("/");
     const location = homeLocationButton(page);
     await location.click();
+    await expect(page.locator(".where-to-dropdown #location-menu")).toBeVisible();
+    await expect(page.locator(".locate-dock__float")).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: /Downtown/ })).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("Escape");
     await expect(page.locator("#location-menu")).toHaveCount(0);
@@ -26,6 +28,9 @@ for (const width of [320, 1280]) {
     const clock = page.getByRole("button", { name: "Choose date and time" });
     await clock.click();
     const picker = page.getByRole("dialog", { name: "Preview nearby arrivals" });
+    await expect(page.locator(".where-to-dropdown #schedule-picker")).toBeVisible();
+    await expect(page.locator(".locate-dock__float")).toHaveCount(0);
+    await expect(picker.getByRole("button", { name: "Show schedule" })).toBeInViewport({ ratio: 1 });
     await expect(picker).toBeInViewport({ ratio: 1 });
     const apply = picker.getByRole("button", { name: "Show schedule" });
     await picker.getByLabel("Date", { exact: true }).fill("2027-01-01");

@@ -23,7 +23,7 @@ import {
 } from "../lib/downtown-hub";
 import { applyOutOfAreaGpsFallback } from "../lib/service-area-fallback";
 import { useScene } from "./scene";
-import { useSheetCollapsedWhile } from "./BottomSheet";
+import { useSheet, useSheetCollapsedWhile } from "./BottomSheet";
 import { MAP_FILTER_BAR_ID } from "./MapFilterBar";
 
 const PICK_SUGGESTIONS_ID = "locate-pick-suggestions";
@@ -40,7 +40,7 @@ function useOverlayPortalHost() {
   return host;
 }
 
-/** At half height the sheet has no room for a dropdown. Keep the choices above map controls. */
+/** Fallback if the header slot is not mounted yet. Keep the choices above map controls. */
 function mobileMenuStyle(anchor: HTMLElement, menu: HTMLElement | null) {
   const rect = anchor.getBoundingClientRect();
   const width = menu?.offsetWidth ?? 260;
@@ -232,6 +232,28 @@ export function LocationMenuControl({
   const menuOpen = panel === "location";
   const clockOpen = panel === "clock";
   const clockRef = useRef<HTMLButtonElement>(null);
+  const { desktop, snap, setSnap } = useSheet();
+  const restoreSnap = useRef<typeof snap | null>(null);
+  // The clock form can clip on a short half sheet. Leave location picking alone:
+  // that flow already drops the sheet to peek and restores the snap it started from.
+  useLayoutEffect(() => {
+    if (placement !== "chrome" || desktop) return;
+    if (panel !== "clock") {
+      if (restoreSnap.current) {
+        const back = restoreSnap.current;
+        restoreSnap.current = null;
+        setSnap(back);
+      }
+      return;
+    }
+    const sheet = document.querySelector(".sheet");
+    const open = document.getElementById("schedule-picker");
+    if (!sheet || !open) return;
+    if (open.getBoundingClientRect().bottom > sheet.getBoundingClientRect().bottom - 4) {
+      if (restoreSnap.current === null) restoreSnap.current = snap;
+      setSnap("full");
+    }
+  }, [panel, closing, placement, desktop, snap, setSnap]);
   const [customOpen, setCustomOpen] = useState(false);
   const [pickQuery, setPickQuery] = useState("");
   const [pickLabel, setPickLabel] = useState<{ text: string; lat: number; lon: number } | null>(
