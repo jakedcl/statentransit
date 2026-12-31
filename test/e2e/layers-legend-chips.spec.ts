@@ -46,6 +46,16 @@ for (const { width, height, minFont, maxFont, minChip } of SIZES) {
     expect(fits).toBe(true);
     await chips.first().click();
     await expect(panel.getByRole("button", { name: "Clear selection" })).toBeVisible();
-    expect(await panel.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    expect(await panel.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const selectAll = panel.getByRole("button", { name: "Select all" });
+    await selectAll.click();
+    const picked = chips.and(page.locator('[aria-pressed="true"]'));
+    await expect(picked).toHaveCount(metrics.length);
+    await expect(selectAll).toHaveCount(0);
+    await chips.last().click();
+    await expect(picked).toHaveCount(metrics.length - 1);
+    await expect(selectAll).toBeVisible();
+    await panel.getByRole("button", { name: "Clear selection" }).click();
+    await expect(picked).toHaveCount(0);
   });
 }

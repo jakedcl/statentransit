@@ -1572,7 +1572,17 @@ body:has(.shell) {
   background: var(--c-surface-muted);
 }
 
+.layers-panel__head {
+  gap: var(--s-1);
+}
+
+.layers-panel__title {
+  margin-right: auto;
+}
+
 .layers-panel .layers-panel__clear {
+  white-space: nowrap;
+  padding-inline: var(--s-1);
   min-height: var(--tap-dense);
   margin: -6px 0;
   font-size: 11px;

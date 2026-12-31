@@ -41,7 +41,7 @@ export function LayersPanel() {
     setScene,
   } = useScene();
   const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
-  const { filter, active: filterActive, toggle, clear: clearFilter } = useLineFilter();
+  const { filter, active: filterActive, set, toggle, clear: clearFilter } = useLineFilter();
   const panel = useLingering(layersOpen || null);
   const panelRef = useRef<HTMLElement>(null);
   const picked = useMemo(() => new Set(filter), [filter]);
@@ -92,9 +92,14 @@ export function LayersPanel() {
     >
       <div class="layers-panel__head">
         <h2 class="layers-panel__title">Highlight lines</h2>
+        {routes.length > 0 && !routes.every((route) => picked.has(route)) ? (
+          <button type="button" class="layers-panel__clear" onClick={() => set(networkRoutes)}>
+            Select all
+          </button>
+        ) : null}
         {filterActive ? (
-          <button type="button" class="layers-panel__clear" onClick={clearFilter}>
-            Clear selection
+          <button type="button" class="layers-panel__clear" aria-label="Clear selection" onClick={clearFilter}>
+            Clear
           </button>
         ) : null}
         <button
