@@ -4,7 +4,6 @@ import {
   SIFERRY_TERMINALS,
   ferryAgencyEnabled,
   ferryLandingByStopId,
-  isFerryStopId,
 } from "@config/multimodal-hubs";
 
 export type FerryDepartureStatus = "live" | "scheduled";
@@ -197,10 +196,6 @@ export async function fetchNycferryVehicles(): Promise<FerryVehiclesPayload> {
   });
 
   return vehiclesInflight;
-}
-
-export function isKnownFerryStopId(stopId: string): boolean {
-  return isFerryStopId(stopId);
 }
 
 export { NYCFERRY_AGENCY_ID, SIFERRY_AGENCY_ID };

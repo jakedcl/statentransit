@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  FERRY_NEAR_MILES,
   nearbySiferryTerminal,
   siferryPlannerHint,
-  SIFERRY_NEAR_MILES,
 } from "../config/multimodal-hubs";
 import {
-  siferryMinutesAway,
-  upcomingSiferryDepartures,
-  type SiferryDeparture,
-} from "../client/lib/siferry";
+  ferryMinutesAway,
+  upcomingFerryDepartures,
+  type FerryDeparture,
+} from "../client/lib/ferry-schedule";
 
-const boats: SiferryDeparture[] = [
+const boats: FerryDeparture[] = [
   {
     tripId: "a",
     stopId: "sif:stgeorge",
@@ -42,7 +42,7 @@ const boats: SiferryDeparture[] = [
 
 describe("SI Ferry nearby geofence", () => {
   it("matches St. George within 0.4 mi and ignores a mid-island point", () => {
-    expect(SIFERRY_NEAR_MILES).toBe(0.4);
+    expect(FERRY_NEAR_MILES).toBe(0.4);
     expect(nearbySiferryTerminal(40.644169, -74.072201)?.stopId).toBe("sif:stgeorge");
     expect(nearbySiferryTerminal(40.70136, -74.012666)?.stopId).toBe("sif:whitehall");
     expect(nearbySiferryTerminal(40.6149, -74.1345)).toBeNull();
@@ -52,11 +52,11 @@ describe("SI Ferry nearby geofence", () => {
 describe("SI Ferry upcoming boats", () => {
   it("drops boats that already left and keeps the next few", () => {
     const now = new Date("2026-12-30T17:10:00.000Z");
-    expect(upcomingSiferryDepartures(boats, now, 2).map((row) => row.tripId)).toEqual([
+    expect(upcomingFerryDepartures(boats, now, 2).map((row) => row.tripId)).toEqual([
       "b",
       "c",
     ]);
-    expect(siferryMinutesAway("2026-12-30T17:30:00.000Z", now)).toBe(20);
+    expect(ferryMinutesAway("2026-12-30T17:30:00.000Z", now)).toBe(20);
   });
 });
 

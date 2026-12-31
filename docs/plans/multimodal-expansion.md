@@ -2,7 +2,7 @@
 
 Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the ferry and rail options Staten Island riders use to reach Manhattan, Brooklyn, and New Jersey—without breaking the Workers Free budget or the bus-first experience.
 
-**Status:** Phase 0–2 backends merged (agency registry, SI Ferry, NYC Ferry, `/api/agencies`, per-agency cache/rate buckets). Phase 1 UI enables `nyc-dot-siferry` and ships the map layer, terminal cards, and nearby ferry row. NYC Ferry stays off until its UI package. PATH lives in jakedcl/jctransit.
+**Status:** Ferry-only scope is live. Phase 0 (agency registry), Phase 1 (SI Ferry), and Phase 2 (NYC Ferry backend + UI) are done, including MM-40 copy and MM-41 e2e. Phase 3 NJ Transit is deferred. Trip planner overhaul is a separate plan.
 **Repo:** `jakedcl/statentransit` (Worker `statentransit`).  
 **Last validated:** 2026-12-30 (feed URLs curl-tested from Cloud Agent VM).
 
@@ -62,7 +62,7 @@ Expand [SimBus](https://simbus.app) from MTA Staten Island express buses to the 
 - Nearby: `config/nearby-sim-stops.ts`, `useArrivalsFeed.ts`
 - Planner: `config/trip-planner.ts`, `src/gtfs/trip-plan-service.ts`, `GET /api/trip/plan` — **direct SIM bus legs only**
 - Ferry on map today: decorative OSM ferry line in `client/lib/basemap-style.ts` (`staten-island-ferry` layer), not schedule data
-- Disclaimer: `client/views/HomeView.tsx`, `WelcomeView.tsx` — “Unofficial app. Not run by the MTA.”
+- Disclaimer: `config/site-copy.ts`, shown on `HomeView.tsx` and `WelcomeView.tsx` — “Unofficial app. Not run by the MTA, NYC DOT, or NYC Ferry.”
 
 ---
 
@@ -201,8 +201,6 @@ Keep **backward compatibility**: default agency remains MTA SIM; existing JSON f
 | Cache TTL | TU / VP / alerts 25s under `/agency/nyc-ferry/rt/{kind}`. Departures responses 25s when live, keyed under `/agency/nyc-ferry/schedule/departures`. Live misses use the `live/nyc-ferry` bucket. |
 | Combine | **Do not extend `/api/live/board` in the backend PR.** Live countdowns merge into `GET /api/schedule/departures?stopId=nycf:137`. `/api/live/board` stays bus-only so the visit model does not grow. The UI PR can call the schedule endpoint when a ferry card is shown. |
 
-PATH lives in jakedcl/jctransit.
-
 #### NJ Transit (Phase 3, optional)
 
 | Item | Approach |
@@ -272,7 +270,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Map layers
 
-- Layers panel toggle **Show SI Ferry** (Phase 1). NYC Ferry toggles wait for later phases.
+- Layers panel toggles **Show SI Ferry** and **Show NYC Ferry**. Done.
 - MapLibre sources in `client/lib/ferry-layers.ts`: SIF polyline from hashed geo `agencies.nyc-dot-siferry.lines.SIF`, styled as a dashed boat route in the feed orange (`#FF8330`).
 - Terminal circle markers at St. George and Whitehall. While the ferry layer is on, the decorative OSM `staten-island-ferry` stroke is hidden so the crossing is not drawn twice.
 - Embed (`?embed=1`) stays buses only.
@@ -334,7 +332,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ## 9. Phasing
 
-### Phase 0 — Multi-agency foundation (no user-visible change)
+### Phase 0 — Multi-agency foundation (no user-visible change) — done
 
 **Scope:** Registry, ID namespacing, types, feature flags, refactor scope helpers, tests. (`GET /api/agencies` shipped with MM-02.)
 
@@ -350,7 +348,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ---
 
-### Phase 1 — Staten Island Ferry (schedule-only)
+### Phase 1 — Staten Island Ferry (schedule-only) — done
 
 **Scope:** Ingest SI Ferry GTFS, static departures API, terminal cards at hubs, map line + layer toggle, home sheet ferry row at St. George / Whitehall.
 
@@ -361,7 +359,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 - Terminal taps use the same camera controller as stop taps: the camera stays put unless the terminal is hidden under the sheet, and closing restores the previous camera.
 - `/api/live/board` unchanged for bus-only clients.
 - Nearby ferry uses one cached schedule request, not a second poll loop.
-- Home disclaimer: “Unofficial app. Not run by the MTA or NYC DOT.” Privacy lists NYC DOT ferry schedule as a source.
+- Home disclaimer: “Unofficial app. Not run by the MTA, NYC DOT, or NYC Ferry.” Privacy lists NYC DOT ferry schedule as a source. Done.
 
 **Risks:** NYC.gov 403 without User-Agent in CI — fix in fetch script. Frequency-based GTFS → verify departure times match DOT published schedule (spot-check holidays).
 
@@ -369,7 +367,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ---
 
-### Phase 2 — NYC Ferry St. George + GTFS-RT
+### Phase 2 — NYC Ferry St. George + GTFS-RT — done
 
 **Scope:** Backend first (this package): full-feed static ingest, RT decode + cache, merge into `/api/schedule/departures`, alerts union, isolation. UI later: live labels on terminal card, map layer, planner hint.
 
@@ -386,7 +384,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ---
 
-### Phase 3 — NJ Transit (optional)
+### Phase 3 — NJ Transit (optional, deferred)
 
 **Scope:** NJT portal-based static for selected routes; no commitment to full NJT bus mesh.
 
@@ -432,9 +430,9 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 
 ### Copy / legal
 
-- Update `client/views/PrivacyView.tsx` — NYC DOT, NYC Ferry / Connexionz, future NJT.
-- Update `client/views/casestudy-data.ts` / case study narrative — multimodal scope, still unofficial.
-- Home disclaimer: “Not run by the MTA” → “Not affiliated with the MTA, NYC Ferry, or NYC DOT” (exact wording for Jake review).
+- Update `client/views/PrivacyView.tsx` — MTA Bus Time, NYC DOT, NYC Ferry / Connexionz, developer terms. Done. NJ Transit stays off the page until that phase ships.
+- Update the case study / project write-up — multimodal scope, still unofficial. Done.
+- Home disclaimer: “Not run by the MTA, NYC DOT, or NYC Ferry.” Done.
 
 ### Rollout
 
@@ -468,9 +466,11 @@ Each package is independently mergeable when dependencies are satisfied. **Paral
 | **MM-23** | NYC Ferry alerts union | MM-21 | ✓ with MM-22 | `alerts-routes.ts` | Agency-tagged alerts |
 | **MM-24** | Terminal live labels | MM-22 | ✓ with MM-23 | Stop card components | Live vs scheduled |
 | **MM-25** | Planner ferry hints | MM-12 | — | `config/multimodal-hubs.ts`, `PlanView.tsx` | Phase 1 client hint when one end is St. George and the other is Whitehall or Lower Manhattan; SIM itinerary unchanged |
-| **MM-31** | NJT portal fetch (CI) | MM-00 | ✓ | GitHub secrets, workflow | Zips in artifacts |
-| **MM-40** | Privacy + case study + disclaimer | MM-15 or MM-24 | ✓ | `PrivacyView.tsx`, `casestudy-data.ts`, `HomeView.tsx` | Sources listed |
-| **MM-41** | E2E + visit model update | MM-15 / MM-22 | — | `test/e2e/*`, `visit-session-model.mjs` | CI green |
+| **MM-31** | NJT portal fetch (CI) | MM-00 | ✓ | GitHub secrets, workflow | Zips in artifacts. **Deferred.** |
+| **MM-40** | Privacy + case study + disclaimer | MM-15 or MM-24 | ✓ | `PrivacyView.tsx`, `casestudy-data.ts`, `HomeView.tsx` | Sources listed. **Done.** |
+| **MM-41** | E2E + visit model update | MM-15 / MM-22 | — | `test/e2e/*`, `visit-session-model.mjs` | CI green. **Done.** |
+
+MM-00 through MM-25 are done for the ferry-only scope. MM-25 shipped planner hints only; ranked multimodal itineraries wait for the separate trip planner plan.
 
 ### Suggested agent briefs (paste-ready)
 
@@ -497,7 +497,7 @@ MM-00 ─┬─ MM-01
                      └─ MM-16
 MM-20 ────────────────────┘
 Phase 3: MM-31
-MM-40, MM-41 after UI/API packages
+MM-40, MM-41 after UI/API packages (done)
 ```
 
 **Parallel lanes after MM-00:** MM-02 + MM-03 + MM-10; then MM-12 + MM-13; MM-20 can start after Phase 1 merge.

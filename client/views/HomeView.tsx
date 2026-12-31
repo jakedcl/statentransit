@@ -11,6 +11,8 @@ import { Button } from "../components/ui/Button";
 import { StateBlock } from "../components/ui/StateBlock";
 import { formatMtaDisplayName, formatNyTime } from "../lib/format";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
+import { NYCFERRY_AGENCY_ID } from "@config/multimodal-hubs";
+import { UNOFFICIAL_DISCLAIMER } from "@config/site-copy";
 import { IconStar } from "../components/ui/Icons";
 import { useArrivalsFeed } from "../hooks/useArrivalsFeed";
 import { stopNextServiceLabel } from "../lib/nearby-stop-service";
@@ -366,7 +368,9 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
               key={row.terminal.stopId}
               class="nearby-stops"
               aria-label={
-                row.terminal.agencyId === "nyc-ferry" ? "Nearby NYC Ferry" : "Nearby ferry"
+                row.terminal.agencyId === NYCFERRY_AGENCY_ID
+                  ? "Nearby NYC Ferry"
+                  : "Nearby SI Ferry"
               }
             >
               <FerryNearbyCard
@@ -432,7 +436,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
         ) : null}
 
         <footer class="home-footer">
-          <p>Unofficial app. Not run by the MTA, NYC DOT, or NYC Ferry.</p>
+          <p>{UNOFFICIAL_DISCLAIMER}</p>
           <a class="home-footer__link" href="/privacy">
             Privacy
           </a>

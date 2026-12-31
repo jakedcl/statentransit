@@ -2,7 +2,9 @@
 
 Live at https://simbus.app. The repo, Worker and saved-settings keys keep the original name, `statentransit`.
 
-Phone-friendly NYC bus arrivals on Cloudflare Workers. v1 targets Jake’s SIM commute stops; the `/api` layer accepts any MTA stop or route.
+Phone-friendly Staten Island transit on Cloudflare Workers. The map still starts with SIM express buses. It also shows the Staten Island Ferry and NYC Ferry. The `/api` layer accepts any MTA stop or route, plus namespaced ferry landings.
+
+SimBus is unofficial. It is not run by the MTA, NYC DOT, or NYC Ferry. Live SIM arrivals come from MTA Bus Time. Staten Island Ferry times are the NYC DOT published schedule — there is no public live boat feed, so those cards say Scheduled. NYC Ferry times come from NYC Ferry / Connexionz: live when a trip update is present, otherwise the scheduled time. NYC Ferry data is used under the [developer terms](https://www.ferry.nyc/developer-tools/).
 
 ## Architecture
 
@@ -30,7 +32,9 @@ flowchart TB
     Geometry --> Data
   end
   Feed["MTA static GTFS"] -->|build time| Data
+  FerryFeed["SI Ferry + NYC Ferry GTFS"] -->|build time| Data
   Live <-->|"SIRI · Worker key"| Bus["MTA Bus Time"]
+  Live <-->|"GTFS-RT · cached"| NycFerry["NYC Ferry / Connexionz"]
   Search --> Providers["GeoSearch + OpenStreetMap place list"]
 ```
 
@@ -41,7 +45,9 @@ flowchart TB
 3. On a miss, the Worker fetches Bus Time, parses SIRI and [merges arrivals with the timetable](src/mta/stop-arrivals-merge.ts). Without a key it reads a fixture. The response maps each stop ID to arrivals and alerts, or null for an unavailable stop.
 4. [The display pipeline](client/lib/nearby-feed-display.ts) filters arrivals by direction and line, groups them at the closest eligible stop per route and sorts the cards. [StopCard](client/components/StopCard.tsx) renders the result in the same shell as the map.
 
-[MapCanvas](client/shell/MapCanvas.tsx) loads network geometry separately and polls `/api/vehicles` for the network and `/api/routes/:routeRef/vehicles` for an open route. Only the Worker talks to Bus Time. The browser requests basemap tiles directly from the map providers.
+[MapCanvas](client/shell/MapCanvas.tsx) loads network geometry separately and polls `/api/vehicles` for the network and `/api/routes/:routeRef/vehicles` for an open route. Ferry lines and landings come from the same static geo file as the bus map. Nearby ferry rows and landing cards call `GET /api/schedule/departures`. NYC Ferry boat dots poll `GET /api/ferry/vehicles` while that layer is on. Only the Worker talks to Bus Time and Connexionz. The browser requests basemap tiles directly from the map providers.
+
+`/api/live/board` stays bus-only. A ferry outage does not take down SIM arrivals.
 
 ## Local development
 
@@ -87,7 +93,7 @@ npx wrangler deploy
 
 ### Refreshing static schedules
 
-SIM express schedules come from MTA’s Staten Island static GTFS (`gtfs_si.zip`). They are **not** fetched at runtime.
+SIM express schedules come from MTA’s Staten Island static GTFS (`gtfs_si.zip`). Staten Island Ferry and NYC Ferry schedules are committed the same way (`npm run gtfs:build:ferries`). They are **not** fetched at runtime. NYC Ferry live positions, trip updates, and alerts are fetched by the Worker and cached.
 
 When MTA publishes a new feed (or you change `config/favorites.ts` routes):
 
@@ -102,7 +108,10 @@ The Worker bundles the committed JSON (no KV/R2). Optional `?at=<ISO8601>` on `/
 
 One full-screen map (MapLibre, OpenFreeMap) with a card on top: a bottom sheet on phones (peek / half / full, opens at half), a 400px left sidebar on desktop. Tapping a stop, bus or line on the map changes the card and URL; the map never reloads.
 
-- `/` — Where to?, saved stops, arrivals near you (direction from your location)
+- `/` — Where to?, saved stops, arrivals near you (direction from your location). Within 0.4 mi of a ferry landing, Nearby also shows the next boats
+- `/stop/sif:stgeorge`, `/stop/sif:whitehall` — Staten Island Ferry terminal cards (scheduled, free)
+- `/stop/nycf:137` — NYC Ferry landing card (live or scheduled). Other `nycf:` landings use the same card
+- `/ferry/:id` — a live NYC Ferry boat
 - `/?embed=1` — **SimBus Lite** for portfolio iframes: the real desktop UI (400px sidebar + map) scaled uniformly to fit the frame; Downtown Manhattan nearby stop cards, full-color SIM network map with live buses, no search/filters/controls. Framing allowed for `jakedcl.com` and `*.vercel.app` via CSP `frame-ancestors`.
 - `/plan` — trip planner (SIM express, origin/destination search); the trip is drawn on the map
 - `/stop/:id` — any stop, e.g. `/stop/200535` (`?stops=a,b` for merged stops)
@@ -130,7 +139,10 @@ All under `/api`; the browser never sees the MTA key.
 | `GET /stops/:stopId/monitoring` | Live arrivals at a stop (`?buses=all`: every live bus headed there, no cap or timetable rows) |
 | `GET /stops/monitoring` | Batched arrivals for several stops |
 | `GET /vehicles` | Network-wide live vehicles |
-| `GET /alerts` | Service alerts |
+| `GET /alerts` | Service alerts (SIM, plus NYC Ferry when that feed is up) |
+| `GET /schedule/departures?stopId=` | Next ferry boats at `sif:` or `nycf:` landings |
+| `GET /ferry/vehicles?agency=nyc-ferry` | Live NYC Ferry boat positions |
+| `GET /agencies` | Enabled agencies and attribution |
 | `GET /gtfs/geo` | Stop coordinates + per-route stop lists (cached) |
 | `GET /network/map`, `GET /network/lines` | Network map stops and line geometry |
 | `GET /geocode`, `GET /geocode/stops` | Address and stop search |

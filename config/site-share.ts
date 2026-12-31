@@ -5,12 +5,12 @@
 export const SITE_ORIGIN = "https://simbus.app";
 export const CANONICAL_URL = `${SITE_ORIGIN}/`;
 
-export const SITE_TITLE = "SimBus: live Staten Island express buses";
+export const SITE_TITLE = "SimBus: live Staten Island express buses and ferries";
 export const SITE_DESCRIPTION =
-  "See when your Staten Island SIM bus is coming, live on a map. Unofficial, not run by the MTA.";
+  "See when your Staten Island SIM bus is coming, plus Staten Island Ferry and NYC Ferry times. Unofficial, not run by the MTA, NYC DOT, or NYC Ferry.";
 
 /** One line beside the wordmark on the home screen (no second “Live”). */
-export const SITE_TAGLINE = "Staten Island express buses";
+export const SITE_TAGLINE = "Staten Island buses and ferries";
 
 /** Short brand for in-app document.title suffixes and og:site_name. */
 export const SITE_BRAND = "SimBus";

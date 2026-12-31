@@ -63,3 +63,20 @@ console.log(
 console.log(
   `(Assumes before: health + map + lines + geo + 2 polls/tick + routes/active once; after: health once + 1 live/board poll/tick; idle backoff not counted.)`,
 );
+
+const ferryNearby = model({
+  label: "After ferries — 5 min at St. George (SI Ferry once + NYC Ferry every 30s)",
+  initialWorker: 1 + 2,
+  pollWorkerPerTick: 1,
+  extraWorker: pollsInWindow(ACTIVE_MIN * 60_000, true) - 1,
+  visibleMs: ACTIVE_MIN * 60_000,
+});
+const ferryMap = model({
+  label: "After ferries — 5 min map with NYC Ferry boats (vehicles every poll tick)",
+  initialWorker: 1,
+  pollWorkerPerTick: 2,
+  visibleMs: ACTIVE_MIN * 60_000,
+});
+console.log(
+  `Ferry visit extras stay off /api/live/board. Nearby SI Ferry is one cached schedule request; NYC Ferry nearby and boat positions refresh while those surfaces are visible. Example totals: St. George nearby ≈ ${ferryNearby}, map with boats ≈ ${ferryMap}.`,
+);

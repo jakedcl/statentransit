@@ -12,6 +12,19 @@ test("home says the app is unofficial and links to the form", async ({ page }) =
   await page.goto("/");
   const footer = page.locator(".home-footer");
   await expect(footer).toContainText("Not run by the MTA, NYC DOT, or NYC Ferry");
+  await footer.getByRole("link", { name: "Privacy" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "About this app" })).toBeVisible();
+  await expect(page.getByText(/MTA Bus Time/)).toBeVisible();
+  await expect(page.getByText(/NYC DOT published schedule/)).toBeVisible();
+  await expect(page.getByText(/NYC Ferry \/ Connexionz/)).toBeVisible();
+  await expect(page.getByText(/Scheduled/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "NYC Ferry developer terms" }),
+  ).toHaveAttribute("href", "https://www.ferry.nyc/developer-tools/");
+  await page.getByRole("link", { name: "Back to arrivals" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await footer.getByRole("link", { name: "Send feedback" }).click();
   await expect(page).toHaveURL(/\/feedback$/);
   await expect(page.getByRole("heading", { name: "Send feedback" })).toBeVisible();

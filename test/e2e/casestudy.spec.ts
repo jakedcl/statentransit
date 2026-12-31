@@ -8,6 +8,8 @@ test.describe("/casestudy", () => {
   test("direct load shows the research page without the map shell", async ({ page }) => {
     await page.goto("/casestudy");
     await expect(page.getByRole("heading", { level: 1, name: /SIM bus history/i })).toBeVisible();
+    await expect(page.getByText(/Staten Island Ferry times from the NYC DOT schedule/)).toBeVisible();
+    await expect(page.getByText(/NYC Ferry times from NYC Ferry/)).toBeVisible();
     await expect(page.locator(".shell-map")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /One ML experiment/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /casestudy/i })).toHaveCount(0);

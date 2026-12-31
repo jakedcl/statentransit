@@ -172,6 +172,12 @@ export function CaseStudyView() {
         <p class="cs-eyebrow">Research case study</p>
         <h1 class="cs-title">SIM bus history at a glance</h1>
         <p class="cs-lead">December 2026 archive work — nothing here ships in SimBus yet.</p>
+        <p class="cs-lead">
+          Live SimBus is the rider app. It shows SIM buses from MTA Bus Time, Staten Island
+          Ferry times from the NYC DOT schedule, and NYC Ferry times from NYC Ferry /
+          Connexionz. NYC Ferry is live when that feed has a trip update; otherwise the card
+          shows the scheduled time. These notes stay about the bus-history archive.
+        </p>
         <CsBox class="cs-stat-grid">
           <BigStat value="103.5M" label="SIM rows in archive" tone="accent" />
           <BigStat value="1,328" label="Daily files" />
@@ -434,7 +440,10 @@ export function CaseStudyView() {
 
       <footer class="cs-footer">
         <p>Cornell Tech Bus Observatory (CC BY-NC 4.0) · MTA SI GTFS · Research Dec 27–28, 2026.</p>
-        <p>Does not change live map, arrivals, or planner. No link from the rest of this site.</p>
+        <p>
+          Live SimBus also shows the Staten Island Ferry and NYC Ferry. This page does not
+          change the map, arrivals, or planner. No link from the rest of this site.
+        </p>
       </footer>
     </main>
   );
