@@ -79,7 +79,7 @@ test.describe("layers panel", () => {
     await page.goto("/");
     await expect(page.locator(".bus-marker")).toHaveCount(1, { timeout: 20_000 });
     await page.locator("#layers-toggle").click();
-    const toggle = page.getByRole("switch", { name: "Show buses" });
+    const toggle = page.getByRole("switch", { name: "Show buses", exact: true });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-checked", "false");
