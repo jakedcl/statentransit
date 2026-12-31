@@ -52,6 +52,7 @@ export async function stopsMonitoringBatchHandler(c: StopCtx) {
       monitoring[stopCode] = {
         stopCode, responseTimestamp, fetchedAt, cacheAgeSeconds: null, alerts: [],
         arrivals: mergeStopArrivalsWithSchedule([], stopCode, responseTimestamp, now),
+        canceledTripIds: [],
       };
     }
     return c.json(monitoring, 200, { "Cache-Control": "no-store" });

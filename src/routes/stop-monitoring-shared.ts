@@ -7,7 +7,10 @@ import {
 } from "../mta/client";
 import { loadFixture } from "../mta/load-fixture";
 import { parseStopMonitoringResponse } from "../mta/parse-siri";
-import { mergeStopArrivalsWithSchedule } from "../mta/stop-arrivals-merge";
+import {
+  canceledTripIdsAtStop,
+  mergeStopArrivalsWithSchedule,
+} from "../mta/stop-arrivals-merge";
 import type { StopMonitoringPayload } from "../mta/types";
 import type { AppEnv } from "./api";
 import { jsonResponse } from "./route-helpers";
@@ -39,13 +42,14 @@ export function cachedStopMonitoring(
         loadFixture,
       );
       const parsed = parseStopMonitoringResponse(data, stopId);
+      const now = new Date(parsed.responseTimestamp);
       const arrivals = everyBus
         ? parsed.arrivals
         : mergeStopArrivalsWithSchedule(
             parsed.arrivals,
             stopId,
             parsed.responseTimestamp,
-            new Date(parsed.responseTimestamp),
+            now,
             parsed.alerts,
           );
       const payload: StopMonitoringPayload = {
@@ -55,6 +59,7 @@ export function cachedStopMonitoring(
         cacheAgeSeconds: null,
         arrivals: filterArrivalsToScope(arrivals),
         alerts: parsed.alerts,
+        canceledTripIds: canceledTripIdsAtStop(parsed.arrivals, stopId, now),
       };
       return jsonResponse(payload, { "X-Data-Source": source });
     },
