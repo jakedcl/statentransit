@@ -265,7 +265,7 @@
   pointer-events: none;
 }
 
-/* Starts at the route line, so two passing boats never cover each other. */
+/* A finger-sized tap area centered on the hull. */
 .ferry-boat__hull .ferry-boat__hit {
   fill: transparent;
   stroke: none;
@@ -282,8 +282,6 @@
   width: 15px;
   height: 32px;
   overflow: visible;
-  /* Keep right of the line, so boats going opposite ways pass side by side. */
-  transform: translateX(9px);
   fill: #ff8330;
   stroke: #fff;
   stroke-width: 2;
