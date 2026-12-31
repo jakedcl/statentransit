@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useSearch } from "wouter";
 import type { Trip } from "@planner";
 import { TripCard, TripCardSkeleton } from "../components/plan/TripCard";
 import { useSheet, useSheetSnap } from "../shell/BottomSheet";
@@ -41,6 +42,12 @@ import {
 import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
 import { PLAN_REFRESH_MS, runPlan } from "../lib/plan-run";
 import { rideView } from "../lib/plan-trip";
+import {
+  parsePlanSearch,
+  replacePlanUrl,
+  type PlanUrlPlace,
+  type PlanUrlState,
+} from "../lib/plan-url";
 import type { NearestScopedStop } from "../lib/types";
 import type { NoStopsNearbyEnd } from "@config/trip-planner";
 import {
@@ -70,12 +77,46 @@ type TripField = "start" | "end";
 type Lookup = { field: TripField; query: string };
 const SUGGESTIONS_ID = "plan-suggestions";
 
+type PlanMemory = {
+  key: string;
+  start: Endpoint;
+  end: Endpoint;
+  startIsMe: boolean;
+  trips: Trip[];
+  selectedId: string | null;
+  phase: "idle" | "loading" | "error" | "results" | "no-route";
+  lastPlanAt: string | null;
+  staleTimesAt: string | null;
+  nextService: string | null;
+  noRouteReason: "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined;
+  nearestOriginStop: NearestScopedStop | null;
+  nearestDestStop: NearestScopedStop | null;
+  noStopsNearbyEnd: NoStopsNearbyEnd | undefined;
+};
+
+/** Last finished plan, so Back from a stop can show the cards immediately. */
+let planMemory: PlanMemory | null = null;
+
+function planMemoryKey(search: string): string {
+  const parsed = parsePlanSearch(search);
+  return `${parsed.from ? JSON.stringify(parsed.from) : ""}|${parsed.to ? JSON.stringify(parsed.to) : ""}`;
+}
+
+function placeFromEndpoint(point: Endpoint, asMe: boolean): PlanUrlPlace | null {
+  if (asMe && isReady(point)) return { kind: "me" };
+  if (!isReady(point)) return null;
+  return { kind: "point", lat: point.lat, lon: point.lon, label: point.label };
+}
+
 export function PlanView() {
   const offline = useOnlineStatus();
-  const [start, setStart] = useState<Endpoint>(emptyEndpoint());
-  const [end, setEnd] = useState<Endpoint>(emptyEndpoint());
-  const [startQuery, setStartQuery] = useState("");
-  const [endQuery, setEndQuery] = useState("");
+  const search = useSearch();
+  const restored = planMemory && planMemoryKey(search) === planMemory.key ? planMemory : null;
+  const [start, setStart] = useState<Endpoint>(restored?.start ?? emptyEndpoint());
+  const [end, setEnd] = useState<Endpoint>(restored?.end ?? emptyEndpoint());
+  const [startQuery, setStartQuery] = useState(restored?.start.label ?? "");
+  const [endQuery, setEndQuery] = useState(restored?.end.label ?? "");
+  const [startIsMe, setStartIsMe] = useState(restored?.startIsMe ?? false);
   const [locating, setLocating] = useState(false);
   const [activeField, setActiveField] = useState<TripField | null>(null);
   const [lookup, setLookup] = useState<Lookup | null>(null);
@@ -83,21 +124,31 @@ export function PlanView() {
   const [activeIndex, setActiveIndex] = useState(-1);
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
-  >("idle");
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [lastPlanAt, setLastPlanAt] = useState<string | null>(null);
-  const [staleTimesAt, setStaleTimesAt] = useState<string | null>(null);
+  >(restored?.phase ?? "idle");
+  const [trips, setTrips] = useState<Trip[]>(restored?.trips ?? []);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    restored?.selectedId ?? parsePlanSearch(search).trip,
+  );
+  const [lastPlanAt, setLastPlanAt] = useState<string | null>(restored?.lastPlanAt ?? null);
+  const [staleTimesAt, setStaleTimesAt] = useState<string | null>(restored?.staleTimesAt ?? null);
   const [statusNote, setStatusNote] = useState("");
-  const [nextService, setNextService] = useState<string | null>(null);
+  const [nextService, setNextService] = useState<string | null>(restored?.nextService ?? null);
   const [noRouteReason, setNoRouteReason] = useState<
     "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined
-  >(undefined);
-  const [nearestOriginStop, setNearestOriginStop] = useState<NearestScopedStop | null>(null);
-  const [nearestDestStop, setNearestDestStop] = useState<NearestScopedStop | null>(null);
-  const [noStopsNearbyEnd, setNoStopsNearbyEnd] = useState<NoStopsNearbyEnd | undefined>(
-    undefined,
+  >(restored?.noRouteReason);
+  const [nearestOriginStop, setNearestOriginStop] = useState<NearestScopedStop | null>(
+    restored?.nearestOriginStop ?? null,
   );
+  const [nearestDestStop, setNearestDestStop] = useState<NearestScopedStop | null>(
+    restored?.nearestDestStop ?? null,
+  );
+  const [noStopsNearbyEnd, setNoStopsNearbyEnd] = useState<NoStopsNearbyEnd | undefined>(
+    restored?.noStopsNearbyEnd,
+  );
+  const restoredPlan = useRef(Boolean(restored));
+  const skipForcedSnap = useRef(Boolean(restored));
+  const memoryKey = useRef(planMemoryKey(search));
+  const urlReady = useRef(false);
   const [suggestionsPending, setSuggestionsPending] = useState(false);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const locationRequest = useRef(0);
@@ -154,6 +205,7 @@ export function PlanView() {
       const label = customLabel ?? locatedStartLabel(place.label);
       setStart({ label, lat: position.lat, lon: position.lon });
       setStartQuery(label);
+      setStartIsMe(!(stored && isCustomUserLocation(stored)));
     }
 
     if (source === "button" && place?.ok) {
@@ -174,25 +226,55 @@ export function PlanView() {
   }, []);
 
   useEffect(() => {
-    const fromDestinationLink = new URLSearchParams(window.location.search).get("to") === "1";
-    if (fromDestinationLink) document.getElementById("trip-end")?.focus();
+    const parsed = parsePlanSearch(search);
+    if (parsed.focusTo) document.getElementById("trip-end")?.focus();
+
+    if (parsed.to?.kind === "point") {
+      setEnd({ label: parsed.to.label, lat: parsed.to.lat, lon: parsed.to.lon });
+      setEndQuery(parsed.to.label);
+    }
+    if (parsed.trip) setSelectedId(parsed.trip);
+
+    if (parsed.from?.kind === "point") {
+      setStart({ label: parsed.from.label, lat: parsed.from.lat, lon: parsed.from.lon });
+      setStartQuery(parsed.from.label);
+      setStartIsMe(false);
+      urlReady.current = true;
+      return () => {
+        locationRequest.current += 1;
+      };
+    }
+
+    if (restoredPlan.current && isReady(start)) {
+      urlReady.current = true;
+      return () => {
+        locationRequest.current += 1;
+      };
+    }
+
     const stored = readUserLocation();
-    const storedTripStart = storedLocationPrefillsTripStart(stored) ? stored : null;
+    const storedTripStart =
+      parsed.from?.kind === "me" ? null : storedLocationPrefillsTripStart(stored) ? stored : null;
     if (storedTripStart) {
       const label = storedTripStart.label?.trim() || "Picked spot";
       setStart({ label, lat: storedTripStart.lat, lon: storedTripStart.lon });
       setStartQuery(label);
+      setStartIsMe(false);
+      urlReady.current = true;
       return () => {
         locationRequest.current += 1;
       };
     }
     void locateStart(
-      storedLocationForTripPlannerLocate(stored),
-      fromDestinationLink ? "destination-link" : "initial",
-    );
+      parsed.from?.kind === "me" ? null : storedLocationForTripPlannerLocate(stored),
+      parsed.focusTo ? "destination-link" : "initial",
+    ).then(() => {
+      urlReady.current = true;
+    });
     return () => {
       locationRequest.current += 1;
     };
+    // Apply the opened link once. Later query edits are written by this page.
   }, [locateStart]);
 
   const suggestionContext = useMemo<PlannerSuggestionContext>(() => {
@@ -259,7 +341,7 @@ export function PlanView() {
   ) => {
     const mapped = mapDiagnosis(result.diagnosis, result.scheduleUnavailable);
     const nextTrips = result.plan.trips;
-    const previousId = selectedIdRef.current;
+    const previousId = selectedIdRef.current ?? parsePlanSearch(window.location.search).trip;
     const kept = previousId ? nextTrips.find((trip) => trip.id === previousId) : null;
     const nextSelected = kept ?? nextTrips[0] ?? null;
     if (background && previousId && !kept && nextSelected) {
@@ -313,7 +395,6 @@ export function PlanView() {
 
     if (!background) {
       setTrips([]);
-      setSelectedId(null);
       setNextService(null);
       setNoRouteReason(undefined);
       setNearestOriginStop(null);
@@ -354,9 +435,52 @@ export function PlanView() {
   }, [applyPlan]);
 
   useEffect(() => {
-    void planTrip(start, end, false);
+    const background = restoredPlan.current && tripsRef.current.length > 0;
+    restoredPlan.current = false;
+    void planTrip(start, end, background);
     return () => { planRequest.current += 1; };
   }, [start, end, planTrip]);
+
+  useEffect(() => {
+    if (!urlReady.current && !isReady(end) && !parsePlanSearch(search).to) return;
+    const parsed = parsePlanSearch(window.location.search);
+    const next: PlanUrlState = {
+      from: placeFromEndpoint(start, startIsMe),
+      to: placeFromEndpoint(end, false),
+      trip: selectedId ?? parsed.trip,
+      focusTo: parsed.focusTo && !isReady(end),
+    };
+    // Keep `/plan?to=1` until a destination is chosen, including while From is still locating.
+    if (next.focusTo && !next.to) {
+      replacePlanUrl({ from: null, to: null, trip: null, focusTo: true });
+      return;
+    }
+    if (!next.from && !next.to && !next.trip) return;
+    replacePlanUrl(next);
+  }, [start, end, startIsMe, selectedId, search]);
+
+  useEffect(() => {
+    memoryKey.current = planMemoryKey(window.location.search);
+    return () => {
+      if (!isReady(start) || !isReady(end) || tripsRef.current.length === 0) return;
+      planMemory = {
+        key: memoryKey.current,
+        start,
+        end,
+        startIsMe,
+        trips: tripsRef.current,
+        selectedId: selectedIdRef.current,
+        phase,
+        lastPlanAt: lastPlanAtRef.current,
+        staleTimesAt,
+        nextService,
+        noRouteReason,
+        nearestOriginStop,
+        nearestDestStop,
+        noStopsNearbyEnd,
+      };
+    };
+  });
 
   const canRefresh = isReady(start) && isReady(end) && (phase === "results" || phase === "no-route");
   useAdaptivePolling(
@@ -381,6 +505,7 @@ export function PlanView() {
     if (field === "start") {
       setStart(point);
       setStartQuery(label);
+      setStartIsMe(false);
       locationRequest.current += 1;
       setLocating(false);
     } else {
@@ -400,6 +525,7 @@ export function PlanView() {
       setLocating(false);
       setStartQuery(value);
       setStart(emptyEndpoint());
+      setStartIsMe(false);
     } else {
       setEndQuery(value);
       setEnd(emptyEndpoint());
@@ -463,6 +589,7 @@ export function PlanView() {
     closeSuggestions();
     setStart(end);
     setEnd(start);
+    setStartIsMe(false);
     setStartQuery(end.label);
     setEndQuery(start.label);
     tradePlaces(document.getElementById("trip-start"), document.getElementById("trip-end"));
@@ -484,7 +611,8 @@ export function PlanView() {
     selectedRoute: sceneTrip ? rideView(sceneTrip.trip).routeShortName : null,
     selectedBusId: null,
   });
-  useSheetSnap(mappedTrip ? "half" : "full");
+  // Back restores the saved snap in AppShell. Forcing full then half would jump.
+  useSheetSnap(skipForcedSnap.current ? null : mappedTrip ? "half" : "full");
 
   const { desktop, snap } = useSheet();
   const layersInHeader = !layersOnMapColumn("/plan", desktop, snap);
@@ -527,6 +655,7 @@ export function PlanView() {
       lat: nearestOriginStop.lat,
       lon: nearestOriginStop.lon,
     });
+    setStartIsMe(false);
     setStartQuery(label);
     document.getElementById("trip-start")?.focus();
   };
@@ -716,6 +845,28 @@ export function PlanView() {
             </Button>
           }
         />
+      ) : null}
+
+      {phase === "results" && trips.length > 0 ? (
+        <Button
+          class="plan-share"
+          variant="secondary"
+          onClick={() => {
+            const url = window.location.href;
+            const text = startIsMe
+              ? "This trip starts from your location."
+              : "Trip plan from SimBus.";
+            if (typeof navigator.share === "function") {
+              void navigator.share({ title: "SimBus trip", text, url }).catch(() => undefined);
+              return;
+            }
+            void navigator.clipboard?.writeText(url).then(() => {
+              setStatusNote("Link copied");
+            });
+          }}
+        >
+          Share
+        </Button>
       ) : null}
 
       {phase === "loading" || trips.length > 0 ? (
