@@ -50,21 +50,15 @@ function MapControlColumn() {
   const locateOnMap = path !== "/";
   const map = useNetworkMap();
   const [bearing, setBearing] = useState(0);
-  const [pitch, setPitch] = useState(0);
 
   useEffect(() => {
     if (!map) return;
-    const sync = () => {
-      setBearing(map.getBearing());
-      setPitch(map.getPitch());
-    };
+    const sync = () => setBearing(map.getBearing());
     sync();
     map.on("rotate", sync);
-    map.on("pitch", sync);
     map.on("moveend", sync);
     return () => {
       map.off("rotate", sync);
-      map.off("pitch", sync);
       map.off("moveend", sync);
     };
   }, [map]);
@@ -82,12 +76,11 @@ function MapControlColumn() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.easeTo({
       bearing: 0,
-      pitch: 0,
       duration: reduceMotion ? 0 : 300,
     });
   }, [map]);
 
-  const showCompass = mapNeedsCompassControl(bearing, pitch);
+  const showCompass = mapNeedsCompassControl(bearing);
 
   return (
     <nav class="map-controls" data-map-controls aria-label="Map controls">
