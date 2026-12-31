@@ -30,6 +30,10 @@ for (const viewport of [
     await expect(card.getByRole("button")).toHaveAttribute("aria-expanded", "true");
     await expect(card).toContainText("St George Ferry Terminal");
     await expect(card).toContainText("Whitehall Terminal");
+    const map = page.locator(".network-map-host");
+    await expect(map).toHaveAttribute("data-trip-route", "SIF");
+    await expect(map).toHaveAttribute("data-trip-ferry-line", "on");
+    await expect(map).toHaveAttribute("data-trip-box", /.+/);
   });
 
   test(`Eltingville to Williamsburg changes from SIM to ferry on ${viewport.name}`, async ({
@@ -46,5 +50,24 @@ for (const viewport of [
     await expect(card).toContainText("Change: walk");
     await expect(card).toContainText("Wall St / Pier 11");
     await expect(card).toContainText("South Williamsburg");
+    const map = page.locator(".network-map-host");
+    await expect(map).toHaveAttribute("data-trip-route", "SIM5+ER");
+    await expect(map).toHaveAttribute("data-trip-ferry-line", "on");
+    await expect(map).toHaveAttribute("data-trip-box", /.+/);
+  });
+
+  test(`NYC Ferry trip leg stays drawn with Show NYC Ferry off on ${viewport.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.addInitScript(() => {
+      localStorage.setItem("statentransit.showNycFerry", "0");
+    });
+    await mockPlannerTrip(page, { to: WILLIAMSBURG });
+    await openPlannerTrip(page, "Williamsburg");
+    const map = page.locator(".network-map-host");
+    await expect(map).toHaveAttribute("data-nyc-ferry-layer", "off");
+    await expect(map).toHaveAttribute("data-trip-route", "SIM5+ER");
+    await expect(map).toHaveAttribute("data-trip-ferry-line", "on");
   });
 }

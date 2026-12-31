@@ -1,9 +1,14 @@
 import { haversineMeters } from "@config/geo";
 import {
+  NYCFERRY_AGENCY_ID,
+  SIFERRY_AGENCY_ID,
+} from "@config/multimodal-hubs";
+import {
   longestShapeRun,
   type RouteDirectionShapes,
   type ShapeCoord,
 } from "./bus-route-bearing";
+import type { GtfsGeoBundle } from "./types";
 export type RideGeometry = {
   routeShortName: string;
   directionId: 0 | 1;
@@ -15,6 +20,8 @@ export type RideGeometry = {
 
 /** Reject map chords that cut across open water or off-route. */
 export const MAX_RIDE_SEGMENT_METERS = 1_500;
+/** Ferry shapes cross open water, so their stored vertices sit farther apart. */
+export const MAX_FERRY_SEGMENT_METERS = 10_000;
 
 function cumulativeMeters(poly: ShapeCoord[]): number[] {
   const cum = [0];
@@ -105,8 +112,9 @@ export function sliceShapeBetween(
   boardLon: number,
   alightLat: number,
   alightLon: number,
+  maxSegmentM = MAX_RIDE_SEGMENT_METERS,
 ): ShapeCoord[] {
-  const safe = longestShapeRun(poly);
+  const safe = longestShapeRun(poly, maxSegmentM);
   const start = distanceAlongPolyline(boardLat, boardLon, safe);
   const end = distanceAlongPolyline(alightLat, alightLon, safe);
   if (start === null || end === null) return safe;
@@ -117,8 +125,59 @@ export function sliceShapeBetween(
   for (let i = 0; i < safe.length; i++) {
     if (cum[i] >= lo - 2 && cum[i] <= hi + 2) out.push(safe[i]);
   }
-  if (out.length < 2 || maxSegmentMeters(out) > MAX_RIDE_SEGMENT_METERS) return safe;
+  if (out.length < 2 || maxSegmentMeters(out) > maxSegmentM) return safe;
   return out;
+}
+
+function ferryAgencyIdForStop(stopId: string | undefined): string | null {
+  if (!stopId) return null;
+  if (stopId.startsWith("sif:")) return SIFERRY_AGENCY_ID;
+  if (stopId.startsWith("nycf:")) return NYCFERRY_AGENCY_ID;
+  return null;
+}
+
+/** Geo-bundle ferry line as [lat, lon], or null when that route has no shape. */
+export function ferryShapeFromGeo(
+  geo: GtfsGeoBundle | null | undefined,
+  routeShortName: string,
+  boardStopId: string | undefined,
+): ShapeCoord[] | null {
+  const agencyId = ferryAgencyIdForStop(boardStopId);
+  if (!agencyId) return null;
+  const lines = geo?.agencies?.[agencyId]?.lines;
+  if (!lines) return null;
+  const key = routeShortName.trim();
+  const raw = lines[key] ?? lines[key.replace(/^nycf:/, "")] ?? lines[key.replace(/^sif:/, "")];
+  if (!raw || raw.length < 2) return null;
+  return raw.map(([lat, lon]) => [lat, lon]);
+}
+
+/**
+ * Ferry ride polyline for the trip overlay ([lon, lat]).
+ * Uses the geo-bundle boat route when it exists; otherwise a terminal-to-terminal line.
+ */
+export function ferryRideLineCoordinates(
+  routeShortName: string,
+  board: { lat: number; lon: number; stopId?: string },
+  alight: { lat: number; lon: number },
+  geo: GtfsGeoBundle | null | undefined,
+): [number, number][] {
+  const poly = ferryShapeFromGeo(geo, routeShortName, board.stopId);
+  if (poly && poly.length >= 2) {
+    const sliced = sliceShapeBetween(
+      poly,
+      board.lat,
+      board.lon,
+      alight.lat,
+      alight.lon,
+      MAX_FERRY_SEGMENT_METERS,
+    );
+    if (sliced.length >= 2) return sliced.map(([lat, lon]) => [lon, lat]);
+  }
+  return [
+    [board.lon, board.lat],
+    [alight.lon, alight.lat],
+  ];
 }
 
 function coordsValid(option: RideGeometry): boolean {

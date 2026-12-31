@@ -2,13 +2,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { directionShapesFromLines } from "../client/lib/bus-route-bearing";
 import {
+  MAX_FERRY_SEGMENT_METERS,
   MAX_RIDE_SEGMENT_METERS,
   distanceAlongPolyline,
+  ferryRideLineCoordinates,
   maxSegmentMeters,
   resolveDirectionPolyline,
   sliceShapeBetween,
   tripRideLineCoordinates,
 } from "../client/lib/trip-ride-geometry";
+import type { GtfsGeoBundle } from "../client/lib/types";
 
 const manhattanToSi: [number, number][] = Array.from({ length: 20 }, (_, i) => [
   40.73 - i * 0.006,
@@ -139,5 +142,49 @@ describe("trip ride geometry", () => {
       ]);
       expect(d).toBeLessThanOrEqual(MAX_RIDE_SEGMENT_METERS);
     }
+  });
+});
+
+describe("ferry ride geometry", () => {
+  const geo = JSON.parse(readFileSync("src/data/gtfs-geo-static.json", "utf8")) as GtfsGeoBundle;
+
+  it("follows the SI Ferry boat route between the terminals", () => {
+    const line = ferryRideLineCoordinates(
+      "SIF",
+      { lat: 40.644169, lon: -74.072201, stopId: "sif:stgeorge" },
+      { lat: 40.70136, lon: -74.012666 },
+      geo,
+    );
+    expect(line.length).toBeGreaterThan(2);
+    expect(maxSegmentMeters(line.map(([lon, lat]) => [lat, lon]))).toBeLessThanOrEqual(
+      MAX_FERRY_SEGMENT_METERS,
+    );
+    expect(line[0][1]).toBeLessThan(line[line.length - 1][1]);
+  });
+
+  it("follows the East River ferry between Wall St and Williamsburg", () => {
+    const line = ferryRideLineCoordinates(
+      "ER",
+      { lat: 40.7032, lon: -74.011, stopId: "nycf:1" },
+      { lat: 40.708743, lon: -73.970224 },
+      geo,
+    );
+    expect(line.length).toBeGreaterThan(2);
+    const lons = line.map(([lon]) => lon);
+    expect(Math.min(...lons)).toBeLessThan(-74.0);
+    expect(Math.max(...lons)).toBeGreaterThan(-73.98);
+  });
+
+  it("falls back to a terminal-to-terminal line when the geo bundle has no ferry shape", () => {
+    const line = ferryRideLineCoordinates(
+      "SIF",
+      { lat: 40.6437, lon: -74.0736, stopId: "sif:1" },
+      { lat: 40.7012, lon: -74.0132 },
+      null,
+    );
+    expect(line).toEqual([
+      [-74.0736, 40.6437],
+      [-74.0132, 40.7012],
+    ]);
   });
 });

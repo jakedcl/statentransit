@@ -7,6 +7,8 @@ const LINES_JSON = readFileSync("src/data/network-map-lines.json", "utf8");
 
 const SCHEDULE_JSON = readFileSync("src/data/gtfs-schedule.json", "utf8");
 const schedule = JSON.parse(SCHEDULE_JSON) as Record<string, unknown>;
+const GEO_JSON = readFileSync("src/data/gtfs-geo-static.json", "utf8");
+const geoStatic = JSON.parse(GEO_JSON) as { agencies?: unknown };
 
 const full = JSON.parse(FULL_JSON) as Record<string, unknown>;
 const slim = {
@@ -99,6 +101,7 @@ export async function mockGtfsGeoApi(page: Page) {
     routeDirectionBoardStops: schedule.routeDirectionBoardStops ?? {},
     routeDirectionAlightStops: schedule.routeDirectionAlightStops ?? {},
     routeDirectionPatterns: schedule.routeDirectionPatterns ?? {},
+    agencies: geoStatic.agencies ?? {},
   };
   await page.route("**/api/gtfs/geo", (route) => route.fulfill({ json: geoJson }));
   await page.route("**/data/gtfs-geo-*.json", (route) => route.fulfill({ json: geoJson }));

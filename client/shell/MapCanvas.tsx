@@ -104,9 +104,8 @@ import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
 import { pop, reduceMotionPreferred, useLingering } from "../lib/motion";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
-import { useScene, type SceneState, type SceneTrip } from "./scene";
-import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
-import { rideView } from "../lib/plan-trip";
+import { useScene, type SceneState } from "./scene";
+import { overlayTripFromScene } from "../lib/plan-trip-overlay";
 import {
   favoritesModeActive,
   routeDisplayContext,
@@ -130,7 +129,6 @@ import {
   attachTripOverlay,
   tripFrameKey,
   tripOverlayBounds,
-  type OverlayTrip,
   type TripOverlay,
 } from "./trip-overlay";
 
@@ -150,26 +148,6 @@ function ferryAgencyOnMap(
     { showFerry: scene.showFerry, showNycFerry: scene.showNycFerry },
     agencyIdForMapReveal(scene.selectedStopKey, Boolean(scene.selectedFerryVehicleId)),
   );
-}
-
-function overlayTripFromScene(
-  trip: SceneTrip,
-  shapes: RouteDirectionShapes | undefined,
-): OverlayTrip {
-  const ride = rideView(trip.trip);
-  return {
-    id: trip.id,
-    routeShortName: ride.routeShortName,
-    boardLat: ride.boardLat,
-    boardLon: ride.boardLon,
-    alightLat: ride.alightLat,
-    alightLon: ride.alightLon,
-    boardStopName: ride.boardStopName,
-    alightStopName: ride.alightStopName,
-    start: trip.start,
-    end: trip.end,
-    rideLine: tripRideLineCoordinates(ride, shapes),
-  };
 }
 
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
@@ -1928,7 +1906,11 @@ export default function MapCanvas() {
     const trip = attachTripOverlay(map);
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
-    trip.setTrip(initial ? overlayTripFromScene(initial, directionShapesRef.current) : null);
+    trip.setTrip(
+      initial
+        ? overlayTripFromScene(initial, directionShapesRef.current, travelGeo)
+        : null,
+    );
     return () => {
       trip.destroy();
       tripRef.current = null;
@@ -2047,8 +2029,8 @@ export default function MapCanvas() {
       overlay.setTrip(null);
       return;
     }
-    overlay.setTrip(overlayTripFromScene(trip, directionShapesRef.current));
-  }, [scene.trip, mapReady, linesData]);
+    overlay.setTrip(overlayTripFromScene(trip, directionShapesRef.current, travelGeo));
+  }, [scene.trip, mapReady, linesData, travelGeo]);
 
   // One camera move per start, end and trip. Refresh, late lines, pans and sheet
   // snaps redraw or glide padding; they do not reframe.
@@ -2070,7 +2052,7 @@ export default function MapCanvas() {
     }
     if (framedTripKeyRef.current === key) return;
     if (!sheet.desktop && sheet.snap === "full") return;
-    const overlayTrip = overlayTripFromScene(trip, directionShapesRef.current);
+    const overlayTrip = overlayTripFromScene(trip, directionShapesRef.current, travelGeo);
     const bounds = tripOverlayBounds(overlayTrip);
     if (!bounds) return;
     framedTripKeyRef.current = key;
@@ -2080,6 +2062,7 @@ export default function MapCanvas() {
     mapReady,
     viewReady,
     linesData,
+    travelGeo,
     sheet.desktop,
     sheet.snap,
     path,
