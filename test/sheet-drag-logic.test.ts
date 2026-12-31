@@ -6,12 +6,17 @@ import {
   rubberBandHeight,
   SHEET_SCROLL_TOUCH_ACTION,
   snapFromRelease,
-  touchCollapsePhaseAfterThreshold,
+  touchDragPhaseAfterThreshold,
 } from "../client/shell/sheet-drag-logic";
 
 const heights = { peek: 120, half: 400, full: 750 };
 
 describe("rubberBandHeight", () => {
+  it("keeps even long pulls within reach", () => {
+    expect(rubberBandHeight(-900, 120, 750)).toBeGreaterThan(72);
+    expect(rubberBandHeight(1800, 120, 750)).toBeLessThan(798);
+  });
+
   it("resists below peek and above full", () => {
     expect(rubberBandHeight(100, 120, 750)).toBeLessThan(120);
     expect(rubberBandHeight(100, 120, 750)).toBeGreaterThan(100);
@@ -29,6 +34,13 @@ describe("nearestSnap", () => {
 });
 
 describe("snapFromRelease", () => {
+  it("limits short fast flicks to one step but lets longer swipes cross halfway", () => {
+    expect(snapFromRelease(175, 3, heights)).toBe("half");
+    expect(snapFromRelease(690, -3, heights)).toBe("half");
+    expect(snapFromRelease(430, 2, heights)).toBe("full");
+    expect(snapFromRelease(380, -2, heights)).toBe("peek");
+  });
+
   it("uses upward velocity to pick a higher snap", () => {
     expect(snapFromRelease(400, 0.8, heights)).toBe("full");
   });
@@ -125,7 +137,7 @@ describe("SHEET_SCROLL_TOUCH_ACTION", () => {
   });
 });
 
-describe("touchCollapsePhaseAfterThreshold", () => {
+describe("touchDragPhaseAfterThreshold", () => {
   const metrics = {
     snap: "full" as const,
     scrollAtHalf: false,
@@ -136,7 +148,7 @@ describe("touchCollapsePhaseAfterThreshold", () => {
 
   it("yields when the gesture started below the top", () => {
     expect(
-      touchCollapsePhaseAfterThreshold({
+      touchDragPhaseAfterThreshold({
         startScrollTop: 48,
         dy: 30,
         ...metrics,
@@ -144,9 +156,16 @@ describe("touchCollapsePhaseAfterThreshold", () => {
     ).toBe("yield");
   });
 
+  it("expands from the body when a half-height list fits without scrolling", () => {
+    expect(touchDragPhaseAfterThreshold({
+      ...metrics, snap: "half", scrollAtHalf: true, scrollHeight: 400,
+      startScrollTop: 0, dy: -30,
+    })).toBe("drag");
+  });
+
   it("yields for upward pull at scroll top", () => {
     expect(
-      touchCollapsePhaseAfterThreshold({
+      touchDragPhaseAfterThreshold({
         startScrollTop: 0,
         dy: -14,
         ...metrics,
@@ -156,17 +175,17 @@ describe("touchCollapsePhaseAfterThreshold", () => {
 
   it("collapses on downward pull at scroll top", () => {
     expect(
-      touchCollapsePhaseAfterThreshold({
+      touchDragPhaseAfterThreshold({
         startScrollTop: 0,
         dy: 14,
         ...metrics,
       }),
-    ).toBe("collapse");
+    ).toBe("drag");
   });
 
   it("collapses half scrollable route sheet to peek", () => {
     expect(
-      touchCollapsePhaseAfterThreshold({
+      touchDragPhaseAfterThreshold({
         startScrollTop: 0,
         dy: 16,
         snap: "half",
@@ -175,7 +194,7 @@ describe("touchCollapsePhaseAfterThreshold", () => {
         clientHeight: 400,
         scrollTop: 0,
       }),
-    ).toBe("collapse");
+    ).toBe("drag");
   });
 });
 it("lets an upward half-height drag scroll an opted-in list", () => {
