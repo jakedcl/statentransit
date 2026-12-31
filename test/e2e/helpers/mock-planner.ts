@@ -28,6 +28,16 @@ BASE.patterns.splice(1, 0, {
   noBoard: [1],
 });
 const FIXTURE = JSON.stringify(BASE);
+
+function eveningFixture(): string {
+  const net = JSON.parse(FIXTURE) as {
+    patterns: { route: string; trips: unknown[] }[];
+  };
+  const sim4 = net.patterns.find((pattern) => pattern.route === "SIM4");
+  // 5:15 PM, so a 5:00 PM leave still has time to walk to the stop.
+  sim4?.trips.push([0, 17 * 60 + 15, 0, "SIM4-1715"]);
+  return JSON.stringify(net);
+}
 const HASH = createHash("sha256").update(FIXTURE).digest("hex").slice(0, 12);
 const PATH = `/data/transit-net-${HASH}.json`;
 
@@ -65,6 +75,8 @@ export async function mockPlanner(
     monitoringStatus?: number;
     scheduleStatus?: number;
     delayScheduleMs?: number;
+    /** Adds a 5:00 PM SIM4 so a future-time plan still has a trip. */
+    eveningTrip?: boolean;
   },
 ): Promise<void> {
   await page.route("**/data/transit-net.json", async (route) => {
@@ -80,11 +92,12 @@ export async function mockPlanner(
       body: JSON.stringify(PLANNER_FIXTURE_POINTER),
     });
   });
+  const fixture = opts?.eveningTrip ? eveningFixture() : FIXTURE;
   await page.route(`**/data/transit-net-${HASH}.json`, (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: FIXTURE,
+      body: fixture,
     }),
   );
   await page.route("**/api/stops/monitoring?*", (route) => {
@@ -122,6 +135,7 @@ export async function mockPlannerTrip(
     vehicles?: unknown[];
     delayScheduleMs?: number;
     scheduleStatus?: number;
+    eveningTrip?: boolean;
   },
 ): Promise<void> {
   const from = opts?.from ?? ELTINGVILLE;
@@ -131,6 +145,7 @@ export async function mockPlannerTrip(
     monitoring: opts?.monitoring,
     delayScheduleMs: opts?.delayScheduleMs,
     scheduleStatus: opts?.scheduleStatus,
+    eveningTrip: opts?.eveningTrip,
   });
   await page.clock.setFixedTime(PLANNER_CLOCK);
   await page.context().setGeolocation({ latitude: from.lat, longitude: from.lon });

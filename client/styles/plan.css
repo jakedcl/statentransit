@@ -396,6 +396,31 @@ button.plan-result {
   height: var(--lh-num);
 }
 
+.plan-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0;
+  margin: 0 var(--s-1);
+  color: var(--c-text-muted, var(--c-muted));
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+
+.plan-time-row__action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c-accent, var(--c-text));
+  font: inherit;
+  font-weight: var(--fw-medium, 600);
+  cursor: pointer;
+}
+
+.plan-page #schedule-picker {
+  margin-top: var(--s-2);
+}
+
 .plan-hint {
   margin: var(--s-3) var(--s-1) 0;
   color: var(--c-text-muted, var(--c-muted));
