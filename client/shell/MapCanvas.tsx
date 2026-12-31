@@ -122,6 +122,7 @@ import {
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import {
   filterLineFeaturesByRoutes,
+  filterOverlapSetsByRoutes,
   filterStopFeaturesByRoutes,
 } from "../lib/map-line-filter";
 import { attachFerryBoats } from "./ferry-boats-overlay";
@@ -498,6 +499,7 @@ export default function MapCanvas() {
     () => effectiveLineFilter(scene.lineFilter, scene.selectedRoute),
     [scene.lineFilter, scene.selectedRoute],
   );
+  const linesPicked = mapLineFilter.length > 0;
   const mapRouteAllowed = useMemo(() => lineFilterPredicate(mapLineFilter), [mapLineFilter]);
 
   // Favorites mode as stops see it (activity does not matter here, so it is kept apart
@@ -553,6 +555,7 @@ export default function MapCanvas() {
     return {
       ...linesData,
       lines,
+      overlapSets: filterOverlapSetsByRoutes(linesData.overlapSets, mapRouteAllowed),
       stops: stopsShown,
       directionShapes: directionShapesFromLines(lines),
     };
@@ -1314,7 +1317,8 @@ export default function MapCanvas() {
   useEffect(() => {
     if (!mapReady) return;
     handleRef.current?.setActiveRoutes(scene.activeRoutes, {
-      showInactiveLines: scene.showInactiveLines,
+      // Picked lines keep their color on the map even when they aren't running.
+      showInactiveLines: scene.showInactiveLines || linesPicked,
       showFavoritesOnly: scene.showFavoritesOnly,
       favoriteRoutes: favoriteSet,
       focusRoute: favoritesFocusRoute,
@@ -1322,6 +1326,7 @@ export default function MapCanvas() {
   }, [
     scene.activeRoutes,
     scene.showInactiveLines,
+    linesPicked,
     scene.showFavoritesOnly,
     favoriteSet,
     favoritesFocusRoute,

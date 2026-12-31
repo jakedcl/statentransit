@@ -11,6 +11,7 @@ import { gtfsSchedule } from "../src/gtfs/schedule-data";
 import { filterMonitoringByRoutes } from "../client/lib/nearby-feed-display";
 import {
   filterLineFeaturesByRoutes,
+  filterOverlapSetsByRoutes,
   filterStopFeaturesByRoutes,
 } from "../client/lib/map-line-filter";
 import type { StopMonitoringPayload } from "../client/lib/types";
@@ -92,5 +93,13 @@ describe("line filter on the map", () => {
     expect(filterStopFeaturesByRoutes(stops, allowed).features).toHaveLength(1);
     expect(filterLineFeaturesByRoutes(lines, undefined)).toBe(lines);
     expect(filterStopFeaturesByRoutes(stops, undefined)).toBe(stops);
+  });
+});
+
+describe("filterOverlapSetsByRoutes", () => {
+  it("drops hidden routes from shared streets without moving the sets", () => {
+    const sets = ["SIM1 SIM3 SIM4", "SIM3 SIM4", "SIM1 SIM22"];
+    expect(filterOverlapSetsByRoutes(sets, lineFilterPredicate(["SIM1"]))).toEqual(["SIM1", "", "SIM1"]);
+    expect(filterOverlapSetsByRoutes(sets, undefined)).toBe(sets);
   });
 });

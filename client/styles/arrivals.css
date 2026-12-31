@@ -839,6 +839,14 @@
   flex: 1 1 auto;
 }
 
+/* One unit, so "Not running" never wraps next to a line that is running. */
+.line-filter-note__idle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+}
+
 .line-filter-note__more {
   font-weight: var(--fw-strong);
 }
