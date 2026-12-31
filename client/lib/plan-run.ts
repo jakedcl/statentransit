@@ -106,8 +106,7 @@ function simBoardStops(result: Plan): string[] {
 function liveUsable(index: PlanLiveIndex | null, at: number, now: number): boolean {
   if (!index) return false;
   if (liveIndexAgeMs(index, now) > PLAN_LIVE_MAX_AGE_MS) return false;
-  if (at - now > PLAN_LIVE_AHEAD_MS) return false;
-  return true;
+  return planUsesLive(at, now);
 }
 
 async function defaultFetchLive(
@@ -139,7 +138,7 @@ export async function runPlan(query: PlanRunQuery): Promise<PlanRunResult> {
     let result = plan(net, scheduled, simbusPlannerConfig, query.from, query.to, query.at);
     let usedLive = false;
 
-    const wantLive = query.at - now <= PLAN_LIVE_AHEAD_MS;
+    const wantLive = planUsesLive(query.at, now);
     if (wantLive && result.trips.length) {
       const stopIds = simBoardStops(result);
       try {
@@ -182,14 +181,18 @@ export async function runPlan(query: PlanRunQuery): Promise<PlanRunResult> {
   }
 }
 
+/** Live boards apply only when the leave time is now or within 10 minutes. */
+export function planUsesLive(at: number, now = Date.now()): boolean {
+  return at - now <= PLAN_LIVE_AHEAD_MS;
+}
+
 export function shouldPollPlan(
   at: number,
   now = Date.now(),
   hidden = isPollingSuspended(),
 ): boolean {
   if (hidden) return false;
-  if (at - now > PLAN_LIVE_AHEAD_MS) return false;
-  return true;
+  return planUsesLive(at, now);
 }
 
 export function startPlanPolling(

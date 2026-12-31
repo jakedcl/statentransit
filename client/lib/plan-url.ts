@@ -1,7 +1,10 @@
 import { isInSimServiceArea } from "@config/sim-service-area";
+import { parseNyInput } from "./schedule-clock";
 
 /** Longest place label kept in a shared plan link. */
 export const PLAN_LABEL_MAX = 80;
+
+const AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 export type PlanUrlPlace =
   | { kind: "me" }
@@ -11,11 +14,13 @@ export type PlanUrlState = {
   from: PlanUrlPlace | null;
   to: PlanUrlPlace | null;
   trip: string | null;
+  /** New York local time, `YYYY-MM-DDTHH:MM`. */
+  at: string | null;
   /** `/plan?to=1` focuses the destination field. */
   focusTo: boolean;
 };
 
-const EMPTY: PlanUrlState = { from: null, to: null, trip: null, focusTo: false };
+const EMPTY: PlanUrlState = { from: null, to: null, trip: null, at: null, focusTo: false };
 
 function capLabel(label: string): string {
   return label.trim().slice(0, PLAN_LABEL_MAX);
@@ -42,7 +47,12 @@ function formatPlace(place: PlanUrlPlace): string {
   return `${place.lat},${place.lon},${capLabel(place.label)}`;
 }
 
-/** Read a plan query. Bad places and empty trips are dropped. */
+function parseAt(raw: string | null): string | null {
+  if (!raw || !AT_PATTERN.test(raw) || !parseNyInput(raw)) return null;
+  return raw;
+}
+
+/** Read a plan query. Bad places, empty trips, and bad times are dropped. */
 export function parsePlanSearch(search: string): PlanUrlState {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const toRaw = params.get("to");
@@ -53,6 +63,7 @@ export function parsePlanSearch(search: string): PlanUrlState {
     from: parsePlace(params.get("from"), true),
     to: focusTo ? null : parsePlace(toRaw, false),
     trip,
+    at: parseAt(params.get("at")),
     focusTo,
   };
 }
@@ -64,6 +75,7 @@ export function formatPlanSearch(state: PlanUrlState): string {
   if (state.focusTo && !state.to) params.set("to", "1");
   else if (state.to && state.to.kind === "point") params.set("to", formatPlace(state.to));
   if (state.trip) params.set("trip", state.trip);
+  if (state.at) params.set("at", state.at);
   return params.toString();
 }
 

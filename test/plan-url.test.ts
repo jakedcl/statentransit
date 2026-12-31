@@ -18,6 +18,7 @@ describe("plan URL", () => {
       from: { kind: "me" },
       to: CSI,
       trip: "MTA NYCT_SIM4+0700",
+      at: null,
       focusTo: false,
     });
     expect(search).toContain("from=me");
@@ -26,6 +27,7 @@ describe("plan URL", () => {
       from: { kind: "me" },
       to: CSI,
       trip: "MTA NYCT_SIM4+0700",
+      at: null,
       focusTo: false,
     });
     expect(parsePlanSearch(`?${search}`).trip).toBe("MTA NYCT_SIM4+0700");
@@ -36,9 +38,10 @@ describe("plan URL", () => {
       from: null,
       to: null,
       trip: null,
+      at: null,
       focusTo: true,
     });
-    expect(formatPlanSearch({ from: null, to: null, trip: null, focusTo: true })).toBe("to=1");
+    expect(formatPlanSearch({ from: null, to: null, trip: null, at: null, focusTo: true })).toBe("to=1");
 
     const outside = parsePlanSearch("from=40.7,-73.9,Home&to=51.5,-0.12,London&trip=");
     expect(outside.from).toEqual({
@@ -70,5 +73,19 @@ describe("plan URL", () => {
     });
     expect(parsePlanSearch("from=me").from).toEqual({ kind: "me" });
     expect(parsePlanSearch("to=me").to).toBeNull();
+  });
+
+  it("keeps a New York leave time and drops a time that cannot exist", () => {
+    const search = formatPlanSearch({
+      from: { kind: "me" },
+      to: CSI,
+      trip: null,
+      at: "2026-12-30T17:00",
+      focusTo: false,
+    });
+    expect(search).toContain("at=2026-12-30T17%3A00");
+    expect(parsePlanSearch(search).at).toBe("2026-12-30T17:00");
+    expect(parsePlanSearch("at=2026-03-08T02:30").at).toBeNull();
+    expect(parsePlanSearch("at=tomorrow").at).toBeNull();
   });
 });

@@ -40,7 +40,9 @@ import {
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
 import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
-import { PLAN_REFRESH_MS, runPlan } from "../lib/plan-run";
+import { PLAN_REFRESH_MS, planUsesLive, runPlan, shouldPollPlan } from "../lib/plan-run";
+import { coverageDate, nyInputValue, parseNyInput } from "../lib/schedule-clock";
+import { SchedulePicker } from "../shell/SchedulePicker";
 import { rideView } from "../lib/plan-trip";
 import {
   parsePlanSearch,
@@ -88,6 +90,8 @@ type PlanMemory = {
   lastPlanAt: string | null;
   staleTimesAt: string | null;
   nextService: string | null;
+  nextServiceAt: string | null;
+  leaveAt: string | null;
   noRouteReason: "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined;
   nearestOriginStop: NearestScopedStop | null;
   nearestDestStop: NearestScopedStop | null;
@@ -99,7 +103,29 @@ let planMemory: PlanMemory | null = null;
 
 function planMemoryKey(search: string): string {
   const parsed = parsePlanSearch(search);
-  return `${parsed.from ? JSON.stringify(parsed.from) : ""}|${parsed.to ? JSON.stringify(parsed.to) : ""}`;
+  return `${parsed.from ? JSON.stringify(parsed.from) : ""}|${parsed.to ? JSON.stringify(parsed.to) : ""}|${parsed.at ?? ""}`;
+}
+
+function leavingLabel(at: Date): string {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+  }).format(at);
+  return `Leaving ${weekday} ${formatNyTime(at.toISOString())}`;
+}
+
+function planTimeProblem(
+  date: Date,
+  start?: string,
+  end?: string,
+  now = Date.now(),
+): string | null {
+  if (date.getTime() < now) return "That time has passed. Showing trips for now.";
+  const day = nyInputValue(date).slice(0, 10);
+  if ((start && day < start) || (end && day > end)) {
+    return "That time is outside the schedule. Showing trips for now.";
+  }
+  return null;
 }
 
 function placeFromEndpoint(point: Endpoint, asMe: boolean): PlanUrlPlace | null {
@@ -133,6 +159,29 @@ export function PlanView() {
   const [staleTimesAt, setStaleTimesAt] = useState<string | null>(restored?.staleTimesAt ?? null);
   const [statusNote, setStatusNote] = useState("");
   const [nextService, setNextService] = useState<string | null>(restored?.nextService ?? null);
+  const [nextServiceAt, setNextServiceAt] = useState<string | null>(restored?.nextServiceAt ?? null);
+  const [leaveAt, setLeaveAt] = useState<Date | null>(() => {
+    if (restored?.leaveAt) return parseNyInput(restored.leaveAt);
+    const raw = parsePlanSearch(search).at;
+    const parsedAt = raw ? parseNyInput(raw) : null;
+    if (!parsedAt || parsedAt.getTime() < Date.now()) return null;
+    return parsedAt;
+  });
+  const [timeNote, setTimeNote] = useState(() => {
+    if (restored) return "";
+    const raw = parsePlanSearch(search).at;
+    if (!raw) return "";
+    const parsedAt = parseNyInput(raw);
+    if (!parsedAt || parsedAt.getTime() < Date.now()) {
+      return "That time has passed. Showing trips for now.";
+    }
+    return "";
+  });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [coverage, setCoverage] = useState<{ start?: string; end?: string }>({});
+  const leaveAtRef = useRef<Date | null>(leaveAt);
+  leaveAtRef.current = leaveAt;
+  const timeButtonRef = useRef<HTMLButtonElement>(null);
   const [noRouteReason, setNoRouteReason] = useState<
     "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined
   >(restored?.noRouteReason);
@@ -221,9 +270,23 @@ export function PlanView() {
 
   useEffect(() => {
     void fetchHealth()
-      .then((h) => setScheduleReliable(h.scheduleReliable !== false))
+      .then((h) => {
+        setScheduleReliable(h.scheduleReliable !== false);
+        setCoverage({
+          start: coverageDate(h.scheduleCoverageStart),
+          end: coverageDate(h.scheduleCoverageEnd),
+        });
+      })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!leaveAt) return;
+    const problem = planTimeProblem(leaveAt, coverage.start, coverage.end);
+    if (!problem || problem.startsWith("That time has passed")) return;
+    setLeaveAt(null);
+    setTimeNote(problem);
+  }, [coverage, leaveAt]);
 
   useEffect(() => {
     const parsed = parsePlanSearch(search);
@@ -357,6 +420,14 @@ export function PlanView() {
         ? formatNextService(mapped.nextServiceAt)
         : null;
     setNextService(nextLine);
+    setNextServiceAt(
+      !nextTrips.length &&
+      !result.scheduleUnavailable &&
+      mapped.reason === "not_running" &&
+      mapped.nextServiceAt
+        ? mapped.nextServiceAt
+        : null,
+    );
     setNoRouteReason(!nextTrips.length ? mapped.reason : undefined);
     setNearestOriginStop(mapped.nearestOriginStop);
     setNearestDestStop(mapped.nearestDestStop);
@@ -384,6 +455,7 @@ export function PlanView() {
       setTrips([]);
       setSelectedId(null);
       setNextService(null);
+      setNextServiceAt(null);
       setNoRouteReason(undefined);
       setNearestOriginStop(null);
       setNearestDestStop(null);
@@ -396,6 +468,7 @@ export function PlanView() {
     if (!background) {
       setTrips([]);
       setNextService(null);
+      setNextServiceAt(null);
       setNoRouteReason(undefined);
       setNearestOriginStop(null);
       setNearestDestStop(null);
@@ -408,7 +481,7 @@ export function PlanView() {
       const result = await runPlan({
         from: { lat: from.lat, lon: from.lon },
         to: { lat: to.lat, lon: to.lon },
-        at: Date.now(),
+        at: leaveAtRef.current?.getTime() ?? Date.now(),
       });
       if (request !== planRequest.current) return;
       if (
@@ -439,7 +512,7 @@ export function PlanView() {
     restoredPlan.current = false;
     void planTrip(start, end, background);
     return () => { planRequest.current += 1; };
-  }, [start, end, planTrip]);
+  }, [start, end, leaveAt, planTrip]);
 
   useEffect(() => {
     if (!urlReady.current && !isReady(end) && !parsePlanSearch(search).to) return;
@@ -448,16 +521,17 @@ export function PlanView() {
       from: placeFromEndpoint(start, startIsMe),
       to: placeFromEndpoint(end, false),
       trip: selectedId ?? parsed.trip,
+      at: leaveAt ? nyInputValue(leaveAt) : null,
       focusTo: parsed.focusTo && !isReady(end),
     };
     // Keep `/plan?to=1` until a destination is chosen, including while From is still locating.
     if (next.focusTo && !next.to) {
-      replacePlanUrl({ from: null, to: null, trip: null, focusTo: true });
+      replacePlanUrl({ from: null, to: null, trip: null, at: null, focusTo: true });
       return;
     }
     if (!next.from && !next.to && !next.trip) return;
     replacePlanUrl(next);
-  }, [start, end, startIsMe, selectedId, search]);
+  }, [start, end, startIsMe, selectedId, leaveAt, search]);
 
   useEffect(() => {
     memoryKey.current = planMemoryKey(window.location.search);
@@ -474,6 +548,8 @@ export function PlanView() {
         lastPlanAt: lastPlanAtRef.current,
         staleTimesAt,
         nextService,
+        nextServiceAt,
+        leaveAt: leaveAt ? nyInputValue(leaveAt) : null,
         noRouteReason,
         nearestOriginStop,
         nearestDestStop,
@@ -482,7 +558,13 @@ export function PlanView() {
     };
   });
 
-  const canRefresh = isReady(start) && isReady(end) && (phase === "results" || phase === "no-route");
+  const planAt = leaveAt?.getTime() ?? Date.now();
+  const liveTrip = planUsesLive(planAt);
+  const canRefresh =
+    isReady(start) &&
+    isReady(end) &&
+    (phase === "results" || phase === "no-route") &&
+    shouldPollPlan(planAt);
   useAdaptivePolling(
     async () => {
       if (!canRefresh) return;
@@ -599,7 +681,7 @@ export function PlanView() {
   const selected = trips.find((trip) => trip.id === selectedId) ?? trips[0] ?? null;
   const mappedTrip = selected && isReady(start) && isReady(end) && phase === "results"
     ? selected : null;
-  const tripVehicles = useTripVehicles(mappedTrip);
+  const tripVehicles = useTripVehicles(liveTrip ? mappedTrip : null);
 
   const sceneTrip = useMemo<SceneTrip | null>(
     () => (mappedTrip ? { id: mappedTrip.id, trip: mappedTrip, start, end } : null),
@@ -607,7 +689,7 @@ export function PlanView() {
   );
   useSceneFields({
     trip: sceneTrip,
-    tripVehicles: sceneTrip ? tripVehicles.compact : null,
+    tripVehicles: sceneTrip && liveTrip ? tripVehicles.compact : null,
     selectedRoute: sceneTrip ? rideView(sceneTrip.trip).routeShortName : null,
     selectedBusId: null,
   });
@@ -645,6 +727,24 @@ export function PlanView() {
     });
     setEndQuery(label);
     document.getElementById("trip-end")?.focus();
+  };
+
+  const chooseTime = (date?: Date) => {
+    setPickerOpen(false);
+    timeButtonRef.current?.focus();
+    if (!date) {
+      setLeaveAt(null);
+      setTimeNote("");
+      return;
+    }
+    const problem = planTimeProblem(date, coverage.start, coverage.end);
+    if (problem) {
+      setLeaveAt(null);
+      setTimeNote(problem);
+      return;
+    }
+    setTimeNote("");
+    setLeaveAt(date);
   };
 
   const applyNearestOriginStop = () => {
@@ -743,6 +843,49 @@ export function PlanView() {
         </div>
       </div>
 
+      <div class="plan-time-row">
+        <span>{leaveAt ? leavingLabel(leaveAt) : "Leaving now"}</span>
+        <span aria-hidden="true"> · </span>
+        {leaveAt ? (
+          <button
+            type="button"
+            class="plan-time-row__action"
+            ref={timeButtonRef}
+            onClick={() => chooseTime()}
+          >
+            Leave now
+          </button>
+        ) : (
+          <button
+            type="button"
+            class="plan-time-row__action"
+            ref={timeButtonRef}
+            onClick={() => setPickerOpen(true)}
+          >
+            Change time
+          </button>
+        )}
+      </div>
+      {timeNote ? (
+        <p class="plan-hint" role="status">{timeNote}</p>
+      ) : null}
+      {pickerOpen ? (
+        <SchedulePicker
+          title="Change time"
+          dialogLabel="Change time"
+          submitLabel="Show trips"
+          note="New York time"
+          value={leaveAt ?? new Date()}
+          showLiveReset={Boolean(leaveAt)}
+          liveResetLabel="Leave now"
+          close={() => {
+            setPickerOpen(false);
+            timeButtonRef.current?.focus();
+          }}
+          onChange={chooseTime}
+        />
+      ) : null}
+
       <span class="sr-only" role="status" aria-live="polite">
         {currentResponse ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
         {statusNote}
@@ -799,7 +942,13 @@ export function PlanView() {
           detail={noRouteDetail}
           action={
             <div class="state-block__actions">
+              {noRouteReason === "not_running" && nextServiceAt ? (
+                <Button onClick={() => chooseTime(new Date(nextServiceAt))}>
+                  Show next trips
+                </Button>
+              ) : null}
               <Button
+                variant={noRouteReason === "not_running" && nextServiceAt ? "secondary" : undefined}
                 onClick={() => {
                   setPhase("idle");
                   document.getElementById("trip-end")?.focus();
@@ -884,7 +1033,7 @@ export function PlanView() {
               end={end}
               selected={selected?.id === trip.id}
               arrivesFirst={showArrivesFirst && trip.arrive === earliestArrive}
-              vehicles={selected?.id === trip.id ? tripVehicles.approaching : []}
+              vehicles={liveTrip && selected?.id === trip.id ? tripVehicles.approaching : []}
               onSelect={() => setSelectedId(trip.id)}
             />
           ))}
