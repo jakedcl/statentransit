@@ -1,6 +1,7 @@
 import { parseOptionalAtParam } from "../security/query-params";
 import { isScheduleReliableForDate } from "../gtfs/schedule-coverage";
 import { gtfsSchedule } from "../gtfs/schedule-data";
+import type { StopInfoPayload } from "../mta/types";
 import { mergeStopArrivalsWithSchedule } from "../mta/stop-arrivals-merge";
 import type { StopMonitoringPayload } from "../mta/types";
 import type { Context } from "hono";
@@ -113,6 +114,24 @@ export async function stopInfoHandler(c: StopIdCtx) {
       (/^MTA API 4\d\d/.test(err.message) || err.message === "Invalid stop response")
     ) {
       return c.json({ error: "stop_not_found" }, 404);
+    }
+    // A live MTA outage should not 500: the client treats that as "SimBus is busy"
+    // and hides the feed notice. The committed stop catalog still has the name.
+    const stop = gtfsSchedule.stops?.[stopId];
+    if (stop) {
+      const payload: StopInfoPayload = {
+        id: stopId,
+        code: stopId,
+        name: stop.name,
+        lat: stop.lat,
+        lon: stop.lon,
+        direction: null,
+        routes: [],
+      };
+      return jsonResponse(payload, {
+        "Cache-Control": "no-store",
+        "X-Data-Source": "schedule",
+      });
     }
     throw err;
   }

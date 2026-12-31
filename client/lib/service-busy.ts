@@ -21,5 +21,7 @@ export function notifyServiceBusy(): void {
 }
 
 export function clearServiceBusy(): void {
+  if (!busy) return;
   busy = false;
+  for (const listener of listeners) listener();
 }

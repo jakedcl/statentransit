@@ -1,4 +1,7 @@
 import { filterArrivalsToScope } from "../../config/scope";
+import { isScheduleReliableForDate, scheduleCoverageFromBundle } from "../gtfs/schedule-coverage";
+import { gtfsSchedule } from "../gtfs/schedule-data";
+import { gtfsTimetable } from "../gtfs/timetable-data";
 import { BROWSER_CACHE_LIVE, cachedFetch, matchCachedResponse } from "../mta/cache";
 import { stopMonitoringCacheKey } from "../upstream/cache-keys";
 import {
@@ -14,6 +17,39 @@ import {
 import type { StopMonitoringPayload } from "../mta/types";
 import type { AppEnv } from "./api";
 import { jsonResponse } from "./route-helpers";
+
+/**
+ * Schedule-only rows when the live MTA call failed. Not written to the live cache.
+ * `null` when the committed schedule cannot describe today.
+ */
+export function scheduleOnlyStopMonitoring(
+  stopId: string,
+  now: Date = new Date(),
+): StopMonitoringPayload | null {
+  if (!isScheduleReliableForDate(gtfsSchedule, now)) return null;
+  const responseTimestamp = now.toISOString();
+  return {
+    stopCode: stopId,
+    responseTimestamp,
+    fetchedAt: responseTimestamp,
+    cacheAgeSeconds: null,
+    arrivals: filterArrivalsToScope(
+      mergeStopArrivalsWithSchedule([], stopId, responseTimestamp, now),
+    ),
+    alerts: [],
+    canceledTripIds: [],
+    live: "unavailable",
+  };
+}
+
+function scheduleFallbackResponse(stopId: string): Response | null {
+  const payload = scheduleOnlyStopMonitoring(stopId);
+  if (!payload) return null;
+  return jsonResponse(payload, {
+    "Cache-Control": "no-store",
+    "X-Data-Source": "schedule",
+  });
+}
 
 export function cachedStopMonitoring(
   env: AppEnv["Bindings"],
@@ -65,7 +101,13 @@ export function cachedStopMonitoring(
     },
     25,
     { browserCacheControl: BROWSER_CACHE_LIVE, knownMiss: opts?.knownMiss },
-  );
+  ).catch((error: unknown) => {
+    // everyBus has no schedule equivalent: it lists live vehicles only.
+    if (everyBus) throw error;
+    const fallback = scheduleFallbackResponse(stopId);
+    if (fallback) return fallback;
+    throw error;
+  });
 }
 
 /**
@@ -85,7 +127,10 @@ export async function readCachedStopsMonitoring(
   return cached;
 }
 
-/** Arrivals for each stop; `null` where the MTA call failed. */
+/**
+ * Arrivals for each stop. A live MTA failure returns schedule-only rows when the
+ * timetable is reliable; `null` only when there is no reliable schedule either.
+ */
 export async function loadStopsMonitoring(
   env: AppEnv["Bindings"],
   stopIds: string[],
@@ -96,11 +141,28 @@ export async function loadStopsMonitoring(
       try {
         const response =
           cached.get(id) ?? (await cachedStopMonitoring(env, id, true, { knownMiss: true }));
-        return [id, response.ok ? ((await response.json()) as StopMonitoringPayload) : null] as const;
+        if (response.ok) {
+          return [id, (await response.json()) as StopMonitoringPayload] as const;
+        }
+        return [id, scheduleOnlyStopMonitoring(id)] as const;
       } catch {
-        return [id, null] as const;
+        return [id, scheduleOnlyStopMonitoring(id)] as const;
       }
     }),
   );
   return Object.fromEntries(entries);
+}
+
+// Warm the failure path at startup. Workers freeze the clock until the first request,
+// so this uses a weekday inside the committed coverage.
+{
+  const start = scheduleCoverageFromBundle(gtfsSchedule).coverageStartYmd;
+  const warmNow = new Date(
+    `${start.slice(0, 4)}-${start.slice(4, 6)}-${start.slice(6, 8)}T17:00:00.000Z`,
+  );
+  while (warmNow.getUTCDay() !== 3) warmNow.setUTCDate(warmNow.getUTCDate() + 1);
+  const busiest = Object.entries(gtfsTimetable.t)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 12);
+  for (const [stopId] of busiest) scheduleOnlyStopMonitoring(stopId, warmNow);
 }

@@ -21,6 +21,11 @@ import type {
 import { directionShapesFromLines } from "./bus-route-bearing";
 import { ApiError, isNonJsonWorkerResponse } from "./api-errors";
 import { STATIC_DATA_MANIFEST } from "@config/static-data-manifest";
+import {
+  noteAlertsPayload,
+  noteStopMonitoring,
+  noteVehicleFeed,
+} from "./feed-status";
 import { notifyServiceBusy } from "./service-busy";
 import { stopCode } from "./mta-label";
 import type { FeedbackPayload } from "@config/feedback";
@@ -93,6 +98,7 @@ export async function fetchStopMonitoring(
     `/api/stops/${encodeURIComponent(stopId)}/monitoring`,
   );
   rememberArrivals(stopId, payload);
+  noteStopMonitoring([payload]);
   return payload;
 }
 
@@ -129,6 +135,7 @@ export async function fetchStopsMonitoring(
   const merged: Record<string, StopMonitoringPayload | null> = Object.assign({}, ...responses);
   if (!at) {
     for (const [id, payload] of Object.entries(merged)) rememberArrivals(id, payload);
+    noteStopMonitoring(Object.values(merged));
   }
   return merged;
 }
@@ -136,7 +143,11 @@ export async function fetchStopsMonitoring(
 export async function fetchRouteVehicles(
   routeRef: string,
 ): Promise<VehicleMonitoringPayload> {
-  return getJson(`/api/routes/${encodeURIComponent(routeRef)}/vehicles`);
+  const payload = await getJson<VehicleMonitoringPayload>(
+    `/api/routes/${encodeURIComponent(routeRef)}/vehicles`,
+  );
+  noteVehicleFeed(payload.feedStatus === "operator_failed" ? "operator_failed" : "ok");
+  return payload;
 }
 
 /** Stop lists change with the schedule, not by the minute. */
@@ -244,7 +255,9 @@ export async function fetchBusAlerts(
   routes: string[] = [...DEFAULT_ROUTE_SHORTCUTS],
 ): Promise<BusAlertsPayload> {
   const params = new URLSearchParams({ routes: routes.join(",") });
-  return getJson(`/api/alerts?${params}`);
+  const payload = await getJson<BusAlertsPayload>(`/api/alerts?${params}`);
+  noteAlertsPayload(payload);
+  return payload;
 }
 
 export async function fetchGeocodeSearch(
@@ -326,7 +339,22 @@ export async function fetchNetworkMapBundle(): Promise<{
 }
 
 export async function fetchNetworkVehicles(): Promise<NetworkVehiclesPayload> {
-  return getJson("/api/vehicles", undefined, NETWORK_VEHICLES_CLIENT_TIMEOUT_MS);
+  try {
+    const payload = await getJson<NetworkVehiclesPayload>(
+      "/api/vehicles",
+      undefined,
+      NETWORK_VEHICLES_CLIENT_TIMEOUT_MS,
+    );
+    noteVehicleFeed(
+      payload.error || payload.feedStatus === "operator_failed"
+        ? "operator_failed"
+        : (payload.feedStatus ?? "ok"),
+    );
+    return payload;
+  } catch (error) {
+    noteVehicleFeed("operator_failed");
+    throw error;
+  }
 }
 
 export type LiveBoardPayload = {
@@ -427,6 +455,8 @@ export async function fetchLiveBoard(
       if (primaryError) throw primaryError;
       throw new Error("fetchLiveBoard returned no stop monitoring");
     }
+    noteStopMonitoring(Object.values(monitoring));
+    noteVehicleFeed(vehicles.feedStatus ?? "ok");
     const fetchedAt =
       "fetchedAt" in vehicles && vehicles.fetchedAt
         ? vehicles.fetchedAt
@@ -443,6 +473,8 @@ export async function fetchLiveBoard(
 
   const monitoring = { ...(primary.monitoring ?? {}), ...tailMonitoring };
   for (const [id, row] of Object.entries(monitoring)) rememberArrivals(id, row);
+  noteStopMonitoring(Object.values(monitoring));
+  noteVehicleFeed(primary.feedStatus);
   return { ...primary, monitoring };
 }
 

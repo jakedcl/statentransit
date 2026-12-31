@@ -46,6 +46,13 @@ body:has(.shell) {
   background: var(--c-map-land);
 }
 
+/* The map covers the shell, so the feed notice has to sit above it. */
+.feed-notice {
+  position: relative;
+  z-index: 60;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .shell-map__status {
   position: absolute;
   left: var(--pad-x);

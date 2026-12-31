@@ -96,38 +96,56 @@ export async function routeVehiclesHandler(c: RouteVehiclesCtx) {
   const needsUpstream = !(await matchCachedResponse(cacheRequest));
   const blocked = await gateMtaLiveTraffic(c, needsUpstream ? 1 : 0);
   if (blocked) return blocked;
-  return cachedFetch(cacheRequest, async () => {
-    try {
-      const { data, source, fetchedAt } = await fetchMtaJson(
-        c.env,
-        url,
-        fixtureKey,
-        loadFixture,
-      );
-      const parsed = parseVehicleMonitoringResponse(data);
-      const payload: VehicleMonitoringPayload = {
-        lineRef: parsed.lineRef || lineRef,
-        responseTimestamp: parsed.responseTimestamp,
-        fetchedAt,
-        cacheAgeSeconds: null,
-        vehicles: parsed.vehicles,
-        alerts: parsed.alerts,
-      };
-      return jsonResponse(payload, { "X-Data-Source": source });
-    } catch (err) {
-      if (!usingFixtureMode(c.env)) throw err;
-      const fetchedAt = new Date().toISOString();
-      const payload: VehicleMonitoringPayload = {
-        lineRef,
-        responseTimestamp: fetchedAt,
-        fetchedAt,
-        cacheAgeSeconds: null,
-        vehicles: [],
-        alerts: [],
-      };
-      return jsonResponse(payload, { "X-Data-Source": "fixture-empty" });
-    }
-  }, 25, { browserCacheControl: BROWSER_CACHE_LIVE });
+  try {
+    return await cachedFetch(cacheRequest, async () => {
+      try {
+        const { data, source, fetchedAt } = await fetchMtaJson(
+          c.env,
+          url,
+          fixtureKey,
+          loadFixture,
+        );
+        const parsed = parseVehicleMonitoringResponse(data);
+        const payload: VehicleMonitoringPayload = {
+          lineRef: parsed.lineRef || lineRef,
+          responseTimestamp: parsed.responseTimestamp,
+          fetchedAt,
+          cacheAgeSeconds: null,
+          vehicles: parsed.vehicles,
+          alerts: parsed.alerts,
+        };
+        return jsonResponse(payload, { "X-Data-Source": source });
+      } catch (err) {
+        if (!usingFixtureMode(c.env)) throw err;
+        const fetchedAt = new Date().toISOString();
+        const payload: VehicleMonitoringPayload = {
+          lineRef,
+          responseTimestamp: fetchedAt,
+          fetchedAt,
+          cacheAgeSeconds: null,
+          vehicles: [],
+          alerts: [],
+        };
+        return jsonResponse(payload, { "X-Data-Source": "fixture-empty" });
+      }
+    }, 25, { browserCacheControl: BROWSER_CACHE_LIVE });
+  } catch {
+    // A live MTA failure is an operator outage, not "SimBus is busy".
+    const fetchedAt = new Date().toISOString();
+    const payload: VehicleMonitoringPayload = {
+      lineRef,
+      responseTimestamp: fetchedAt,
+      fetchedAt,
+      cacheAgeSeconds: null,
+      vehicles: [],
+      alerts: [],
+      feedStatus: "operator_failed",
+    };
+    return jsonResponse(payload, {
+      "Cache-Control": "no-store",
+      "X-Data-Source": "unavailable",
+    });
+  }
 }
 
 export async function agencyRoutesHandler(c: AgencyRoutesCtx) {

@@ -10,7 +10,7 @@ import {
 export function ServiceBusyBanner() {
   const [show, setShow] = useState(serviceBusyVisible());
 
-  useEffect(() => subscribeServiceBusy(() => setShow(true)), []);
+  useEffect(() => subscribeServiceBusy(() => setShow(serviceBusyVisible())), []);
 
   if (!show) return null;
 
