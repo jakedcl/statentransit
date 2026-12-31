@@ -38,8 +38,11 @@ export function splitPolylineAtLongJumps(
 }
 
 /** Longest continuous vertex run (drops implicit chords between MultiLineString parts). */
-export function longestShapeRun(poly: ShapeCoord[]): ShapeCoord[] {
-  const runs = splitPolylineAtLongJumps(poly);
+export function longestShapeRun(
+  poly: ShapeCoord[],
+  maxJumpM = MAX_SHAPE_JUMP_METERS,
+): ShapeCoord[] {
+  const runs = splitPolylineAtLongJumps(poly, maxJumpM);
   let best = poly;
   for (const r of runs) {
     if (r.length > best.length) best = r;

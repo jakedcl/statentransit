@@ -60,6 +60,9 @@ const NYCFERRY_LAYERS = [
 
 const FERRY_HIT_LAYERS = [FERRY_TERMINAL_HIT_LAYER, NYCFERRY_LANDING_HIT_LAYER] as const;
 
+/** Dash used by SI Ferry and NYC Ferry boat-route lines, including the trip overlay. */
+export const FERRY_LINE_DASH: [number, number] = [1.4, 1.6];
+
 type LatLonPair = [number, number];
 
 type FerryLayerSpec = {
@@ -230,7 +233,7 @@ function ensureFerryLayers(map: MlMap, spec: FerryLayerSpec, geo: GtfsGeoBundle 
         paint: {
           "line-color": ["get", "color"],
           "line-width": 2.6,
-          "line-dasharray": spec.dashed ? [1.4, 1.6] : [1, 0],
+          "line-dasharray": spec.dashed ? FERRY_LINE_DASH : [1, 0],
           "line-opacity": 0.95,
         },
       },

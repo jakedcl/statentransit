@@ -4,6 +4,7 @@ import maplibregl, {
   type GeoJSONSource,
   type Map as MlMap,
 } from "maplibre-gl";
+import { FERRY_LINE_DASH } from "../lib/ferry-layers";
 import { maxSegmentMeters } from "../lib/trip-ride-geometry";
 
 const ACCENT = "#1f5fbf";
@@ -14,20 +15,27 @@ type Pt = [number, number];
 type Feature = GeoFeature<Point | LineString>;
 type TripPoint = { lat: number; lon: number; label?: string };
 
-/** What the overlay draws. Endpoints may carry a label for the tap popup. */
-export type OverlayTrip = {
-  id: string;
+export type OverlayRide = {
   routeShortName: string;
+  mode: "bus" | "ferry" | "shuttle";
+  color: string;
+  dashed: boolean;
   boardLat: number;
   boardLon: number;
   alightLat: number;
   alightLon: number;
   boardStopName: string;
   alightStopName: string;
+  /** Ride shape in MapLibre order ([lon, lat]). */
+  rideLine?: Pt[];
+};
+
+/** What the overlay draws. Endpoints may carry a label for the tap popup. */
+export type OverlayTrip = {
+  id: string;
   start: TripPoint;
   end: TripPoint;
-  /** When set, follows the route shape between board and alight ([lon, lat]). */
-  rideLine?: Pt[];
+  rides: OverlayRide[];
 };
 
 export type TripOverlay = {
@@ -36,9 +44,13 @@ export type TripOverlay = {
   destroy: () => void;
 };
 
-const line = (kind: string, coords: Pt[]): Feature => ({
+const line = (
+  kind: string,
+  coords: Pt[],
+  extra: Record<string, string | number> = {},
+): Feature => ({
   type: "Feature",
-  properties: { kind },
+  properties: { kind, ...extra },
   geometry: { type: "LineString", coordinates: coords },
 });
 const dot = (kind: string, coord: Pt, label: string): Feature => ({
@@ -61,8 +73,19 @@ function addTripLayers(map: MlMap) {
       paint: { "line-color": color, "line-width": 3, "line-opacity": 0.75, "line-dasharray": [1.5, 2] },
     });
   walk("trip-walk-to", "walkTo", ACCENT);
+  walk("trip-walk-transfer", "walkTransfer", ACCENT);
   walk("trip-walk-from", "walkFrom", ALIGHT_COLOR);
   const ride: FilterSpecification = ["==", ["get", "kind"], "ride"];
+  const busRide: FilterSpecification = [
+    "all",
+    ride,
+    ["!=", ["get", "dashed"], 1],
+  ];
+  const ferryRide: FilterSpecification = [
+    "all",
+    ride,
+    ["==", ["get", "dashed"], 1],
+  ];
   map.addLayer({
     id: "trip-ride-casing",
     type: "line",
@@ -75,9 +98,22 @@ function addTripLayers(map: MlMap) {
     id: "trip-ride",
     type: "line",
     source: SOURCE,
-    filter: ride,
+    filter: busRide,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": ACCENT, "line-width": 6, "line-opacity": 0.95 },
+    paint: { "line-color": ["get", "color"], "line-width": 6, "line-opacity": 0.95 },
+  });
+  map.addLayer({
+    id: "trip-ride-ferry",
+    type: "line",
+    source: SOURCE,
+    filter: ferryRide,
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: {
+      "line-color": ["get", "color"],
+      "line-width": 6,
+      "line-opacity": 0.95,
+      "line-dasharray": FERRY_LINE_DASH,
+    },
   });
   map.addLayer({
     id: "trip-points",
@@ -85,7 +121,7 @@ function addTripLayers(map: MlMap) {
     source: SOURCE,
     filter: ["==", ["geometry-type"], "Point"],
     paint: {
-      "circle-radius": ["match", ["get", "kind"], ["board", "alight"], 10, 7],
+      "circle-radius": ["match", ["get", "kind"], ["board", "alight", "change"], 10, 7],
       "circle-color": ["match", ["get", "kind"], "alight", ALIGHT_COLOR, "end", "#ffffff", ACCENT],
       "circle-stroke-width": 2,
       "circle-stroke-color": ["match", ["get", "kind"], "end", ALIGHT_COLOR, "#ffffff"],
@@ -103,14 +139,25 @@ function pointCoord(point: TripPoint): Pt {
   return [point.lon, point.lat];
 }
 
-/** Coordinates the overlay draws, in walk-to / ride / walk-from order. */
+function rideCoords(ride: OverlayRide): Pt[] {
+  return ride.rideLine && ride.rideLine.length >= 2 ? ride.rideLine : [];
+}
+
+function samePoint(a: Pt, b: Pt): boolean {
+  return Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+}
+
+/** Coordinates the overlay draws, in walk and ride order. */
 export function tripOverlayCoords(trip: OverlayTrip): Pt[] {
-  const from = pointCoord(trip.start);
-  const to = pointCoord(trip.end);
-  const board: Pt = [trip.boardLon, trip.boardLat];
-  const alight: Pt = [trip.alightLon, trip.alightLat];
-  const route: Pt[] = trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
-  return [from, board, ...route, alight, to];
+  const coords: Pt[] = [pointCoord(trip.start)];
+  for (const ride of trip.rides) {
+    coords.push([ride.boardLon, ride.boardLat], ...rideCoords(ride), [
+      ride.alightLon,
+      ride.alightLat,
+    ]);
+  }
+  coords.push(pointCoord(trip.end));
+  return coords;
 }
 
 /** Southwest / northeast corners for `fitTrip`. */
@@ -174,10 +221,69 @@ function writeTripBox(map: MlMap, host: HTMLElement, trip: OverlayTrip | null) {
   host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
 }
 
+function tripFeatures(trip: OverlayTrip): Feature[] {
+  const from = pointCoord(trip.start);
+  const to = pointCoord(trip.end);
+  const features: Feature[] = [];
+  const first = trip.rides[0];
+  const last = trip.rides[trip.rides.length - 1];
+  if (first) {
+    features.push(line("walkTo", [from, [first.boardLon, first.boardLat]]));
+  }
+  for (let i = 0; i < trip.rides.length; i++) {
+    const ride = trip.rides[i];
+    const route = rideCoords(ride);
+    if (route.length >= 2) {
+      features.push(
+        line("ride", route, {
+          color: ride.color,
+          dashed: ride.dashed ? 1 : 0,
+          route: ride.routeShortName,
+        }),
+      );
+    }
+    const next = trip.rides[i + 1];
+    if (next) {
+      const alight: Pt = [ride.alightLon, ride.alightLat];
+      const board: Pt = [next.boardLon, next.boardLat];
+      if (!samePoint(alight, board)) {
+        features.push(line("walkTransfer", [alight, board]));
+      }
+    }
+  }
+  if (last) {
+    features.push(line("walkFrom", [[last.alightLon, last.alightLat], to]));
+  }
+  features.push(dot("start", from, trip.start.label ?? "Start"));
+  features.push(dot("end", to, trip.end.label ?? "Destination"));
+  for (let i = 0; i < trip.rides.length; i++) {
+    const ride = trip.rides[i];
+    const board: Pt = [ride.boardLon, ride.boardLat];
+    const alight: Pt = [ride.alightLon, ride.alightLat];
+    const prev = trip.rides[i - 1];
+    if (i === 0) {
+      features.push(dot("board", board, ride.boardStopName));
+    } else if (prev && samePoint([prev.alightLon, prev.alightLat], board)) {
+      features.push(dot("change", board, ride.boardStopName));
+    } else {
+      features.push(dot("board", board, ride.boardStopName));
+    }
+    if (i === trip.rides.length - 1) {
+      features.push(dot("alight", alight, ride.alightStopName));
+    } else {
+      const next = trip.rides[i + 1];
+      if (!next || !samePoint(alight, [next.boardLon, next.boardLat])) {
+        features.push(dot("alight", alight, ride.alightStopName));
+      }
+    }
+  }
+  return features;
+}
+
 /**
- * Trip layers on the shared map: dashed walk-to, white-cased ride, dashed walk-from,
- * start/end/board/alight dots (tap for the name). Drawing only; `createMapCamera.fitTrip`
- * owns framing.
+ * Trip layers on the shared map: dashed walks, white-cased rides, ferry rides
+ * dashed like the boat-route lines, and start/end/board/change/alight dots.
+ * Drawing only; `createMapCamera.fitTrip` owns framing.
  */
 export function attachTripOverlay(map: MlMap): TripOverlay {
   const host = map.getContainer();
@@ -211,35 +317,33 @@ export function attachTripOverlay(map: MlMap): TripOverlay {
       delete host.dataset.tripRoute;
       delete host.dataset.tripBox;
       delete host.dataset.tripRideMaxSegM;
+      delete host.dataset.tripFerryLine;
       return;
     }
-    const { start, end } = trip;
-    const from = pointCoord(start);
-    const to = pointCoord(end);
-    const board: Pt = [trip.boardLon, trip.boardLat];
-    const alight: Pt = [trip.alightLon, trip.alightLat];
-    const route: Pt[] =
-      trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
-    const features: Feature[] = [
-        line("walkTo", [from, board]),
-        ...(route.length >= 2 ? [line("ride", route)] : []),
-        line("walkFrom", [alight, to]),
-        dot("start", from, start.label ?? "Start"),
-        dot("end", to, end.label ?? "Destination"),
-        dot("board", board, trip.boardStopName),
-        dot("alight", alight, trip.alightStopName),
-    ];
     source.setData({
       type: "FeatureCollection",
-      features,
+      features: tripFeatures(trip),
     });
-    host.dataset.tripRoute = tripRouteLabel([trip.routeShortName]);
-    if (route.length >= 2) {
-      const latLon = route.map(([lon, lat]) => [lat, lon] as [number, number]);
-      host.dataset.tripRideMaxSegM = String(Math.round(maxSegmentMeters(latLon)));
+    host.dataset.tripRoute = tripRouteLabel(trip.rides.map((ride) => ride.routeShortName));
+    const busLines = trip.rides
+      .filter((ride) => ride.mode === "bus")
+      .map((ride) => rideCoords(ride))
+      .filter((route) => route.length >= 2);
+    if (busLines.length) {
+      const maxSeg = Math.max(
+        ...busLines.map((route) =>
+          maxSegmentMeters(route.map(([lon, lat]) => [lat, lon] as [number, number])),
+        ),
+      );
+      host.dataset.tripRideMaxSegM = String(Math.round(maxSeg));
     } else {
       delete host.dataset.tripRideMaxSegM;
     }
+    const ferryDrawn = trip.rides.some(
+      (ride) => ride.mode === "ferry" && rideCoords(ride).length >= 2,
+    );
+    if (ferryDrawn) host.dataset.tripFerryLine = "on";
+    else delete host.dataset.tripFerryLine;
     writeTripBox(map, host, trip);
   };
 
@@ -286,7 +390,15 @@ export function attachTripOverlay(map: MlMap): TripOverlay {
         map.off("mouseenter", "trip-points", onEnter);
         map.off("mouseleave", "trip-points", onLeave);
         map.off("moveend", onMoveEnd);
-        for (const id of ["trip-points", "trip-ride", "trip-ride-casing", "trip-walk-from", "trip-walk-to"]) {
+        for (const id of [
+          "trip-points",
+          "trip-ride-ferry",
+          "trip-ride",
+          "trip-ride-casing",
+          "trip-walk-from",
+          "trip-walk-transfer",
+          "trip-walk-to",
+        ]) {
           if (map.getLayer(id)) map.removeLayer(id);
         }
         if (map.getSource(SOURCE)) map.removeSource(SOURCE);
@@ -294,6 +406,7 @@ export function attachTripOverlay(map: MlMap): TripOverlay {
       delete host.dataset.tripRoute;
       delete host.dataset.tripBox;
       delete host.dataset.tripRideMaxSegM;
+      delete host.dataset.tripFerryLine;
     },
   };
 }
