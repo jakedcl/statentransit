@@ -9,9 +9,13 @@ export type ScheduleCoverage = {
   coverageStartYmd: string;
 };
 
+const coverageByBundle = new WeakMap<GtfsScheduleBundle, ScheduleCoverage>();
+
 export function scheduleCoverageFromBundle(
   bundle: GtfsScheduleBundle,
 ): ScheduleCoverage {
+  const cached = coverageByBundle.get(bundle);
+  if (cached) return cached;
   let coverageStartYmd = "99991231";
   let coverageEndYmd = "00000101";
   for (const cal of Object.values(bundle.calendars)) {
@@ -24,11 +28,13 @@ export function scheduleCoverageFromBundle(
       if (ex.date < coverageStartYmd) coverageStartYmd = ex.date;
     }
   }
-  return {
+  const coverage = {
     builtAt: bundle.builtAt,
     coverageStartYmd,
     coverageEndYmd,
   };
+  coverageByBundle.set(bundle, coverage);
+  return coverage;
 }
 
 /** Static schedules describe today (NY) within the committed calendar range. */

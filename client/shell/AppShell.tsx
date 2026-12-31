@@ -22,6 +22,7 @@ import { EmbedScaleRoot } from "./EmbedScaleRoot";
 import { WelcomeGpsOnEnter } from "../components/WelcomeGpsOnEnter";
 import { isEmbedSearch } from "../lib/embed-mode";
 import { SceneProvider, useScene } from "./scene";
+import { FeedNotice } from "./FeedNotice";
 import { ServiceBusyBanner } from "./ServiceBusyBanner";
 import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
@@ -267,6 +268,7 @@ function Shell({
       onPointerDown={prefetchOnPress}
     >
       <ServiceBusyBanner />
+      <FeedNotice />
       <a
         href="#main"
         class="skip-link"

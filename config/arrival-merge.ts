@@ -267,6 +267,34 @@ export function mergeLiveAndScheduledArrivals(
   const nowMs = now.getTime();
   const graceMs = PAST_SCHEDULED_GRACE_MINUTES * 60_000;
   const trips = new Map<string, TripArrivalCore>();
+
+  // No live visits: skip trip matching and build scheduled rows directly.
+  if (liveRows.length === 0) {
+    for (const sched of scheduleRows) {
+      if (alerts.length && shouldSuppressScheduledForRoute(alerts, sched.routeShortName)) {
+        continue;
+      }
+      const aimedMs = Date.parse(sched.aimedArrivalTime);
+      if (Number.isFinite(aimedMs) && aimedMs < nowMs - graceMs) continue;
+      const key = arrivalIdentityKey({
+        routeShortName: sched.routeShortName,
+        directionId: sched.directionId,
+        tripId: sched.tripId,
+        aimedArrivalTime: sched.aimedArrivalTime,
+        destinationName: sched.headsign,
+        trackingState: "scheduled",
+      });
+      if (trips.has(key)) continue;
+      trips.set(key, {
+        routeShortName: sched.routeShortName,
+        directionId: sched.directionId,
+        lineRef: sched.lineRef,
+        schedule: scheduleSourceFromRow(sched),
+      });
+    }
+    return [...trips.values()].map((trip) => materializeStopArrival(trip, responseTimestamp));
+  }
+
   const liveByTrip = new Map<string, MergeableLiveRow>();
   const liveRouteDirs = new Set<string>();
 

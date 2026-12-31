@@ -58,17 +58,20 @@ function waitUntilFrom(c: AlertsCtx): ((work: Promise<unknown>) => void) | undef
   }
 }
 
-async function loadFerryAlerts(c: AlertsCtx): Promise<ServiceAlert[]> {
+async function loadFerryAlerts(
+  c: AlertsCtx,
+): Promise<{ alerts: ServiceAlert[]; failed: boolean }> {
   try {
     const miss = await nycferryRtCacheMiss("alert");
     if (miss) {
       const blocked = await gateAgencyLiveTraffic(c, "nyc-ferry", 1);
-      if (blocked) return [];
+      if (blocked) return { alerts: [], failed: false };
     }
     const snapshot = await loadNycFerryRt("alert", c.env, waitUntilFrom(c));
-    return nycferryAlertsFromSnapshot(snapshot);
+    if (!snapshot) return { alerts: [], failed: true };
+    return { alerts: nycferryAlertsFromSnapshot(snapshot), failed: false };
   } catch {
-    return [];
+    return { alerts: [], failed: true };
   }
 }
 
@@ -88,7 +91,8 @@ export async function alertsHandler(c: AlertsCtx) {
 
   const cacheRequest = new Request(BUS_ALERTS_CACHE_KEY);
   let busAlerts: ServiceAlert[] = [];
-  let fetchedAt: string | null = new Date().toISOString();
+  let fetchedAt: string | null = null;
+  let busFailed = false;
   try {
     const cached = await cachedFetch(
       cacheRequest,
@@ -126,14 +130,22 @@ export async function alertsHandler(c: AlertsCtx) {
       };
       fetchedAt = payload.fetchedAt;
       busAlerts = filterAlertsForRoutes(payload.alerts, routeList);
+    } else {
+      busFailed = true;
     }
   } catch {
     busAlerts = [];
+    busFailed = true;
   }
 
-  const ferryAlerts = await ferryAlertsPromise;
+  const ferry = await ferryAlertsPromise;
+  const failed = [
+    ...(busFailed ? ["mta-nyct-sim"] : []),
+    ...(ferry.failed ? ["nyc-ferry"] : []),
+  ];
   return c.json({
     fetchedAt,
-    alerts: [...busAlerts, ...ferryAlerts],
+    alerts: [...busAlerts, ...ferry.alerts],
+    failed,
   });
 }

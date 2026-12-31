@@ -75,6 +75,8 @@ export interface StopMonitoringPayload {
   alerts: ServiceAlert[];
   /** Normalized trip ids the live feed marked canceled. Omitted on older cached payloads. */
   canceledTripIds?: string[];
+  /** Set when live MTA times failed and these rows are schedule-only. */
+  live?: "unavailable";
 }
 
 export interface VehiclePosition {
@@ -109,6 +111,8 @@ export interface VehicleMonitoringPayload {
   cacheAgeSeconds: number | null;
   vehicles: VehiclePosition[];
   alerts: ServiceAlert[];
+  /** Set when the live MTA vehicle call failed. Not cached as a good answer. */
+  feedStatus?: "operator_failed";
 }
 
 export interface RouteShapePoint {

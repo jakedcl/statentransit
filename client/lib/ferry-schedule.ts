@@ -5,6 +5,7 @@ import {
   ferryAgencyEnabled,
   ferryLandingByStopId,
 } from "@config/multimodal-hubs";
+import { noteNycFerryRealtime } from "./feed-status";
 
 export type FerryDepartureStatus = "live" | "scheduled";
 
@@ -158,6 +159,7 @@ export async function fetchFerryDepartures(
 
   const request = (async () => {
     const payload = await requestDepartures(landing.agencyId, stopId, limit);
+    if (landing.agencyId === NYCFERRY_AGENCY_ID) noteNycFerryRealtime(payload.realtime);
     cache.set(key, { at: Date.now(), payload });
     return payload;
   })().finally(() => {

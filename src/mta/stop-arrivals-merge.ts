@@ -13,13 +13,14 @@ import {
 } from "../../config/stop-route-service.ts";
 import { isInRouteScope } from "../../config/scope.ts";
 import { destinationNameForRouteDirection } from "../gtfs/route-destination.ts";
+import { scheduleCoverageFromBundle } from "../gtfs/schedule-coverage.ts";
 import { gtfsSchedule } from "../gtfs/schedule-data.ts";
 import { gtfsTimetable } from "../gtfs/timetable-data.ts";
 import {
   nextScheduledDeparturesDetailed,
   type Timetable,
 } from "../gtfs/timetable.ts";
-import type { ServiceAlert, StopArrival, TrackingState } from "./types.ts";
+import type { ServiceAlert, StopArrival } from "./types.ts";
 
 export { matchesScheduledPair };
 
@@ -131,18 +132,27 @@ export function mergeStopArrivalsWithSchedule(
   });
 
   const deduped = dedupeArrivals(merged, { onDuplicate: preferLiveOverScheduled });
-  return capPerRoute(
-    deduped.map(
-      (row) =>
-        ({
-          ...row,
-          trackingState: row.trackingState as TrackingState,
-          occupancy: row.occupancy as StopArrival["occupancy"],
-          schedulePunctuality:
-            row.schedulePunctuality as StopArrival["schedulePunctuality"],
-        }) satisfies StopArrival,
-    ),
+  // Runtime rows already match StopArrival; occupancy is typed unknown on the merge row.
+  return capPerRoute(deduped as StopArrival[]);
+}
+
+// Compile the schedule merge before the first request. A cold 12-stop board
+// otherwise spends its CPU budget in this function when MTA is down.
+// Workers freeze the clock during startup, so this uses a time inside the committed coverage.
+{
+  const start = scheduleCoverageFromBundle(gtfsSchedule).coverageStartYmd;
+  const warmNow = new Date(
+    `${start.slice(0, 4)}-${start.slice(4, 6)}-${start.slice(6, 8)}T17:00:00.000Z`,
   );
+  // Prefer a weekday afternoon so the warmed path matches a busy board.
+  while (warmNow.getUTCDay() !== 3) warmNow.setUTCDate(warmNow.getUTCDate() + 1);
+  const warmAt = warmNow.toISOString();
+  const busiest = Object.entries(gtfsTimetable.t)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 12);
+  for (const [stopId] of busiest) {
+    mergeStopArrivalsWithSchedule([], stopId, warmAt, warmNow);
+  }
 }
 
 /** Normalized trip ids the live feed marked canceled at this stop. */

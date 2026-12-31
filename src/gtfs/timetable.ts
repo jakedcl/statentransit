@@ -68,14 +68,88 @@ const HOUR_MS = 60 * MINUTE_MS;
 const FIRST_DAY_OFFSET = -1;
 const LAST_DAY_OFFSET = 3;
 
+type PreparedDeparture = {
+  minute: number;
+  tripId: string | null;
+  tripIdx: number | null;
+};
+
+type PreparedEntry = {
+  rd: number;
+  group: number;
+  departures: PreparedDeparture[];
+};
+
+const preparedStops = new WeakMap<Timetable, Map<string, PreparedEntry[]>>();
+const routeIndexByTimetable = new WeakMap<Timetable, Map<string, number>>();
+
+function routeIndex(timetable: Timetable, routeShortName: string): number {
+  let index = routeIndexByTimetable.get(timetable);
+  if (!index) {
+    index = new Map(timetable.r.map((route, i) => [route, i]));
+    routeIndexByTimetable.set(timetable, index);
+  }
+  return index.get(routeShortName) ?? -1;
+}
+
+/** Expand every stop once, so the first arrivals request does not pay that cost. */
+export function warmTimetable(timetable: Timetable): void {
+  routeIndex(timetable, timetable.r[0] ?? "");
+  for (const stopId of Object.keys(timetable.t)) preparedEntries(timetable, stopId);
+}
+
+/** Absolute service-day minutes, built once per stop in this isolate. */
+function preparedEntries(timetable: Timetable, stopId: string): PreparedEntry[] {
+  let byStop = preparedStops.get(timetable);
+  if (!byStop) {
+    byStop = new Map();
+    preparedStops.set(timetable, byStop);
+  }
+  const cached = byStop.get(stopId);
+  if (cached) return cached;
+  const prepared = (timetable.t[stopId] ?? []).map((entry) => {
+    const departures: PreparedDeparture[] = [];
+    let minute = 0;
+    forEachEntryDeparture(timetable, entry, (delta, tripId, tripIdx) => {
+      minute += delta;
+      departures.push({ minute, tripId, tripIdx });
+    });
+    return { rd: entry[0]!, group: entry[1]!, departures };
+  });
+  byStop.set(stopId, prepared);
+  return prepared;
+}
+
+function firstUpcomingIndex(
+  departures: PreparedDeparture[],
+  origin: number,
+  nowMs: number,
+): number {
+  let lo = 0;
+  let hi = departures.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const at = origin + departures[mid]!.minute * MINUTE_MS;
+    if (at < nowMs) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 function ymdParts(ymd: string): [number, number, number] {
   return [Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8))];
 }
 
+const dayMaskByYmd = new Map<string, number>();
+
 /** Index into the Mon..Sun day mask for a calendar date. */
 function dayMaskIndex(ymd: string): number {
+  const cached = dayMaskByYmd.get(ymd);
+  if (cached != null) return cached;
   const [y, m, d] = ymdParts(ymd);
-  return (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
+  const index = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
+  dayMaskByYmd.set(ymd, index);
+  return index;
 }
 
 function groupRunsOn(group: TimetableGroup, ymd: string): boolean {
@@ -89,13 +163,19 @@ function groupRunsOn(group: TimetableGroup, ymd: string): boolean {
  * GTFS service-day origin: noon in America/New_York minus 12h. That is local
  * midnight except on DST days, where it is the spec's "noon minus 12h" instant.
  */
+const originByYmd = new Map<string, number>();
+
 function serviceDayOriginMs(ymd: string): number {
+  const cached = originByYmd.get(ymd);
+  if (cached != null) return cached;
   const [y, m, d] = ymdParts(ymd);
   // Probe mid-afternoon UTC: DST switches at 2am local, so the offset there is
   // the offset at local noon.
   const probeLocal = nyParts(new Date(Date.UTC(y, m, d, 16)));
   const offsetMs = (probeLocal.minutes - 16 * 60) * MINUTE_MS;
-  return Date.UTC(y, m, d, 12) - offsetMs - 12 * HOUR_MS;
+  const origin = Date.UTC(y, m, d, 12) - offsetMs - 12 * HOUR_MS;
+  originByYmd.set(ymd, origin);
+  return origin;
 }
 
 /**
@@ -114,33 +194,53 @@ export function nextScheduledDeparturesDetailed(
   count: number,
 ): ScheduledDeparture[] {
   if (count <= 0) return [];
-  const routeIdx = timetable.r.indexOf(routeShortName.trim().toUpperCase());
-  const entries = timetable.t[stopId];
-  if (routeIdx < 0 || !entries) return [];
+  const routeIdx = routeIndex(timetable, routeShortName.trim().toUpperCase());
+  if (routeIdx < 0 || !timetable.t[stopId]) return [];
   const rd = routeIdx * 2 + (directionId === 1 ? 1 : 0);
-  const matching = entries.filter((entry) => entry[0] === rd);
+  const matching = preparedEntries(timetable, stopId).filter((entry) => entry.rd === rd);
   if (!matching.length) return [];
 
   const nowMs = now.getTime();
   const today = nyParts(now).ymd;
   const found = new Map<number, { tripId: string | null; headsign: string | null }>();
+  /** Latest time that can still enter the earliest `count` results. */
+  let cutoff: number | null = null;
+  const refreshCutoff = () => {
+    if (found.size < count) {
+      cutoff = null;
+      return;
+    }
+    const times = [...found.keys()].sort((a, b) => a - b);
+    cutoff = times[count - 1]!;
+  };
+
   for (let offset = FIRST_DAY_OFFSET; offset <= LAST_DAY_OFFSET; offset++) {
     const ymd = dateAddDaysYmd(today, offset);
     let origin: number | null = null;
     for (const entry of matching) {
-      const group = timetable.g[entry[1]];
+      const group = timetable.g[entry.group];
       if (!group || !groupRunsOn(group, ymd)) continue;
       origin ??= serviceDayOriginMs(ymd);
-      let minute = 0;
-      forEachEntryDeparture(timetable, entry, (delta, tripId, tripIdx) => {
-        minute += delta;
-        const at = origin! + minute * MINUTE_MS;
-        if (at >= nowMs && !found.has(at)) {
-          const headsign =
-            tripIdx != null && timetable.h ? (timetable.h[tripIdx] ?? null) : null;
-          found.set(at, { tripId, headsign });
-        }
-      });
+      const start = firstUpcomingIndex(entry.departures, origin, nowMs);
+      for (let i = start; i < entry.departures.length; i++) {
+        const departure = entry.departures[i]!;
+        const at = origin + departure.minute * MINUTE_MS;
+        // Departures in one row only move forward, so later ones cannot beat the cutoff.
+        if (cutoff != null && at > cutoff) break;
+        if (found.has(at)) continue;
+        const headsign =
+          departure.tripIdx != null && timetable.h
+            ? (timetable.h[departure.tripIdx] ?? null)
+            : null;
+        found.set(at, { tripId: departure.tripId, headsign });
+        if (found.size >= count) refreshCutoff();
+      }
+    }
+    // A later service day can still have a clock time earlier than this day's
+    // after-midnight trips. Stop only when the next day's origin is already past the cutoff.
+    if (found.size >= count && cutoff != null && offset < LAST_DAY_OFFSET) {
+      const nextOrigin = serviceDayOriginMs(dateAddDaysYmd(today, offset + 1));
+      if (nextOrigin > cutoff) break;
     }
   }
   return [...found.entries()]

@@ -65,6 +65,8 @@ export interface StopMonitoringPayload {
   arrivals: StopArrival[];
   alerts: ServiceAlert[];
   canceledTripIds?: string[];
+  /** Set when live MTA times failed and these rows are schedule-only. */
+  live?: "unavailable";
 }
 
 export interface StopInfoPayload {
@@ -113,6 +115,8 @@ export interface VehicleMonitoringPayload {
   fetchedAt: string;
   vehicles: VehiclePosition[];
   alerts: ServiceAlert[];
+  /** Set when the live MTA vehicle call failed. */
+  feedStatus?: "operator_failed";
 }
 
 export type RouteStatusItem = {
@@ -176,8 +180,10 @@ export type NearbyRoutesPayload = {
 };
 
 export type BusAlertsPayload = {
-  fetchedAt: string;
+  fetchedAt: string | null;
   alerts: ServiceAlert[];
+  /** Agency ids whose alert feed failed on this response. */
+  failed?: string[];
 };
 
 export type GtfsGeoBundle = {

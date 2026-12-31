@@ -65,6 +65,38 @@ describe("nextScheduledDepartures", () => {
     expect(next("2026-12-09T12:30:01Z", 1)).toEqual(["2026-12-09T13:00:00.000Z"]);
   });
 
+  it("keeps a morning trip that is earlier than the previous day's after-midnight trips", () => {
+    const overnight: Timetable = {
+      ...timetable,
+      t: {
+        "100": [entry(0, WEEKDAY, [hm(0, 20), hm(7, 0), hm(24, 40), hm(25, 10)])],
+      },
+    };
+    // Thu 2026-12-10 00:10 EST: Wednesday's 24:40/25:10 and Thursday's 00:20 are all still ahead.
+    expect(
+      nextScheduledDepartures(overnight, "100", "SIM1", 0, new Date("2026-12-10T05:10:00Z"), 2),
+    ).toEqual(["2026-12-10T05:20:00.000Z", "2026-12-10T05:40:00.000Z"]);
+  });
+
+  it("keeps an earlier trip from a later timetable row", () => {
+    const split: Timetable = {
+      ...timetable,
+      t: {
+        "100": [
+          entry(0, WEEKDAY, [hm(8, 0), hm(9, 0), hm(10, 0)]),
+          entry(0, WEEKDAY, [hm(7, 30), hm(8, 30)]),
+        ],
+      },
+    };
+    expect(
+      nextScheduledDepartures(split, "100", "SIM1", 0, new Date("2026-12-09T12:00:00Z"), 3),
+    ).toEqual([
+      "2026-12-09T12:30:00.000Z",
+      "2026-12-09T13:00:00.000Z",
+      "2026-12-09T13:30:00.000Z",
+    ]);
+  });
+
   it("rolls to the next service day after the last departure", () => {
     // Wed 2026-12-09 23:00 EST; SIM2 direction 1 has a single 6:00 weekday trip.
     expect(next("2026-12-10T04:00:00Z", 2, "SIM2", 1)).toEqual([

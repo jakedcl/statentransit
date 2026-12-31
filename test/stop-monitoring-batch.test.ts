@@ -44,7 +44,7 @@ describe("batched stop monitoring", () => {
     }
   });
 
-  it("returns successful stops and null for failures, sharing the single-stop cache", async () => {
+  it("returns successful stops and a schedule fallback for failures, sharing the single-stop cache", async () => {
     const single = await app.request(origin + "/api/stops/200535/monitoring", undefined, env);
     expect(single.status).toBe(200);
     const oneStop = await single.json();
@@ -55,7 +55,10 @@ describe("batched stop monitoring", () => {
       env,
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ "200535": oneStop, "999999": null });
+    const body = await response.json() as Record<string, StopMonitoringPayload | null>;
+    expect(body["200535"]).toEqual(oneStop);
+    expect(body["999999"]?.live).toBe("unavailable");
+    expect(body["999999"]?.arrivals.every((row) => row.trackingState !== "live")).toBe(true);
     const cachedStops = put.mock.calls.filter(([r]) => r.url.includes("/stop-monitoring/"));
     expect(cachedStops).toHaveLength(1);
 

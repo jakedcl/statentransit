@@ -3,6 +3,18 @@ import { formatMinutesAmPm, gtfsTimeToMinutes } from "./time";
 
 const TZ = "America/New_York";
 
+const NY_PARTS_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
 export type RouteStatus = {
   shortName: string;
   running: boolean;
@@ -12,19 +24,8 @@ export type RouteStatus = {
 };
 
 export function nyParts(date: Date) {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
   const parts = Object.fromEntries(
-    fmt.formatToParts(date).map((p) => [p.type, p.value]),
+    NY_PARTS_FMT.formatToParts(date).map((p) => [p.type, p.value]),
   );
   const ymd = `${parts.year}${parts.month}${parts.day}`;
   const minutes =
