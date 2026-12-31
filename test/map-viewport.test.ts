@@ -11,6 +11,9 @@ import {
   addPaddingMargin,
   boundsLngLatAroundPoint,
   paddingFromObstacles,
+  tripFitPadding,
+  tripMinZoomAfterFit,
+  TRIP_FIT_MARGIN_PX,
   type ScreenRect,
 } from "../client/lib/map-viewport.ts";
 import { networkMapMaxBoundsLngLat } from "../client/lib/network-map-maplibre.ts";
@@ -63,6 +66,22 @@ describe("addPaddingMargin", () => {
       bottom: 38,
       left: 48,
     });
+  });
+});
+
+describe("trip camera fit", () => {
+  it("adds only the trip margin; sheet padding stays on the camera", () => {
+    expect(tripFitPadding()).toEqual({
+      top: TRIP_FIT_MARGIN_PX,
+      right: TRIP_FIT_MARGIN_PX,
+      bottom: TRIP_FIT_MARGIN_PX,
+      left: TRIP_FIT_MARGIN_PX,
+    });
+  });
+
+  it("does not snap min zoom up past the fitted trip", () => {
+    expect(tripMinZoomAfterFit(11.4, 10.2)).toBe(10.2);
+    expect(tripMinZoomAfterFit(10, 12.5)).toBe(10);
   });
 });
 

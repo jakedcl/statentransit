@@ -6,15 +6,37 @@ import type { Map as MlMap } from "maplibre-gl";
 import { DESKTOP_QUERY } from "../shell/BottomSheet";
 import type { CameraPose } from "./map-camera-memory";
 import { projectedPointIsComfortable } from "./map-point-visible";
+import { reduceMotionPreferred } from "./motion";
 
 export const CAMERA_EASE_MS = 350;
 
 export function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return reduceMotionPreferred();
 }
 
 export function cameraEaseMs(): number {
   return prefersReducedMotion() ? 0 : CAMERA_EASE_MS;
+}
+
+/** Extra inset around a fitted trip, matching the old overlay margin. */
+export const TRIP_FIT_MARGIN_PX = 24;
+/** Closest a trip fit may zoom in. */
+export const TRIP_FIT_MAX_ZOOM = 15;
+
+/**
+ * fitBounds padding for a trip. Camera padding already reserves the sheet, bar
+ * and controls, so the fit only adds this margin.
+ */
+export function tripFitPadding(margin = TRIP_FIT_MARGIN_PX): Required<PaddingOptions> {
+  return { top: margin, right: margin, bottom: margin, left: margin };
+}
+
+/**
+ * After a trip fit, keep the rider from zooming out into an empty map without
+ * snapping up to a home-view minimum that is tighter than the fitted trip.
+ */
+export function tripMinZoomAfterFit(savedMinZoom: number, fittedZoom: number): number {
+  return Math.min(savedMinZoom, fittedZoom);
 }
 
 export function readCameraPose(map: MlMap): CameraPose {
@@ -282,6 +304,11 @@ export type MapCamera = {
     shapes: RouteDirectionShapes | undefined,
     options?: { maxZoom?: number; duration?: number; margin?: number },
   ) => boolean;
+  /** Frame a planned trip once. Leaves map padding equal to `readMapPadding(host)`. */
+  fitTrip: (
+    bounds: [[number, number], [number, number]],
+    options?: { maxZoom?: number; duration?: number; margin?: number },
+  ) => void;
   /** Pan or zoom just enough to keep route buses in the unobscured map. No-op if they already are. */
   frameRouteBuses: (buses: readonly { lat: number; lon: number }[]) => boolean;
 };
@@ -462,6 +489,30 @@ export function createMapCamera(map: MlMap, mapHost: HTMLElement): MapCamera {
         relaxMaxBounds: true,
       });
       return true;
+    },
+    fitTrip(bounds, options = {}) {
+      const base = readMapPadding(mapHost);
+      padding = base;
+      const margin = options.margin ?? TRIP_FIT_MARGIN_PX;
+      const savedMinZoom = map.getMinZoom();
+      map.setMaxBounds(null);
+      map.setMinZoom(0);
+      // Keep camera padding on the measured insets so a later syncPadding() is a no-op
+      // and project() matches the visible map the sheet leaves uncovered.
+      map.setPadding(base);
+      noteMove();
+      map.stop();
+      const ms = options.duration ?? cameraEaseMs();
+      map.fitBounds(bounds, {
+        padding: tripFitPadding(margin),
+        maxZoom: options.maxZoom ?? TRIP_FIT_MAX_ZOOM,
+        duration: ms,
+      });
+      const restoreFloor = () => {
+        map.setMinZoom(tripMinZoomAfterFit(savedMinZoom, map.getZoom()));
+      };
+      if (ms <= 0) restoreFloor();
+      else map.once("moveend", restoreFloor);
     },
     frameRouteBuses(buses) {
       if (!buses.length) return false;

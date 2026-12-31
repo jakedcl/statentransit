@@ -128,7 +128,13 @@ import {
   filterStopFeaturesByRoutes,
 } from "../lib/map-line-filter";
 import { attachFerryBoats } from "./ferry-boats-overlay";
-import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
+import {
+  attachTripOverlay,
+  tripFrameKey,
+  tripOverlayBounds,
+  type OverlayTrip,
+  type TripOverlay,
+} from "./trip-overlay";
 
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
 let suppressHomeNetworkRefit = false;
@@ -405,6 +411,8 @@ export default function MapCanvas() {
   const cameraPathRef = useRef(path);
   const restoringCameraRef = useRef(false);
   const holdRouteFitRef = useRef(false);
+  const framedTripKeyRef = useRef<string | null>(null);
+  const skipTripFitRef = useRef(false);
 
   const homePadNeedsNetworkRefit = useCallback(
     (pad: Required<import("maplibre-gl").PaddingOptions>): boolean => {
@@ -1075,7 +1083,8 @@ export default function MapCanvas() {
     };
     const sync = () => {
       if (sceneRef.current.trip) {
-        tripRef.current?.refit();
+        cameraRef.current?.syncPadding();
+        mapRef.current?.triggerRepaint();
         return;
       }
       if (sceneRef.current.locationPick) {
@@ -1159,7 +1168,11 @@ export default function MapCanvas() {
   }, [viewReady, mapReady, path, scene.selectedRoute, applyHomeMapRefit, homePadNeedsNetworkRefit]);
 
   useEffect(() => {
-    if (sceneRef.current.trip) tripRef.current?.refit();
+    if (!sceneRef.current.trip) return;
+    cameraRef.current?.easeTo({
+      paddingOnly: true,
+      duration: reduceMotionPreferred() ? 0 : SHEET_FOLLOW_MS,
+    });
   }, [scene.layersOpen, viewReady]);
 
   useEffect(() => {
@@ -1355,7 +1368,7 @@ export default function MapCanvas() {
     }
     if (lastFitRouteRef.current === route) return;
     suppressHomeNetworkRefit = true;
-    if (scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
+    if (scene.trip || scene.focus || scene.selectedBusId || scene.selectedStopKey) return;
     if (restoringCameraRef.current || holdRouteFitRef.current) return;
     const host = hostRef.current;
     if (!host || !mapPaddingReady(readMapPadding(host), host)) return;
@@ -1366,7 +1379,7 @@ export default function MapCanvas() {
       margin: 28,
       duration: cameraEaseMs(),
     });
-  }, [scene.selectedRoute, viewReady, linesData, path]);
+  }, [scene.selectedRoute, scene.trip, viewReady, linesData, path]);
 
   // Check the first route feed once the initial geometry fit settles. Polls must
   // never undo a rider's pan or an explicit stop, trip or bus selection.
@@ -1455,6 +1468,7 @@ export default function MapCanvas() {
       cameraKeyRef.current = nextKey;
       cameraPathRef.current = path;
       holdRouteFitRef.current = Boolean(returning && path.startsWith("/route"));
+      skipTripFitRef.current = Boolean(returning && path === "/plan");
       const savedVisit = returning ? readCameraPose(nextKey) : null;
       const savedHome = !returning && homeMap ? readHomeCameraPose() : null;
       const saved = savedVisit ?? savedHome;
@@ -1643,8 +1657,11 @@ export default function MapCanvas() {
     // The map runs under the whole sheet, so a snap never resizes it: only glide the
     // center to the part that will still be visible.
     const followSheet = () => {
-      if (sceneRef.current.trip || sheetRef.current.desktop || sheetRef.current.snap === "full") return;
+      if (sheetRef.current.desktop || sheetRef.current.snap === "full") return;
       if (restoringCameraRef.current) return;
+      // First trip frame waits until the sheet leaves full; padding then glides
+      // with half ↔ peek like every other page.
+      if (sceneRef.current.trip && !framedTripKeyRef.current) return;
       if (map.isMoving()) {
         map.once("moveend", followSheet);
         return;
@@ -1900,7 +1917,7 @@ export default function MapCanvas() {
     const map = mapRef.current;
     const host = hostRef.current;
     if (!mapReady || !map || !host) return;
-    const trip = attachTripOverlay(map, () => readMapPadding(host));
+    const trip = attachTripOverlay(map);
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
     trip.setTrip(
@@ -2025,11 +2042,47 @@ export default function MapCanvas() {
       end: trip.end,
       rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
     });
-  const refitTimers = [0, 150, 400].map((ms) =>
-      window.setTimeout(() => tripRef.current?.refit(), ms),
-    );
-    return () => refitTimers.forEach((id) => window.clearTimeout(id));
   }, [scene.trip, mapReady, linesData]);
+
+  // One camera move per start, end and trip. Refresh, late lines, pans and sheet
+  // snaps redraw or glide padding; they do not reframe.
+  useEffect(() => {
+    const camera = cameraRef.current;
+    if (!mapReady || !viewReady || !camera) return;
+    const trip = scene.trip;
+    if (!trip) {
+      framedTripKeyRef.current = null;
+      // Empty planner (or another page) is a new trip later, not a Back restore.
+      if (path !== "/plan" || sheet.snap === "full") skipTripFitRef.current = false;
+      return;
+    }
+    const key = tripFrameKey(trip);
+    if (skipTripFitRef.current || restoringCameraRef.current) {
+      framedTripKeyRef.current = key;
+      skipTripFitRef.current = false;
+      return;
+    }
+    if (framedTripKeyRef.current === key) return;
+    if (!sheet.desktop && sheet.snap === "full") return;
+    const overlayTrip: OverlayTrip = {
+      option: trip.option,
+      start: trip.start,
+      end: trip.end,
+      rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
+    };
+    const bounds = tripOverlayBounds(overlayTrip);
+    if (!bounds) return;
+    framedTripKeyRef.current = key;
+    camera.fitTrip(bounds, { duration: cameraEaseMs() });
+  }, [
+    scene.trip,
+    mapReady,
+    viewReady,
+    linesData,
+    sheet.desktop,
+    sheet.snap,
+    path,
+  ]);
 
   // The chooser belongs to one tap: drop it when the view changes or on Escape.
   useEffect(() => setLineChoice(null), [path]);

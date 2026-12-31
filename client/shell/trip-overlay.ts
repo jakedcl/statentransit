@@ -3,15 +3,12 @@ import maplibregl, {
   type FilterSpecification,
   type GeoJSONSource,
   type Map as MlMap,
-  type PaddingOptions,
 } from "maplibre-gl";
 import { maxSegmentMeters } from "../lib/trip-ride-geometry";
 import type { TripPlanOption } from "../lib/types";
-import { addPaddingMargin } from "../lib/map-viewport";
 
 const ACCENT = "#1f5fbf";
 const ALIGHT_COLOR = "#ff6319";
-const FIT_MAX_ZOOM = 15;
 const SOURCE = "trip-plan";
 
 type Pt = [number, number];
@@ -28,10 +25,8 @@ export type OverlayTrip = {
 };
 
 export type TripOverlay = {
-  /** Draw a trip (and frame it), or clear it with null. */
+  /** Draw a trip, or clear it with null. The camera frames separately. */
   setTrip: (trip: OverlayTrip | null) => void;
-  /** Re-measure camera padding and re-frame the active trip (e.g. sheet snap changed). */
-  refit: () => void;
   destroy: () => void;
 };
 
@@ -98,12 +93,87 @@ function popupText(label: string): HTMLElement {
   return text;
 }
 
+function pointCoord(point: TripPoint): Pt {
+  return [point.lon, point.lat];
+}
+
+/** Coordinates the overlay draws, in walk-to / ride / walk-from order. */
+export function tripOverlayCoords(trip: OverlayTrip): Pt[] {
+  const from = pointCoord(trip.start);
+  const to = pointCoord(trip.end);
+  const board: Pt = [trip.option.boardLon, trip.option.boardLat];
+  const alight: Pt = [trip.option.alightLon, trip.option.alightLat];
+  const route: Pt[] = trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
+  return [from, board, ...route, alight, to];
+}
+
+/** Southwest / northeast corners for `fitTrip`. */
+export function tripOverlayBounds(
+  trip: OverlayTrip,
+): [[number, number], [number, number]] | null {
+  const coords = tripOverlayCoords(trip);
+  if (!coords.length) return null;
+  let west = coords[0][0];
+  let south = coords[0][1];
+  let east = coords[0][0];
+  let north = coords[0][1];
+  for (const [lon, lat] of coords) {
+    west = Math.min(west, lon);
+    south = Math.min(south, lat);
+    east = Math.max(east, lon);
+    north = Math.max(north, lat);
+  }
+  return [
+    [west, south],
+    [east, north],
+  ];
+}
+
+/**
+ * Framing identity: start, end and trip. A refresh that only changes a stop
+ * keeps this key, so the camera stays put.
+ */
+export function tripFrameKey(trip: {
+  start: { lat: number; lon: number };
+  end: { lat: number; lon: number };
+  option: { routeShortName: string };
+}): string {
+  return [
+    trip.start.lat,
+    trip.start.lon,
+    trip.end.lat,
+    trip.end.lon,
+    trip.option.routeShortName,
+  ].join("|");
+}
+
+/** Route labels for `data-trip-route`. One ride stays a bare short name. */
+export function tripRouteLabel(routes: readonly string[]): string {
+  return routes.filter(Boolean).join("+");
+}
+
+function writeTripBox(map: MlMap, host: HTMLElement, trip: OverlayTrip | null) {
+  if (!trip) {
+    delete host.dataset.tripBox;
+    return;
+  }
+  if (map.isMoving()) return;
+  const bounds = tripOverlayBounds(trip);
+  if (!bounds) {
+    delete host.dataset.tripBox;
+    return;
+  }
+  const sw = map.project(bounds[0]);
+  const ne = map.project(bounds[1]);
+  host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
+}
+
 /**
  * Trip layers on the shared map: dashed walk-to, white-cased ride, dashed walk-from,
- * start/end/board/alight dots (tap for the name).
- * `getPadding` returns the sheet-aware camera padding used to frame the trip.
+ * start/end/board/alight dots (tap for the name). Drawing only; `createMapCamera.fitTrip`
+ * owns framing.
  */
-export function attachTripOverlay(map: MlMap, getPadding: () => Required<PaddingOptions>): TripOverlay {
+export function attachTripOverlay(map: MlMap): TripOverlay {
   const host = map.getContainer();
   let destroyed = false;
   let ready = false;
@@ -122,6 +192,7 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
   };
   const onEnter = () => (map.getCanvas().style.cursor = "pointer");
   const onLeave = () => (map.getCanvas().style.cursor = "");
+  const onMoveEnd = () => writeTripBox(map, host, current);
 
   const apply = () => {
     if (destroyed || !ready) return;
@@ -133,17 +204,16 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       source.setData({ type: "FeatureCollection", features: [] });
       delete host.dataset.tripRoute;
       delete host.dataset.tripBox;
+      delete host.dataset.tripRideMaxSegM;
       return;
     }
     const { option, start, end } = trip;
-    const from: Pt = [start.lon, start.lat];
-    const to: Pt = [end.lon, end.lat];
+    const from = pointCoord(start);
+    const to = pointCoord(end);
     const board: Pt = [option.boardLon, option.boardLat];
     const alight: Pt = [option.alightLon, option.alightLat];
     const route: Pt[] =
       trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
-    const bounds = new maplibregl.LngLatBounds();
-    for (const c of [from, board, ...route, alight, to]) bounds.extend(c);
     const features: Feature[] = [
         line("walkTo", [from, board]),
         ...(route.length >= 2 ? [line("ride", route)] : []),
@@ -157,28 +227,14 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       type: "FeatureCollection",
       features,
     });
-    host.dataset.tripRoute = option.routeShortName;
+    host.dataset.tripRoute = tripRouteLabel([option.routeShortName]);
     if (route.length >= 2) {
       const latLon = route.map(([lon, lat]) => [lat, lon] as [number, number]);
       host.dataset.tripRideMaxSegM = String(Math.round(maxSegmentMeters(latLon)));
     } else {
       delete host.dataset.tripRideMaxSegM;
     }
-
-    const base = getPadding();
-    const margin = 24;
-    // fitBounds padding is additive with setPadding; zero first, then restore after fit.
-    map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
-    map.fitBounds(bounds, {
-      padding: addPaddingMargin(base, margin),
-      maxZoom: FIT_MAX_ZOOM,
-      duration: 0,
-    });
-    // Leave MapLibre padding at zero (main behavior): restoring base padding shifts the
-    // canvas after fitBounds and breaks tripBox vs sheet/sidebar e2e checks.
-    const sw = map.project(bounds.getSouthWest());
-    const ne = map.project(bounds.getNorthEast());
-    host.dataset.tripBox = [sw.x, ne.y, ne.x, sw.y].map(Math.round).join(",");
+    writeTripBox(map, host, trip);
   };
 
   const init = () => {
@@ -187,6 +243,7 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
     map.on("click", "trip-points", onPointClick);
     map.on("mouseenter", "trip-points", onEnter);
     map.on("mouseleave", "trip-points", onLeave);
+    map.on("moveend", onMoveEnd);
     ready = true;
     apply();
   };
@@ -212,9 +269,6 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       current = trip;
       apply();
     },
-    refit() {
-      apply();
-    },
     destroy() {
       destroyed = true;
       map.off("styledata", onStyleData);
@@ -225,6 +279,7 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
         map.off("click", "trip-points", onPointClick);
         map.off("mouseenter", "trip-points", onEnter);
         map.off("mouseleave", "trip-points", onLeave);
+        map.off("moveend", onMoveEnd);
         for (const id of ["trip-points", "trip-ride", "trip-ride-casing", "trip-walk-from", "trip-walk-to"]) {
           if (map.getLayer(id)) map.removeLayer(id);
         }
@@ -232,6 +287,7 @@ export function attachTripOverlay(map: MlMap, getPadding: () => Required<Padding
       }
       delete host.dataset.tripRoute;
       delete host.dataset.tripBox;
+      delete host.dataset.tripRideMaxSegM;
     },
   };
 }

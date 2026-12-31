@@ -18,7 +18,10 @@ const STAGGER_MS = 40;
 const STAGGER_MAX = 5;
 
 export function reduceMotionPreferred(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 function play(
