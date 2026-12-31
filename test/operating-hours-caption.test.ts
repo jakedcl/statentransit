@@ -323,6 +323,43 @@ describe("formatRouteOperatingHoursCaption", () => {
       "Weekdays · 5:15–9:52 AM & 3:50–8:22 PM",
     );
   });
+
+  it("does not label exception-only calendars as Scheduled", () => {
+    const bundle: GtfsScheduleBundle = {
+      ...peakBundle,
+      calendars: {
+        ...peakBundle.calendars,
+        HOLIDAY: {
+          monday: false,
+          tuesday: false,
+          wednesday: false,
+          thursday: false,
+          friday: false,
+          saturday: false,
+          sunday: false,
+          startDate: "20261012",
+          endDate: "20261231",
+        },
+      },
+      routes: {
+        PEAK: {
+          routeId: "PEAK",
+          windows: [
+            ...peakBundle.routes.PEAK.windows,
+            {
+              serviceId: "HOLIDAY",
+              directionId: 0,
+              firstDeparture: "05:15:00",
+              lastDeparture: "09:52:00",
+            },
+          ],
+        },
+      },
+    };
+    expect(formatRouteOperatingHoursCaption(bundle, "PEAK")).toBe(
+      "Weekdays · 5:15–9:52 AM & 3:50–8:22 PM",
+    );
+  });
 });
 
 describe("committed GTFS schedule captions", () => {
