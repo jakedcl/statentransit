@@ -41,6 +41,13 @@ import {
   travelFilterFromGtfsDirectionId,
 } from "@config/travel-direction-filter";
 import { useSheetScrollAtHalf, useSheetSnap } from "../shell/BottomSheet";
+import { loadPlanNet } from "../lib/plan-net";
+import {
+  minuteBucket,
+  nextDeparturesForDirection,
+  type RouteNextTimes,
+} from "../lib/route-next-times";
+import type { Net } from "@planner";
 
 /**
  * Route in the sheet as a timeline: the stops of one direction in order, with each live bus
@@ -61,6 +68,8 @@ export function RouteView() {
   const [layoutSettled, setLayoutSettled] = useState(false);
   const [routeMissing, setRouteMissing] = useState(false);
   const [geo, setGeo] = useState(loadedGtfsGeoBundle);
+  const [planNet, setPlanNet] = useState<Net | null>(null);
+  const [scheduleMinute, setScheduleMinute] = useState(() => minuteBucket(Date.now()));
   const { userLocation: sceneUserLocation, pageDirection, travelDirectionFilter, setScene } = useScene();
   const userLocation = useMemo(() => {
     if (sceneUserLocation) return sceneUserLocation;
@@ -72,6 +81,24 @@ export function RouteView() {
     void fetchGtfsGeoBundle()
       .then(setGeo)
       .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadPlanNet()
+      .then((net) => {
+        if (!cancelled) setPlanNet(net);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const tick = () => setScheduleMinute(minuteBucket(Date.now()));
+    const id = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(id);
   }, []);
 
   useSheetSnap("half");
@@ -166,6 +193,17 @@ export function RouteView() {
   }, [pageDirection, travelDirectionFilter, activeId, setScene]);
 
   const mergedAlerts = [...feedAlerts, ...(data?.alerts ?? [])];
+
+  const nextTimes = useMemo<RouteNextTimes | null>(() => {
+    if (!planNet || !activeDirection || (activeId !== 0 && activeId !== 1)) return null;
+    return nextDeparturesForDirection({
+      net: planNet,
+      routeId,
+      directionId: activeId,
+      stopIds: activeDirection.stops.map((stop) => stop.stopId),
+      nowMs: scheduleMinute * 60_000,
+    });
+  }, [planNet, activeDirection, activeId, routeId, scheduleMinute]);
 
   const selectBus = (ref: string) => {
     if (riding && ref === selectedBusId) return;
@@ -270,6 +308,7 @@ export function RouteView() {
             routeId={routeId}
             service={geo ?? undefined}
             userLocation={userLocation}
+            nextTimes={nextTimes}
           />
         </section>
       ) : !layoutSettled ? (

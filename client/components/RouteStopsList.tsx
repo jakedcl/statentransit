@@ -11,6 +11,11 @@ import { CrowdingBadge } from "./CrowdingBadge";
 import { OccupancyMeter } from "./OccupancyMeter";
 import { stopPageHref } from "../lib/route-hrefs";
 import { useSlideOnChange } from "../lib/motion";
+import { formatScheduledAt } from "../lib/format";
+import {
+  scheduledTimeForStop,
+  type RouteNextTimes,
+} from "../lib/route-next-times";
 
 /**
  * One direction of a route as an MTA-Bus-Time-style timeline: stops in order, and each live bus
@@ -27,6 +32,7 @@ export function RouteStopsList({
   routeId,
   service,
   userLocation,
+  nextTimes,
 }: {
   direction: RouteLayoutDirection;
   /** All directions, to place buses that do not carry a direction id. */
@@ -41,6 +47,8 @@ export function RouteStopsList({
   routeId?: string;
   service?: StopRouteServiceSource;
   userLocation?: { lat: number; lon: number } | null;
+  /** Next scheduled departure per stop. Null until the shared schedule has loaded. */
+  nextTimes?: RouteNextTimes | null;
 }) {
   const { byStop, unplaced } = useMemo(
     () => placeVehicles(direction, directions, vehicles),
@@ -102,10 +110,15 @@ export function RouteStopsList({
     </ul>
   );
 
+  const pickupIndexes = sections ? new Set(sections.pickup) : null;
   const stopRows = (indexes: number[], dropOff = false) =>
     indexes.map((index, position) => {
       const stop = direction.stops[index]!;
       const buses = byStop.get(index) ?? [];
+      const pickup = !dropOff && (pickupIndexes ? pickupIndexes.has(index) : true);
+      const scheduledAt = pickup
+        ? scheduledTimeForStop(nextTimes?.byStop.get(stop.stopId), buses.length > 0)
+        : null;
       return (
         <li
           key={stop.stopId}
@@ -118,6 +131,11 @@ export function RouteStopsList({
         >
           <a class="route-timeline__link" href={stopPageHref(stop.stopId)}>
             <span class="route-timeline__name">{titleCaseMtaLabel(stop.name)}</span>
+            {scheduledAt != null ? (
+              <span class="route-timeline__when route-timeline__when--scheduled">
+                {formatScheduledAt(new Date(scheduledAt).toISOString())}
+              </span>
+            ) : null}
             {youAreHereIndex === index ? (
               <span class="route-timeline__you" aria-label="You are here">
                 <span class="route-timeline__you-dot" aria-hidden="true" />
@@ -132,9 +150,15 @@ export function RouteStopsList({
 
   const crossing = sections?.passing.flatMap((index) => byStop.get(index) ?? []) ?? [];
   const toStatenIsland = direction.directionId === 1;
+  const noScheduledService = Boolean(nextTimes && !nextTimes.any);
 
   return (
     <div class="route-stops" ref={listRef}>
+      {noScheduledService ? (
+        <p class="route-stops__none" role="status">
+          No buses in the next 3 hours.
+        </p>
+      ) : null}
       {unplaced.length ? (
         <ul class="route-timeline__buses route-timeline__buses--loose" aria-label="Other buses">
           {unplaced.map((v) => (
