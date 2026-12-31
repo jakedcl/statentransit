@@ -8,10 +8,6 @@ import type { Map as MlMap } from "maplibre-gl";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
 import { NETWORK_VEHICLES_POLL_MS } from "@config/network-map";
-import {
-  filterPlanApproachingBuses,
-  planShapeFromOption,
-} from "@config/plan-trip-vehicles";
 import { sortSimRouteShortNames } from "@config/scope";
 import {
   fetchGtfsGeoBundle,
@@ -107,8 +103,9 @@ import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
 import { pop, reduceMotionPreferred, useLingering } from "../lib/motion";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
-import { useScene, type SceneState } from "./scene";
+import { useScene, type SceneState, type SceneTrip } from "./scene";
 import { tripRideLineCoordinates } from "../lib/trip-ride-geometry";
+import { rideView } from "../lib/plan-trip";
 import {
   favoritesModeActive,
   routeDisplayContext,
@@ -135,6 +132,26 @@ import {
   type OverlayTrip,
   type TripOverlay,
 } from "./trip-overlay";
+
+function overlayTripFromScene(
+  trip: SceneTrip,
+  shapes: RouteDirectionShapes | undefined,
+): OverlayTrip {
+  const ride = rideView(trip.trip);
+  return {
+    id: trip.id,
+    routeShortName: ride.routeShortName,
+    boardLat: ride.boardLat,
+    boardLon: ride.boardLon,
+    alightLat: ride.alightLat,
+    alightLon: ride.alightLon,
+    boardStopName: ride.boardStopName,
+    alightStopName: ride.alightStopName,
+    start: trip.start,
+    end: trip.end,
+    rideLine: tripRideLineCoordinates(ride, shapes),
+  };
+}
 
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
 let suppressHomeNetworkRefit = false;
@@ -462,8 +479,6 @@ export default function MapCanvas() {
   const [vehicles, setVehicles] = useState<CompactNetworkVehicle[]>([]);
   /** Per-route feed for `/route/:id` so map markers appear before `/api/vehicles` warms. */
   const [routePageVehicles, setRoutePageVehicles] = useState<CompactNetworkVehicle[]>([]);
-  const [planTripVehicles, setPlanTripVehicles] = useState<CompactNetworkVehicle[]>([]);
-  const [planTripVehiclesKnown, setPlanTripVehiclesKnown] = useState(false);
   const [planTripBusCount, setPlanTripBusCount] = useState<number | null>(null);
   /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
@@ -736,32 +751,6 @@ export default function MapCanvas() {
       })
       .catch(() => setRoutePageVehicles([]));
   }, NETWORK_VEHICLES_POLL_MS, [scene.selectedRoute, scene.trip]);
-
-  useAdaptiveInterval(() => {
-    const trip = scene.trip;
-    if (!trip) {
-      setPlanTripVehicles([]);
-      setPlanTripVehiclesKnown(false);
-      return;
-    }
-    const plan = planShapeFromOption(trip.option);
-    void fetchRouteVehicles(trip.option.routeShortName)
-      .then(({ vehicles: routeRows }) => {
-        const approaching = filterPlanApproachingBuses(routeRows, plan).filter(
-          (v) => v.trackingState === "live",
-        );
-        setPlanTripVehicles(
-          approaching
-            .map((v) => routeVehicleToCompact(v, trip.option.routeShortName))
-            .filter((v): v is CompactNetworkVehicle => v !== null),
-        );
-        setPlanTripVehiclesKnown(true);
-      })
-      .catch(() => {
-        setPlanTripVehicles([]);
-        setPlanTripVehiclesKnown(false);
-      });
-  }, NETWORK_VEHICLES_POLL_MS, [scene.trip]);
 
   useEffect(() => {
     const onFocus = () => refreshVehiclesRef.current();
@@ -1779,7 +1768,7 @@ export default function MapCanvas() {
     const selectedRoute = scene.selectedRoute;
     const selectedBusId = scene.selectedBusId;
     const trip = scene.trip;
-    const busFeed = trip ? planTripVehicles : mapVehicles;
+    const busFeed = trip ? (scene.tripVehicles ?? []) : mapVehicles;
     const displayCtx = lineDisplay;
     const isIdle = (route: string) => busMarkerIsIdle(route, displayCtx);
     const zOrderInput = {
@@ -1898,7 +1887,7 @@ export default function MapCanvas() {
     };
   }, [
     mapVehicles,
-    planTripVehicles,
+    scene.tripVehicles,
     scene.selectedRoute,
     scene.selectedBusId,
     scene.showBuses,
@@ -1920,19 +1909,7 @@ export default function MapCanvas() {
     const trip = attachTripOverlay(map);
     tripRef.current = trip;
     const initial = sceneRef.current.trip;
-    trip.setTrip(
-      initial
-        ? {
-            option: initial.option,
-            start: initial.start,
-            end: initial.end,
-            rideLine: tripRideLineCoordinates(
-              initial.option,
-              directionShapesRef.current,
-            ),
-          }
-        : null,
-    );
+    trip.setTrip(initial ? overlayTripFromScene(initial, directionShapesRef.current) : null);
     return () => {
       trip.destroy();
       tripRef.current = null;
@@ -2036,12 +2013,7 @@ export default function MapCanvas() {
       overlay.setTrip(null);
       return;
     }
-    overlay.setTrip({
-      option: trip.option,
-      start: trip.start,
-      end: trip.end,
-      rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
-    });
+    overlay.setTrip(overlayTripFromScene(trip, directionShapesRef.current));
   }, [scene.trip, mapReady, linesData]);
 
   // One camera move per start, end and trip. Refresh, late lines, pans and sheet
@@ -2064,12 +2036,7 @@ export default function MapCanvas() {
     }
     if (framedTripKeyRef.current === key) return;
     if (!sheet.desktop && sheet.snap === "full") return;
-    const overlayTrip: OverlayTrip = {
-      option: trip.option,
-      start: trip.start,
-      end: trip.end,
-      rideLine: tripRideLineCoordinates(trip.option, directionShapesRef.current),
-    };
+    const overlayTrip = overlayTripFromScene(trip, directionShapesRef.current);
     const bounds = tripOverlayBounds(overlayTrip);
     if (!bounds) return;
     framedTripKeyRef.current = key;
@@ -2160,7 +2127,7 @@ export default function MapCanvas() {
           }
         : scene.trip &&
             scene.showBuses &&
-            planTripVehiclesKnown &&
+            scene.tripVehicles != null &&
             planTripBusCount === 0
           ? {
               text: "No buses on the way yet",

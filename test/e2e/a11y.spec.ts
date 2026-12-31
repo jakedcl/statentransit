@@ -1,35 +1,26 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
+import { mockPlanner as mockPlannerSchedule } from "./helpers/mock-planner";
 
-const flatiron = { latitude: 40.741, longitude: -73.9897 };
-const college = { label: "College of Staten Island", lat: 40.608772, lon: -74.153263 };
-const campus = {
-  label: "Campus Loop Road at the College of Staten Island Main Entrance", lat: 40.6025, lon: -74.1500,
+const eltingville = { latitude: 40.560594, longitude: -74.171242 };
+const midtown = { label: "W 42 St / 8 Av", lat: 40.757575, lon: -73.990464 };
+const midtownAlt = {
+  label: "W 42 St / 8 Av Midtown entrance", lat: 40.7574, lon: -73.9902,
 };
 
 async function mockPlanner(page: Page) {
   await mockNetworkMapApi(page);
+  await mockPlannerSchedule(page);
+  await page.clock.setFixedTime(new Date("2027-01-05T11:55:00.000Z"));
   await page.route("**/api/routes/nearby?*", (route) =>
-    route.fulfill({ json: { placeLabel: "Flatiron", results: [] } }),
+    route.fulfill({ json: { placeLabel: "Eltingville", results: [] } }),
   );
   await page.route("**/api/geocode/stops?*", (route) =>
     route.fulfill({ json: { results: [] } }),
   );
   await page.route("**/api/geocode?*", (route) =>
-    route.fulfill({ json: { results: [college, campus] } }),
-  );
-  await page.route("**/api/trip/plan?*", (route) =>
-    route.fulfill({ json: { options: [{
-      routeShortName: "SIM33C", directionId: 0, patternId: "test",
-      boardStopId: "1", boardStopName: "E 23 ST/BROADWAY",
-      alightStopId: "2", alightStopName: "VICTORY BLVD/WILLOWBROOK PARK",
-      boardLat: flatiron.latitude, boardLon: flatiron.longitude,
-      alightLat: college.lat, alightLon: college.lon,
-      walkToMinutes: 4, rideMinutesEstimate: 51, walkFromMinutes: 9,
-      waitMinutes: 4, totalMinutesEstimate: 68, nextArrivals: [],
-      pathCoords: [], pathStopIds: [],
-    }] } }),
+    route.fulfill({ json: { results: [midtown, midtownAlt] } }),
   );
   await page.route("**/api/routes/*/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [] } }),
@@ -44,20 +35,20 @@ async function expectAxeClear(page: Page, state: string) {
 
 test("planner has no serious or critical axe violations with empty fields, suggestions or a result", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.context().setGeolocation(flatiron);
+  await page.context().setGeolocation(eltingville);
   await page.context().grantPermissions(["geolocation"]);
   await mockPlanner(page);
   await page.goto("/plan");
   const from = page.getByRole("combobox", { name: "From" });
   const to = page.getByRole("combobox", { name: "To" });
-  await expect(from).toHaveValue("Flatiron", { timeout: 15_000 });
+  await expect(from).toHaveValue("Eltingville", { timeout: 15_000 });
   await expect(to).toHaveAttribute("aria-expanded", "false");
   await from.fill("");
   await expectAxeClear(page, "empty planner");
 
   await page.getByRole("button", { name: "Use my current location" }).click();
-  await expect(from).toHaveValue("Flatiron", { timeout: 15_000 });
-  await to.fill("College");
+  await expect(from).toHaveValue("Eltingville", { timeout: 15_000 });
+  await to.fill("Midtown");
   const popup = page.getByRole("listbox", { name: "To suggestions" });
   await expect(popup.getByRole("option")).toHaveCount(2);
   await expect(to).toHaveAttribute("aria-controls", "plan-suggestions");
@@ -69,14 +60,14 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await to.press("ArrowDown");
   await expect(to).toBeFocused();
   await expect(to).toHaveAttribute("aria-activedescendant", "plan-suggestions-0");
-  await expect(popup.getByRole("option", { selected: true })).toHaveText(/College of Staten Island/i);
+  await expect(popup.getByRole("option", { selected: true })).toHaveText(/W 42 St/i);
   await expectAxeClear(page, "suggestions");
 
   await to.press("Escape");
   await expect(popup).toBeHidden();
   await expect(to).not.toHaveAttribute("aria-activedescendant");
-  await expect(to).toHaveValue("College");
-  await to.fill("College of");
+  await expect(to).toHaveValue("Midtown");
+  await to.fill("W 42");
   await expect(popup.getByRole("option")).toHaveCount(2);
   await to.press("ArrowDown");
   await to.press("ArrowDown");
@@ -84,7 +75,7 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await to.press("Enter");
   await expect(to).toBeFocused();
   await expect(to).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".plan-result").getByText("SIM33C", { exact: true })).toBeVisible();
+  await expect(page.locator("article.plan-result").first()).toBeVisible();
   await expectAxeClear(page, "result");
 });
 

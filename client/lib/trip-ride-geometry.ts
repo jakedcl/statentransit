@@ -4,7 +4,14 @@ import {
   type RouteDirectionShapes,
   type ShapeCoord,
 } from "./bus-route-bearing";
-import type { TripPlanOption } from "./types";
+export type RideGeometry = {
+  routeShortName: string;
+  directionId: 0 | 1;
+  boardLat: number;
+  boardLon: number;
+  alightLat: number;
+  alightLon: number;
+};
 
 /** Reject map chords that cut across open water or off-route. */
 export const MAX_RIDE_SEGMENT_METERS = 1_500;
@@ -114,9 +121,7 @@ export function sliceShapeBetween(
   return out;
 }
 
-function coordsValid(
-  option: Pick<TripPlanOption, "boardLat" | "boardLon" | "alightLat" | "alightLon">,
-): boolean {
+function coordsValid(option: RideGeometry): boolean {
   const { boardLat, boardLon, alightLat, alightLon } = option;
   return [boardLat, boardLon, alightLat, alightLon].every(
     (n) => typeof n === "number" && Number.isFinite(n) && n !== 0,
@@ -125,20 +130,7 @@ function coordsValid(
 
 /** Ride polyline for the trip overlay ([lon, lat] MapLibre order). Never a board–alight chord. */
 export function tripRideLineCoordinates(
-  option: Pick<
-    TripPlanOption,
-    | "routeShortName"
-    | "directionId"
-    | "boardLat"
-    | "boardLon"
-    | "alightLat"
-    | "alightLon"
-    | "pathCoords"
-    | "boardStopId"
-    | "alightStopId"
-    | "patternStopIds"
-    | "pathStopIds"
-  >,
+  option: RideGeometry,
   shapes: RouteDirectionShapes | undefined,
 ): [number, number][] {
   const poly = resolveDirectionPolyline(shapes, option.routeShortName, option.directionId);

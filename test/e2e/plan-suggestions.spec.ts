@@ -15,9 +15,8 @@ test("keyboard chooses a unique, single-line stop suggestion at 390px", async ({
       { stopId: "3", name: "ANOTHER LONG CAMPUS STOP NAME FOR TESTING TEXT OVERFLOW/LOOP RD", lat: 40.6, lon: -74.15 },
     ] } }),
   );
-  await page.route("**/api/trip/plan?*", (route) =>
-    route.fulfill({ json: { options: [], limits: {} } }),
-  );
+  const { mockPlanner } = await import("./helpers/mock-planner");
+  await mockPlanner(page);
   await page.goto("/plan");
   await expect(page.getByLabel("From", { exact: true })).toHaveValue("Flatiron");
   const to = page.getByLabel("To", { exact: true });

@@ -13,7 +13,8 @@ import { followLocation, type DirectionByLocation } from "@config/direction-loca
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
-import type { CompactNetworkVehicle, TripPlanOption } from "../lib/types";
+import type { Trip } from "@planner";
+import type { CompactNetworkVehicle } from "../lib/types";
 import { isEmbedSearch } from "../lib/embed-mode";
 import {
   isCustomUserLocation,
@@ -31,11 +32,12 @@ export type DeviceGps = {
   heading: number | null;
 };
 
-/** A planned trip the map should draw (Phase 1 plan view feeds this). */
+/** A planned trip the map should draw. */
 export type SceneTrip = {
-  option: TripPlanOption;
-  start: LatLon;
-  end: LatLon;
+  id: string;
+  trip: Trip;
+  start: LatLon & { label?: string };
+  end: LatLon & { label?: string };
 };
 
 /** Where the map should go; a new object always re-targets the camera. */
@@ -53,6 +55,8 @@ export type SceneState = {
   /** Vehicle id (see `vehicleKey`) shown as selected. */
   selectedBusId: string | null;
   trip: SceneTrip | null;
+  /** Approaching buses for the open planned trip. PlanView writes this; the map reads it. */
+  tripVehicles: CompactNetworkVehicle[] | null;
   focus: SceneFocus | null;
   layersOpen: boolean;
   /** Draw live buses (Layers panel toggle). Default true. */
@@ -126,6 +130,7 @@ export const EMPTY_SCENE: SceneState = {
   selectedStopKey: null,
   selectedBusId: null,
   trip: null,
+  tripVehicles: null,
   focus: null,
   layersOpen: false,
   showBuses: true,

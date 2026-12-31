@@ -28,7 +28,8 @@ export async function touchSwipe(
         );
       }
       let clock = performance.now();
-      (performance as { now: () => number }).now = () => clock;
+      const originalNow = performance.now.bind(performance);
+      performance.now = () => clock;
       try {
         const emit = (type: string, x: number, y: number) => {
           clock += stepMs;
@@ -56,7 +57,7 @@ export async function touchSwipe(
         }
         emit("pointerup", toX, toY);
       } finally {
-        delete (performance as { now?: () => number }).now;
+        performance.now = originalNow;
       }
     },
     { fromX, fromY, toX, toY, steps, stepMs, targetSelector },

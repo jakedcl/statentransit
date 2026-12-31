@@ -115,58 +115,32 @@ test.describe("labels and keyboard order", () => {
     await expect(page.getByTestId("map-filter-bar")).toBeVisible();
     await expect(page.getByRole("button", { name: "Travel direction: Both" })).toBeVisible();
 
-    await page.context().setGeolocation({ latitude: 40.741, longitude: -73.9897 });
+    await page.context().setGeolocation({ latitude: 40.560594, longitude: -74.171242 });
     await page.context().grantPermissions(["geolocation"]);
     await page.route("**/api/routes/nearby?*", (route) =>
-      route.fulfill({ json: { placeLabel: "Flatiron", results: [] } }),
+      route.fulfill({ json: { placeLabel: "Eltingville", results: [] } }),
     );
     await page.route("**/api/geocode/stops?*", (route) =>
       route.fulfill({ json: { results: [] } }),
     );
+    await page.clock.setFixedTime(new Date("2027-01-05T11:55:00.000Z"));
+    const { mockPlanner } = await import("./helpers/mock-planner");
+    await mockPlanner(page);
     await page.goto("/plan");
-    await expect(page.getByLabel("From", { exact: true })).toHaveValue(/flatiron/i, {
+    await expect(page.getByLabel("From", { exact: true })).toHaveValue(/eltingville/i, {
       timeout: 15_000,
     });
-    await page.route("**/api/trip/plan?*", (route) =>
-      route.fulfill({
-        json: {
-          options: [
-            {
-              routeShortName: "SIM33C",
-              directionId: 0,
-              patternId: "t",
-              boardStopId: "1",
-              boardStopName: "E 23 ST/BROADWAY",
-              alightStopId: "2",
-              alightStopName: "VICTORY BLVD/WILLOWBROOK PARK",
-              boardLat: 40.74,
-              boardLon: -73.99,
-              alightLat: 40.6,
-              alightLon: -74.15,
-              walkToMinutes: 4,
-              rideMinutesEstimate: 50,
-              walkFromMinutes: 8,
-              waitMinutes: 4,
-              totalMinutesEstimate: 68,
-              nextArrivals: [],
-              pathCoords: [],
-              pathStopIds: [],
-            },
-          ],
-        },
-      }),
-    );
-    await page.getByLabel("To", { exact: true }).fill("College");
+    await page.getByLabel("To", { exact: true }).fill("Midtown");
     await page.route("**/api/geocode?*", (route) =>
       route.fulfill({
         json: {
-          results: [{ label: "College of Staten Island", lat: 40.6, lon: -74.15 }],
+          results: [{ label: "W 42 St / 8 Av", lat: 40.757575, lon: -73.990464 }],
         },
       }),
     );
-    await page.getByRole("option", { name: /college of staten island/i }).click();
-    const card = page.locator(".plan-result").first();
+    await page.getByRole("option", { name: /W 42 St/i }).click();
+    const card = page.locator("article.plan-result").first();
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await expect(card).toHaveAccessibleName(/SIM33C|E 23 St|Willowbrook|board here/i);
+    await expect(card).toHaveAccessibleName(/SIM4|Eltingville|Midtown|Walk/i);
   });
 });

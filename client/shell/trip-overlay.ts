@@ -5,7 +5,6 @@ import maplibregl, {
   type Map as MlMap,
 } from "maplibre-gl";
 import { maxSegmentMeters } from "../lib/trip-ride-geometry";
-import type { TripPlanOption } from "../lib/types";
 
 const ACCENT = "#1f5fbf";
 const ALIGHT_COLOR = "#ff6319";
@@ -15,9 +14,16 @@ type Pt = [number, number];
 type Feature = GeoFeature<Point | LineString>;
 type TripPoint = { lat: number; lon: number; label?: string };
 
-/** What the overlay draws. `SceneTrip` fits; endpoints may carry a label for the tap popup. */
+/** What the overlay draws. Endpoints may carry a label for the tap popup. */
 export type OverlayTrip = {
-  option: TripPlanOption;
+  id: string;
+  routeShortName: string;
+  boardLat: number;
+  boardLon: number;
+  alightLat: number;
+  alightLon: number;
+  boardStopName: string;
+  alightStopName: string;
   start: TripPoint;
   end: TripPoint;
   /** When set, follows the route shape between board and alight ([lon, lat]). */
@@ -101,8 +107,8 @@ function pointCoord(point: TripPoint): Pt {
 export function tripOverlayCoords(trip: OverlayTrip): Pt[] {
   const from = pointCoord(trip.start);
   const to = pointCoord(trip.end);
-  const board: Pt = [trip.option.boardLon, trip.option.boardLat];
-  const alight: Pt = [trip.option.alightLon, trip.option.alightLat];
+  const board: Pt = [trip.boardLon, trip.boardLat];
+  const alight: Pt = [trip.alightLon, trip.alightLat];
   const route: Pt[] = trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
   return [from, board, ...route, alight, to];
 }
@@ -136,14 +142,14 @@ export function tripOverlayBounds(
 export function tripFrameKey(trip: {
   start: { lat: number; lon: number };
   end: { lat: number; lon: number };
-  option: { routeShortName: string };
+  id: string;
 }): string {
   return [
     trip.start.lat,
     trip.start.lon,
     trip.end.lat,
     trip.end.lon,
-    trip.option.routeShortName,
+    trip.id,
   ].join("|");
 }
 
@@ -207,11 +213,11 @@ export function attachTripOverlay(map: MlMap): TripOverlay {
       delete host.dataset.tripRideMaxSegM;
       return;
     }
-    const { option, start, end } = trip;
+    const { start, end } = trip;
     const from = pointCoord(start);
     const to = pointCoord(end);
-    const board: Pt = [option.boardLon, option.boardLat];
-    const alight: Pt = [option.alightLon, option.alightLat];
+    const board: Pt = [trip.boardLon, trip.boardLat];
+    const alight: Pt = [trip.alightLon, trip.alightLat];
     const route: Pt[] =
       trip.rideLine && trip.rideLine.length >= 2 ? trip.rideLine : [];
     const features: Feature[] = [
@@ -220,14 +226,14 @@ export function attachTripOverlay(map: MlMap): TripOverlay {
         line("walkFrom", [alight, to]),
         dot("start", from, start.label ?? "Start"),
         dot("end", to, end.label ?? "Destination"),
-        dot("board", board, option.boardStopName),
-        dot("alight", alight, option.alightStopName),
+        dot("board", board, trip.boardStopName),
+        dot("alight", alight, trip.alightStopName),
     ];
     source.setData({
       type: "FeatureCollection",
       features,
     });
-    host.dataset.tripRoute = tripRouteLabel([option.routeShortName]);
+    host.dataset.tripRoute = tripRouteLabel([trip.routeShortName]);
     if (route.length >= 2) {
       const latLon = route.map(([lon, lat]) => [lat, lon] as [number, number]);
       host.dataset.tripRideMaxSegM = String(Math.round(maxSegmentMeters(latLon)));

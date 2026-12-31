@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { GeocodeResult, TripPlanOption } from "../../client/lib/types";
+import type { GeocodeResult } from "../../client/lib/types";
+import { mockPlanner } from "./helpers/mock-planner";
 
 const flatiron = { latitude: 40.741, longitude: -73.9897 };
 const destination = {
@@ -80,9 +81,8 @@ for (const viewport of [
       }
       await route.fulfill({ json: { results } });
     });
-    await page.route("**/api/trip/plan?*", (route) =>
-      route.fulfill({ json: { options: [], limits: {} } }),
-    );
+    await mockPlanner(page);
+    await page.clock.setFixedTime(new Date("2027-01-05T11:55:00.000Z"));
     await page.goto("/plan");
     const to = page.getByLabel("To", { exact: true });
     await expect(to).toBeFocused();
@@ -111,69 +111,42 @@ test("swapping while planning shows only the result for the swapped trip", async
 }) => {
   await mockLocatedStart(page);
   await page.route("**/api/geocode?*", (route) =>
-    route.fulfill({ json: { results: [destination] } }),
+    route.fulfill({
+      json: { results: [{ label: "W 42 St / 8 Av", lat: 40.757575, lon: -73.990464 }] },
+    }),
   );
   await page.route("**/api/routes/*/vehicles", (route) =>
     route.fulfill({ json: { vehicles: [] } }),
   );
+  await page.clock.setFixedTime(new Date("2027-01-05T11:55:00.000Z"));
+  await page.context().setGeolocation({ latitude: 40.560594, longitude: -74.171242 });
   const firstRequest = Promise.withResolvers<void>();
   const releaseFirst = Promise.withResolvers<void>();
-  const requests: Array<[number, number]> = [];
-  await page.route("**/api/trip/plan?*", async (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const fromLat = Number(params.get("startLat"));
-    const toLat = Number(params.get("endLat"));
-    requests.push([fromLat, toLat]);
-    const swapped = fromLat === destination.lat;
-    if (!swapped) {
+  let scheduleHits = 0;
+  await mockPlanner(page);
+  await page.unroute("**/data/transit-net.json");
+  await page.route("**/data/transit-net.json", async (route) => {
+    scheduleHits += 1;
+    if (scheduleHits === 1) {
       firstRequest.resolve();
       await releaseFirst.promise;
     }
-    const result: TripPlanOption = {
-      routeShortName: swapped ? "SIM33C" : "SIM31",
-      directionId: 0,
-      patternId: "test",
-      boardStopId: "1",
-      boardStopName: "Boarding stop",
-      alightStopId: "2",
-      alightStopName: "Alighting stop",
-      walkToMinutes: 4,
-      walkFromMinutes: 8,
-      rideMinutesEstimate: 50,
-      waitMinutes: null,
-      totalMinutesEstimate: 62,
-      nextArrivals: [],
-      boardLat: fromLat,
-      boardLon: Number(params.get("startLon")),
-      alightLat: toLat,
-      alightLon: Number(params.get("endLon")),
-      pathCoords: [],
-      pathStopIds: [],
-    };
-    await route.fulfill({ json: { options: [result], limits: {} } });
+    const { PLANNER_FIXTURE_POINTER } = await import("./helpers/mock-planner");
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(PLANNER_FIXTURE_POINTER),
+    });
   });
   await page.goto("/plan");
   const to = page.getByLabel("To", { exact: true });
   await expect(to).toBeFocused();
-  await to.fill("College");
-  await expect(page.getByRole("option", { name: /College of Staten Island/i })).toBeVisible();
+  await to.fill("Midtown");
+  await expect(page.getByRole("option", { name: /W 42 St/i })).toBeVisible();
   await to.press("Enter");
   await firstRequest.promise;
   await page.getByRole("button", { name: "Swap start and destination" }).click();
-  const card = page.locator(".plan-result");
-  await expect(card).toContainText("SIM33C");
-  const firstResponse = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).searchParams.get("startLat") === String(flatiron.latitude),
-  );
   releaseFirst.resolve();
-  await (await firstResponse).finished();
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  }));
-  await expect(card).toContainText("SIM33C");
-  expect(requests).toEqual([
-    [flatiron.latitude, destination.lat],
-    [destination.lat, flatiron.latitude],
-  ]);
+  await expect(page.getByText("No direct SIM for this trip.")).toBeVisible();
+  await expect(page.locator("article.plan-result")).toHaveCount(0);
 });
