@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data";
+import { dateAddDaysYmd } from "../src/gtfs/route-status-core";
 import {
   isScheduleReliableForDate,
   scheduleCoversDaysAhead,
   scheduleCoverageFromBundle,
 } from "../src/gtfs/schedule-coverage";
+
+function utcAfternoonOn(ymd: string): Date {
+  return new Date(
+    `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T17:00:00.000Z`,
+  );
+}
 
 const bundle: GtfsScheduleBundle = {
   builtAt: "2026-01-01T00:00:00.000Z",
@@ -49,9 +56,10 @@ describe("schedule coverage", () => {
 });
 
 describe("expired committed feed (regression)", () => {
-  it("treats dates after 2026-12-31 weekday coverage as stale", async () => {
+  it("treats dates after committed coverage as stale", async () => {
     const { gtfsSchedule } = await import("../src/gtfs/schedule-data");
-    const afterEnd = new Date("2027-01-03T17:00:00.000Z");
+    const { coverageEndYmd } = scheduleCoverageFromBundle(gtfsSchedule);
+    const afterEnd = utcAfternoonOn(dateAddDaysYmd(coverageEndYmd, 1));
     expect(isScheduleReliableForDate(gtfsSchedule, afterEnd)).toBe(false);
   });
 });

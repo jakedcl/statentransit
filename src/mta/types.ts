@@ -73,6 +73,8 @@ export interface StopMonitoringPayload {
   cacheAgeSeconds: number | null;
   arrivals: StopArrival[];
   alerts: ServiceAlert[];
+  /** Normalized trip ids the live feed marked canceled. Omitted on older cached payloads. */
+  canceledTripIds?: string[];
 }
 
 export interface VehiclePosition {

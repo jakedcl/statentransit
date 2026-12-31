@@ -1,6 +1,7 @@
 import { MAX_ARRIVALS_PER_ROUTE } from "../../config/arrivals.ts";
 import { dedupeArrivals, preferLiveOverScheduled } from "../../config/arrival-identity.ts";
 import {
+  canceledTripIds,
   mergeLiveAndScheduledArrivals,
   matchesScheduledPair,
   type MergeableLiveRow,
@@ -142,4 +143,14 @@ export function mergeStopArrivalsWithSchedule(
         }) satisfies StopArrival,
     ),
   );
+}
+
+/** Normalized trip ids the live feed marked canceled at this stop. */
+export function canceledTripIdsAtStop(
+  liveArrivals: StopArrival[],
+  stopId: string,
+  now: Date,
+): string[] {
+  const live = liveArrivals.filter((a) => isInRouteScope(a.routeShortName));
+  return canceledTripIds(live as MergeableLiveRow[], scheduleRowsForStop(stopId, now));
 }

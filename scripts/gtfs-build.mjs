@@ -25,6 +25,8 @@ import {
 } from "./gtfs-stop-service.mjs";
 import { isOnStatenIsland } from "../config/borough.ts";
 import { DEFAULT_AGENCY_ID, getAgency } from "../config/agencies.ts";
+import { mergeGtfsPeriods, nyYmd } from "./gtfs-period-merge.mjs";
+import { writeAgencyNetFile } from "./net-patterns.mjs";
 
 const GTFS_URL = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip";
 /** Commute-anchor stops for first/last departure windows in stopDepartures. */
@@ -33,6 +35,7 @@ const OUT_PATH = join(import.meta.dirname, "../src/data/gtfs-schedule.json");
 const NETWORK_MAP_PATH = join(import.meta.dirname, "../src/data/gtfs-network-map.json");
 /** Per-stop SIM timetable (separate file; format documented in gtfs-timetable.mjs). */
 const TIMETABLE_PATH = join(import.meta.dirname, "../src/data/gtfs-timetable.json");
+const NET_PATH = join(import.meta.dirname, "../src/data/net/mta-nyct-sim.json");
 /** Must match config/network-map.ts NETWORK_MAP_ROUTE_PREFIX (from agency registry). */
 const NETWORK_MAP_ROUTE_PREFIX = getAgency(DEFAULT_AGENCY_ID).routeShortPrefix;
 
@@ -148,6 +151,22 @@ function parseCsv(text) {
     });
     return row;
   });
+}
+
+function readJsonIfPresent(path) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function readPreviousGtfsArtifacts() {
+  return {
+    schedule: readJsonIfPresent(OUT_PATH),
+    timetable: readJsonIfPresent(TIMETABLE_PATH),
+    networkMap: readJsonIfPresent(NETWORK_MAP_PATH),
+  };
 }
 
 function parseCsvLine(line) {
@@ -698,8 +717,6 @@ async function main() {
   }
 
   mkdirSync(join(import.meta.dirname, "../src/data"), { recursive: true });
-  writeFileSync(OUT_PATH, JSON.stringify(output));
-  console.log(`Wrote ${OUT_PATH} (${(JSON.stringify(output).length / 1024).toFixed(1)} KiB)`);
   // scheduleRouteShorts uses the same "SIM" prefix as config/scope.ts isInRouteScope.
   const timetable = buildTimetable({
     routeShorts: scheduleRouteShorts,
@@ -710,14 +727,39 @@ async function main() {
     normStopCode,
     builtAt: output.builtAt,
   });
-  const timetableJson = JSON.stringify(timetable);
+
+  const previous = readPreviousGtfsArtifacts();
+  const merged = mergeGtfsPeriods({
+    previousSchedule: previous.schedule,
+    previousTimetable: previous.timetable,
+    previousNetworkMap: previous.networkMap,
+    nextSchedule: output,
+    nextTimetable: timetable,
+    nextNetworkMap: networkMap,
+    todayYmd: nyYmd(),
+  });
+  if (merged.keptPrevious) {
+    console.log(
+      `Kept previous SIM period through ${merged.lastOldYmd}; new feed starts after that`,
+    );
+  }
+
+  writeFileSync(OUT_PATH, JSON.stringify(merged.schedule));
+  console.log(
+    `Wrote ${OUT_PATH} (${(JSON.stringify(merged.schedule).length / 1024).toFixed(1)} KiB)`,
+  );
+  const timetableJson = JSON.stringify(merged.timetable);
   writeFileSync(TIMETABLE_PATH, timetableJson);
   console.log(
-    `Wrote ${TIMETABLE_PATH} (${(timetableJson.length / 1024).toFixed(1)} KiB) stops=${Object.keys(timetable.t).length}`,
+    `Wrote ${TIMETABLE_PATH} (${(timetableJson.length / 1024).toFixed(1)} KiB) stops=${Object.keys(merged.timetable.t).length}`,
   );
-  writeFileSync(NETWORK_MAP_PATH, JSON.stringify(networkMap));
+  writeFileSync(NETWORK_MAP_PATH, JSON.stringify(merged.networkMap));
   console.log(
-    `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(networkMap).length / 1024).toFixed(1)} KiB) geometry=${networkMap.geometry.source}`,
+    `Wrote ${NETWORK_MAP_PATH} (${(JSON.stringify(merged.networkMap).length / 1024).toFixed(1)} KiB) geometry=${merged.networkMap.geometry?.source}`,
+  );
+  const plannerNet = writeAgencyNetFile(gtfsDir, NET_PATH, { agency: "mta-nyct-sim" });
+  console.log(
+    `Wrote ${NET_PATH} (${(plannerNet.json.length / 1024).toFixed(1)} KiB) patterns=${plannerNet.net.patterns.length}`,
   );
 
   execSync(

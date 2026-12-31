@@ -107,6 +107,59 @@ function liveForMatching(state: string | undefined): boolean {
   return Boolean(state && LIVE_TRACKING.has(state));
 }
 
+function timesMatch(liveIso: string, schedIso: string): boolean {
+  const liveBucket = minuteBucket(liveIso);
+  const schedBucket = minuteBucket(schedIso);
+  if (liveBucket != null && schedBucket != null && liveBucket === schedBucket) {
+    return true;
+  }
+  const liveMs = Date.parse(liveIso);
+  const schedMs = Date.parse(schedIso);
+  if (!Number.isFinite(liveMs) || !Number.isFinite(schedMs)) return false;
+  return Math.abs(liveMs - schedMs) <= MATCH_TOLERANCE_MS;
+}
+
+/** A canceled visit drops its timetable trip. Trip id wins; otherwise route, direction, and time. */
+export function matchesCanceledSchedule(
+  canceled: MergeableLiveRow,
+  sched: MergeableScheduleRow,
+): boolean {
+  if (canceled.trackingState !== "cancelled") return false;
+  if (canceled.routeShortName !== sched.routeShortName) return false;
+  if (canceled.directionId != null && canceled.directionId !== sched.directionId) {
+    return false;
+  }
+  const canceledTrip = normalizeTripId(canceled.tripId);
+  if (canceledTrip) {
+    return canceledTrip === normalizeTripId(sched.tripId);
+  }
+  return timesMatch(
+    canceled.aimedArrivalTime ?? canceled.expectedArrivalTime ?? "",
+    sched.aimedArrivalTime,
+  );
+}
+
+export function canceledTripIds(
+  liveRows: readonly MergeableLiveRow[],
+  scheduleRows: readonly MergeableScheduleRow[],
+): string[] {
+  const ids = new Set<string>();
+  for (const live of liveRows) {
+    if (live.trackingState !== "cancelled") continue;
+    const tripId = normalizeTripId(live.tripId);
+    if (tripId) {
+      ids.add(tripId);
+      continue;
+    }
+    for (const sched of scheduleRows) {
+      if (!matchesCanceledSchedule(live, sched)) continue;
+      const schedTrip = normalizeTripId(sched.tripId);
+      if (schedTrip) ids.add(schedTrip);
+    }
+  }
+  return [...ids].sort();
+}
+
 function minuteBucket(iso: string): number | null {
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? Math.floor(ms / 60_000) : null;
@@ -122,17 +175,10 @@ export function matchesScheduledPair(
   const liveTrip = normalizeTripId(live.tripId);
   const schedTrip = normalizeTripId(sched.tripId);
   if (liveTrip && schedTrip && liveTrip === schedTrip) return true;
-  const liveBucket = minuteBucket(
+  return timesMatch(
     live.aimedArrivalTime ?? live.expectedArrivalTime ?? "",
+    sched.aimedArrivalTime,
   );
-  const schedBucket = minuteBucket(sched.aimedArrivalTime);
-  if (liveBucket != null && schedBucket != null && liveBucket === schedBucket) {
-    return true;
-  }
-  const liveMs = Date.parse(live.aimedArrivalTime ?? live.expectedArrivalTime ?? "");
-  const schedMs = Date.parse(sched.aimedArrivalTime);
-  if (!Number.isFinite(liveMs) || !Number.isFinite(schedMs)) return false;
-  return Math.abs(liveMs - schedMs) <= MATCH_TOLERANCE_MS;
 }
 
 function liveSourceFromRow(row: MergeableLiveRow): ArrivalLiveSource {
@@ -238,8 +284,13 @@ export function mergeLiveAndScheduledArrivals(
     });
   }
 
+  const canceledRows = liveRows.filter((live) => live.trackingState === "cancelled");
+
   for (const sched of scheduleRows) {
     if (shouldSuppressScheduledForRoute(alerts, sched.routeShortName)) continue;
+    if (canceledRows.some((canceled) => matchesCanceledSchedule(canceled, sched))) {
+      continue;
+    }
     const norm = normalizeTripId(sched.tripId);
     const aimedMs = Date.parse(sched.aimedArrivalTime);
     const schedSource = scheduleSourceFromRow(sched);

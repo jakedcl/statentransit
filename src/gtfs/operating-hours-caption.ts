@@ -41,6 +41,19 @@ function isRecurringCalendar(cal: GtfsCalendar): boolean {
   return cal.startDate < cal.endDate;
 }
 
+/** A calendar with no operating days is exception-only and has no day label. */
+export function calendarHasOperatingDays(cal: GtfsCalendar): boolean {
+  return (
+    cal.monday ||
+    cal.tuesday ||
+    cal.wednesday ||
+    cal.thursday ||
+    cal.friday ||
+    cal.saturday ||
+    cal.sunday
+  );
+}
+
 function maskFromCalendar(cal: GtfsCalendar): OperatingHoursDayMask {
   return {
     monday: cal.monday,
@@ -196,10 +209,12 @@ function buildHoursGroups(
 
   for (const [serviceId, serviceWindows] of byService) {
     const cal = bundle.calendars[serviceId];
-    if (!cal || !isRecurringCalendar(cal)) continue;
+    if (!cal || !isRecurringCalendar(cal) || !calendarHasOperatingDays(cal)) {
+      continue;
+    }
     const mask = maskFromCalendar(cal);
     const key = maskKey(mask);
-  const bucket = byDayMask.get(key);
+    const bucket = byDayMask.get(key);
     if (bucket) {
       bucket.windows.push(...serviceWindows);
     } else {

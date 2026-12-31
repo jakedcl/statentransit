@@ -4,6 +4,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import {
+  addDaysYmd,
+  calendarSpan,
+  nyYmd,
+  scheduleHasServiceOn,
+} from "./gtfs-period-merge.mjs";
 
 const DATA_DIR = "src/data";
 /** Seasonal express routes that borrow base shapes via gtfs-network-shapes.mjs (#67). */
@@ -17,6 +23,7 @@ export const GTFS_DATA_FILES = [
   `${DATA_DIR}/network-map-lines.json`,
   `${DATA_DIR}/network-map-lines.packed.json`,
   `${DATA_DIR}/mta-route-shapes.json`,
+  `${DATA_DIR}/net/mta-nyct-sim.json`,
 ];
 
 export function readJsonFile(root, relPath) {
@@ -119,14 +126,12 @@ function formatYmd(ymd) {
   return `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
 }
 
-function calendarSpanSummary(calendars) {
-  let minStart = "99991231";
-  let maxEnd = "00000101";
-  for (const cal of Object.values(calendars ?? {})) {
-    if (cal.startDate < minStart) minStart = cal.startDate;
-    if (cal.endDate > maxEnd) maxEnd = cal.endDate;
-  }
-  return { minStart, maxEnd };
+function calendarSpanSummary(schedule) {
+  const span = calendarSpan(schedule);
+  return {
+    minStart: span.minStart || "99991231",
+    maxEnd: span.maxEnd || "00000101",
+  };
 }
 
 /**
@@ -180,19 +185,17 @@ export function validateGtfsRefresh(input) {
     issues.push(`stop count suspiciously low (${stops})`);
   }
 
-  const { minStart, maxEnd } = calendarSpanSummary(schedule.calendars);
-  const nyYmd = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
-    .format(now)
-    .replaceAll("-", "");
-  const needThrough = addDaysYmd(nyYmd, minDaysAhead);
-  if (nyYmd > maxEnd) {
+  const { minStart, maxEnd } = calendarSpanSummary(schedule);
+  const todayYmd = nyYmd(now);
+  const needThrough = addDaysYmd(todayYmd, minDaysAhead);
+  if (minStart && todayYmd < minStart) {
     issues.push(
-      `calendar already expired (today ${formatYmd(nyYmd)}, end ${formatYmd(maxEnd)}) — merge would leave the app on stale schedules`,
+      `calendar does not start until ${formatYmd(minStart)} (today ${formatYmd(todayYmd)}) — merge would leave a gap before the new feed`,
+    );
+  }
+  if (todayYmd > maxEnd) {
+    issues.push(
+      `calendar already expired (today ${formatYmd(todayYmd)}, end ${formatYmd(maxEnd)}) — merge would leave the app on stale schedules`,
     );
   } else if (maxEnd < needThrough) {
     const daysAhead = Math.max(
@@ -204,9 +207,9 @@ export function validateGtfsRefresh(input) {
           Number(maxEnd.slice(6, 8)),
         ) -
           Date.UTC(
-            Number(nyYmd.slice(0, 4)),
-            Number(nyYmd.slice(4, 6)) - 1,
-            Number(nyYmd.slice(6, 8)),
+            Number(todayYmd.slice(0, 4)),
+            Number(todayYmd.slice(4, 6)) - 1,
+            Number(todayYmd.slice(6, 8)),
           )) /
           86400000,
       ),
@@ -229,6 +232,17 @@ export function validateGtfsRefresh(input) {
       issues.push(
         `stop count dropped ${beforeStops} → ${stops} (>${Math.round(maxStopDropRatio * 100)}% loss)`,
       );
+    }
+    for (let i = 0; i <= 7; i++) {
+      const ymd = addDaysYmd(todayYmd, i);
+      if (
+        scheduleHasServiceOn(baseline.schedule, ymd) &&
+        !scheduleHasServiceOn(schedule, ymd)
+      ) {
+        issues.push(
+          `service lost on ${formatYmd(ymd)} (today or the next 7 days must keep prior coverage)`,
+        );
+      }
     }
   }
 
@@ -305,17 +319,6 @@ export function validateGtfsRefresh(input) {
   };
 }
 
-function addDaysYmd(ymd, delta) {
-  const y = Number(ymd.slice(0, 4));
-  const m = Number(ymd.slice(4, 6)) - 1;
-  const d = Number(ymd.slice(6, 8));
-  const dt = new Date(Date.UTC(y, m, d + delta));
-  const yy = dt.getUTCFullYear();
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getUTCDate()).padStart(2, "0");
-  return `${yy}${mm}${dd}`;
-}
-
 function calendarDatesDiff(before, after) {
   const key = (row) => `${row.date}:${row.serviceId}:${row.exceptionType}`;
   const b = new Map((before ?? []).map((r) => [key(r), r]));
@@ -388,8 +391,8 @@ export function buildGtfsRefreshSummary({ baseline, current }) {
     }
   }
 
-  const spanBefore = calendarSpanSummary(baseline.schedule.calendars);
-  const spanAfter = calendarSpanSummary(current.schedule.calendars);
+  const spanBefore = calendarSpanSummary(baseline.schedule);
+  const spanAfter = calendarSpanSummary(current.schedule);
 
   const lines = [
     "Automated refresh of committed GTFS + map geometry (MTA `gtfs_si.zip` and Current Bus Routes dataset).",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canceledTripIds,
   mergeLiveAndScheduledArrivals,
   matchesScheduledPair,
 } from "../config/arrival-merge";
@@ -94,6 +95,111 @@ describe("mergeLiveAndScheduledArrivals", () => {
       new Date(at),
     );
     expect(merged.some((r) => r.trackingState === "scheduled")).toBe(false);
+  });
+
+  it("drops a canceled trip and leaves the neighboring scheduled trip", () => {
+    const at = "2026-12-10T17:00:00Z";
+    const canceledTrip = "CH_D6-Weekday-SDon-076000_MISC_115";
+    const neighborTrip = "CH_D6-Weekday-SDon-080000_MISC_116";
+    const live = {
+      lineRef: "MTA NYCT_SIM4C",
+      routeShortName: "SIM4C",
+      directionId: 0 as const,
+      destinationName: "Huguenot",
+      expectedArrivalTime: "2026-12-10T17:10:00Z",
+      aimedArrivalTime: "2026-12-10T17:10:00Z",
+      minutesAway: 10,
+      distanceFromStopMeters: null,
+      numberOfStopsAway: null,
+      proximityText: null,
+      occupancy: null,
+      trackingState: "cancelled",
+      vehicleRecordedAtTime: at,
+      vehicleRef: "MTA NYCT_9",
+      tripId: `MTA NYCT_${canceledTrip}`,
+      monitored: false,
+      progressStatus: ["cancelled"],
+      schedulePunctuality: null,
+      scheduleDeltaMinutes: null,
+      observationAgeSeconds: 1,
+    };
+    const schedule = [
+      {
+        routeShortName: "SIM4C",
+        directionId: 0 as const,
+        lineRef: "MTA NYCT_SIM4C",
+        tripId: canceledTrip,
+        headsign: "Huguenot",
+        aimedArrivalTime: "2026-12-10T17:10:00Z",
+      },
+      {
+        routeShortName: "SIM4C",
+        directionId: 0 as const,
+        lineRef: "MTA NYCT_SIM4C",
+        tripId: neighborTrip,
+        headsign: "Huguenot",
+        aimedArrivalTime: "2026-12-10T17:40:00Z",
+      },
+    ];
+    const merged = mergeLiveAndScheduledArrivals([live], schedule, at, new Date(at));
+    expect(merged.map((row) => row.tripId)).toEqual([neighborTrip]);
+    expect(merged.every((row) => row.trackingState !== "cancelled")).toBe(true);
+    expect(canceledTripIds([live], schedule)).toEqual([canceledTrip]);
+  });
+
+  it("matches a canceled row with no trip id by route, direction, and time", () => {
+    const at = "2026-12-10T17:00:00Z";
+    const live = {
+      lineRef: "MTA NYCT_SIM4C",
+      routeShortName: "SIM4C",
+      directionId: 0 as const,
+      destinationName: "Huguenot",
+      expectedArrivalTime: "2026-12-10T17:12:00Z",
+      aimedArrivalTime: "2026-12-10T17:10:00Z",
+      minutesAway: 10,
+      distanceFromStopMeters: null,
+      numberOfStopsAway: null,
+      proximityText: null,
+      occupancy: null,
+      trackingState: "cancelled",
+      vehicleRecordedAtTime: at,
+      vehicleRef: null,
+      tripId: null,
+      monitored: false,
+      progressStatus: ["cancelled"],
+      schedulePunctuality: null,
+      scheduleDeltaMinutes: null,
+      observationAgeSeconds: 1,
+    };
+    const schedule = [
+      {
+        routeShortName: "SIM4C",
+        directionId: 0 as const,
+        lineRef: "MTA NYCT_SIM4C",
+        tripId: "canceled-trip",
+        headsign: "Huguenot",
+        aimedArrivalTime: "2026-12-10T17:11:00Z",
+      },
+      {
+        routeShortName: "SIM4C",
+        directionId: 0 as const,
+        lineRef: "MTA NYCT_SIM4C",
+        tripId: "later-trip",
+        headsign: "Huguenot",
+        aimedArrivalTime: "2026-12-10T17:40:00Z",
+      },
+      {
+        routeShortName: "SIM4C",
+        directionId: 1 as const,
+        lineRef: "MTA NYCT_SIM4C",
+        tripId: "other-direction",
+        headsign: "Midtown",
+        aimedArrivalTime: "2026-12-10T17:10:00Z",
+      },
+    ];
+    const merged = mergeLiveAndScheduledArrivals([live], schedule, at, new Date(at));
+    expect(merged.map((row) => row.tripId).sort()).toEqual(["later-trip", "other-direction"]);
+    expect(canceledTripIds([live], schedule)).toEqual(["canceled-trip"]);
   });
 });
 
