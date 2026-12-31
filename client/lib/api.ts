@@ -184,12 +184,22 @@ export function fetchRouteLayout(routeRef: string): Promise<RouteLayoutPayload> 
   return entry.request;
 }
 
+export type HealthAgency = {
+  ok?: boolean;
+  builtAt?: string;
+  feedEndDate?: string | null;
+};
+
 export type HealthPayload = {
   fixtureMode: boolean;
   scheduleBuiltAt?: string;
   scheduleCoverageStart?: string;
   scheduleCoverageEnd?: string;
   scheduleReliable?: boolean;
+  agencies?: {
+    siferry?: HealthAgency;
+    nycferry?: HealthAgency;
+  };
 };
 
 let lastHealth: HealthPayload | null = null;

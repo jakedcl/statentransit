@@ -15,7 +15,9 @@ test("home says the app is unofficial and links to the form", async ({ page }) =
   await footer.getByRole("link", { name: "Privacy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "About this app" })).toBeVisible();
+  await page.getByRole("link", { name: "About" }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole("heading", { name: "What SimBus covers" })).toBeVisible();
   await expect(page.getByText(/MTA Bus Time/)).toBeVisible();
   await expect(page.getByText(/NYC DOT published schedule/)).toBeVisible();
   await expect(page.getByText(/NYC Ferry \/ Connexionz/)).toBeVisible();

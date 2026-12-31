@@ -437,6 +437,9 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
 
         <footer class="home-footer">
           <p>{UNOFFICIAL_DISCLAIMER}</p>
+          <a class="home-footer__link" href="/about">
+            About
+          </a>
           <a class="home-footer__link" href="/privacy">
             Privacy
           </a>

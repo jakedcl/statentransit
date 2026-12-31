@@ -31,6 +31,9 @@ const FeedbackView = preloadable(() =>
 const PrivacyView = preloadable(() =>
   import("./views/PrivacyView").then((m) => m.PrivacyView),
 );
+const AboutView = preloadable(() =>
+  import("./views/AboutView").then((m) => m.AboutView),
+);
 const CaseStudyView = lazy(() =>
   import("./views/CaseStudyView").then((m) => ({ default: m.CaseStudyView })),
 );
@@ -133,6 +136,7 @@ function ShellRoutes() {
         <Route path="/plan" component={PlanView} />
         <Route path="/feedback" component={FeedbackView} />
         <Route path="/privacy" component={PrivacyView} />
+        <Route path="/about" component={AboutView} />
         <Route path="/map" component={MapRedirect} />
         <Route path="/stop/:id" component={StopRoute} />
         <Route path="/ferry/:id" component={FerryVehicleView} />
