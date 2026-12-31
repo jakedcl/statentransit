@@ -143,6 +143,11 @@ export function LayersPanel() {
           checked={showBuses}
           onToggle={() => setScene({ showBuses: !showBuses })}
         />
+        <Switch
+          label="Show buses not running now"
+          checked={showInactiveLines}
+          onToggle={() => setScene({ showInactiveLines: !showInactiveLines })}
+        />
         {(siferryEnabled() || nycferryEnabled()) && !embedShowcase ? (
           <div class="layers-panel__ferry-switches">
             {siferryEnabled() ? (
@@ -164,11 +169,6 @@ export function LayersPanel() {
             ) : null}
           </div>
         ) : null}
-        <Switch
-          label="Show lines not running now"
-          checked={showInactiveLines}
-          onToggle={() => setScene({ showInactiveLines: !showInactiveLines })}
-        />
       </div>
     </section>
   );

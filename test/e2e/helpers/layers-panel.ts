@@ -8,10 +8,10 @@ export async function openLayersPanel(page: Page): Promise<Locator> {
   return panel;
 }
 
-/** Turns "Show lines not running now" on or off, leaving the Choose lines card closed. */
+/** Turns "Show buses not running now" on or off, leaving the Choose lines card closed. */
 export async function setShowIdleLines(page: Page, on: boolean): Promise<void> {
   const panel = await openLayersPanel(page);
-  const toggle = panel.getByRole("switch", { name: "Show lines not running now" });
+  const toggle = panel.getByRole("switch", { name: "Show buses not running now" });
   if ((await toggle.getAttribute("aria-checked")) !== String(on)) await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", String(on));
   await panel.getByRole("button", { name: "Close layers" }).click();

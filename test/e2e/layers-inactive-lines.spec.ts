@@ -4,7 +4,7 @@ import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
 const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
-test("Show lines not running now switch works and idle lines stay pickable in layers", async ({
+test("Show buses not running now switch works and idle lines stay pickable in layers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -33,7 +33,7 @@ test("Show lines not running now switch works and idle lines stay pickable in la
   });
   await page.getByRole("button", { name: "Choose lines" }).click();
   const panel = page.getByRole("group", { name: "Choose lines" });
-  const inactiveToggle = panel.getByRole("switch", { name: "Show lines not running now" });
+  const inactiveToggle = panel.getByRole("switch", { name: "Show buses not running now" });
   await expect(inactiveToggle).toHaveAttribute("aria-checked", "false");
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
