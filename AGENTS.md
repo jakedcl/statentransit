@@ -1,6 +1,6 @@
 # SimBus (repo and Worker: `statentransit`)
 
-Phone-friendly NYC bus arrivals on Cloudflare Workers. The browser only talks to this Worker’s `/api/*` routes; the MTA Bus Time key lives in `MTA_BUSTIME_API_KEY` (Wrangler secret / `.dev.vars`).
+Phone-friendly NYC bus and ferry arrivals on Cloudflare Workers. The browser only talks to this Worker’s `/api/*` routes; the MTA Bus Time key lives in `MTA_BUSTIME_API_KEY` (Wrangler secret / `.dev.vars`).
 
 ## Commands
 
@@ -17,6 +17,18 @@ Phone-friendly NYC bus arrivals on Cloudflare Workers. The browser only talks to
 - `client/` — Preact UI (static assets → `dist/client`)
 - `config/favorites.ts` — Jake’s default stop/route favorites (not server hardcoding)
 - `test/fixtures/` — Recorded MTA JSON for tests and fixture mode
+
+## Things to know
+
+- Browser page loads skip the Worker (`not_found_handling: single-page-application`), so security headers belong in the generated `_headers`.
+- Workers Free: 100k requests a day, 10 ms CPU, 50 fetch and cache calls per request.
+- Only call a time live when a live feed says so. Bus stop IDs are bare numbers; ferry IDs are `sif:` and `nycf:`.
+- One camera controller: opening a stop moves the map only when the stop is hidden; closing restores the view.
+- `config/static-data-manifest.ts` is generated. Rebuild it after a rebase; never merge it by hand.
+- A new page goes in `App.tsx`, `spa-routes.ts`, and `isClientPath`. SIM schedules can end days after a refresh; check `/api/health`.
+- e2e runs `vite preview` with mocked APIs, so it does not exercise the Worker. PATH belongs to jctransit.
+- `shared/planner/` is owned by SimBus; jctransit holds a pinned copy (`shared/planner.lock.json`).
+- Only one open PR at a time may touch `MapCanvas.tsx`, `PlanView.tsx`, or `HomeView.tsx`.
 
 ## Rules
 
