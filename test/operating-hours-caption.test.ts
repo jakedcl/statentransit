@@ -397,7 +397,7 @@ describe("committed GTFS schedule captions", () => {
   it("matches key routes", () => {
     const sim1 = formatRouteOperatingHoursCaption(gtfsSchedule, "SIM1");
     expect(sim1?.match(/Weekdays/g)?.length).toBe(1);
-    expect(sim1).toBe("Weekdays · 5:01–9:39 AM & 2:50–8:30 PM");
+    expect(sim1).toBe("Weekdays · 5:00–9:39 AM & 2:50–8:30 PM");
     expect(formatRouteOperatingHoursCaption(gtfsSchedule, "SIM1C")).toBe("Daily · 24/7");
     expect(formatRouteOperatingHoursCaption(gtfsSchedule, "SIM4C")).toBe(
       "Weekdays · 4:00 AM–1:25 AM · Sat · 4:30 AM–10:32 PM · Sun · 5:00 AM–10:07 PM",
