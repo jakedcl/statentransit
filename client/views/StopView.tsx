@@ -18,6 +18,7 @@ import type {
   NearbySimStop,
   ServiceAlert,
   StopInfoPayload,
+  StopArrival,
   StopMonitoringPayload,
 } from "../lib/types";
 import { dedupeArrivals, preferLiveOverScheduled } from "@config/arrival-identity";
@@ -27,15 +28,31 @@ import { useSheetSnap } from "../shell/BottomSheet";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { directionLabelForSimStop } from "@config/nearby-sim-stops";
 import {
+  classifyArrivalSemanticDirection,
   semanticAlightDirectionsAtStop,
   semanticDirectionsAtStop,
 } from "@config/route-travel-semantic";
 import { isInRouteScope } from "@config/scope";
-import { stopIsDropOff } from "@config/stop-route-service";
-import { travelFilterFromGtfsDirectionId } from "@config/travel-direction-filter";
+import {
+  arrivalBoardableAtStop,
+  arrivalDropsOffAtStop,
+  stopIsDropOff,
+} from "@config/stop-route-service";
+import {
+  gtfsDirectionIdForTravelFilter,
+  travelFilterFromGtfsDirectionId,
+} from "@config/travel-direction-filter";
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import { MapFilterNotes } from "../components/MapFilterNotes";
 import { StopExtras } from "../components/StopExtras";
+import { loadPlanNet } from "../lib/plan-net";
+import {
+  LATER_MAX_HOURS,
+  laterScheduledArrivals,
+  nextLaterHours,
+} from "../lib/later-departures";
+import { scopedStopArrivals } from "../lib/stop-card-arrivals";
+import type { Net } from "@planner";
 
 /** Merge monitoring payloads of a stop cluster: one list per route, soonest first, same bus once. */
 function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPayload {
@@ -85,6 +102,11 @@ export function StopView() {
   const [notFound, setNotFound] = useState(false);
   const [data, setData] = useState<StopMonitoringPayload | null>(() => recentArrivals(stopIds));
   const [geo, setGeo] = useState(loadedGtfsGeoBundle);
+  const [laterHours, setLaterHours] = useState(0);
+  const [laterNet, setLaterNet] = useState<Net | null>(null);
+  const [laterLoading, setLaterLoading] = useState(false);
+  const [laterError, setLaterError] = useState(false);
+  const [laterAnchorMs, setLaterAnchorMs] = useState<number | null>(null);
 
   useEffect(() => {
     void fetchGtfsGeoBundle()
@@ -96,6 +118,11 @@ export function StopView() {
     setInfo(catalogStop(stopId));
     setNotFound(false);
     setData(recentArrivals(stopIds));
+    setLaterHours(0);
+    setLaterNet(null);
+    setLaterLoading(false);
+    setLaterError(false);
+    setLaterAnchorMs(null);
     if (!stopId) return undefined;
     let cancelled = false;
     void fetchStopInfo(stopId)
@@ -198,6 +225,82 @@ export function StopView() {
     [stopId, name, info, directionLabel],
   );
 
+  const shownArrivals = useMemo(
+    () =>
+      scopedStopArrivals(
+        shownData,
+        highlightRoute,
+        geo ? { stopId, ...geo } : undefined,
+        dropOff ? stopDirection : undefined,
+      ),
+    [shownData, highlightRoute, geo, stopId, dropOff, stopDirection],
+  );
+
+  const later = useMemo(() => {
+    if (!laterNet || laterHours <= 0 || laterAnchorMs == null) {
+      return { arrivals: [] as StopArrival[], scheduleEnded: false, coverageLabel: null as string | null };
+    }
+    const result = laterScheduledArrivals({
+      net: laterNet,
+      stopIds,
+      hours: laterHours,
+      nowMs: laterAnchorMs,
+      shown: shownArrivals,
+      canceledTripIds: shownData?.canceledTripIds,
+    });
+    const wanted = gtfsDirectionIdForTravelFilter(stopDirection);
+    const arrivals = result.arrivals.filter((arrival) => {
+      if (highlightRoute && arrival.routeShortName !== highlightRoute) return false;
+      if (routeAllowed && !routeAllowed(arrival.routeShortName)) return false;
+      if (geo) {
+        const allowed = stopIds.some((id) =>
+          dropOff
+            ? arrivalDropsOffAtStop(arrival, id, stopDirection, geo)
+            : arrivalBoardableAtStop(arrival, id, geo),
+        );
+        if (!allowed) return false;
+        if (wanted !== null) {
+          const semantic = classifyArrivalSemanticDirection(arrival, stopId, geo, isInRouteScope);
+          if (semantic !== null && semantic !== wanted) return false;
+        }
+      }
+      return true;
+    });
+    return { ...result, arrivals };
+  }, [
+    laterNet,
+    laterHours,
+    laterAnchorMs,
+    stopIds,
+    shownArrivals,
+    shownData,
+    highlightRoute,
+    routeAllowed,
+    geo,
+    dropOff,
+    stopDirection,
+    stopId,
+  ]);
+
+  const showLaterButton =
+    !dropOff && laterHours < LATER_MAX_HOURS && !later.scheduleEnded && (Boolean(shownData) || Boolean(error));
+
+  async function showLaterDepartures() {
+    if (laterLoading || laterHours >= LATER_MAX_HOURS) return;
+    setLaterLoading(true);
+    setLaterError(false);
+    try {
+      const net = laterNet ?? (await loadPlanNet());
+      setLaterNet(net);
+      setLaterAnchorMs((prev) => prev ?? Date.now());
+      setLaterHours((hours) => nextLaterHours(hours));
+    } catch {
+      setLaterError(true);
+    } finally {
+      setLaterLoading(false);
+    }
+  }
+
   if (notFound) {
     return (
       <StateBlock
@@ -246,8 +349,29 @@ export function StopView() {
         service={geo ?? undefined}
         travelDirectionFilter={stopDirection}
         dropOff={dropOff}
+        laterArrivals={later.arrivals}
         detail
       />
+      {showLaterButton || later.scheduleEnded || laterError ? (
+        <div class="later-departures">
+          {showLaterButton ? (
+            <button
+              type="button"
+              class="ui-btn ui-btn--secondary"
+              disabled={laterLoading}
+              onClick={() => void showLaterDepartures()}
+            >
+              {laterLoading ? "Loading later departures…" : "Show later departures"}
+            </button>
+          ) : null}
+          {later.scheduleEnded && later.coverageLabel ? (
+            <p class="later-departures__end">The schedule ends {later.coverageLabel}.</p>
+          ) : null}
+          {laterError ? (
+            <p class="later-departures__end">Later departures didn’t load.</p>
+          ) : null}
+        </div>
+      ) : null}
       <StopExtras lat={info?.lat} lon={info?.lon} mode="bus" />
     </section>
   );

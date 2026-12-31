@@ -25,6 +25,7 @@ import { RouteArrivalGroup } from "./RouteArrivalGroup";
 import { RouteAtStop } from "./RouteAtStop";
 import { RouteUntrackedAtStop } from "./RouteUntrackedAtStop";
 import { scopedStopArrivals } from "../lib/stop-card-arrivals";
+import { normalizeTripId } from "@config/arrival-identity";
 import { stopPageHref } from "../lib/route-hrefs";
 import type { RouteStatusItem } from "../lib/types";
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
@@ -50,6 +51,7 @@ export function StopCard({
   service,
   travelDirectionFilter = "all",
   dropOff = false,
+  laterArrivals,
 }: {
   favorite?: StopFavorite;
   nearby?: NearbySimStop;
@@ -62,6 +64,8 @@ export function StopCard({
   service?: StopRouteServiceSource;
   travelDirectionFilter?: TravelDirectionFilter;
   dropOff?: boolean;
+  /** Scheduled rows past the usual per-route cap, already filtered by the stop page. */
+  laterArrivals?: StopArrival[];
 }) {
   if (nearby) {
     return nearbyMonitoring ? (
@@ -72,6 +76,7 @@ export function StopCard({
         service={service}
         travelDirectionFilter={travelDirectionFilter}
         dropOff={dropOff}
+        laterArrivals={laterArrivals}
         {...nearbyMonitoring}
       />
     ) : (
@@ -132,6 +137,7 @@ function NearbyStopCard({
   service,
   travelDirectionFilter = "all",
   dropOff = false,
+  laterArrivals,
   data,
   loading,
   error,
@@ -144,18 +150,28 @@ function NearbyStopCard({
   service?: StopRouteServiceSource;
   travelDirectionFilter?: TravelDirectionFilter;
   dropOff?: boolean;
+  laterArrivals?: StopArrival[];
 } & NearbyMonitoring) {
   const { favoriteSet } = useRouteFavorites();
-  const arrivals = useMemo(
-    () =>
-      scopedStopArrivals(
-        data,
-        highlightRoute,
-        { stopId: stop.stopId, ...service },
-        dropOff ? travelDirectionFilter : undefined,
-      ),
-    [data, highlightRoute, stop.stopId, service, dropOff, travelDirectionFilter],
-  );
+  const arrivals = useMemo(() => {
+    const shown = scopedStopArrivals(
+      data,
+      highlightRoute,
+      { stopId: stop.stopId, ...service },
+      dropOff ? travelDirectionFilter : undefined,
+    );
+    if (!laterArrivals?.length) return shown;
+    const seen = new Set(
+      shown.map((arrival) => normalizeTripId(arrival.tripId)).filter((id): id is string => Boolean(id)),
+    );
+    const extra = laterArrivals.filter((arrival) => {
+      const id = normalizeTripId(arrival.tripId);
+      if (id && seen.has(id)) return false;
+      if (id) seen.add(id);
+      return true;
+    });
+    return extra.length ? [...shown, ...extra] : shown;
+  }, [data, highlightRoute, stop.stopId, service, dropOff, travelDirectionFilter, laterArrivals]);
 
   const byRoute = useMemo(
     () => groupByRoute(arrivals, highlightRoute, favoriteSet),
