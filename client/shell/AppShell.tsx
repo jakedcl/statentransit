@@ -226,13 +226,17 @@ function Shell({
   useNavigationStackMemory(path, snap, setSnap);
   usePageMotion(path);
   const navigations = useRef(0);
-  const first = useRef(true);
+  const seenVisit = useRef<number | null>(null);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
+    // Count a new history entry only. Replacing the plan query keeps the same
+    // visit, and Back or Forward returns to a visit we already counted.
+    const { visit, returning } = claimHistoryVisit();
+    if (seenVisit.current === null) {
+      seenVisit.current = visit;
       return;
     }
-    navigations.current += 1;
+    if (!returning && visit !== seenVisit.current) navigations.current += 1;
+    seenVisit.current = visit;
   }, [path, search]);
 
   const goBack = useCallback(() => {

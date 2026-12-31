@@ -134,6 +134,10 @@
   gap: var(--s-3);
 }
 
+.plan-share {
+  align-self: flex-start;
+}
+
 .plan-result__chrome {
   padding: 0;
 }
