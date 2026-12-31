@@ -91,6 +91,7 @@ test("MTA positions outage leaves arrival times in place", async ({ page }) => {
 test("NYC Ferry live outage shows the schedule notice", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
+    localStorage.setItem("statentransit.showNycFerry", "1");
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({

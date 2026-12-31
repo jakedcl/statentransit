@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_AGENCY_ID,
+  agencyIdForMapReveal,
+  agencyShownOnMap,
+  defaultMapAgencyToggles,
   getAgency,
   getDefaultAgency,
   listAgencyDefs,
@@ -65,6 +68,31 @@ describe("agency registry", () => {
   it("registers future agencies with distinct stop prefixes", () => {
     const prefixes = listAgencyDefs().map((a) => a.stopIdPrefix);
     expect(new Set(prefixes).size).toBe(prefixes.length);
+  });
+});
+
+describe("map presence", () => {
+  it("keeps NYC Ferry off until its toggle is on, and still reveals a deep link", () => {
+    const defaults = defaultMapAgencyToggles();
+    expect(defaults).toEqual({ showFerry: true, showNycFerry: false });
+    expect(agencyShownOnMap("mta-nyct-sim", defaults)).toBe(true);
+    expect(agencyShownOnMap("nyc-dot-siferry", defaults)).toBe(true);
+    expect(agencyShownOnMap("nyc-ferry", defaults)).toBe(false);
+    expect(agencyShownOnMap("nyc-ferry", { ...defaults, showNycFerry: true })).toBe(true);
+    expect(agencyShownOnMap("nyc-ferry", defaults, agencyIdForMapReveal("nycf:137", false))).toBe(
+      true,
+    );
+    expect(agencyShownOnMap("nyc-ferry", defaults, agencyIdForMapReveal(null, true))).toBe(true);
+    expect(agencyShownOnMap("nyc-dot-siferry", { showFerry: false, showNycFerry: false })).toBe(
+      false,
+    );
+    expect(
+      agencyShownOnMap(
+        "nyc-dot-siferry",
+        { showFerry: false, showNycFerry: false },
+        agencyIdForMapReveal("sif:stgeorge", false),
+      ),
+    ).toBe(true);
   });
 });
 

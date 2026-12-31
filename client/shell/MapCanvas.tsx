@@ -86,6 +86,7 @@ import {
   nycferryEnabled,
   siferryEnabled,
 } from "@config/multimodal-hubs";
+import { agencyIdForMapReveal, agencyShownOnMap } from "@config/agencies";
 import { stopPageHref } from "../lib/route-hrefs";
 import {
   ferryTerminalAt,
@@ -132,6 +133,24 @@ import {
   type OverlayTrip,
   type TripOverlay,
 } from "./trip-overlay";
+
+function ferryAgencyOnMap(
+  scene: {
+    embedShowcase: boolean;
+    showFerry: boolean;
+    showNycFerry: boolean;
+    selectedStopKey: string | null;
+    selectedFerryVehicleId: string | null;
+  },
+  agencyId: "nyc-dot-siferry" | "nyc-ferry",
+): boolean {
+  if (scene.embedShowcase) return false;
+  return agencyShownOnMap(
+    agencyId,
+    { showFerry: scene.showFerry, showNycFerry: scene.showNycFerry },
+    agencyIdForMapReveal(scene.selectedStopKey, Boolean(scene.selectedFerryVehicleId)),
+  );
+}
 
 function overlayTripFromScene(
   trip: SceneTrip,
@@ -1924,12 +1943,10 @@ export default function MapCanvas() {
       if (applying) return;
       applying = true;
       try {
-        const visible =
-          siferryEnabled() && scene.showFerry && !scene.embedShowcase;
+        const visible = siferryEnabled() && ferryAgencyOnMap(scene, "nyc-dot-siferry");
         const ready = syncSiferryLayers(map, { visible, geo: travelGeo });
         host.dataset.ferryLayer = visible && ready && siferryLayersReady(map) ? "on" : "off";
-        const nycVisible =
-          nycferryEnabled() && scene.showNycFerry && !scene.embedShowcase;
+        const nycVisible = nycferryEnabled() && ferryAgencyOnMap(scene, "nyc-ferry");
         const nycReady = syncNycferryLayers(map, { visible: nycVisible, geo: travelGeo });
         host.dataset.nycFerryLayer =
           nycVisible && nycReady && nycferryLayersReady(map) ? "on" : "off";
@@ -1950,10 +1967,21 @@ export default function MapCanvas() {
       map.off("idle", apply);
       map.off("load", apply);
     };
-  }, [mapReady, travelGeo, scene.showFerry, scene.showNycFerry, scene.embedShowcase, ferryVehicles]);
+  }, [
+    mapReady,
+    travelGeo,
+    scene.showFerry,
+    scene.showNycFerry,
+    scene.embedShowcase,
+    scene.selectedStopKey,
+    scene.selectedFerryVehicleId,
+    ferryVehicles,
+  ]);
+
+  const nycFerryOnMap = nycferryEnabled() && ferryAgencyOnMap(scene, "nyc-ferry");
 
   useEffect(() => {
-    if (!nycferryEnabled() || scene.embedShowcase || !scene.showNycFerry) {
+    if (!nycFerryOnMap) {
       setFerryVehicles([]);
       return;
     }
@@ -1971,16 +1999,16 @@ export default function MapCanvas() {
     return () => {
       cancelled = true;
     };
-  }, [scene.showNycFerry, scene.embedShowcase]);
+  }, [nycFerryOnMap]);
 
   useAdaptiveInterval(() => {
-    if (!nycferryEnabled() || sceneRef.current.embedShowcase || !sceneRef.current.showNycFerry) {
+    if (!nycferryEnabled() || !ferryAgencyOnMap(sceneRef.current, "nyc-ferry")) {
       return;
     }
     void fetchNycferryVehicles()
       .then((payload) => setFerryVehicles(payload.vehicles))
       .catch(() => undefined);
-  }, NETWORK_VEHICLES_POLL_MS, [scene.showNycFerry, scene.embedShowcase]);
+  }, NETWORK_VEHICLES_POLL_MS, [nycFerryOnMap]);
 
   // Ferry boats, placed from the schedule (there is no SI Ferry position feed).
   useEffect(() => {
@@ -1988,9 +2016,15 @@ export default function MapCanvas() {
     const host = hostRef.current;
     // Waiting for the route geometry keeps this to one schedule fetch per visit.
     if (!mapReady || !map || !host || !travelGeo) return;
-    if (!siferryEnabled() || !scene.showFerry || scene.embedShowcase) return;
+    if (!siferryEnabled() || !ferryAgencyOnMap(scene, "nyc-dot-siferry")) return;
     return attachFerryBoats(map, host, siferryLine(travelGeo));
-  }, [mapReady, travelGeo, scene.showFerry, scene.embedShowcase]);
+  }, [
+    mapReady,
+    travelGeo,
+    scene.showFerry,
+    scene.embedShowcase,
+    scene.selectedStopKey,
+  ]);
 
   useEffect(() => {
     if (!mapReady) return;

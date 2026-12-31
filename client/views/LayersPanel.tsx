@@ -149,6 +149,8 @@ export function LayersPanel() {
               <Switch
                 label="Show SI Ferry"
                 checked={showFerry}
+                iconSrc="/si-ferry-boat.png"
+                iconClass="ui-switch__icon--si-ferry"
                 onToggle={() => setScene({ showFerry: !showFerry })}
               />
             ) : null}
@@ -156,6 +158,7 @@ export function LayersPanel() {
               <Switch
                 label="Show NYC Ferry"
                 checked={showNycFerry}
+                iconSrc="/nyc-ferry-mark.png"
                 onToggle={() => setScene({ showNycFerry: !showNycFerry })}
               />
             ) : null}

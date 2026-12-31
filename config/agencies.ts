@@ -5,6 +5,12 @@
 
 export type TransitMode = "bus" | "ferry" | "rail";
 
+/**
+ * How an agency appears on the main map.
+ * `always` stays on. `toggle` follows the Choose lines switch for that agency.
+ */
+export type AgencyMapPresence = "always" | "toggle";
+
 export type AgencyFeedRt = {
   vehiclePositions?: string;
   tripUpdates?: string;
@@ -44,6 +50,10 @@ export type AgencyDef = {
    */
   liveRateLimitPerMinute: number;
   enabled: boolean;
+  /** Main-map visibility. Toggle agencies share one Choose lines switch each. */
+  mapPresence: AgencyMapPresence;
+  /** Starting switch value for `toggle` agencies. Ignored when presence is `always`. */
+  mapVisibleByDefault?: boolean;
 };
 
 /** Public `/api/agencies` row: registry fields only, no feed URLs or secrets. */
@@ -70,6 +80,7 @@ const AGENCIES: AgencyDef[] = [
     attribution: "MTA Bus Time",
     liveRateLimitPerMinute: 180,
     enabled: true,
+    mapPresence: "always",
   },
   {
     id: "nyc-dot-siferry",
@@ -83,6 +94,8 @@ const AGENCIES: AgencyDef[] = [
     defaultFareNote: "Free",
     liveRateLimitPerMinute: 60,
     enabled: true,
+    mapPresence: "toggle",
+    mapVisibleByDefault: true,
   },
   {
     id: "nyc-ferry",
@@ -104,6 +117,8 @@ const AGENCIES: AgencyDef[] = [
     defaultFareNote: "$5.00",
     liveRateLimitPerMinute: 60,
     enabled: true,
+    mapPresence: "toggle",
+    mapVisibleByDefault: false,
   },
   {
     id: "njt-rail",
@@ -116,6 +131,7 @@ const AGENCIES: AgencyDef[] = [
     attribution: "NJ TRANSIT",
     liveRateLimitPerMinute: 60,
     enabled: false,
+    mapPresence: "always",
   },
 ];
 
@@ -162,4 +178,46 @@ export function toPublicAgency(agency: AgencyDef): PublicAgency {
 
 export function listEnabledPublicAgencies(): PublicAgency[] {
   return listEnabledAgencies().map(toPublicAgency);
+}
+
+export type MapAgencyToggles = {
+  showFerry: boolean;
+  showNycFerry: boolean;
+};
+
+export function defaultMapAgencyToggles(): MapAgencyToggles {
+  return {
+    showFerry: getAgency("nyc-dot-siferry").mapVisibleByDefault !== false,
+    showNycFerry: getAgency("nyc-ferry").mapVisibleByDefault === true,
+  };
+}
+
+/** Agency to keep visible while its stop or boat page is open. */
+export function agencyIdForMapReveal(
+  stopId: string | null | undefined,
+  ferryVehicleOpen: boolean,
+): string | null {
+  if (ferryVehicleOpen) return "nyc-ferry";
+  if (!stopId) return null;
+  if (stopId.startsWith("nycf:")) return "nyc-ferry";
+  if (stopId.startsWith("sif:")) return "nyc-dot-siferry";
+  return null;
+}
+
+/**
+ * Shared source of truth for which agencies the main map, boats, and Nearby rows show.
+ * A deep-linked stop or boat can reveal its agency while that page is open.
+ */
+export function agencyShownOnMap(
+  agencyId: string,
+  toggles: MapAgencyToggles,
+  revealAgencyId?: string | null,
+): boolean {
+  const agency = tryGetAgency(agencyId);
+  if (!agency?.enabled) return false;
+  if (agency.mapPresence !== "toggle") return true;
+  if (revealAgencyId === agencyId) return true;
+  if (agencyId === "nyc-dot-siferry") return toggles.showFerry;
+  if (agencyId === "nyc-ferry") return toggles.showNycFerry;
+  return agency.mapVisibleByDefault === true;
 }

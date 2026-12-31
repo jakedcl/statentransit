@@ -14,6 +14,7 @@ import {
   openHomeAt,
   pointIsComfortablyVisible,
   readCamera,
+  showNycFerryLayer,
   tapFerryAt,
   waitForFerryLayers,
 } from "./helpers/ferry";
@@ -56,6 +57,9 @@ test.describe("NYC Ferry", () => {
   });
 
   test("geolocation at St. George shows the NYC Ferry row", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("statentransit.showNycFerry", "1");
+    });
     await openHomeAt(page, NYCFERRY_ST_GEORGE);
     const ferry = page.getByRole("region", { name: "Nearby NYC Ferry" });
     await expect(ferry).toBeVisible({ timeout: 20_000 });
@@ -71,6 +75,9 @@ test.describe("NYC Ferry", () => {
     await expect(page.getByRole("heading", { name: "St. George" })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-nyc-ferry-layer", "on", {
+      timeout: 20_000,
+    });
     await expect(page.getByText("Live · $5.00", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Next boats" })).toBeVisible();
     await expect(page.getByText("Live", { exact: true }).first()).toBeVisible();
@@ -84,6 +91,7 @@ test.describe("NYC Ferry", () => {
   test("tapping a landing shows live and scheduled departures", async ({ page }) => {
     await page.goto("/");
     await waitForFerryLayers(page);
+    await showNycFerryLayer(page);
     await jumpToWithMapPadding(page, ST_GEORGE_AT, 15);
     await waitForMapSettled(page);
     await tapFerryAt(page, ST_GEORGE_AT.lat, ST_GEORGE_AT.lon);
@@ -94,21 +102,36 @@ test.describe("NYC Ferry", () => {
     await expect(page.getByRole("heading", { name: "Next boats" })).toBeVisible();
   });
 
-  test("the layer toggle hides NYC Ferry", async ({ page }) => {
+  test("the layer toggle shows and hides NYC Ferry", async ({ page }) => {
     await page.goto("/");
     const host = page.locator(".network-map-host");
     await waitForFerryLayers(page);
+    await expect.poll(() => ferryLayerIsVisible(page, "nycferry-route-line")).toBe(false);
+    const panel = await openLayersPanel(page);
+    const tracks = await panel.locator(".ui-switch__track").evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().right),
+    );
+    expect(tracks.length).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...tracks) - Math.min(...tracks)).toBeLessThanOrEqual(1);
+    const toggle = panel.getByRole("switch", { name: "Show NYC Ferry" });
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await expect(panel.getByRole("switch", { name: "Show SI Ferry" }).locator("img")).toBeVisible();
+    await expect(toggle.locator("img")).toBeVisible();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(host).toHaveAttribute("data-nyc-ferry-layer", "on");
     await expect.poll(() => ferryLayerIsVisible(page, "nycferry-route-line")).toBe(true);
     await expect.poll(() => ferryLayerIsVisible(page, "nycferry-landing-circles")).toBe(true);
-    const panel = await openLayersPanel(page);
-    const toggle = panel.getByRole("switch", { name: "Show NYC Ferry" });
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await expect(host).toHaveAttribute("data-ferry-layer", "on");
+    await page.reload();
+    await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
+    await expect(host).toHaveAttribute("data-nyc-ferry-layer", "on");
+    const again = await openLayersPanel(page);
+    const saved = again.getByRole("switch", { name: "Show NYC Ferry" });
+    await expect(saved).toHaveAttribute("aria-checked", "true");
+    await saved.click();
     await expect(host).toHaveAttribute("data-nyc-ferry-layer", "off");
     await expect.poll(() => ferryLayerIsVisible(page, "nycferry-route-line")).toBe(false);
-    await expect.poll(() => ferryLayerIsVisible(page, "nycferry-landing-circles")).toBe(false);
-    await expect(host).toHaveAttribute("data-ferry-layer", "on");
   });
 
   test("tapping a visible landing keeps the camera, and closing restores it", async ({
@@ -117,6 +140,7 @@ test.describe("NYC Ferry", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await waitForFerryLayers(page);
+    await showNycFerryLayer(page);
     await jumpToWithMapPadding(page, ST_GEORGE_AT, 15);
     await waitForMapSettled(page);
     await expect.poll(() => pointIsComfortablyVisible(page, ST_GEORGE_AT)).toBe(true);
@@ -141,6 +165,7 @@ test.describe("NYC Ferry", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await waitForFerryLayers(page);
+    await showNycFerryLayer(page);
     await hidePointUnderSheet(page, ST_GEORGE_AT);
     await waitForMapSettled(page);
     await expect.poll(() => pointIsComfortablyVisible(page, ST_GEORGE_AT)).toBe(false);
@@ -170,6 +195,7 @@ test.describe("NYC Ferry", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await waitForFerryLayers(page);
+    await showNycFerryLayer(page);
     await jumpToWithMapPadding(page, BOAT_AT, 15);
     await waitForMapSettled(page);
     await expect.poll(() => pointIsComfortablyVisible(page, BOAT_AT)).toBe(true);

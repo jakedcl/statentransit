@@ -13,6 +13,7 @@ import { followLocation, type DirectionByLocation } from "@config/direction-loca
 import type { TravelDirectionFilter } from "@config/travel-direction-filter";
 import { ARRIVALS_NEAR_MILES } from "@config/arrivals";
 import { DOWNTOWN_HUB } from "@config/downtown-hub.data";
+import { defaultMapAgencyToggles } from "@config/agencies";
 import type { Trip } from "@planner";
 import type { CompactNetworkVehicle } from "../lib/types";
 import { isEmbedSearch } from "../lib/embed-mode";
@@ -22,6 +23,10 @@ import {
   readUserLocation,
   storedOutsideServiceArea,
 } from "../lib/user-location";
+import {
+  persistMapAgencyToggle,
+  readStoredMapAgencyToggles,
+} from "../lib/map-toggles";
 
 export type LatLon = { lat: number; lon: number };
 
@@ -61,9 +66,9 @@ export type SceneState = {
   layersOpen: boolean;
   /** Draw live buses (Layers panel toggle). Default true. */
   showBuses: boolean;
-  /** Draw the Staten Island Ferry line and terminals. Default true. */
+  /** Draw the Staten Island Ferry line and terminals. Default true; persisted. */
   showFerry: boolean;
-  /** Draw NYC Ferry lines, landings, and live boats. Default true. */
+  /** Draw NYC Ferry lines, landings, and live boats. Default false; persisted. */
   showNycFerry: boolean;
   /** NYC Ferry vehicle id shown as selected. */
   selectedFerryVehicleId: string | null;
@@ -134,8 +139,8 @@ export const EMPTY_SCENE: SceneState = {
   focus: null,
   layersOpen: false,
   showBuses: true,
-  showFerry: true,
-  showNycFerry: true,
+  showFerry: defaultMapAgencyToggles().showFerry,
+  showNycFerry: defaultMapAgencyToggles().showNycFerry,
   selectedFerryVehicleId: null,
   showInactiveLines: false,
   showFavoritesOnly: false,
@@ -179,7 +184,7 @@ function embedShowcaseInitialScene(): SceneState {
   };
 }
 
-/** Filters and map toggles are never stored: every visit opens on every line, the way you head. */
+/** Line filters stay session-only. Ferry map toggles restore from the last visit. */
 function initialScene(): SceneState {
   if (typeof window !== "undefined" && isEmbedSearch(window.location.search)) {
     return embedShowcaseInitialScene();
@@ -189,9 +194,12 @@ function initialScene(): SceneState {
     stored && isInSimServiceArea(stored.lat, stored.lon)
       ? { lat: stored.lat, lon: stored.lon }
       : null;
+  const ferryToggles =
+    typeof window !== "undefined" ? readStoredMapAgencyToggles() : defaultMapAgencyToggles();
   return {
     ...EMPTY_SCENE,
     ...followLocation(EMPTY_SCENE, userLocation),
+    ...ferryToggles,
     userLocation,
     userLocationIsCustom: stored ? isCustomUserLocation(stored) : false,
     userLocationAtHub: stored ? isHubUserLocation(stored) : false,
@@ -233,7 +241,15 @@ const SceneContext = createContext<SceneApi | null>(null);
 export function SceneProvider({ children }: { children: ComponentChildren }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialScene);
   const setScene = useCallback(
-    (patch: Partial<SceneState>) => dispatch({ type: "patch", patch }),
+    (patch: Partial<SceneState>) => {
+      if (typeof patch.showFerry === "boolean") {
+        persistMapAgencyToggle("showFerry", patch.showFerry);
+      }
+      if (typeof patch.showNycFerry === "boolean") {
+        persistMapAgencyToggle("showNycFerry", patch.showNycFerry);
+      }
+      dispatch({ type: "patch", patch });
+    },
     [],
   );
   const api = useMemo<SceneApi>(
