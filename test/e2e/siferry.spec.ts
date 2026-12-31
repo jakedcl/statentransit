@@ -319,6 +319,48 @@ test.describe("Staten Island Ferry", () => {
     await expectCameraRestored(page, before);
   });
 
+  test("a boat on the water moves, opens its estimate, and follows the layer toggle", async ({
+    page,
+  }) => {
+    await page.route("**/api/schedule/departures*", (route) => {
+      const stopId = new URL(route.request().url()).searchParams.get("stopId") ?? "sif:stgeorge";
+      const body = departuresFor(stopId);
+      const left = Date.now() - 10 * 60_000;
+      body.departures = [
+        {
+          ...body.departures[0]!,
+          departureTime: new Date(left).toISOString(),
+          arrivalTime: new Date(left + 25 * 60_000).toISOString(),
+        },
+      ];
+      return route.fulfill({ json: body });
+    });
+    await page.goto("/");
+    await waitForFerryMap(page);
+    const host = page.locator(".network-map-host");
+    await expect(host).toHaveAttribute("data-ferry-boats", "2");
+    await jumpToWithMapPadding(page, { lat: 40.672, lon: -74.045 }, 13);
+    await waitForMapSettled(page);
+
+    const boat = page.getByRole("button", { name: /^Ferry to Whitehall\. Left/ });
+    const before = await boat.boundingBox();
+    await expect
+      .poll(async () => {
+        const next = await boat.boundingBox();
+        return Math.hypot(next!.x - before!.x, next!.y - before!.y);
+      })
+      .toBeGreaterThan(0.5);
+
+    await boat.locator(".ferry-boat__hit").click();
+    await expect(page.getByText("Estimated from the schedule, not GPS")).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+
+    const panel = await openLayersPanel(page);
+    await panel.getByRole("switch", { name: "Show SI Ferry" }).click();
+    await expect(page.locator(".ferry-boat")).toHaveCount(0);
+    await expect(page.getByText("Estimated from the schedule, not GPS")).toHaveCount(0);
+  });
+
   test("the layer toggle hides ferries", async ({ page }) => {
     await mockFerrySchedule(page);
     await page.goto("/");

@@ -97,6 +97,7 @@ import {
   nycferryLayersReady,
   setNycferryVehicles,
   siferryLayersReady,
+  siferryLine,
   syncNycferryLayers,
   syncSiferryLayers,
 } from "../lib/ferry-layers";
@@ -125,6 +126,7 @@ import {
   filterLineFeaturesByRoutes,
   filterStopFeaturesByRoutes,
 } from "../lib/map-line-filter";
+import { attachFerryBoats } from "./ferry-boats-overlay";
 import { attachTripOverlay, type TripOverlay } from "./trip-overlay";
 
 /** After a route view (or one home network fit), do not re-fit the network when returning home. */
@@ -1984,6 +1986,16 @@ export default function MapCanvas() {
       .then((payload) => setFerryVehicles(payload.vehicles))
       .catch(() => undefined);
   }, NETWORK_VEHICLES_POLL_MS, [scene.showNycFerry, scene.embedShowcase]);
+
+  // Ferry boats, placed from the schedule (there is no SI Ferry position feed).
+  useEffect(() => {
+    const map = mapRef.current;
+    const host = hostRef.current;
+    // Waiting for the route geometry keeps this to one schedule fetch per visit.
+    if (!mapReady || !map || !host || !travelGeo) return;
+    if (!siferryEnabled() || !scene.showFerry || scene.embedShowcase) return;
+    return attachFerryBoats(map, host, siferryLine(travelGeo));
+  }, [mapReady, travelGeo, scene.showFerry, scene.embedShowcase]);
 
   useEffect(() => {
     if (!mapReady) return;

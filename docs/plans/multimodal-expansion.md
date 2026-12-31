@@ -286,7 +286,7 @@ Extend `scripts/gtfs-refresh-lib.mjs` `GTFS_DATA_FILES` or add `MULTIMODAL_DATA_
 ### Stop / terminal cards
 
 - `/stop/sif:stgeorge` and `/stop/sif:whitehall` reuse stop-card typography. Next 6 boats each way, labelled **Scheduled · Free**, with a 25 min crossing note.
-- No live ferry tracking in Phase 1.
+- No GPS ferry tracking: NYC DOT publishes no vehicle positions. Boats on the map are estimated from scheduled departure and arrival times (`client/lib/ferry-boats.ts`), and tapping one says so. They cost two schedule requests an hour per open map.
 
 ### Trip planner
 
