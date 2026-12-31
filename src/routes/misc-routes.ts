@@ -25,10 +25,12 @@ export function healthHandler(c: MiscCtx) {
       siferry: {
         ok: siferrySchedule.terminals.length === 2,
         builtAt: siferrySchedule.builtAt,
+        feedEndDate: siferrySchedule.feedEndDate,
       },
       nycferry: {
         ok: nycferrySchedule.terminals.some((s) => s.localStopId === "137"),
         builtAt: nycferrySchedule.builtAt,
+        feedEndDate: nycferrySchedule.feedEndDate,
       },
     },
   });

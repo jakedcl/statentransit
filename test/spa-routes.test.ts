@@ -6,6 +6,7 @@ describe("spa route matching", () => {
     expect(isSpaAppPath("/")).toBe(true);
     expect(isSpaAppPath("/plan")).toBe(true);
     expect(isSpaAppPath("/privacy")).toBe(true);
+    expect(isSpaAppPath("/about")).toBe(true);
     expect(isSpaAppPath("/welcome")).toBe(true);
     expect(isSpaAppPath("/stop/404197")).toBe(true);
     expect(isSpaAppPath("/stop/sif:stgeorge")).toBe(true);

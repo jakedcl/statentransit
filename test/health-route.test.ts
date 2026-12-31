@@ -12,5 +12,13 @@ describe("/api/health", () => {
     expect(typeof payload.scheduleBuiltAt).toBe("string");
     expect(typeof payload.scheduleCoverageEnd).toBe("string");
     expect(typeof payload.scheduleReliable).toBe("boolean");
+    const agencies = payload.agencies as {
+      siferry: { builtAt: string; feedEndDate: string };
+      nycferry: { builtAt: string; feedEndDate: string };
+    };
+    expect(agencies.siferry.feedEndDate).toMatch(/^\d{8}$/);
+    expect(agencies.nycferry.feedEndDate).toMatch(/^\d{8}$/);
+    expect(agencies.siferry.builtAt).toBeTruthy();
+    expect(agencies.nycferry.builtAt).toBeTruthy();
   });
 });

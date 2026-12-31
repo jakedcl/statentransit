@@ -40,6 +40,8 @@ function isClientPath(pathname: string): boolean {
     pathname === "/plan" ||
     pathname === "/map" ||
     pathname === "/feedback" ||
+    pathname === "/privacy" ||
+    pathname === "/about" ||
     pathname.startsWith("/stop/") ||
     pathname.startsWith("/route/") ||
     pathname.startsWith("/ferry/")

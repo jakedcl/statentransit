@@ -143,6 +143,7 @@ export function WelcomeView({ onEnterApp }: WelcomeViewProps) {
               {WELCOME_TRUST_LINE}
             </p>
             <nav class="welcome-footer__links" aria-label="Legal and feedback">
+              <a href="/about">About</a>
               <a href="/privacy">Privacy</a>
               <a href="/feedback">Feedback</a>
             </nav>

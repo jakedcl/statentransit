@@ -79,6 +79,26 @@ test("planner has no serious or critical axe violations with empty fields, sugge
   await expectAxeClear(page, "result");
 });
 
+test("about page has no serious or critical axe violations", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockNetworkMapApi(page);
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        fixtureMode: false,
+        scheduleCoverageEnd: "20270327",
+        agencies: {
+          siferry: { feedEndDate: "20280117" },
+          nycferry: { feedEndDate: "20271231" },
+        },
+      },
+    }),
+  );
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
+  await expectAxeClear(page, "about");
+});
+
 test("From remains editable while location is pending, and Tab closes its popup", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.geolocation.getCurrentPosition = () => {};
