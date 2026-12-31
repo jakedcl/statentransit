@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { routeMapColor } from "../../config/route-palette";
+import { INACTIVE_LINE_COLOR, inactiveRouteColor } from "../../client/lib/route-line-colors";
 import { mockNetworkMapApi, routeDirectionShape } from "./helpers/mock-network-map-api";
 import { fireMapClickAt } from "./helpers/map-click";
 import { setShowIdleLines } from "./helpers/layers-panel";
@@ -7,6 +9,15 @@ import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-view
 
 
 type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
+
+/** Distinct base-line colors in the map's line source. */
+async function mapLineColors(page: Page): Promise<string[]> {
+  return page.evaluate((layerId) => {
+    const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
+    const source = map.getLayer(layerId)!.source;
+    return [...new Set(map.querySourceFeatures(source).map((f) => String(f.properties.lc)))];
+  }, "network-line-base");
+}
 
 const IDLE_CHIP_BG = "rgb(188, 199, 216)";
 
@@ -104,6 +115,12 @@ test.describe("line colors by service", () => {
     await idle.click();
     await expect(idle).toHaveAttribute("aria-pressed", "true");
     await expect(host).toHaveAttribute("data-line-filter", "SIM1");
+    // The picked line is colored on the map, while its chip stays grey.
+    await expect.poll(() => mapLineColors(page)).toEqual([inactiveRouteColor(routeMapColor("SIM1"))]);
+    await expect(idle).toHaveClass(/layers-line--idle/);
+    // With nothing picked, idle lines go back to grey.
+    await panel.getByRole("button", { name: "Show all lines" }).click();
+    await expect.poll(() => mapLineColors(page)).toContain(INACTIVE_LINE_COLOR);
   });
 
   test("with both feeds unknown, nothing is grey", async ({ page }) => {
