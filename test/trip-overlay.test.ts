@@ -5,35 +5,16 @@ import {
   tripRouteLabel,
   type OverlayTrip,
 } from "../client/shell/trip-overlay.ts";
-import type { TripPlanOption } from "../client/lib/types.ts";
 
-const option = {
+const trip: OverlayTrip = {
+  id: "SIM33C",
   routeShortName: "SIM33C",
-  directionId: 0,
-  patternId: "test",
-  boardStopId: "1",
-  boardStopName: "E 23 ST/BROADWAY",
-  alightStopId: "2",
-  alightStopName: "VICTORY BLVD/WILLOWBROOK PARK",
   boardLat: 40.741,
   boardLon: -73.9897,
   alightLat: 40.608772,
   alightLon: -74.153263,
-  walkToMinutes: 4,
-  rideMinutesEstimate: 51,
-  walkFromMinutes: 9,
-  waitMinutes: 4,
-  waitSource: "scheduled",
-  totalMinutesEstimate: 68,
-  nextArrivals: [],
-  pathStopIds: ["1", "2"],
-  pathCoords: [],
-  walkToMeters: 200,
-  walkFromMeters: 400,
-} satisfies TripPlanOption;
-
-const trip: OverlayTrip = {
-  option,
+  boardStopName: "E 23 St / Broadway",
+  alightStopName: "Victory Blvd / Willowbrook Park",
   start: { lat: 40.741, lon: -73.9897 },
   end: { lat: 40.608772, lon: -74.153263 },
 };
@@ -42,7 +23,8 @@ describe("tripFrameKey", () => {
   it("stays the same when a refresh only changes the board stop", () => {
     const refreshed: OverlayTrip = {
       ...trip,
-      option: { ...option, boardStopId: "9", boardLat: 40.74, boardLon: -73.99 },
+      boardLat: 40.74,
+      boardLon: -73.99,
     };
     expect(tripFrameKey(refreshed)).toBe(tripFrameKey(trip));
   });
@@ -54,9 +36,7 @@ describe("tripFrameKey", () => {
     expect(tripFrameKey({ ...trip, end: { lat: 40.61, lon: -74.15 } })).not.toBe(
       tripFrameKey(trip),
     );
-    expect(
-      tripFrameKey({ ...trip, option: { ...option, routeShortName: "SIM31" } }),
-    ).not.toBe(tripFrameKey(trip));
+    expect(tripFrameKey({ ...trip, id: "SIM31" })).not.toBe(tripFrameKey(trip));
   });
 });
 

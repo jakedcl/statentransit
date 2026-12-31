@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { TripPlanOption } from "../../client/lib/types";
 import {
   mockGtfsGeoNearbyStops,
   mockNetworkMapApi,
   NETWORK_MAP_LINES_JSON,
   stubLiveBoardVehicles,
 } from "./helpers/mock-network-map-api";
+import { mockPlannerTrip } from "./helpers/mock-planner";
 import { waitForMapSettled, waitForNetworkMapLines } from "./helpers/network-map-ready";
 import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-viewport-padding";
 import { touchSwipe } from "./helpers/sheet-touch";
@@ -225,79 +225,13 @@ test.describe("camera stays stable across open and close", () => {
   });
 });
 
-const PLAN_START = { latitude: 40.741, longitude: -73.9897 };
-const PLAN_END = { label: "College of Staten Island", lat: 40.608772, lon: -74.153263 };
-const PLAN_TRIP: TripPlanOption = {
-  routeShortName: "SIM33C",
-  directionId: 0,
-  patternId: "test",
-  boardStopId: "1",
-  boardStopName: "E 23 ST/BROADWAY",
-  alightStopId: "2",
-  alightStopName: "VICTORY BLVD/WILLOWBROOK PARK",
-  boardLat: PLAN_START.latitude,
-  boardLon: PLAN_START.longitude,
-  alightLat: PLAN_END.lat,
-  alightLon: PLAN_END.lon,
-  walkToMinutes: 4,
-  rideMinutesEstimate: 51,
-  walkFromMinutes: 9,
-  waitMinutes: 4,
-  waitSource: "scheduled",
-  totalMinutesEstimate: 68,
-  nextArrivals: [],
-  pathStopIds: ["1", "2"],
-  pathCoords: [
-    { lat: PLAN_START.latitude, lon: PLAN_START.longitude, name: "Board" },
-    { lat: 40.677, lon: -74.003, name: "Via" },
-    { lat: PLAN_END.lat, lon: PLAN_END.lon, name: "Alight" },
-  ],
-  walkToMeters: 200,
-  walkFromMeters: 400,
-};
-
 async function mockPlanApis(page: Page) {
-  await mockNetworkMapApi(page);
-  await page.context().setGeolocation(PLAN_START);
-  await page.context().grantPermissions(["geolocation"]);
-  await page.route("**/api/routes/nearby?*", (route) =>
-    route.fulfill({ json: { placeLabel: "Flatiron", results: [] } }),
-  );
-  await page.route("**/api/geocode/stops?*", (route) =>
-    route.fulfill({ json: { results: [] } }),
-  );
-  await page.route("**/api/geocode?*", (route) =>
-    route.fulfill({ json: { results: [PLAN_END] } }),
-  );
-  await page.route("**/api/trip/plan?*", (route) =>
-    route.fulfill({
-      json: {
-        options: [
-          PLAN_TRIP,
-          { ...PLAN_TRIP, routeShortName: "SIM31", totalMinutesEstimate: 78, pathCoords: [] },
-        ],
-      },
-    }),
-  );
-  await page.route("**/api/routes/*/vehicles", (route) =>
-    route.fulfill({ json: { vehicles: [] } }),
-  );
-  await page.route("**/api/vehicles", (route) =>
-    route.fulfill({
-      json: {
-        asOf: "2026-12-02T12:00:00.000Z",
-        fetchedAt: "2026-12-02T12:00:00.000Z",
-        source: "fixture",
-        vehicles: [],
-        routes: [],
-      },
-    }),
-  );
+  await mockPlannerTrip(page);
 }
 
 async function chooseCollege(page: Page) {
-  await page.getByLabel("To", { exact: true }).fill("College");
-  await page.getByRole("option", { name: /college of staten island/i }).click();
+  await page.getByLabel("To", { exact: true }).fill("Midtown");
+  await page.getByRole("option", { name: /W 42 St/i }).click();
 }
 
 async function tripClearsCard(page: Page) {
@@ -355,7 +289,7 @@ test.describe("trip camera frames once", () => {
     const before = await readCamera(page);
 
     await chooseCollege(page);
-    await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM33C");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM4");
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
     await waitForMapSettled(page);
     const framed = await readCamera(page);
@@ -374,7 +308,7 @@ test.describe("trip camera frames once", () => {
     await waitForMapSettled(page);
     const panned = await readCamera(page);
 
-    await page.getByRole("button", { name: /SIM33C/i }).click();
+    await page.getByRole("button", { name: /SIM4/i }).click();
     await waitForMapSettled(page);
     expectCameraClose(await readCamera(page), panned);
     expect((await readCamera(page)).anim).toBe(panned.anim);
@@ -397,10 +331,10 @@ test.describe("trip camera frames once", () => {
     });
     await page.goto("/plan");
     await chooseCollege(page);
-    await expect(page.getByRole("button", { name: /SIM33C/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /SIM4/i })).toBeVisible();
     releaseLines?.();
     await waitForNetworkMapLines(page);
-    await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM33C");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM4");
     await expect(page.locator(".sheet")).toHaveAttribute("data-snap", "half");
     await waitForMapSettled(page);
     const framed = await readCamera(page);
@@ -438,7 +372,7 @@ test.describe("trip camera frames once", () => {
     await page.goto("/plan");
     await waitForNetworkMapLines(page);
     await chooseCollege(page);
-    await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM33C");
+    await expect(page.locator(".network-map-host")).toHaveAttribute("data-trip-route", "SIM4");
     await waitForMapSettled(page);
     await expect.poll(() => tripClearsCard(page), { timeout: 15_000 }).toBe(true);
     const pads = await readMapPaddingPair(page);

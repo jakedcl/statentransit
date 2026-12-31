@@ -1,4 +1,5 @@
 import { formatDistanceImperial } from "./distance-format.ts";
+import type { Diagnosis } from "../shared/planner/types.ts";
 import type { NearestScopedStop, NoStopsNearbyEnd } from "./trip-planner.ts";
 
 export type TripPlanNoRouteReason =
@@ -6,6 +7,102 @@ export type TripPlanNoRouteReason =
   | "no_stops_nearby"
   | "schedule_unavailable"
   | undefined;
+
+export type MappedDiagnosis = {
+  reason: TripPlanNoRouteReason;
+  noStopsNearbyEnd: NoStopsNearbyEnd | undefined;
+  nearestOriginStop: NearestScopedStop | null;
+  nearestDestStop: NearestScopedStop | null;
+  nextServiceAt: string | null;
+};
+
+function nearestFromDiagnosis(
+  near: Diagnosis["nearestStart"],
+): NearestScopedStop | null {
+  if (!near) return null;
+  return {
+    stopId: near.stop.id,
+    stopName: near.stop.name,
+    lat: near.stop.lat,
+    lon: near.stop.lon,
+    distanceMeters: near.distance,
+    walkMinutes: 0,
+    routes: [],
+  };
+}
+
+/** Map engine `diagnose` reasons onto the existing no-route copy. */
+export function mapDiagnosis(
+  diagnosis: Diagnosis | null,
+  scheduleUnavailable: boolean,
+): MappedDiagnosis {
+  if (scheduleUnavailable) {
+    return {
+      reason: "schedule_unavailable",
+      noStopsNearbyEnd: undefined,
+      nearestOriginStop: null,
+      nearestDestStop: null,
+      nextServiceAt: null,
+    };
+  }
+  if (!diagnosis) {
+    return {
+      reason: undefined,
+      noStopsNearbyEnd: undefined,
+      nearestOriginStop: null,
+      nearestDestStop: null,
+      nextServiceAt: null,
+    };
+  }
+  const nearestOriginStop = nearestFromDiagnosis(diagnosis.nearestStart);
+  const nearestDestStop = nearestFromDiagnosis(diagnosis.nearestEnd);
+  if (diagnosis.reason === "no_stops_start") {
+    return {
+      reason: "no_stops_nearby",
+      noStopsNearbyEnd: "start",
+      nearestOriginStop,
+      nearestDestStop,
+      nextServiceAt: null,
+    };
+  }
+  if (diagnosis.reason === "no_stops_end") {
+    return {
+      reason: "no_stops_nearby",
+      noStopsNearbyEnd: "destination",
+      nearestOriginStop,
+      nearestDestStop,
+      nextServiceAt: null,
+    };
+  }
+  if (diagnosis.reason === "no_stops_both") {
+    return {
+      reason: "no_stops_nearby",
+      noStopsNearbyEnd: "both",
+      nearestOriginStop,
+      nearestDestStop,
+      nextServiceAt: null,
+    };
+  }
+  if (diagnosis.reason === "not_running") {
+    return {
+      reason: "not_running",
+      noStopsNearbyEnd: undefined,
+      nearestOriginStop,
+      nearestDestStop,
+      nextServiceAt:
+        diagnosis.nextServiceAt != null
+          ? new Date(diagnosis.nextServiceAt).toISOString()
+          : null,
+    };
+  }
+  return {
+    reason: undefined,
+    noStopsNearbyEnd: undefined,
+    nearestOriginStop,
+    nearestDestStop,
+    nextServiceAt: null,
+  };
+}
 
 function noStopsNearbyLead(whichEnd: NoStopsNearbyEnd | undefined): string {
   if (whichEnd === "start") {

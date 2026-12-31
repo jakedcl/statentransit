@@ -33,9 +33,8 @@ async function mockPlannerGeocode(page: import("@playwright/test").Page) {
       }),
     });
   });
-  await page.route("**/api/trip/plan?*", (route) =>
-    route.fulfill({ json: { options: [], limits: {} } }),
-  );
+  const { mockPlanner } = await import("./helpers/mock-planner");
+  await mockPlanner(page);
 }
 
 test.describe("trip planner search dismiss", () => {

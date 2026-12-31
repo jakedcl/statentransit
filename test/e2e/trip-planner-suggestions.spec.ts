@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockGtfsGeoNearbyStops } from "./helpers/mock-network-map-api";
+import { mockPlanner } from "./helpers/mock-planner";
 
 test("where-to from arrivals opens planner and plans on first suggestion", async ({
   page,
@@ -26,9 +27,9 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
       body: JSON.stringify({
         results: [
           {
-            label: "33 SAWYER AVENUE, Staten Island, NY, USA",
-            lat: 40.63367,
-            lon: -74.1156,
+            label: "W 42 ST / 8 AV, Manhattan, NY, USA",
+            lat: 40.757575,
+            lon: -73.990464,
             source: "geosearch",
           },
         ],
@@ -42,51 +43,20 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
         direction: "to_city",
         asOf: new Date().toISOString(),
         results: [],
-        placeLabel: "Saint George, Staten Island",
+        placeLabel: "Eltingville Transit Center",
         userOnStatenIsland: true,
       }),
     });
   });
-  await page.route("**/api/trip/plan?*", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        options: [
-          {
-            routeShortName: "SIM3",
-            walkToMinutes: 8,
-            walkFromMinutes: 10,
-            stopCount: 14,
-            boardStopName: "5 AV/W 40 ST",
-            alightStopName: "VICTORY BLVD/WESTCOTT BLVD",
-            waitMinutes: 5,
-            rideMinutesEstimate: 30,
-            totalMinutesEstimate: 53,
-            nextArrivals: [{ routeShortName: "SIM3", minutesAway: 5, destinationName: "MIDTOWN via 6 AV" }],
-            pathCoords: [],
-            pathStopIds: [],
-            directionId: 1,
-            patternId: "x",
-            boardStopId: "1",
-            alightStopId: "2",
-            boardLat: 40.75,
-            boardLon: -73.98,
-            alightLat: 40.62,
-            alightLon: -74.12,
-          },
-        ],
-        limits: { destWalkMaxMiles: 0.4, monitoredBoardStops: 5 },
-      }),
-    });
-  });
+  await mockPlanner(page);
+  await page.clock.setFixedTime(new Date("2027-01-05T11:55:00.000Z"));
 
   await page.addInitScript(() => {
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({
-        lat: 40.643,
-        lon: -74.074,
+        lat: 40.560594,
+        lon: -74.171242,
         at: new Date().toISOString(),
       }),
     );
@@ -97,16 +67,16 @@ test("where-to from arrivals opens planner and plans on first suggestion", async
   await page.goto("/");
   await page.locator("#where-to").click();
   await expect(page).toHaveURL(/\/plan\?to=1/);
-  await page.locator("#trip-end").fill("33 sawyer");
+  await page.locator("#trip-end").fill("midtown");
   await expect(page.locator(".plan-suggestions")).toBeVisible({
     timeout: 5000,
   });
   await expect(
-    page.getByRole("option", { name: /33 Sawyer Avenue/i }),
+    page.getByRole("option", { name: /W 42 St/i }),
   ).toBeVisible();
-  await page.getByRole("option", { name: /33 Sawyer Avenue/i }).click();
+  await page.getByRole("option", { name: /W 42 St/i }).click();
   await expect(
-    page.locator(`[role='listitem']:has([data-route="SIM3"])`),
+    page.locator(`article.plan-result:has([data-route="SIM4"])`),
   ).toBeVisible({
     timeout: 5000,
   });
@@ -234,34 +204,36 @@ test("no route shows state block", async ({ page }) => {
       }),
     });
   });
-  await page.route("**/api/trip/plan?*", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        asOf: new Date().toISOString(),
-        options: [],
-        noGoodRoute: true,
-        scheduleReliable: true,
-        reason: "not_running",
-        nextServiceAt: new Date(Date.now() + 2 * 24 * 3600_000).toISOString(),
-        message: "No good direct SIM route to this destination",
-        limits: { monitoredBoardStops: 5 },
-      }),
-    });
-  });
+  await mockPlanner(page);
+  await page.clock.setFixedTime(new Date("2027-01-05T16:00:00.000Z"));
   await page.addInitScript(() => {
     localStorage.setItem(
       "statentransit.userLocation",
       JSON.stringify({
-        lat: 40.643,
-        lon: -74.074,
+        lat: 40.560594,
+        lon: -74.171242,
         at: new Date().toISOString(),
       }),
     );
   });
+  await page.route(/\/api\/geocode\?/, async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        results: [
+          {
+            label: "W 42 ST / 8 AV, Manhattan, NY, USA",
+            lat: 40.757575,
+            lon: -73.990464,
+            source: "geosearch",
+          },
+        ],
+      }),
+    });
+  });
   await page.goto("/plan");
-  await page.locator("#trip-end").fill("liberty");
-  await page.getByRole("option", { name: /Liberty St/i }).click();
+  await page.locator("#trip-end").fill("midtown");
+  await page.getByRole("option", { name: /W 42 St/i }).click();
   await expect(page.locator(".state-block__msg")).toContainText(
     /No direct SIM for this trip/i,
     { timeout: 8000 },
@@ -310,11 +282,7 @@ test("offline banner on plan page", async ({ page }) => {
   await page.route("**/api/geocode*", (route) =>
     route.fulfill({ json: { results: [] } }),
   );
-  await page.route("**/api/trip/plan*", (route) =>
-    route.fulfill({
-      json: { asOf: new Date().toISOString(), options: [] },
-    }),
-  );
+  await mockPlanner(page);
   await page.goto("/plan");
   await expect(page.getByText(/offline/i)).toBeVisible();
 });

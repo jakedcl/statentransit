@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ResultCard, ResultCardSkeleton } from "../components/plan/ResultCard";
+import type { Trip } from "@planner";
+import { TripCard, TripCardSkeleton } from "../components/plan/TripCard";
 import { useSheet, useSheetSnap } from "../shell/BottomSheet";
 import { LayersToggleButton } from "../shell/layers-toggle";
 import { useSheetHeaderTools } from "../shell/SheetHeaderTools";
@@ -15,15 +16,19 @@ import { StateBlock } from "../components/ui/StateBlock";
 import { formatNextService, formatNyTime } from "../lib/format";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useSearchListboxDismiss } from "../hooks/useSearchListboxDismiss";
+import { useTripVehicles } from "../hooks/useTripVehicles";
+import { useAdaptivePolling } from "../hooks/useAdaptivePolling";
 import {
   fetchGeocodeSearch,
   fetchHealth,
   fetchStopSuggestions,
-  fetchTripPlan,
 } from "../lib/api";
 import { geocodeFocusForPlanner } from "@config/planner-suggestions";
 import { isInSimServiceArea } from "@config/sim-service-area";
-import { tripPlanNoRouteDetail } from "@config/trip-plan-messages";
+import {
+  mapDiagnosis,
+  tripPlanNoRouteDetail,
+} from "@config/trip-plan-messages";
 import { ferryPlannerHint } from "@config/multimodal-hubs";
 import { spin, tradePlaces } from "../lib/motion";
 import { titleCaseMtaLabel } from "../lib/mta-label";
@@ -34,8 +39,9 @@ import {
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
 import { readCurrentPosition, resolvePlaceAt } from "../lib/trip-start-location";
-import { dedupeTripPlanOptions } from "@config/trip-plan-display-dedupe";
-import type { NearestScopedStop, TripPlanOption } from "../lib/types";
+import { PLAN_REFRESH_MS, runPlan } from "../lib/plan-run";
+import { rideView } from "../lib/plan-trip";
+import type { NearestScopedStop } from "../lib/types";
 import type { NoStopsNearbyEnd } from "@config/trip-planner";
 import {
   isCustomUserLocation,
@@ -64,8 +70,6 @@ type TripField = "start" | "end";
 type Lookup = { field: TripField; query: string };
 const SUGGESTIONS_ID = "plan-suggestions";
 
-const MAX_OPTIONS = 3;
-
 export function PlanView() {
   const offline = useOnlineStatus();
   const [start, setStart] = useState<Endpoint>(emptyEndpoint());
@@ -80,9 +84,11 @@ export function PlanView() {
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
   >("idle");
-  const [options, setOptions] = useState<TripPlanOption[]>([]);
-  const [selected, setSelected] = useState<TripPlanOption | null>(null);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lastPlanAt, setLastPlanAt] = useState<string | null>(null);
+  const [staleTimesAt, setStaleTimesAt] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState("");
   const [nextService, setNextService] = useState<string | null>(null);
   const [noRouteReason, setNoRouteReason] = useState<
     "not_running" | "no_stops_nearby" | "schedule_unavailable" | undefined
@@ -96,6 +102,12 @@ export function PlanView() {
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const locationRequest = useRef(0);
   const planRequest = useRef(0);
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
+  const tripsRef = useRef<Trip[]>([]);
+  tripsRef.current = trips;
+  const lastPlanAtRef = useRef<string | null>(null);
+  lastPlanAtRef.current = lastPlanAt;
 
   const locateStart = useCallback(async (
     stored: StoredUserLocation | null,
@@ -241,62 +253,127 @@ export function PlanView() {
     };
   };
 
-  const runPlan = useCallback(async (from: Endpoint, to: Endpoint) => {
+  const applyPlan = useCallback((
+    result: Awaited<ReturnType<typeof runPlan>>,
+    background: boolean,
+  ) => {
+    const mapped = mapDiagnosis(result.diagnosis, result.scheduleUnavailable);
+    const nextTrips = result.plan.trips;
+    const previousId = selectedIdRef.current;
+    const kept = previousId ? nextTrips.find((trip) => trip.id === previousId) : null;
+    const nextSelected = kept ?? nextTrips[0] ?? null;
+    if (background && previousId && !kept && nextSelected) {
+      setStatusNote("The selected trip is no longer available. Showing the first trip.");
+    } else if (!background) {
+      setStatusNote("");
+    }
+    const nextLine =
+      !nextTrips.length &&
+      !result.scheduleUnavailable &&
+      mapped.reason === "not_running" &&
+      mapped.nextServiceAt
+        ? formatNextService(mapped.nextServiceAt)
+        : null;
+    setNextService(nextLine);
+    setNoRouteReason(!nextTrips.length ? mapped.reason : undefined);
+    setNearestOriginStop(mapped.nearestOriginStop);
+    setNearestDestStop(mapped.nearestDestStop);
+    setNoStopsNearbyEnd(mapped.noStopsNearbyEnd);
+    setTrips(nextTrips);
+    setSelectedId(nextSelected?.id ?? null);
+    if (result.scheduleUnavailable) {
+      setPhase("no-route");
+      return;
+    }
+    if (result.plan.samePlace) {
+      setPhase("idle");
+      return;
+    }
+    setPhase(nextTrips.length ? "results" : "no-route");
+  }, []);
+
+  const planTrip = useCallback(async (
+    from: Endpoint,
+    to: Endpoint,
+    background: boolean,
+  ) => {
     const request = ++planRequest.current;
-    setOptions([]);
-    setSelected(null);
-    setNextService(null);
-    setNoRouteReason(undefined);
-    setNearestOriginStop(null);
-    setNearestDestStop(null);
-    setNoStopsNearbyEnd(undefined);
     if (!isReady(from) || !isReady(to)) {
+      setTrips([]);
+      setSelectedId(null);
+      setNextService(null);
+      setNoRouteReason(undefined);
+      setNearestOriginStop(null);
+      setNearestDestStop(null);
+      setNoStopsNearbyEnd(undefined);
+      setStaleTimesAt(null);
       setPhase("idle");
       return;
     }
 
-    setPhase("loading");
-    try {
-      const payload = await fetchTripPlan(from.lat, from.lon, to.lat, to.lon);
-      if (request !== planRequest.current) return;
-      const nextOptions = dedupeTripPlanOptions(
-        payload.options,
-      ).slice(0, MAX_OPTIONS) as TripPlanOption[];
-      setLastPlanAt(new Date().toISOString());
-      const reliable = payload.scheduleReliable !== false;
-      setScheduleReliable(reliable);
-      const nextLine =
-        !nextOptions.length &&
-        reliable &&
-        payload.reason === "not_running" &&
-        payload.nextServiceAt
-          ? formatNextService(payload.nextServiceAt)
-          : null;
-      setNextService(nextLine);
-      setNoRouteReason(
-        !nextOptions.length && payload.reason ? payload.reason : undefined,
-      );
-      setNearestOriginStop(payload.nearestOriginStop ?? null);
-      setNearestDestStop(payload.nearestDestinationStop ?? null);
-      setNoStopsNearbyEnd(payload.noStopsNearbyEnd);
-      setOptions(nextOptions);
-      setSelected(nextOptions[0] ?? null);
-      setPhase(nextOptions.length ? "results" : "no-route");
-    } catch {
-      if (request === planRequest.current) setPhase("error");
+    if (!background) {
+      setTrips([]);
+      setSelectedId(null);
+      setNextService(null);
+      setNoRouteReason(undefined);
+      setNearestOriginStop(null);
+      setNearestDestStop(null);
+      setNoStopsNearbyEnd(undefined);
+      setStaleTimesAt(null);
+      setPhase("loading");
     }
-  }, []);
+
+    try {
+      const result = await runPlan({
+        from: { lat: from.lat, lon: from.lon },
+        to: { lat: to.lat, lon: to.lon },
+        at: Date.now(),
+      });
+      if (request !== planRequest.current) return;
+      if (
+        background &&
+        tripsRef.current.length > 0 &&
+        !result.scheduleUnavailable &&
+        !result.live &&
+        result.plan.trips.length > 0
+      ) {
+        setStaleTimesAt(lastPlanAtRef.current ?? new Date().toISOString());
+        return;
+      }
+      setLastPlanAt(new Date().toISOString());
+      setStaleTimesAt(null);
+      applyPlan(result, background);
+    } catch {
+      if (request !== planRequest.current) return;
+      if (background && tripsRef.current.length) {
+        setStaleTimesAt(lastPlanAtRef.current ?? new Date().toISOString());
+        return;
+      }
+      setPhase("error");
+    }
+  }, [applyPlan]);
 
   useEffect(() => {
-    void runPlan(start, end);
+    void planTrip(start, end, false);
     return () => { planRequest.current += 1; };
-  }, [start, end, runPlan]);
+  }, [start, end, planTrip]);
+
+  const canRefresh = isReady(start) && isReady(end) && (phase === "results" || phase === "no-route");
+  useAdaptivePolling(
+    async () => {
+      if (!canRefresh) return;
+      await planTrip(start, end, true);
+    },
+    PLAN_REFRESH_MS,
+    [canRefresh, start.lat, start.lon, end.lat, end.lon],
+    false,
+  );
 
   const wasOffline = useRef(offline);
   useEffect(() => {
-    if (wasOffline.current && !offline) void runPlan(start, end);
+    if (wasOffline.current && !offline) void planTrip(start, end, trips.length > 0);
     wasOffline.current = offline;
-  }, [offline, runPlan, start, end]);
+  }, [offline, planTrip, start, end, trips.length]);
 
   const applySuggestion = (field: TripField, item: TripPlannerSuggestion) => {
     const label = suggestionDisplayLabel(item);
@@ -392,18 +469,19 @@ export function PlanView() {
     spin(document.querySelector(".plan-swap-btn svg"), 180);
   };
 
+  const selected = trips.find((trip) => trip.id === selectedId) ?? trips[0] ?? null;
   const mappedTrip = selected && isReady(start) && isReady(end) && phase === "results"
     ? selected : null;
+  const tripVehicles = useTripVehicles(mappedTrip);
 
-  // The trip is drawn on the shared map (shell/trip-overlay.ts). Full sheet while
-  // choosing the destination, half once a trip is on the map so the map is visible.
   const sceneTrip = useMemo<SceneTrip | null>(
-    () => (mappedTrip ? { option: mappedTrip, start, end } : null),
+    () => (mappedTrip ? { id: mappedTrip.id, trip: mappedTrip, start, end } : null),
     [mappedTrip, start, end],
   );
   useSceneFields({
     trip: sceneTrip,
-    selectedRoute: sceneTrip?.option.routeShortName ?? null,
+    tripVehicles: sceneTrip ? tripVehicles.compact : null,
+    selectedRoute: sceneTrip ? rideView(sceneTrip.trip).routeShortName : null,
     selectedBusId: null,
   });
   useSheetSnap(mappedTrip ? "half" : "full");
@@ -453,14 +531,27 @@ export function PlanView() {
     document.getElementById("trip-start")?.focus();
   };
 
+  const earliestArrive = trips[0]?.arrive;
+  const showArrivesFirst =
+    trips.length > 1 &&
+    earliestArrive != null &&
+    trips.filter((trip) => trip.arrive === earliestArrive).length === 1;
+
   return (
     <section class="plan-page plan-panel" aria-label="Trip planner">
       {offline ? (
         <div class="plan-banner-slot">
           <Banner>
-            {lastPlanAt && options.length > 0
+            {lastPlanAt && trips.length > 0
               ? `Offline · times from ${formatNyTime(lastPlanAt)}`
               : "Offline · trip planning needs a connection"}
+          </Banner>
+        </div>
+      ) : null}
+      {staleTimesAt && trips.length > 0 ? (
+        <div class="plan-banner-slot">
+          <Banner>
+            {`Times from ${formatNyTime(staleTimesAt)}`}
           </Banner>
         </div>
       ) : null}
@@ -525,6 +616,7 @@ export function PlanView() {
 
       <span class="sr-only" role="status" aria-live="polite">
         {currentResponse ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
+        {statusNote}
       </span>
       <ul
         id={SUGGESTIONS_ID}
@@ -570,7 +662,11 @@ export function PlanView() {
 
       {phase === "no-route" ? (
         <StateBlock
-          message="No direct SIM for this trip."
+          message={
+            noRouteReason === "schedule_unavailable"
+              ? "Trip times are unavailable right now."
+              : "No direct SIM for this trip."
+          }
           detail={noRouteDetail}
           action={
             <div class="state-block__actions">
@@ -615,26 +711,30 @@ export function PlanView() {
         <StateBlock
           message="Couldn’t plan this trip."
           action={
-            <Button onClick={() => void runPlan(start, end)}>
+            <Button onClick={() => void planTrip(start, end, false)}>
               Retry
             </Button>
           }
         />
       ) : null}
 
-      {phase === "loading" || options.length > 0 ? (
-        <div class="plan-results" role="list" aria-busy={phase === "loading"}>
+      {phase === "loading" || trips.length > 0 ? (
+        <div class="plan-results" aria-busy={phase === "loading"}>
           {phase === "loading" ? (
             <>
-              <ResultCardSkeleton />
-              <ResultCardSkeleton />
+              <TripCardSkeleton />
+              <TripCardSkeleton />
             </>
-          ) : options.map((opt) => (
-            <ResultCard
-              key={`${opt.routeShortName}-${opt.boardStopId}-${opt.alightStopId}`}
-              option={opt}
-              selected={selected === opt}
-              onSelect={() => setSelected(opt)}
+          ) : trips.map((trip) => (
+            <TripCard
+              key={trip.id}
+              trip={trip}
+              start={start}
+              end={end}
+              selected={selected?.id === trip.id}
+              arrivesFirst={showArrivesFirst && trip.arrive === earliestArrive}
+              vehicles={selected?.id === trip.id ? tripVehicles.approaching : []}
+              onSelect={() => setSelectedId(trip.id)}
             />
           ))}
         </div>
