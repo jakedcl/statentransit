@@ -37,11 +37,15 @@ async function assertOutOfAreaExperience(page: Page, label: string) {
   expect(panelBox).not.toBeNull();
   expect(noteBox).not.toBeNull();
   expect(noteBox!.width).toBeLessThanOrEqual(panelBox!.width + 2);
-  await expect(page.locator(".network-map-host .network-user-location")).toHaveCount(0);
 
   await waitForNetworkMapLines(page);
   await waitE2eMapPaddingReady(page);
   await waitForMapSettled(page);
+
+  // The only dot is the downtown spot being shown, never the far-away GPS fix.
+  await expect(page.locator(".network-map-host .network-custom-location")).toHaveCount(1);
+  await expect(page.locator(".network-map-host .map-marker-user-location")).toHaveCount(0);
+  await expect(page.locator(".network-map-host .network-user-location")).toHaveCount(1);
 
   const camera = await page.evaluate(() => {
     const host = document.querySelector(".network-map-host") as MapHost | null;
