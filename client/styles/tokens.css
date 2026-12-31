@@ -35,7 +35,7 @@
   /* Color — map */
   --c-map-water: #bcd5f0;
   --c-map-land: #ffffff;
-  /* You are here: dot, pin and rings (LOCATION_BLUE in client/lib/location-rings.ts). */
+  /* You are here: dot, wave and accuracy ring (LOCATION_BLUE in client/lib/location-rings.ts). */
   --c-map-location: #1a73f0;
 
   /* Semantic surface roles */

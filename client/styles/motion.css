@@ -159,7 +159,7 @@
     animation-delay: 90ms;
   }
 
-  /* Map: one ring around the stop you picked, and the pin drops in. The markers themselves are
+  /* Map: one ring around the stop you picked. The markers themselves are
      placed by MapLibre with `transform`, so only their insides move. */
   .scene-stop-marker--picked::after {
     content: "";
@@ -169,10 +169,6 @@
     border: 3px solid var(--c-accent);
     opacity: 0;
     animation: st-ring 0.6s var(--ease-standard);
-  }
-
-  .network-location-pick svg {
-    animation: st-pin-drop 0.32s var(--ease-spring) backwards;
   }
 
   /* --- Leave (useLingering in lib/motion.ts keeps these mounted for it) --- */
@@ -240,12 +236,5 @@
   to {
     opacity: 0;
     transform: scale(2);
-  }
-}
-
-@keyframes st-pin-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-14px);
   }
 }

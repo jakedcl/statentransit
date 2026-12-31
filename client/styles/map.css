@@ -129,7 +129,7 @@
   pointer-events: none;
 }
 
-/* While you pick a new spot, the old one stays for reference: gray and under the new pin. */
+/* While you pick a new spot, the old one stays for reference: gray and under the new dot. */
 .shell:has(.network-location-pick) .map-marker-custom-location {
   z-index: 4999999;
   filter: grayscale(1) opacity(0.55);
@@ -142,18 +142,18 @@
 }
 
 .maplibregl-marker.network-location-pick {
+  pointer-events: auto;
   z-index: 5000000;
 }
 
-/* Live GPS: blue dot, soft pulse, and a beam for the way you're facing. */
+/* Shared location dot and pulse. Only live GPS shows a heading. */
 .network-user-location {
   width: 22px;
   height: 22px;
   pointer-events: none;
 }
 
-.network-user-location__halo,
-.network-location-pin__pulse {
+.network-user-location__halo {
   position: absolute;
   inset: -13px;
   border-radius: 50%;
@@ -191,44 +191,80 @@
     0 2px 6px rgba(11, 31, 61, 0.32);
 }
 
-/* A spot you picked: upright pin, tip on the exact point. */
-.network-location-pin {
-  width: 32px;
-  height: 40px;
+/* Give the draggable dot a 44px touch target without enlarging its face. */
+.network-location-pick::before {
+  content: "";
+  position: absolute;
+  inset: -11px;
 }
 
-/* Spreads over the map from the tip, so the pin itself stays still. */
-.network-location-pin__pulse {
-  inset: auto auto -28px -12px;
-  width: 56px;
-  height: 56px;
+.network-location-pick .network-user-location__halo {
+  pointer-events: none;
 }
 
-/* Only the spot in use pulses, not the old one while you pick another. */
-.shell:has(.network-location-pick) .network-location-pin__pulse {
+.shell:has(.network-location-pick) .map-marker-custom-location .network-user-location__halo {
   display: none;
 }
 
-.network-location-pin svg {
-  position: relative;
-  display: block;
-  overflow: visible;
+/* Nearby search distance: light spreads from the dot and fades out where the search ends.
+   Under the buses. The scaler sizes it to the map (client/lib/nearby-wave.ts). */
+.maplibregl-marker.nearby-wave {
+  z-index: 0;
+  width: 512px;
+  height: 512px;
+  pointer-events: none;
 }
 
-.network-location-pin__ground {
-  fill: rgba(11, 31, 61, 0.28);
+.nearby-wave__scaler {
+  position: absolute;
+  inset: 0;
 }
 
-.network-location-pin__body {
-  fill: var(--c-map-location);
-  stroke: #fff;
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 2px 3px rgba(11, 31, 61, 0.3));
+.nearby-wave__crest {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--c-map-location) 2%, transparent) 0%,
+    color-mix(in srgb, var(--c-map-location) 4%, transparent) 40%,
+    color-mix(in srgb, var(--c-map-location) 11%, transparent) 62%,
+    color-mix(in srgb, var(--c-map-location) 23%, transparent) 78%,
+    color-mix(in srgb, var(--c-map-location) 34%, transparent) 88%,
+    color-mix(in srgb, var(--c-map-location) 27%, transparent) 93%,
+    color-mix(in srgb, var(--c-map-location) 10%, transparent) 97%,
+    transparent 100%
+  );
+  opacity: 0;
+  animation: nearby-wave 5.6s cubic-bezier(0.22, 0.55, 0.45, 1) infinite;
+  will-change: transform, opacity;
 }
 
-.network-location-pin__eye {
-  fill: #fff;
+/* Half a cycle ahead, so a new wave leaves the dot as the last one fades. */
+.nearby-wave__crest + .nearby-wave__crest {
+  animation-delay: -2.8s;
+}
+
+/* The wave starts at the dot, so the dot's own small pulse would double it. */
+.network-map-host:has(.nearby-wave) .network-user-location__halo {
+  display: none;
+}
+
+@keyframes nearby-wave {
+  0% {
+    transform: scale(0.03);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
 }
 
 @keyframes user-location-halo {
@@ -244,11 +280,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .network-user-location__halo,
-  .network-location-pin__pulse {
+  .network-user-location__halo {
     animation: none;
     opacity: 0.18;
     transform: scale(0.85);
+  }
+
+  /* A still glow keeps the search distance readable. */
+  .nearby-wave__crest {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .nearby-wave__crest + .nearby-wave__crest {
+    display: none;
   }
 }
 

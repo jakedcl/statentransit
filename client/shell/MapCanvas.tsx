@@ -228,31 +228,6 @@ function busMarkerEl(
   return el;
 }
 
-/** Upright map pin. Anchor it at "bottom": the tip is the bottom center of the element. */
-function locationPinEl(className: string): HTMLElement {
-  const el = document.createElement("div");
-  el.className = `network-location-pin ${className}`;
-  el.setAttribute("aria-hidden", "true");
-  el.innerHTML = `<svg viewBox="0 0 32 40" width="32" height="40">
-    <ellipse class="network-location-pin__ground" cx="16" cy="40" rx="6" ry="2" />
-    <path class="network-location-pin__body" d="M16 40C16 40 29 26.4 29 15.5A13 13 0 0 0 3 15.5C3 26.4 16 40 16 40Z" />
-    <circle class="network-location-pin__eye" cx="16" cy="15.5" r="5" />
-  </svg>`;
-  return el;
-}
-
-function pickPinEl(): HTMLElement {
-  return locationPinEl("network-location-pick");
-}
-
-function customLocationPinEl(): HTMLElement {
-  const el = locationPinEl("network-custom-location");
-  const pulse = document.createElement("div");
-  pulse.className = "network-location-pin__pulse";
-  el.prepend(pulse);
-  return el;
-}
-
 function userDotEl(): HTMLElement {
   const el = document.createElement("div");
   el.className = "network-user-location";
@@ -943,7 +918,7 @@ export default function MapCanvas() {
         onFerryVehiclePick: (vehicleId) => pickRef.current.pickFerryVehicle(vehicleId),
         onRouteLinePick: (routes, point) => pickRef.current.pickRoutes(routes, point),
         onMapClick: () => pickRef.current.clearOrHome(),
-        // Picking a custom location: a tap anywhere moves the pin (dragging still works).
+        // Picking a custom location: a tap anywhere moves the dot (dragging still works).
         onPointPick: (point) => {
           const s = sceneRef.current;
           if (!s.locationPick) return false;
@@ -1602,7 +1577,7 @@ export default function MapCanvas() {
     framePointIfNeeded(v.lon, v.lat);
   }, [scene.selectedFerryVehicleId, ferryVehicles, viewReady, framePointIfNeeded]);
 
-  // Custom location pick pin (draggable).
+  // Draggable custom location dot.
   useEffect(() => {
     const map = mapRef.current;
     const { setScene } = sceneRef.current;
@@ -1612,8 +1587,9 @@ export default function MapCanvas() {
     const pick = scene.locationPick;
     if (!pick) return;
     const marker = new maplibregl.Marker({
-      element: pickPinEl(),
-      anchor: "bottom",
+      element: userDotEl(),
+      className: "network-location-pick",
+      anchor: "center",
       draggable: true,
     })
       .setLngLat([pick.lon, pick.lat])
@@ -1699,7 +1675,7 @@ export default function MapCanvas() {
     recordMapView(host, map);
   }, [scene.deviceGps, scene.userLocationIsCustom, scene.selectedRoute, scene.selectedStopKey, viewReady]);
 
-  // GPS accuracy circle + blue dot (hidden for custom pins and while picking).
+  // GPS accuracy circle + blue dot (hidden for custom locations and while picking).
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
@@ -1738,7 +1714,7 @@ export default function MapCanvas() {
     mapReady,
   ]);
 
-  // Saved custom location pin (not the live GPS dot).
+  // A saved spot uses the same dot and pulse, without a GPS heading.
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || scene.locationPick) return;
@@ -1747,9 +1723,9 @@ export default function MapCanvas() {
     if (!scene.userLocationIsCustom || !scene.userLocation) return;
     const loc = scene.userLocation;
     const customMarker = new maplibregl.Marker({
-      element: customLocationPinEl(),
-      anchor: "bottom",
-      className: "map-marker-custom-location",
+      element: userDotEl(),
+      anchor: "center",
+      className: "map-marker-custom-location network-custom-location",
     })
       .setLngLat([loc.lon, loc.lat])
       .addTo(map);

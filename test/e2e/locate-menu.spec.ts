@@ -1,8 +1,6 @@
-import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
-const ARTIFACT_DIR = "/opt/cursor/artifacts";
 
 test("locate menu and custom location indicator", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -23,13 +21,12 @@ test("locate menu and custom location indicator", async ({ page }) => {
     timeout: 20_000,
   });
 
-  mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.getByRole("button", { name: "Location options" }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Use my location" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Pick another spot" })).toBeVisible();
   await page.screenshot({
-    path: `${ARTIFACT_DIR}/locate-menu.png`,
+    path: test.info().outputPath("locate-menu.png"),
     fullPage: false,
   });
 
@@ -54,5 +51,14 @@ test("locate menu and custom location indicator", async ({ page }) => {
   await expect(label).toContainText(/^Near /);
   await expect(page.locator(".where-to-location-mode")).toHaveCount(0);
   await expect(page.locator(".network-map-host .network-custom-location")).toBeVisible();
-  await expect(page.locator(".network-map-host .network-user-location")).toHaveCount(0);
+  const marker = page.locator(".network-map-host .network-user-location");
+  await expect(marker).toHaveCount(1);
+  await expect(marker.locator(".network-user-location__dot")).toBeVisible();
+  // On home the pulse is the wave that reaches the nearby distance, not the dot's small halo.
+  const crest = page.locator(".network-map-host .nearby-wave__crest").first();
+  await expect(crest).toHaveCSS("animation-name", "nearby-wave");
+  await expect(marker.locator(".network-user-location__halo")).toBeHidden();
+  await expect(marker.locator(".network-user-location__cone")).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(crest).toHaveCSS("animation-name", "none");
 });
