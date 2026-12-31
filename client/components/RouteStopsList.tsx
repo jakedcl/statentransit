@@ -226,7 +226,9 @@ export function TimelineBus({
   const id = vehicleKey(vehicle);
   const number = vehicleNumber(vehicle.vehicleRef);
   const stale = vehicle.trackingState !== "live" ? vehicle.trackingState.replaceAll("_", " ") : null;
-  const status = [minutes, proximity === "—" ? null : proximity].filter(Boolean).join(" · ");
+  const status = vehicle.trackingState === "stale"
+    ? "Last reported"
+    : [minutes, proximity === "—" ? null : proximity].filter(Boolean).join(" · ");
   return (
     <li
       class={`route-bus${selected ? " route-bus--selected" : ""}`}

@@ -159,12 +159,33 @@ export async function fetchStopsMonitoring(
   return merged;
 }
 
-export async function fetchRouteVehicles(
-  routeRef: string,
-): Promise<VehicleMonitoringPayload> {
-  const payload = await getJson<VehicleMonitoringPayload>(
-    `/api/routes/${encodeURIComponent(routeRef)}/vehicles`,
-  );
+// The map and timeline often open together. Share only an in-flight request
+// so both see the same stop details without caching live data between polls.
+const routeRequests = new Map<string, Promise<VehicleMonitoringPayload>>();
+
+export function fetchRouteVehicles(routeRef: string): Promise<VehicleMonitoringPayload> {
+  const pending = routeRequests.get(routeRef);
+  if (pending) return pending;
+  const request = loadRouteVehicles(routeRef).finally(() => routeRequests.delete(routeRef));
+  routeRequests.set(routeRef, request);
+  return request;
+}
+
+async function loadRouteVehicles(routeRef: string): Promise<VehicleMonitoringPayload> {
+  const path = `/api/routes/${encodeURIComponent(routeRef)}/vehicles`;
+  let payload: VehicleMonitoringPayload;
+  try {
+    payload = await getJson<VehicleMonitoringPayload>(path);
+  } catch (error) {
+    // Retry a dropped connection or gateway timeout once. Leave rate limits
+    // and service overload to the normal polling backoff.
+    const transient = error instanceof TypeError ||
+      (error instanceof DOMException && error.name === "TimeoutError") ||
+      (error instanceof ApiError && [502, 504].includes(error.status));
+    if (!transient) throw error;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    payload = await getJson<VehicleMonitoringPayload>(path);
+  }
   noteVehicleFeed(payload.feedStatus === "operator_failed" ? "operator_failed" : "ok");
   return payload;
 }

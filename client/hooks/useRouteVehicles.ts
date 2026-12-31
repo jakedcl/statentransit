@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from "preact/hooks";
+import { useCallback, useMemo, useRef, useState } from "preact/hooks";
 import { fetchNetworkVehicles, fetchRouteVehicles } from "../lib/api";
 import { routeVehiclesFromNetworkFeed } from "../lib/route-vehicle-compact";
 import type { VehicleMonitoringPayload } from "../lib/types";
+import { ApiError } from "../lib/api-errors";
 import { useScene } from "../shell/scene";
 import { usePolling } from "./usePolling";
 
@@ -12,20 +13,43 @@ import { usePolling } from "./usePolling";
 export function useRouteVehicles(routeId: string, idleBackoff = true): {
   data: VehicleMonitoringPayload | null;
   loading: boolean;
-  error: string | null;
+  error: boolean;
   refresh: () => void;
+  mapOnly: boolean;
 } {
   const { networkVehicles, networkVehiclesFetchedAt, setScene } = useScene();
-  const [routePayload, setRoutePayload] = useState<VehicleMonitoringPayload | null>(null);
+  const activeRoute = useRef(routeId);
+  activeRoute.current = routeId;
+  const [result, setResult] = useState<{
+    route: string;
+    payload: VehicleMonitoringPayload | null;
+    failed: boolean;
+  } | null>(null);
+  const current = result?.route === routeId ? result : null;
 
   const fromNetwork = useMemo(
     () => routeVehiclesFromNetworkFeed(routeId, networkVehicles, networkVehiclesFetchedAt),
     [routeId, networkVehicles, networkVehiclesFetchedAt],
   );
 
-  const { loading: polling, error: pollError, refresh: refreshPoll } = usePolling(
+  const { loading: polling, refresh: refreshPoll } = usePolling(
     async () => {
-      setRoutePayload(await fetchRouteVehicles(routeId));
+      try {
+        const payload = await fetchRouteVehicles(routeId);
+        if (activeRoute.current !== routeId) return;
+        if (payload.feedStatus === "operator_failed") throw new Error("Route feed unavailable");
+        setResult({ route: routeId, payload, failed: false });
+      } catch (error) {
+        if (activeRoute.current !== routeId) return;
+        // Keep the last known stop placements through a failed refresh.
+        setResult(previous => ({
+          route: routeId,
+          payload: previous?.route === routeId ? previous.payload : null,
+          failed: true,
+        }));
+        // Honor server backoff. Other failures can be retried by tapping Refresh.
+        if (error instanceof ApiError && error.serviceBusy) throw error;
+      }
     },
     [routeId],
     idleBackoff,
@@ -45,14 +69,15 @@ export function useRouteVehicles(routeId: string, idleBackoff = true): {
   }, [refreshPoll, setScene]);
 
   const data =
-    routePayload ??
+    current?.payload ??
     (fromNetwork && fromNetwork.vehicles.length > 0 ? fromNetwork : null);
   const loading = !data && polling;
 
   return {
     data,
     loading,
-    error: pollError,
+    mapOnly: !current?.payload && !!data,
+    error: current?.failed ?? false,
     refresh,
   };
 }

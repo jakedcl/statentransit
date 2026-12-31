@@ -110,7 +110,7 @@ export function RouteView() {
   const pickDirection = (directionId: number) =>
     setScene({ pageDirection: travelFilterFromGtfsDirectionId(directionId === 1 ? 1 : 0) });
 
-  const { data, loading, error, refresh } = useRouteVehicles(routeId, !riding);
+  const { data, loading, error, refresh, mapOnly } = useRouteVehicles(routeId, !riding);
 
   useEffect(() => {
     void fetchBusAlerts([routeId])
@@ -151,7 +151,14 @@ export function RouteView() {
   }, [routeId]);
 
   const vehicles = useMemo(() => distinctVehicles(data?.vehicles ?? []), [data]);
-  const liveCount = vehicles.length;
+  // Map positions can pick the selected bus’s direction, but without a
+  // next stop they cannot place a bus on the timeline.
+  const timelineVehicles = useMemo(() => {
+    const rows = mapOnly ? vehicles.filter(v => v.nextStopId) : vehicles;
+    if (!error) return rows;
+    return rows.map(v => ({ ...v, trackingState: "stale" as const, minutesAway: null }));
+  }, [vehicles, mapOnly, error]);
+  const liveCount = error || mapOnly ? 0 : vehicles.filter(v => v.trackingState === "live").length;
 
   const headerTools = useMemo(
     () => (
@@ -168,7 +175,7 @@ export function RouteView() {
     [liveCount, loading, refresh],
   );
   useSheetHeaderTools(headerTools);
-  const empty = !loading && !error && data && liveCount === 0;
+  const empty = !loading && !error && data && vehicles.length === 0;
   const directions = layout?.directions ?? [];
   const autoDirection = useMemo(
     () => defaultDirectionId(directions, vehicles, selectedBusId, commute),
@@ -254,7 +261,7 @@ export function RouteView() {
         <RideCard
           key={selectedBusId}
           busId={selectedBusId}
-          vehicle={data ? (data.vehicles.find((v) => matchesVehicle(v, selectedBusId)) ?? null) : undefined}
+          vehicle={data && !mapOnly ? (timelineVehicles.find((v) => matchesVehicle(v, selectedBusId)) ?? null) : undefined}
           directions={directions}
           routeId={routeId}
           service={geo ?? undefined}
@@ -268,13 +275,15 @@ export function RouteView() {
 
       {error && data ? (
         <p class="detail-meta" role="status">
-          Couldn’t update. Bus times may be old.
+          {mapOnly
+            ? "Live stop updates unavailable. Bus locations are on the map."
+            : "Couldn’t update. Showing last known bus positions."}
         </p>
       ) : null}
 
       {error && !data ? (
         <StateBlock
-          message="Couldn't load this route."
+          message="Live bus updates unavailable."
           action={
             <Button variant="primary" onClick={refresh}>
               Retry
@@ -300,7 +309,7 @@ export function RouteView() {
           <RouteStopsList
             direction={activeDirection}
             directions={directions}
-            vehicles={vehicles}
+            vehicles={timelineVehicles}
             selectedBusId={selectedBusId}
             onSelectBus={selectBus}
             onRideBus={rideBus}
@@ -317,11 +326,11 @@ export function RouteView() {
         </p>
       ) : (
         <>
-          {data && !error && liveCount > 0 ? (
+          {data && !error && timelineVehicles.length > 0 ? (
             <section class="route-view__section" aria-label="Buses">
               <h2 class="route-view__heading">Buses</h2>
               <VehicleList
-                vehicles={vehicles}
+                vehicles={timelineVehicles}
                 routeId={routeId}
                 selectedBusId={selectedBusId}
                 onSelect={selectBus}

@@ -104,6 +104,56 @@ test.describe("route timeline", () => {
     await mockRoute(page);
   });
 
+  test("map-only buses wait for a stop and recover after a dropped request", async ({ page }) => {
+    await page.route("**/api/vehicles", route => route.fulfill({ json: {
+      fetchedAt: NOW(), feedStatus: "ok", routes: ["SIM1"],
+      vehicles: [{ id: "MTA NYCT_1697", route: "SIM1", directionId: 0,
+        lat: 40.6, lon: -74.1, nextStopId: null }],
+    } }));
+    let requests = 0;
+    await page.route("**/api/routes/SIM1/vehicles", route => {
+      requests++;
+      return requests === 1 ? route.abort("failed") : route.fallback();
+    });
+    await page.goto("/route/SIM1?bus=MTA%20NYCT_1697");
+    await expect(page.locator('[data-stop-id="103"] .route-bus--selected')).toContainText("1697");
+    await expect(page.locator(".route-timeline__buses--loose")).toHaveCount(0);
+    await expect(page.locator(".sheet-route-tools")).toContainText("3 live");
+  });
+
+  test("a map with no stop IDs never creates a loose list during a route outage", async ({ page }) => {
+    await page.route("**/api/vehicles", route => route.fulfill({ json: {
+      fetchedAt: NOW(), feedStatus: "ok", routes: ["SIM1"],
+      vehicles: [{ id: "MTA NYCT_1697", route: "SIM1", directionId: 0,
+        lat: 40.6, lon: -74.1, nextStopId: null }],
+    } }));
+    let recovered = false;
+    await page.route("**/api/routes/SIM1/vehicles", route => recovered ? route.fallback() : route.fulfill({
+      json: { vehicles: [], alerts: [], feedStatus: "operator_failed" },
+    }));
+    await page.goto("/route/SIM1?bus=MTA%20NYCT_1697");
+    await expect(page.getByText(/Live stop updates unavailable/)).toBeVisible();
+    await expect(page.locator(".route-timeline__buses--loose")).toHaveCount(0);
+    await expect(page.locator(".sheet-route-tools")).not.toContainText("live");
+    recovered = true;
+    await page.getByRole("button", { name: "Refresh route" }).click();
+    await expect(page.locator('[data-stop-id="103"] .route-bus--selected')).toContainText("1697");
+  });
+
+  test("an operator failure keeps the last stop but drops the live count and ETA", async ({ page }) => {
+    await page.goto("/route/SIM1");
+    const busRow = page.locator('[data-stop-id="103"] .route-bus');
+    await expect(busRow).toContainText("<1 min");
+    await page.route("**/api/routes/SIM1/vehicles", route => route.fulfill({
+      json: { vehicles: [], alerts: [], feedStatus: "operator_failed" },
+    }));
+    await page.getByRole("button", { name: "Refresh route" }).click();
+    await expect(busRow).toContainText("stale");
+    await expect(busRow).not.toContainText("<1 min");
+    await expect(page.locator(".sheet-route-tools")).not.toContainText("live");
+    await expect(page.getByText("No buses on this route right now.")).toHaveCount(0);
+  });
+
   test("buses sit under the stop they are approaching, with details", async ({ page }) => {
     await page.goto("/route/SIM1");
     const stops = page.getByRole("region", { name: "Stops" });
