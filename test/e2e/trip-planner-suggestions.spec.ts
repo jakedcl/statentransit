@@ -235,7 +235,7 @@ test("no route shows state block", async ({ page }) => {
   await page.locator("#trip-end").fill("midtown");
   await page.getByRole("option", { name: /W 42 St/i }).click();
   await expect(page.locator(".state-block__msg")).toContainText(
-    /No direct SIM for this trip/i,
+    /No trip found/i,
     { timeout: 8000 },
   );
   await expect(page.locator(".state-block__detail")).toContainText(

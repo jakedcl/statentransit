@@ -1,17 +1,26 @@
 {
   "firstDate": "20270105",
   "feeds": {
-    "mta-nyct-sim": { "through": "2027-01-06" }
+    "mta-nyct-sim": { "through": "2027-01-06" },
+    "nyc-dot-siferry": { "through": "2027-01-06" },
+    "nyc-ferry": { "through": "2027-01-06" }
   },
   "stops": {
     "203833": { "name": "Tottenville", "lat": 40.502981, "lon": -74.25147, "mode": "bus" },
     "202097": { "name": "Eltingville Transit Center", "lat": 40.560594, "lon": -74.171242, "mode": "bus" },
     "401851": { "name": "W 42 ST/8 AV", "lat": 40.757575, "lon": -73.990464, "mode": "bus" },
-    "405043": { "name": "STATE ST/WHITEHALL ST", "lat": 40.702409, "lon": -74.012665, "mode": "bus" }
+    "405043": { "name": "STATE ST/WHITEHALL ST", "lat": 40.702409, "lon": -74.012665, "mode": "bus" },
+    "sif:1": { "name": "St. George Ferry Terminal", "lat": 40.6437, "lon": -74.0736, "mode": "ferry" },
+    "sif:2": { "name": "Whitehall Terminal", "lat": 40.7012, "lon": -74.0132, "mode": "ferry" },
+    "nycf:1": { "name": "Wall St/Pier 11", "lat": 40.7032, "lon": -74.011, "mode": "ferry" },
+    "nycf:8": { "name": "South Williamsburg", "lat": 40.708743, "lon": -73.970224, "mode": "ferry" }
   },
   "routes": {
     "SIM4": { "mode": "bus", "name": "Eltingville - Midtown", "short": "SIM4", "color": "#00933C", "text": "#FFFFFF" },
-    "SIM2": { "mode": "bus", "name": "Tottenville - Midtown", "short": "SIM2", "color": "#00933C", "text": "#FFFFFF" }
+    "SIM2": { "mode": "bus", "name": "Tottenville - Midtown", "short": "SIM2", "color": "#00933C", "text": "#FFFFFF" },
+    "SIM5": { "mode": "bus", "name": "Eltingville - Whitehall", "short": "SIM5", "color": "#00933C", "text": "#FFFFFF" },
+    "SIF": { "mode": "ferry", "name": "Staten Island Ferry", "short": "SIF", "color": "#F58220", "text": "#000000" },
+    "nycf:ER": { "mode": "ferry", "name": "East River", "short": "ER", "color": "#00839C", "text": "#FFFFFF" }
   },
   "services": ["11"],
   "patterns": [
@@ -48,6 +57,41 @@
       "trips": [[0, 430, 0, "SIM2-0710"]],
       "noExit": [0],
       "noBoard": [2]
+    },
+    {
+      "route": "SIM5",
+      "dir": "0",
+      "sign": "Whitehall",
+      "stops": ["202097", "405043"],
+      "profiles": [[0, 40]],
+      "trips": [
+        [0, 420, 0, "SIM5-0700"],
+        [0, 440, 0, "SIM5-0720"]
+      ],
+      "noExit": [0],
+      "noBoard": [1]
+    },
+    {
+      "route": "SIF",
+      "dir": "0",
+      "sign": "Whitehall",
+      "stops": ["sif:1", "sif:2"],
+      "profiles": [[0, 25]],
+      "trips": [
+        [0, 430, 0, "SIF-0710"],
+        [0, 460, 0, "SIF-0740"]
+      ]
+    },
+    {
+      "route": "nycf:ER",
+      "dir": "0",
+      "sign": "South Williamsburg",
+      "stops": ["nycf:1", "nycf:8"],
+      "profiles": [[0, 20]],
+      "trips": [
+        [0, 475, 0, "ER-0755"],
+        [0, 505, 0, "ER-0825"]
+      ]
     }
   ]
 }

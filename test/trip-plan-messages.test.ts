@@ -52,4 +52,10 @@ describe("tripPlanNoRouteDetail", () => {
     expect(detail).toContain("starting");
     expect(detail).toContain("CEBRA");
   });
+
+  it("says which services SimBus does not cover", () => {
+    expect(tripPlanNoRouteDetail(undefined, undefined, null, null, null)).toBe(
+      "SimBus doesn't cover the subway, local buses or the Staten Island Railway.",
+    );
+  });
 });

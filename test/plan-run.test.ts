@@ -114,6 +114,43 @@ describe("planner config and named trips", () => {
     expect(result.trips[0]?.legs[0]?.departure.route.mode).toBe("bus");
   });
 
+  it("offers the SI Ferry from St. George to Wall St", () => {
+    const joined = JSON.parse(
+      readFileSync("client/public/data/transit-net-44488ff35274.json", "utf8"),
+    ) as RawNet;
+    const net = buildNet(joined, plannerRegionOf);
+    const at = dayStart("20270105", simbusPlannerConfig.timeZone) + 8 * 60 * 60_000;
+    const result = plan(
+      net,
+      bindDepartures(net, null, simbusPlannerConfig.timeZone),
+      simbusPlannerConfig,
+      { lat: 40.644169, lon: -74.072201 },
+      { lat: 40.703161, lon: -74.006144 },
+      at,
+    );
+    expect(result.trips.some((trip) => trip.legs.some((leg) => leg.departure.route.short === "SIF"))).toBe(
+      true,
+    );
+  });
+
+  it("changes from SIM to the East River ferry from New Springville to Williamsburg", () => {
+    const joined = JSON.parse(
+      readFileSync("client/public/data/transit-net-44488ff35274.json", "utf8"),
+    ) as RawNet;
+    const net = buildNet(joined, plannerRegionOf);
+    const at = dayStart("20270105", simbusPlannerConfig.timeZone) + 7 * 60 * 60_000;
+    const result = plan(
+      net,
+      bindDepartures(net, null, simbusPlannerConfig.timeZone),
+      simbusPlannerConfig,
+      { lat: 40.587, lon: -74.161 },
+      { lat: 40.708743, lon: -73.970224 },
+      at,
+    );
+    expect(result.trips.length).toBeGreaterThan(0);
+    expect(result.trips[0]?.legs.map((leg) => leg.departure.route.short)).toEqual(["SIM4", "ER"]);
+  });
+
   it("returns nothing from Tottenville to Eltingville on the real schedule", () => {
     const joined = JSON.parse(
       readFileSync("client/public/data/transit-net-44488ff35274.json", "utf8"),
