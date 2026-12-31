@@ -35,6 +35,7 @@ import { stopIsDropOff } from "@config/stop-route-service";
 import { travelFilterFromGtfsDirectionId } from "@config/travel-direction-filter";
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import { MapFilterNotes } from "../components/MapFilterNotes";
+import { StopExtras } from "../components/StopExtras";
 
 /** Merge monitoring payloads of a stop cluster: one list per route, soonest first, same bus once. */
 function mergeMonitoring(payloads: StopMonitoringPayload[]): StopMonitoringPayload {
@@ -247,6 +248,7 @@ export function StopView() {
         dropOff={dropOff}
         detail
       />
+      <StopExtras lat={info?.lat} lon={info?.lon} mode="bus" />
     </section>
   );
 }
