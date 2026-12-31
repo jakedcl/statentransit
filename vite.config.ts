@@ -21,6 +21,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@config": path.resolve(__dirname, "config"),
+      "@planner": path.resolve(__dirname, "shared/planner/index.ts"),
     },
   },
   build: {

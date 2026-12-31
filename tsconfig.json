@@ -13,6 +13,6 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true
   },
-  "include": ["src/**/*.ts", "config/**/*.ts", "worker-configuration.d.ts", "src/env.d.ts"],
+  "include": ["src/**/*.ts", "config/**/*.ts", "shared/planner/*.ts", "worker-configuration.d.ts", "src/env.d.ts"],
   "exclude": ["node_modules", "client", "dist", "test"]
 }

@@ -13,8 +13,10 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "paths": {
-      "@config/*": ["../config/*"]
+      "@config/*": ["../config/*"],
+      "@planner": ["../shared/planner/index.ts"],
+      "@planner/*": ["../shared/planner/*"]
     }
   },
-  "include": ["./**/*", "../config/**/*"]
+  "include": ["./**/*", "../config/**/*", "../shared/planner/*.ts"]
 }

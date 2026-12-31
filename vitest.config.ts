@@ -8,10 +8,11 @@ export default defineConfig({
   resolve: {
     alias: {
       "@config": path.join(root, "config"),
+      "@planner": path.join(root, "shared/planner/index.ts"),
     },
   },
   test: {
     environment: "node",
-    include: ["test/**/*.test.ts"],
+    include: ["test/**/*.test.ts", "shared/**/*.test.ts"],
   },
 });
