@@ -8,6 +8,7 @@ import { sortRoutesFavoritesFirst, useRouteFavorites } from "../lib/favorites";
 import { nycferryEnabled, siferryEnabled } from "@config/multimodal-hubs";
 import { useScene } from "../shell/scene";
 import { IconClose } from "../shell/shell-icons";
+import { useLingering } from "../lib/motion";
 
 export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
@@ -42,6 +43,7 @@ export function LayersPanel() {
   } = useScene();
   const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
   const { filter, active: filterActive, toggle, clear: clearFilter } = useLineFilter();
+  const panel = useLingering(layersOpen || null);
   const panelRef = useRef<HTMLElement>(null);
   const picked = useMemo(() => new Set(filter), [filter]);
 
@@ -69,7 +71,7 @@ export function LayersPanel() {
     favoriteSet,
   );
 
-  if (!layersOpen) return null;
+  if (!panel.shown) return null;
 
   return (
     <section
@@ -79,6 +81,8 @@ export function LayersPanel() {
       role="group"
       aria-label="Choose lines"
       tabIndex={-1}
+      data-closing={panel.closing ? "" : undefined}
+      inert={panel.closing}
     >
       <div class="layers-panel__head">
         <h2 class="layers-panel__title">Choose lines</h2>

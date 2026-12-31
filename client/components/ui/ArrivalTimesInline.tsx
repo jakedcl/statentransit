@@ -1,4 +1,5 @@
-import { useContext } from "preact/hooks";
+import { useContext, useRef } from "preact/hooks";
+import { useSlideOnChange } from "../../lib/motion";
 import { ScheduleClock } from "../../lib/schedule-clock";
 import { Fragment } from "preact";
 import {
@@ -17,6 +18,8 @@ export function ArrivalTimesInline({
 }) {
   const { text, ariaLabel } = formatInlineLiveMinutes(minutesList);
   const [next, ...later] = text.replace(/ min$/, "").split(", ");
+  const number = useRef<HTMLSpanElement>(null);
+  useSlideOnChange(number, next, { y: 8 });
   const known = /\d/.test(later.join(""));
 
   return (
@@ -27,7 +30,7 @@ export function ArrivalTimesInline({
     >
       <span class="arrival-time__next" aria-hidden="true">
         {live ? <span class="arrival-time__pulse" /> : null}
-        <span class="arrival-time__number">{next}</span>
+        <span class="arrival-time__number" ref={number}>{next}</span>
         {/\d/.test(next) ? <span class="arrival-time__unit">min</span> : null}
       </span>
       {known ? (

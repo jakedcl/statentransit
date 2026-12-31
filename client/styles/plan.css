@@ -75,7 +75,7 @@
   position: absolute;
   right: calc(var(--plan-inset-pad) + var(--s-2));
   top: calc(var(--plan-inset-pad) + var(--field-h) / 2);
-  transform: translateY(-50%);
+  translate: 0 -50%;
   z-index: 2;
 }
 
@@ -85,7 +85,7 @@
   top: calc(
     var(--plan-inset-pad) + var(--field-h) + var(--s-1) + var(--field-h) / 2
   );
-  transform: translateY(-50%);
+  translate: 0 -50%;
   z-index: 2;
   border: 1px solid var(--c-line);
   color: var(--c-accent);

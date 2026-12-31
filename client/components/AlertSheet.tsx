@@ -6,10 +6,13 @@ import type { ServiceAlert } from "../lib/types";
 export function AlertSheet({
   alerts,
   route,
+  closing,
   onClose,
 }: {
   alerts: ServiceAlert[];
   route?: string;
+  /** On its way out (see `useLingering`). */
+  closing?: boolean;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -25,6 +28,8 @@ export function AlertSheet({
   return (
     <div
       class="alert-sheet-backdrop"
+      data-closing={closing ? "" : undefined}
+      inert={closing}
       role="presentation"
       onClick={onClose}
     >

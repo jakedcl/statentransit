@@ -1,31 +1,38 @@
-/* Shared motion: sheet/panel entry and iOS-style control press feedback */
+/* Shared motion: press feedback, and how things enter and leave. JS-triggered moves are in lib/motion.ts. */
 
 /* Rows and cards tint instead of shrinking. The short wait keeps a scroll from flashing them. */
 .stop-card--arrivals:has(.stop-card__overlay:active),
 .saved-stop:active,
 .plan-suggestion:active,
+.locate-custom__suggestion:active,
+.locate-menu__item:active,
 .route-timeline__link:active {
   background-color: var(--c-surface-muted);
   transition: background-color 0s 50ms;
 }
 
+/* Full-area hit targets, not buttons you can see. */
+.layers-panel-backdrop:active:not(:disabled),
+.map-strip-hit:active:not(:disabled) {
+  scale: none;
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .layers-panel {
-    animation: st-panel-in var(--dur-panel) var(--ease-standard) both;
+  /* --- Press ------------------------------------------------------------- */
+
+  /* The tint above lands at once and fades when the finger lifts. */
+  .stop-card--arrivals,
+  .saved-stop,
+  .plan-suggestion,
+  .locate-custom__suggestion,
+  .locate-menu__item,
+  .route-timeline__link {
+    transition: background-color var(--dur-panel) var(--ease-standard);
   }
 
-  .line-choice--dock,
-  .line-choice--anchored,
-  .line-choice--layers {
-    animation: st-panel-in var(--dur-panel) var(--ease-standard) both;
-  }
-
-  .alert-sheet-backdrop {
-    animation: st-fade-in var(--dur-fast) var(--ease-standard) both;
-  }
-
-  .alert-sheet {
-    animation: st-sheet-pop var(--dur-panel) var(--ease-standard) both;
+  .locate-menu__item:active:not(:disabled) {
+    scale: none;
   }
 
   .icon-btn,
@@ -39,44 +46,162 @@
   .alert-sheet-close,
   .route-direction__btn,
   .alert-chip,
-  .stop-also-routes .route-bullet-link,
+  .route-bullet-link,
   .saved-stops__more,
-  .search-field {
+  .schedule-reset,
+  .where-to-bar,
+  .plan-result,
+  .route-bus__btn,
+  .route-bus__ride,
+  .bus-row-compact-btn,
+  .line-choice__text-btn {
     transition:
-      transform var(--dur-press) var(--ease-press),
-      opacity var(--dur-press) var(--ease-press),
+      scale var(--dur-panel) var(--ease-spring),
+      opacity var(--dur-fast) var(--ease-standard),
+      color var(--dur-fast) var(--ease-standard),
       background-color var(--dur-fast) var(--ease-standard),
       border-color var(--dur-fast) var(--ease-standard),
       box-shadow var(--dur-fast) var(--ease-standard);
   }
 
+  .search-field {
+    transition:
+      border-color var(--dur-fast) var(--ease-standard),
+      box-shadow var(--dur-fast) var(--ease-standard);
+  }
+
+  /* Down at once, back with a little spring. */
   .icon-btn:active:not(:disabled),
   .ui-btn:active:not(:disabled),
   .map-controls__btn:active:not(:disabled),
   .direction-pill:active:not(:disabled),
-  .ui-switch:active:not(:disabled),
   .layers-line:active:not(:disabled),
   .layers-panel__clear:active:not(:disabled),
   .sheet-home-btn:active:not(:disabled),
   .alert-sheet-close:active:not(:disabled),
   .route-direction__btn:active:not(:disabled),
   .alert-chip:active:not(:disabled),
-  .stop-also-routes .route-bullet-link:active,
+  .route-bullet-link:active,
   .saved-stops__more:active {
-    transform: scale(var(--press-scale));
+    scale: var(--press-scale);
     opacity: var(--press-opacity);
     transition-duration: 0s;
   }
+
+  /* Wide ones move less, or the edges travel too far. */
+  .ui-switch:active:not(:disabled),
+  .where-to-bar:active,
+  .plan-result:active:not(:disabled),
+  .route-bus__btn:active:not(:disabled),
+  .bus-row-compact-btn:active:not(:disabled) {
+    scale: 0.985;
+    transition-duration: 0s;
+  }
+
+  .sheet__grabber {
+    transition: scale var(--dur-panel) var(--ease-spring);
+  }
+
+  .sheet__handle:active:not(:disabled) {
+    scale: none;
+  }
+
+  .sheet__handle:active .sheet__grabber {
+    scale: 1.25 1;
+  }
+
+  /* --- Enter ------------------------------------------------------------- */
+
+  /* `backwards`, never `both`: a held transform re-anchors fixed menus inside. */
+  .layers-panel,
+  .line-choice--dock,
+  .line-choice--anchored,
+  .line-choice--layers {
+    animation: st-panel-in var(--dur-panel) var(--ease-standard) backwards;
+  }
+
+  .alert-sheet-backdrop,
+  .layers-panel-backdrop {
+    animation: st-fade-in var(--dur-fast) var(--ease-standard) backwards;
+  }
+
+  .alert-sheet {
+    animation: st-sheet-pop var(--dur-panel) var(--ease-standard) backwards;
+  }
+
+  /* Home has no nav row, so Back and Close arrive with the first page opened. */
+  .sheet__back,
+  .sheet-home-btn,
+  .plan-suggestions:not([hidden]),
+  .locate-custom__suggestions:not([hidden]) {
+    animation: st-fade-in var(--dur-panel) var(--ease-standard) backwards;
+  }
+
+  /* Things a tap or a result adds to the page. */
+  .state-block,
+  .favorites-strip,
+  .ride-card,
+  .route-bus__ride,
+  .bus-row-compact-detail,
+  .alert-banner-detail,
+  .saved-stops__list > :nth-child(n + 3),
+  .plan-results > [role="listitem"] {
+    animation: st-rise-in var(--dur-panel) var(--ease-standard) backwards;
+  }
+
+  .plan-results > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+
+  .plan-results > :nth-child(n + 3) {
+    animation-delay: 90ms;
+  }
+
+  /* Map: one ring around the stop you picked, and the pin drops in. The markers themselves are
+     placed by MapLibre with `transform`, so only their insides move. */
+  .scene-stop-marker--picked::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 3px solid var(--c-accent);
+    opacity: 0;
+    animation: st-ring 0.6s var(--ease-standard);
+  }
+
+  .network-location-pick svg {
+    animation: st-pin-drop 0.32s var(--ease-spring) backwards;
+  }
+
+  /* --- Leave (useLingering in lib/motion.ts keeps these mounted for it) --- */
+
+  .layers-panel[data-closing],
+  .line-choice[data-closing] {
+    animation: st-panel-out var(--dur-exit) ease-in forwards;
+  }
+
+  .alert-sheet-backdrop[data-closing],
+  .layers-panel-backdrop[data-closing] {
+    animation: st-fade-out var(--dur-exit) ease-in forwards;
+  }
+
+  .alert-sheet-backdrop[data-closing] .alert-sheet {
+    animation: st-panel-out var(--dur-exit) ease-in forwards;
+  }
 }
 
+/* `translate`, not `transform`: the anchored line picker is placed with a transform. */
 @keyframes st-panel-in {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    translate: 0 8px;
   }
+}
+
+@keyframes st-panel-out {
   to {
-    opacity: 1;
-    transform: none;
+    opacity: 0;
+    translate: 0 6px;
   }
 }
 
@@ -84,46 +209,41 @@
   from {
     opacity: 0;
   }
+}
+
+@keyframes st-fade-out {
   to {
-    opacity: 1;
+    opacity: 0;
   }
 }
 
 @keyframes st-sheet-pop {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(16px) scale(0.97);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .layers-panel,
-  .line-choice--dock,
-  .line-choice--anchored,
-  .line-choice--layers,
-  .alert-sheet-backdrop,
-  .alert-sheet {
-    animation: none;
+@keyframes st-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
+}
 
-  .icon-btn:active:not(:disabled),
-  .ui-btn:active:not(:disabled),
-  .map-controls__btn:active:not(:disabled),
-  .direction-pill:active:not(:disabled),
-  .ui-switch:active:not(:disabled),
-  .layers-line:active:not(:disabled),
-  .layers-panel__clear:active:not(:disabled),
-  .sheet-home-btn:active:not(:disabled),
-  .alert-sheet-close:active:not(:disabled),
-  .route-direction__btn:active:not(:disabled),
-  .alert-chip:active:not(:disabled),
-  .stop-also-routes .route-bullet-link:active,
-  .saved-stops__more:active {
-    transform: none;
-    opacity: 1;
+@keyframes st-ring {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+@keyframes st-pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
   }
 }

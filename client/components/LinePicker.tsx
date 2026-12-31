@@ -134,6 +134,7 @@ export function LinePicker({
   hint,
   pickerRef,
   autoFocus,
+  closing,
 }: {
   id?: string;
   title: string;
@@ -158,6 +159,8 @@ export function LinePicker({
   hint?: ComponentChildren;
   pickerRef?: Ref<HTMLDivElement>;
   autoFocus?: boolean;
+  /** On its way out (see `useLingering`). */
+  closing?: boolean;
 }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -195,6 +198,8 @@ export function LinePicker({
       aria-label={label}
       tabIndex={-1}
       style={style}
+      data-closing={closing ? "" : undefined}
+      inert={closing}
     >
       <div class="line-choice__head">
         <p class="line-choice__title">{title}</p>

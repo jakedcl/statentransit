@@ -27,6 +27,7 @@ import { IconArrowLeft, IconClose } from "./shell-icons";
 import { fetchRouteLayout } from "../lib/api";
 import { routeLabel } from "../lib/route-display";
 import { claimHistoryVisit } from "../lib/history-visit";
+import { usePageMotion } from "../lib/motion";
 
 // MapLibre is big: the sheet paints first, the map streams in behind it.
 const MapCanvas = lazy(() => import("./MapCanvas"));
@@ -220,6 +221,7 @@ function Shell({
   const lite = embedShowcase || sceneEmbed;
   const { snap, setSnap } = useSheet();
   useNavigationStackMemory(path, snap, setSnap);
+  usePageMotion(path);
   const navigations = useRef(0);
   const first = useRef(true);
   useEffect(() => {

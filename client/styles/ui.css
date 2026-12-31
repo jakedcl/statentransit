@@ -360,7 +360,7 @@
   height: 20px;
   border-radius: var(--r-pill);
   background: #b9c4d8;
-  transition: background var(--dur-fast);
+  transition: background var(--dur-panel);
 }
 
 .ui-switch__thumb {
@@ -372,7 +372,7 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: var(--elev-1);
-  transition: transform var(--dur-fast);
+  transition: transform var(--dur-panel) var(--ease-spring);
 }
 
 .ui-switch[aria-checked="true"] .ui-switch__track {

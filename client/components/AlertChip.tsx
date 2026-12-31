@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import type { ServiceAlert } from "../lib/types";
 import { alertPillLabel } from "../lib/alert-label";
 import { AlertSheet } from "./AlertSheet";
+import { useLingering } from "../lib/motion";
 
 export function AlertChip({
   alerts,
@@ -12,6 +13,7 @@ export function AlertChip({
   lineFilter?: string[];
 }) {
   const [open, setOpen] = useState(false);
+  const sheet = useLingering(open || null);
 
   const filtered = alertsForLines(alerts, lineFilter);
   if (!filtered.length) return null;
@@ -32,10 +34,11 @@ export function AlertChip({
         </span>
         <span class="alert-chip__text">{label}</span>
       </button>
-      {open ? (
+      {sheet.shown ? (
         <AlertSheet
           alerts={filtered}
           route={routeHint}
+          closing={sheet.closing}
           onClose={() => setOpen(false)}
         />
       ) : null}

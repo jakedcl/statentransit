@@ -5,6 +5,7 @@ import {
   nextMapDirection,
   useTravelDirectionFilter,
 } from "../lib/travel-direction-layer";
+import { nudge } from "../lib/motion";
 import { useScene } from "./scene";
 
 export const MAP_FILTER_BAR_ID = "map-filter-bar";
@@ -45,7 +46,14 @@ export function MapFilterBar() {
         data-direction={current}
         aria-label={`Travel direction: ${travelDirectionFilterLabel(current)}`}
         title={`Switch to: ${travelDirectionFilterLabel(next)}`}
-        onClick={() => (forThisPage ? scene.setScene({ pageDirection: next }) : set(next))}
+        onClick={(e) => {
+          nudge(
+            e.currentTarget.querySelector(".direction-pill__arrow"),
+            next === "to_manhattan" ? 7 : next === "to_staten_island" ? -7 : 0,
+          );
+          if (forThisPage) scene.setScene({ pageDirection: next });
+          else set(next);
+        }}
       >
         <svg class="direction-pill__si" viewBox="0 0 21.4 21.2" aria-hidden="true">
           <path d={STATEN_ISLAND_PATH} />

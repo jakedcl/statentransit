@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import type { ServiceAlert } from "../lib/types";
 import { alertPillLabel } from "../lib/alert-label";
 import { AlertSheet } from "./AlertSheet";
+import { useLingering } from "../lib/motion";
 
 export function AlertBanner({
   alerts,
@@ -14,6 +15,7 @@ export function AlertBanner({
   useSheet?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const sheet = useLingering(open || null);
 
   const filtered = alertsForLines(alerts, lineFilter);
   if (!filtered.length) return null;
@@ -42,10 +44,11 @@ export function AlertBanner({
           ))}
         </div>
       ) : null}
-      {open && useSheet ? (
+      {sheet.shown && useSheet ? (
         <AlertSheet
           alerts={filtered}
           route={routeHint}
+          closing={sheet.closing}
           onClose={() => setOpen(false)}
         />
       ) : null}
