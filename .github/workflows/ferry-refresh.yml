@@ -1,6 +1,7 @@
 name: Refresh ferry GTFS
 
-# Weekly, offset from the Monday MTA SIM refresh.
+# Weekly, offset from the daily MTA SIM refresh.
+# Ferry PRs wait for review; they are not squash-merged here.
 on:
   schedule:
     - cron: "0 14 * * 2"
@@ -14,6 +15,12 @@ jobs:
   siferry:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      pull_request_number: ${{ steps.openpr.outputs.pull-request-number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +42,7 @@ jobs:
 
       - name: Open or update refresh PR
         if: steps.diff.outputs.changed == 'true'
+        id: openpr
         uses: peter-evans/create-pull-request@v7
         with:
           commit-message: "chore: refresh SI Ferry schedule"
@@ -42,13 +50,29 @@ jobs:
           delete-branch: false
           title: Refresh Staten Island Ferry schedule
           body: |
-            Weekly rebuild of `src/data/agencies/nyc-dot-siferry-schedule.json` from NYC DOT `siferry-gtfs.zip`.
+            Weekly rebuild of `src/data/agencies/nyc-dot-siferry-schedule.json` and `src/data/net/nyc-dot-siferry.json` from NYC DOT `siferry-gtfs.zip`.
           labels: |
             gtfs-refresh
+
+  siferry-verify:
+    needs: siferry
+    if: needs.siferry.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: chores/siferry-data-refresh
+      run_e2e: false
 
   nycferry:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      pull_request_number: ${{ steps.openpr.outputs.pull-request-number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,6 +94,7 @@ jobs:
 
       - name: Open or update refresh PR
         if: steps.diff.outputs.changed == 'true'
+        id: openpr
         uses: peter-evans/create-pull-request@v7
         with:
           commit-message: "chore: refresh NYC Ferry schedule"
@@ -77,6 +102,16 @@ jobs:
           delete-branch: false
           title: Refresh NYC Ferry schedule
           body: |
-            Weekly rebuild of `src/data/agencies/nyc-ferry-schedule.json` from NYC Ferry `gtfs.zip`.
+            Weekly rebuild of `src/data/agencies/nyc-ferry-schedule.json` and `src/data/net/nyc-ferry.json` from NYC Ferry `gtfs.zip`.
           labels: |
             gtfs-refresh
+
+  nycferry-verify:
+    needs: nycferry
+    if: needs.nycferry.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: chores/nycferry-data-refresh
+      run_e2e: false

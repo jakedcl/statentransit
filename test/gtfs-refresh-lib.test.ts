@@ -243,6 +243,12 @@ describe("gtfsRefreshMeaningfulDiff", () => {
     ).toBe(stableJsonStringify(stripGtfsMetadataForCompare(timetableRel, after)));
   });
 
+  it("includes SIM and ferry planner pattern files", () => {
+    expect(GTFS_DATA_FILES).toContain("src/data/net/mta-nyct-sim.json");
+    expect(GTFS_DATA_FILES).toContain("src/data/net/nyc-dot-siferry.json");
+    expect(GTFS_DATA_FILES).toContain("src/data/net/nyc-ferry.json");
+  });
+
   it("passes on committed data vs itself via baseline layout", () => {
     const tmp = join(ROOT, ".tmp-gtfs-diff-test");
     rmSync(tmp, { recursive: true, force: true });

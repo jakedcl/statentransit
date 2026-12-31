@@ -1,0 +1,28 @@
+name: Schedule end-date alert
+
+# Daily, after the SIM refresh window, so a feed that is about to expire is
+# flagged even when the refresh itself opens no PR.
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Flag schedules that end within 7 days
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/schedule-end-alert.mjs --apply
