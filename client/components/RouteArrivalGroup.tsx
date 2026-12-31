@@ -37,6 +37,10 @@ export function RouteArrivalGroup({
             `${scheduled ? "s" : "l"}-${index}`;
           const destContinued =
             variant !== "map" && scheduled && !row.showDestination;
+          const tripIds = row.arrivals
+            .map((arrival) => arrival.tripId)
+            .filter((id): id is string => Boolean(id))
+            .join(" ");
           return (
             <li
               class={
@@ -45,6 +49,7 @@ export function RouteArrivalGroup({
                   : `arrival-row stop-route-group__row${scheduled ? " arrival-row--scheduled" : ""}${destContinued ? " arrival-row--dest-continued" : ""}`
               }
               key={key}
+              data-trip-id={tripIds || undefined}
             >
               <div
                 class={
