@@ -122,6 +122,7 @@ import {
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
 import {
   filterLineFeaturesByRoutes,
+  filterOverlapSetsByRoutes,
   filterStopFeaturesByRoutes,
 } from "../lib/map-line-filter";
 import { attachFerryBoats } from "./ferry-boats-overlay";
@@ -554,6 +555,7 @@ export default function MapCanvas() {
     return {
       ...linesData,
       lines,
+      overlapSets: filterOverlapSetsByRoutes(linesData.overlapSets, mapRouteAllowed),
       stops: stopsShown,
       directionShapes: directionShapesFromLines(lines),
     };

@@ -27,3 +27,15 @@ export function filterStopFeaturesByRoutes(
     }),
   };
 }
+
+/**
+ * Shared streets are striped in the colors of their route set, so hidden routes must
+ * leave the sets too. Positions stay put: line features point at sets by index.
+ */
+export function filterOverlapSetsByRoutes(
+  sets: string[] | undefined,
+  allowed: ((route: string) => boolean) | undefined,
+): string[] | undefined {
+  if (!allowed) return sets;
+  return sets?.map((set) => set.split(" ").filter(allowed).join(" "));
+}

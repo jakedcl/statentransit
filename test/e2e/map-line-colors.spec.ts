@@ -10,13 +10,19 @@ import { jumpToWithMapPadding, waitE2eMapPaddingReady } from "./helpers/map-view
 
 type Host = HTMLElement & { __maplibreMap?: import("maplibre-gl").Map };
 
-/** Distinct base-line colors in the map's line source. */
+/** Every distinct color the map draws bus lines in, shared-street stripes included. */
 async function mapLineColors(page: Page): Promise<string[]> {
-  return page.evaluate((layerId) => {
+  return page.evaluate(() => {
     const map = (document.querySelector(".network-map-host") as Host).__maplibreMap!;
-    const source = map.getLayer(layerId)!.source;
-    return [...new Set(map.querySourceFeatures(source).map((f) => String(f.properties.lc)))];
-  }, "network-line-base");
+    const colors = new Set<string>();
+    for (const layer of ["network-line-base", "network-overlap-solid"]) {
+      for (const { properties: p } of map.querySourceFeatures(map.getLayer(layer)!.source)) {
+        if (p.lc) colors.add(p.lc);
+        for (let k = 0; k < Number(p.n ?? 0); k++) colors.add(p[`c${k}`]);
+      }
+    }
+    return [...colors];
+  });
 }
 
 const IDLE_CHIP_BG = "rgb(188, 199, 216)";
