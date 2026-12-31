@@ -234,18 +234,20 @@ export function LocationMenuControl({
   const clockRef = useRef<HTMLButtonElement>(null);
   const { desktop, snap, setSnap } = useSheet();
   const restoreSnap = useRef<typeof snap | null>(null);
-  // Half sheets can clip the clock form. Grow to full only when the open panel would be cut off.
+  // The clock form can clip on a short half sheet. Leave location picking alone:
+  // that flow already drops the sheet to peek and restores the snap it started from.
   useLayoutEffect(() => {
     if (placement !== "chrome" || desktop) return;
-    if (!panel) {
+    if (panel !== "clock") {
       if (restoreSnap.current) {
-        setSnap(restoreSnap.current);
+        const back = restoreSnap.current;
         restoreSnap.current = null;
+        setSnap(back);
       }
       return;
     }
     const sheet = document.querySelector(".sheet");
-    const open = document.getElementById(panel === "clock" ? "schedule-picker" : LOCATION_MENU_ID);
+    const open = document.getElementById("schedule-picker");
     if (!sheet || !open) return;
     if (open.getBoundingClientRect().bottom > sheet.getBoundingClientRect().bottom - 4) {
       if (restoreSnap.current === null) restoreSnap.current = snap;
