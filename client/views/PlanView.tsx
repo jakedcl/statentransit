@@ -20,11 +20,18 @@ import { useSearchListboxDismiss } from "../hooks/useSearchListboxDismiss";
 import { useTripVehicles } from "../hooks/useTripVehicles";
 import { useAdaptivePolling } from "../hooks/useAdaptivePolling";
 import {
-  fetchGeocodeSearch,
+  fetchGtfsGeoBundle,
   fetchHealth,
-  fetchStopSuggestions,
+  loadedGtfsGeoBundle,
 } from "../lib/api";
-import { geocodeFocusForPlanner } from "@config/planner-suggestions";
+import { focusSuggestions, walkHintText } from "../lib/focus-suggestions";
+import { useTripSuggestionSearch } from "../lib/location-picker-suggestions";
+import {
+  clearRecentPlaces,
+  readRecentPlaces,
+  rememberRecentPlace,
+} from "../lib/recent-places";
+import { readSavedStops } from "../lib/saved-stops";
 import { isInSimServiceArea } from "@config/sim-service-area";
 import {
   mapDiagnosis,
@@ -35,7 +42,6 @@ import { spin, tradePlaces } from "../lib/motion";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDetail, suggestionDisplayLabel } from "../lib/plan-labels";
 import {
-  mergeTripSuggestions,
   type PlannerSuggestionContext,
   type TripPlannerSuggestion,
 } from "../lib/trip-suggestions";
@@ -96,6 +102,8 @@ type PlanMemory = {
   nearestOriginStop: NearestScopedStop | null;
   nearestDestStop: NearestScopedStop | null;
   noStopsNearbyEnd: NoStopsNearbyEnd | undefined;
+  walkOnly: number | null;
+  samePlace: boolean;
 };
 
 /** Last finished plan, so Back from a stop can show the cards immediately. */
@@ -146,7 +154,6 @@ export function PlanView() {
   const [locating, setLocating] = useState(false);
   const [activeField, setActiveField] = useState<TripField | null>(null);
   const [lookup, setLookup] = useState<Lookup | null>(null);
-  const [response, setResponse] = useState<{ lookup: Lookup; items: TripPlannerSuggestion[] } | null>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [phase, setPhase] = useState<
     "idle" | "loading" | "error" | "results" | "no-route"
@@ -198,7 +205,11 @@ export function PlanView() {
   const skipForcedSnap = useRef(Boolean(restored));
   const memoryKey = useRef(planMemoryKey(search));
   const urlReady = useRef(false);
-  const [suggestionsPending, setSuggestionsPending] = useState(false);
+  const [focusField, setFocusField] = useState<TripField | null>(null);
+  const [recentPlaces, setRecentPlaces] = useState(readRecentPlaces);
+  const [walkOnly, setWalkOnly] = useState<number | null>(restored?.walkOnly ?? null);
+  const [samePlace, setSamePlace] = useState(restored?.samePlace ?? false);
+  const [geoTick, setGeoTick] = useState(0);
   const [scheduleReliable, setScheduleReliable] = useState(true);
   const locationRequest = useRef(0);
   const planRequest = useRef(0);
@@ -266,6 +277,11 @@ export function PlanView() {
       const focus = place?.ok || source === "destination-link" ? "end" : "start";
       document.getElementById(`trip-${focus}`)?.focus();
     }
+  }, []);
+
+  useEffect(() => {
+    if (loadedGtfsGeoBundle()) return;
+    void fetchGtfsGeoBundle().then(() => setGeoTick((n) => n + 1)).catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -341,7 +357,7 @@ export function PlanView() {
   }, [locateStart]);
 
   const suggestionContext = useMemo<PlannerSuggestionContext>(() => {
-    const field = lookup?.field;
+    const field = lookup?.field ?? focusField;
     if (!field) return {};
     const origin =
       field === "end" && isReady(start)
@@ -350,44 +366,42 @@ export function PlanView() {
           ? { lat: end.lat, lon: end.lon }
           : null;
     return { field, origin };
-  }, [lookup?.field, start.lat, start.lon, end.lat, end.lon]);
+  }, [lookup?.field, focusField, start.lat, start.lon, end.lat, end.lon]);
 
-  useEffect(() => {
-    if (!lookup) {
-      setSuggestionsPending(false);
-      return;
-    }
-    let cancelled = false;
-    setSuggestionsPending(true);
-    const timer = window.setTimeout(async () => {
-      const focus = geocodeFocusForPlanner(suggestionContext);
-      const [stops, geo] = await Promise.all([
-        fetchStopSuggestions(lookup.query),
-        fetchGeocodeSearch(lookup.query, focus),
-      ]);
-      if (!cancelled) {
-        setResponse({
-          lookup,
-          items: mergeTripSuggestions(
-            lookup.query,
-            stops,
-            geo.results,
-            8,
-            suggestionContext,
-          ),
-        });
-        setSuggestionsPending(false);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [lookup, suggestionContext]);
+  const suggestionSearch = useTripSuggestionSearch(
+    lookup?.query ?? "",
+    Boolean(lookup),
+    suggestionContext,
+  );
+  const suggestionsPending = suggestionSearch.pending;
 
-  const currentResponse = response?.lookup === lookup ? response : null;
-  const suggestions = currentResponse?.items ?? [];
-  const suggestionField = currentResponse?.lookup.field;
+  const localSuggestions = useMemo(() => {
+    if (!focusField || lookup) return [];
+    const query = (focusField === "start" ? startQuery : endQuery).trim();
+    if (query.length >= 2) return [];
+    const geo = loadedGtfsGeoBundle();
+    const saved = readSavedStops().flatMap((stop) => {
+      const row = geo?.stops[stop.stopId];
+      if (!row) return [];
+      return [{
+        stopId: stop.stopId,
+        name: titleCaseMtaLabel(row.name || stop.name),
+        lat: row.lat,
+        lon: row.lon,
+      }];
+    });
+    const otherPoint = focusField === "end" ? start : end;
+    return focusSuggestions({
+      field: focusField,
+      query,
+      other: isReady(otherPoint) ? { lat: otherPoint.lat, lon: otherPoint.lon } : null,
+      recents: recentPlaces,
+      saved,
+    });
+  }, [focusField, lookup, startQuery, endQuery, start, end, recentPlaces, geoTick]);
+
+  const suggestions = lookup ? suggestionSearch.items : localSuggestions;
+  const suggestionField = lookup?.field ?? (localSuggestions.length ? focusField : null) ?? undefined;
   const optionId = (index: number) => `${SUGGESTIONS_ID}-${index}`;
   const listboxFor = (field: TripField) => {
     const expanded = suggestionField === field && suggestions.length > 0;
@@ -434,6 +448,8 @@ export function PlanView() {
     setNoStopsNearbyEnd(mapped.noStopsNearbyEnd);
     setTrips(nextTrips);
     setSelectedId(nextSelected?.id ?? null);
+    setWalkOnly(result.plan.walkOnly);
+    setSamePlace(result.plan.samePlace);
     if (result.scheduleUnavailable) {
       setPhase("no-route");
       return;
@@ -461,6 +477,8 @@ export function PlanView() {
       setNearestDestStop(null);
       setNoStopsNearbyEnd(undefined);
       setStaleTimesAt(null);
+      setWalkOnly(null);
+      setSamePlace(false);
       setPhase("idle");
       return;
     }
@@ -474,6 +492,8 @@ export function PlanView() {
       setNearestDestStop(null);
       setNoStopsNearbyEnd(undefined);
       setStaleTimesAt(null);
+      setWalkOnly(null);
+      setSamePlace(false);
       setPhase("loading");
     }
 
@@ -554,6 +574,8 @@ export function PlanView() {
         nearestOriginStop,
         nearestDestStop,
         noStopsNearbyEnd,
+        walkOnly,
+        samePlace,
       };
     };
   });
@@ -594,14 +616,26 @@ export function PlanView() {
       setEnd(point);
       setEndQuery(label);
     }
+    rememberRecentPlace({ label, lat: item.lat, lon: item.lon });
+    setRecentPlaces(readRecentPlaces());
     setLookup(null);
+    setFocusField(null);
     setActiveIndex(-1);
+  };
+
+  const onFieldFocus = (field: TripField) => {
+    setActiveField(field);
+    const input = document.getElementById(field === "start" ? "trip-start" : "trip-end");
+    if (input instanceof HTMLInputElement && input.value) input.select();
+    const query = (field === "start" ? startQuery : endQuery).trim();
+    setFocusField(query.length < 2 ? field : null);
   };
 
   const onFieldInput = (field: TripField, value: string) => {
     setActiveIndex(-1);
     const query = value.trim();
     setLookup(query.length >= 2 ? { field, query } : null);
+    setFocusField(query.length < 2 ? field : null);
     if (field === "start") {
       locationRequest.current += 1;
       setLocating(false);
@@ -616,6 +650,7 @@ export function PlanView() {
 
   const closeSuggestions = () => {
     setLookup(null);
+    setFocusField(null);
     setActiveIndex(-1);
   };
 
@@ -640,12 +675,12 @@ export function PlanView() {
   ) => {
     if (e.isComposing) return;
     if (e.key === "Tab" && !e.shiftKey && field === "start") {
-      if (lookup?.field === "start") closeSuggestions();
+      if (lookup?.field === "start" || focusField === "start") closeSuggestions();
       e.preventDefault();
       document.getElementById("trip-end")?.focus();
       return;
     }
-    if (lookup?.field !== field) return;
+    if (lookup?.field !== field && focusField !== field) return;
     if (e.key === "Escape") {
       e.preventDefault();
       closeSuggestions();
@@ -806,7 +841,7 @@ export function PlanView() {
               aria-busy={locating}
               listbox={listboxFor("start")}
               onInput={(value) => onFieldInput("start", value)}
-              onFocus={() => setActiveField("start")}
+              onFocus={() => onFieldFocus("start")}
               onBlur={onInputBlur("trip-start")}
               onKeyDown={(e) => onFieldKeyDown("start", e)}
             />
@@ -821,7 +856,7 @@ export function PlanView() {
             focused={activeField === "end"}
             listbox={listboxFor("end")}
             onInput={(value) => onFieldInput("end", value)}
-            onFocus={() => setActiveField("end")}
+            onFocus={() => onFieldFocus("end")}
             onBlur={onInputBlur("trip-end")}
             onKeyDown={(e) => onFieldKeyDown("end", e)}
           />
@@ -887,7 +922,7 @@ export function PlanView() {
       ) : null}
 
       <span class="sr-only" role="status" aria-live="polite">
-        {currentResponse ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
+        {suggestions.length ? `${suggestions.length} ${suggestions.length === 1 ? "suggestion" : "suggestions"}` : ""}
         {statusNote}
       </span>
       <ul
@@ -914,6 +949,19 @@ export function PlanView() {
           </li>
         ))}
       </ul>
+      {focusField && !lookup && recentPlaces.length > 0 ? (
+        <button
+          type="button"
+          class="plan-clear-recents"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            clearRecentPlaces();
+            setRecentPlaces([]);
+          }}
+        >
+          Clear recents
+        </button>
+      ) : null}
 
       {lookup && !suggestionsPending && !suggestions.length ? (
         <p class="plan-hint" role="status">
@@ -922,7 +970,13 @@ export function PlanView() {
       ) : null}
       </div>
 
-      {phase === "idle" && !lookup && !endQuery.trim() && !suggestions.length ? (
+      {samePlace ? (
+        <p class="plan-hint" role="status">You're already there</p>
+      ) : walkOnly != null ? (
+        <p class="plan-hint" role="status">{walkHintText(walkOnly)}</p>
+      ) : null}
+
+      {phase === "idle" && !samePlace && !lookup && !focusField && !endQuery.trim() && !suggestions.length ? (
         <p class="plan-hint">Type an address, a place like a store or hospital, or a stop.</p>
       ) : null}
 
@@ -932,7 +986,7 @@ export function PlanView() {
         </p>
       ) : null}
 
-      {phase === "no-route" ? (
+      {phase === "no-route" && walkOnly == null ? (
         <StateBlock
           message={
             noRouteReason === "schedule_unavailable"
