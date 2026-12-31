@@ -421,6 +421,17 @@ button.plan-result {
   margin-top: var(--s-2);
 }
 
+.plan-clear-recents {
+  margin: var(--s-2) var(--s-1) 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c-accent, var(--c-text));
+  font: inherit;
+  font-size: var(--fs-2);
+  cursor: pointer;
+}
+
 .plan-hint {
   margin: var(--s-3) var(--s-1) 0;
   color: var(--c-text-muted, var(--c-muted));
