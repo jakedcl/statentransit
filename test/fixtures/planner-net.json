@@ -1,0 +1,53 @@
+{
+  "firstDate": "20270105",
+  "feeds": {
+    "mta-nyct-sim": { "through": "2027-01-06" }
+  },
+  "stops": {
+    "203833": { "name": "Tottenville", "lat": 40.502981, "lon": -74.25147, "mode": "bus" },
+    "202097": { "name": "Eltingville Transit Center", "lat": 40.560594, "lon": -74.171242, "mode": "bus" },
+    "401851": { "name": "W 42 ST/8 AV", "lat": 40.757575, "lon": -73.990464, "mode": "bus" },
+    "405043": { "name": "STATE ST/WHITEHALL ST", "lat": 40.702409, "lon": -74.012665, "mode": "bus" }
+  },
+  "routes": {
+    "SIM4": { "mode": "bus", "name": "Eltingville - Midtown", "short": "SIM4", "color": "#00933C", "text": "#FFFFFF" },
+    "SIM2": { "mode": "bus", "name": "Tottenville - Midtown", "short": "SIM2", "color": "#00933C", "text": "#FFFFFF" }
+  },
+  "services": ["11"],
+  "patterns": [
+    {
+      "route": "SIM4",
+      "dir": "0",
+      "sign": "Midtown",
+      "stops": ["202097", "401851"],
+      "profiles": [[0, 63]],
+      "trips": [
+        [0, 420, 0, "SIM4-0700"],
+        [0, 440, 0, "SIM4-0720"],
+        [0, 460, 0, "SIM4-0740"]
+      ],
+      "noExit": [0],
+      "noBoard": [1]
+    },
+    {
+      "route": "SIM2",
+      "dir": "0",
+      "sign": "Midtown",
+      "stops": ["203833", "405043", "401851"],
+      "profiles": [[0, 50, 80]],
+      "trips": [[0, 400, 0, "SIM2-0640"]],
+      "noExit": [0],
+      "noBoard": [2]
+    },
+    {
+      "route": "SIM2",
+      "dir": "1",
+      "sign": "Tottenville",
+      "stops": ["401851", "405043", "203833"],
+      "profiles": [[0, 30, 80]],
+      "trips": [[0, 430, 0, "SIM2-0710"]],
+      "noExit": [0],
+      "noBoard": [2]
+    }
+  ]
+}
