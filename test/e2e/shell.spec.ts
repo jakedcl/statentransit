@@ -236,4 +236,19 @@ test.describe("map-first shell", () => {
       )
       .toBe(DESKTOP_SIDEBAR_MAP_LEFT_PAD_PX);
   });
+
+  test("desktop: sidebar footer sticks to bottom when content is short", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const sheet = page.locator(".sheet");
+    const footer = page.locator(".home-footer");
+    await expect(sheet).toHaveAttribute("data-snap", "sidebar");
+    await expect(footer).toBeVisible();
+
+    const sheetBox = (await sheet.boundingBox())!;
+    const footerBox = (await footer.boundingBox())!;
+    const bottomGap = sheetBox.y + sheetBox.height - (footerBox.y + footerBox.height);
+    expect(bottomGap).toBeGreaterThanOrEqual(16);
+    expect(bottomGap).toBeLessThanOrEqual(32);
+  });
 });
