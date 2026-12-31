@@ -150,8 +150,8 @@ export async function mockPlanner(
 export async function mockPlannerTrip(
   page: Page,
   opts?: {
-    from?: typeof ELTINGVILLE;
-    to?: typeof MIDTOWN;
+    from?: { label: string; lat: number; lon: number };
+    to?: { label: string; lat: number; lon: number };
     monitoring?: Record<string, unknown>;
     vehicles?: unknown[];
     delayScheduleMs?: number;

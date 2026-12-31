@@ -37,7 +37,6 @@ import {
   mapDiagnosis,
   tripPlanNoRouteDetail,
 } from "@config/trip-plan-messages";
-import { ferryPlannerHint } from "@config/multimodal-hubs";
 import { spin, tradePlaces } from "../lib/motion";
 import { titleCaseMtaLabel } from "../lib/mta-label";
 import { locatedStartLabel, suggestionDetail, suggestionDisplayLabel } from "../lib/plan-labels";
@@ -739,9 +738,6 @@ export function PlanView() {
   );
   useSheetHeaderTools(headerLayers);
 
-  const ferryHint =
-    isReady(start) && isReady(end) ? ferryPlannerHint(start, end) : null;
-
   const noRouteDetail = phase === "no-route"
     ? tripPlanNoRouteDetail(
         noRouteReason,
@@ -980,18 +976,12 @@ export function PlanView() {
         <p class="plan-hint">Type an address, a place like a store or hospital, or a stop.</p>
       ) : null}
 
-      {ferryHint ? (
-        <p class="plan-hint" role="status">
-          {ferryHint}
-        </p>
-      ) : null}
-
       {phase === "no-route" && walkOnly == null ? (
         <StateBlock
           message={
             noRouteReason === "schedule_unavailable"
               ? "Trip times are unavailable right now."
-              : "No direct SIM for this trip."
+              : "No trip found."
           }
           detail={noRouteDetail}
           action={

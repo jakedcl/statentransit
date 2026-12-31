@@ -149,7 +149,9 @@ export function tripPlanNoRouteDetail(
   } else if (reason === "schedule_unavailable") {
     parts.push("Trip times are unavailable right now. Try again in a few minutes.");
   } else {
-    parts.push("This trip is not served by one direct SIM express route.");
+    parts.push(
+      "SimBus doesn't cover the subway, local buses or the Staten Island Railway.",
+    );
   }
   const text = parts.filter(Boolean).join(" ");
   return text || null;

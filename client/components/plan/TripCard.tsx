@@ -1,5 +1,6 @@
 import { vehicleKey } from "@config/arrival-identity";
 import { formatDistanceImperial } from "@config/distance-format";
+import { meters } from "@planner";
 import { useEffect, useState } from "preact/hooks";
 import { IconBus, IconWalk } from "../ui/Icons";
 import { RoutePill } from "../ui/RoutePill";
@@ -53,7 +54,9 @@ export function TripCard({
     return () => window.clearInterval(timer);
   }, []);
 
-  const ride = rideView(trip);
+  const rides = trip.legs.map((_, index) => rideView(trip, index));
+  const ride = rides[0];
+  const last = rides[rides.length - 1];
   const walks = tripWalkMeters(start, end, trip);
   const wait = minutesUntil(trip.leave, now);
   const duration = tripDurationMinutes(trip);
@@ -63,14 +66,14 @@ export function TripCard({
     .map((at) => clock(at).replace(/ [AP]M$/, ""))
     .slice(0, 3);
   const live = ride.live;
-  const stops = Math.max(0, ride.pathStopIds.length - 1);
   const bodyId = `plan-trip-${trip.id}`;
+  const routeLabel = rides.map((leg) => leg.routeShortName).join(" then ");
 
   return (
     <article
       class={`plan-result${selected ? " plan-result--selected" : ""}`}
       data-trip-id={trip.id}
-      aria-label={`${ride.routeShortName} from ${ride.boardStopName} to ${ride.alightStopName}`}
+      aria-label={`${routeLabel} from ${ride.boardStopName} to ${last.alightStopName}`}
     >
       <button
         type="button"
@@ -128,40 +131,66 @@ export function TripCard({
                 <span class="plan-result__detail">{formatDistanceImperial(walks.toBoard)}</span>
               </span>
             </div>
-            <div class="plan-result__step">
-              <IconBus class="plan-result__step-icon" />
-              <span>
-                <span class="plan-result__stop">
-                  <RoutePill route={ride.routeShortName} /> {clock(ride.departAt)} toward{" "}
-                  {ride.headsign ?? ride.alightStopName}
-                </span>
-                <span class="plan-result__detail">
-                  <span>{live ? "Live" : "Scheduled"}</span>
-                  {stops ? ` · ${stopLabel(stops)}` : ""}
-                </span>
-              </span>
-            </div>
-            {vehicles.length > 0 ? (
-              <ul class="plan-result__buses route-stops__buses" aria-label="Buses approaching your stop">
-                {vehicles.map((vehicle) => (
-                  <TimelineBus
-                    key={vehicleKey(vehicle) || undefined}
-                    vehicle={vehicle}
-                    selected={false}
-                  />
-                ))}
-              </ul>
-            ) : null}
-            <div class="plan-result__step">
-              <IconBus class="plan-result__step-icon" />
-              <span>
-                <span class="plan-result__stop">
-                  Get off at{" "}
-                  <a href={stopPageHref(ride.alightStopId)}>{ride.alightStopName}</a>
-                  {`, ${clock(ride.arriveAt)}`}
-                </span>
-              </span>
-            </div>
+            {rides.map((leg, index) => {
+              const stops = Math.max(0, leg.pathStopIds.length - 1);
+              const next = rides[index + 1];
+              const changeMeters = next
+                ? meters(
+                    { lat: leg.alightLat, lon: leg.alightLon },
+                    { lat: next.boardLat, lon: next.boardLon },
+                  )
+                : 0;
+              return (
+                <div key={`${leg.routeShortName}-${leg.boardStopId}-${index}`}>
+                  <div class="plan-result__step">
+                    <IconBus class="plan-result__step-icon" />
+                    <span>
+                      <span class="plan-result__stop">
+                        <RoutePill route={leg.routeShortName} /> {clock(leg.departAt)} toward{" "}
+                        {leg.headsign ?? leg.alightStopName}
+                      </span>
+                      <span class="plan-result__detail">
+                        <span>{leg.live ? "Live" : "Scheduled"}</span>
+                        {stops ? ` · ${stopLabel(stops)}` : ""}
+                      </span>
+                    </span>
+                  </div>
+                  {index === 0 && vehicles.length > 0 ? (
+                    <ul class="plan-result__buses route-stops__buses" aria-label="Buses approaching your stop">
+                      {vehicles.map((vehicle) => (
+                        <TimelineBus
+                          key={vehicleKey(vehicle) || undefined}
+                          vehicle={vehicle}
+                          selected={false}
+                        />
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div class="plan-result__step">
+                    <IconBus class="plan-result__step-icon" />
+                    <span>
+                      <span class="plan-result__stop">
+                        Get off at{" "}
+                        <a href={stopPageHref(leg.alightStopId)}>{leg.alightStopName}</a>
+                        {`, ${clock(leg.arriveAt)}`}
+                      </span>
+                    </span>
+                  </div>
+                  {next ? (
+                    <div class="plan-result__step">
+                      <IconWalk class="plan-result__step-icon" />
+                      <span>
+                        <span class="plan-result__stop">
+                          Change: walk {minuteLabel(trip.transferWalk)} to{" "}
+                          <a href={stopPageHref(next.boardStopId)}>{next.boardStopName}</a>
+                        </span>
+                        <span class="plan-result__detail">{formatDistanceImperial(changeMeters)}</span>
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
             <div class="plan-result__step">
               <IconWalk class="plan-result__step-icon" />
               <span class="plan-result__detail">

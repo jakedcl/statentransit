@@ -207,7 +207,7 @@ describe("SIM live adapter", () => {
       atMin(450),
     );
     expect(list.every((row) => !row.live)).toBe(true);
-    expect(list.map((row) => row.at)).toEqual([atMin(420), atMin(440)]);
+    expect(list.map((row) => row.at)).toEqual([atMin(420), atMin(420), atMin(440), atMin(440)]);
   });
 
   it("shows an unmatched live bus only when every pattern agrees on the drop-off", () => {

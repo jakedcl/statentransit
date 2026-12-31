@@ -97,7 +97,7 @@ for (const viewport of [
     releaseOld.resolve();
     await oldResponse;
     await current.click();
-    await expect(page.getByText("No direct SIM for this trip.")).toBeVisible();
+    await expect(page.getByText("No trip found.")).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(page.locator(".plan-suggestion")).toHaveCount(0);
     expect(queries).toEqual(["Old", "College"]);
@@ -147,6 +147,6 @@ test("swapping while planning shows only the result for the swapped trip", async
   await firstRequest.promise;
   await page.getByRole("button", { name: "Swap start and destination" }).click();
   releaseFirst.resolve();
-  await expect(page.getByText("No direct SIM for this trip.")).toBeVisible();
+  await expect(page.getByText("No trip found.")).toBeVisible();
   await expect(page.locator("article.plan-result")).toHaveCount(0);
 });

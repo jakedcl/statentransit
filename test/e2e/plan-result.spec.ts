@@ -83,7 +83,7 @@ test("loading skeletons, retry, and no-route states follow the planner flow", as
     }),
   );
   await page.getByRole("option", { name: /Tottenville/i }).click();
-  await expect(page.getByText("No direct SIM for this trip.")).toBeVisible();
+  await expect(page.getByText("No trip found.")).toBeVisible();
   const change = page.getByRole("button", { name: "Change start" });
   await expect(change).toHaveClass(/ui-btn--secondary/);
   await change.click();
@@ -97,5 +97,5 @@ test("a schedule that ends before the trip date is not treated as no trips", asy
   await page.clock.setFixedTime(new Date("2027-01-08T12:00:00.000Z"));
   await openPlannerTrip(page);
   await expect(page.getByText("Trip times are unavailable right now.", { exact: true })).toBeVisible();
-  await expect(page.getByText("No direct SIM for this trip.")).toHaveCount(0);
+  await expect(page.getByText("No trip found.")).toHaveCount(0);
 });

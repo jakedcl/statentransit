@@ -63,10 +63,11 @@ export function tripWalkMeters(
   end: PlanPoint,
   trip: Trip,
 ): { toBoard: number; fromAlight: number } {
-  const ride = rideView(trip);
+  const first = rideView(trip);
+  const last = rideView(trip, trip.legs.length - 1);
   return {
-    toBoard: meters(start, { lat: ride.boardLat, lon: ride.boardLon }),
-    fromAlight: meters({ lat: ride.alightLat, lon: ride.alightLon }, end),
+    toBoard: meters(start, { lat: first.boardLat, lon: first.boardLon }),
+    fromAlight: meters({ lat: last.alightLat, lon: last.alightLon }, end),
   };
 }
 
