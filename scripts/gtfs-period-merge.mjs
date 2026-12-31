@@ -212,28 +212,8 @@ function clipScheduleToOnOrBefore(schedule, lastYmd) {
   const calendarDates = (schedule.calendarDates ?? []).filter(
     (row) => row.date <= lastYmd,
   );
-  const exceptionDatesByService = new Map();
-  for (const row of calendarDates) {
-    if (calendars[row.serviceId]) continue;
-    let dates = exceptionDatesByService.get(row.serviceId);
-    if (!dates) exceptionDatesByService.set(row.serviceId, (dates = []));
-    dates.push(row.date);
-  }
-  for (const [serviceId, dates] of exceptionDatesByService) {
-    dates.sort();
-    calendars[serviceId] = {
-      monday: false,
-      tuesday: false,
-      wednesday: false,
-      thursday: false,
-      friday: false,
-      saturday: false,
-      sunday: false,
-      startDate: dates[0],
-      endDate: dates[dates.length - 1],
-    };
-  }
-
+  // Holiday-only services live in calendar_dates, not calendar.txt. Keep them
+  // that way so hours captions do not invent a "Scheduled" day type.
   const keepService = new Set(Object.keys(calendars));
   for (const row of calendarDates) keepService.add(row.serviceId);
 
@@ -257,6 +237,18 @@ function clipScheduleToOnOrBefore(schedule, lastYmd) {
     routes,
     stopDepartures,
   };
+}
+
+function scheduleServiceIds(schedule) {
+  const ids = new Set(Object.keys(schedule?.calendars ?? {}));
+  for (const row of schedule?.calendarDates ?? []) ids.add(row.serviceId);
+  for (const route of Object.values(schedule?.routes ?? {})) {
+    for (const window of route.windows ?? []) ids.add(window.serviceId);
+  }
+  for (const rows of Object.values(schedule?.stopDepartures ?? {})) {
+    for (const row of rows ?? []) ids.add(row.serviceId);
+  }
+  return ids;
 }
 
 function renameScheduleServices(schedule, idMap) {
@@ -338,19 +330,18 @@ function mergeUndatedScheduleFields(previous, next) {
 
 export function mergeSchedules(previous, next, lastOldYmd) {
   const clipped = clipScheduleToOnOrBefore(previous, lastOldYmd);
-  const taken = new Set([
-    ...Object.keys(clipped.calendars ?? {}),
-    ...Object.keys(next.calendars ?? {}),
-  ]);
+  const nextIds = scheduleServiceIds(next);
+  const taken = new Set([...scheduleServiceIds(clipped), ...nextIds]);
   const idMap = new Map();
-  for (const serviceId of Object.keys(clipped.calendars ?? {})) {
-    if (next.calendars?.[serviceId]) {
+  for (const serviceId of scheduleServiceIds(clipped)) {
+    if (nextIds.has(serviceId)) {
       const renamed = uniqueOldServiceId(serviceId, taken, lastOldYmd);
       idMap.set(serviceId, renamed);
       taken.add(renamed);
     }
   }
   const oldPart = renameScheduleServices(clipped, idMap);
+  const oldIds = scheduleServiceIds(oldPart);
   const undated = mergeUndatedScheduleFields(previous, next);
 
   const calendars = { ...oldPart.calendars, ...next.calendars };
@@ -364,7 +355,7 @@ export function mergeSchedules(previous, next, lastOldYmd) {
     const prevRoute = oldPart.routes?.[short];
     const nextRoute = next.routes?.[short];
     const windows = dedupeWindows([
-      ...(prevRoute?.windows ?? []).filter((w) => oldPart.calendars[w.serviceId]),
+      ...(prevRoute?.windows ?? []).filter((w) => oldIds.has(w.serviceId)),
       ...(nextRoute?.windows ?? []),
     ]);
     routes[short] = {
@@ -381,7 +372,7 @@ export function mergeSchedules(previous, next, lastOldYmd) {
   for (const stopId of [...stopIds].sort()) {
     stopDepartures[stopId] = dedupeStopDepartures([
       ...(oldPart.stopDepartures?.[stopId] ?? []).filter((row) =>
-        oldPart.calendars[row.serviceId],
+        oldIds.has(row.serviceId),
       ),
       ...(next.stopDepartures?.[stopId] ?? []),
     ]);

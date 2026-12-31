@@ -22,9 +22,15 @@ describe("validateGtfsRefresh", () => {
   });
 
   it("warns (does not block) when MTA feed ends inside the preferred horizon", () => {
+    const baseline = validateGtfsRefresh({ root: ROOT });
+    const end = baseline.stats.calendarEnd as string;
+    const nearEnd = new Date(
+      `${end.slice(0, 4)}-${end.slice(4, 6)}-${end.slice(6, 8)}T17:00:00.000Z`,
+    );
+    nearEnd.setUTCDate(nearEnd.getUTCDate() - 10);
     const result = validateGtfsRefresh({
       root: ROOT,
-      now: new Date("2026-12-20T17:00:00.000Z"),
+      now: nearEnd,
       thresholds: { minDaysAhead: 30 },
     });
     expect(result.safe).toBe(true);

@@ -8,6 +8,11 @@ import {
   timetableHasServiceOn,
 } from "../scripts/gtfs-period-merge.mjs";
 import { nextScheduledDepartures } from "../src/gtfs/timetable";
+import {
+  calendarHasOperatingDays,
+  formatRouteOperatingHoursCaption,
+} from "../src/gtfs/operating-hours-caption";
+import type { GtfsScheduleBundle } from "../src/gtfs/schedule-data";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
@@ -355,6 +360,24 @@ describe("SIM period merge", () => {
     expect(kept.keptPrevious).toBe(true);
     expect(timetableHasServiceOn(kept.timetable, "20270102")).toBe(true);
     expect(timetableHasServiceOn(kept.timetable, "20270103")).toBe(true);
+    for (const [serviceId, cal] of Object.entries(kept.schedule.calendars)) {
+      expect(calendarHasOperatingDays(cal), serviceId).toBe(true);
+    }
+    const holidayOnly = new Set(
+      (previousSchedule.calendarDates as Array<{ serviceId: string }>)
+        .map((row) => row.serviceId)
+        .filter((id) => !previousSchedule.calendars[id]),
+    );
+    for (const serviceId of holidayOnly) {
+      expect(kept.schedule.calendars[serviceId], serviceId).toBeUndefined();
+    }
+    expect(
+      formatRouteOperatingHoursCaption(
+        kept.schedule as GtfsScheduleBundle,
+        "SIM30",
+      ),
+    ).not.toMatch(/Scheduled/);
+    expect(scheduleHasServiceOn(kept.schedule, "20261231")).toBe(true);
 
     const nextTimetable = structuredClone(previousTimetable);
     for (const group of nextTimetable.g as Array<[string, string, string, string[], string[]]>) {
