@@ -124,6 +124,11 @@ test.describe("line colors by service", () => {
     // The picked line is colored on the map, while its chip stays grey.
     await expect.poll(() => mapLineColors(page)).toEqual([inactiveRouteColor(routeMapColor("SIM1"))]);
     await expect(idle).toHaveClass(/layers-line--idle/);
+    // The list says so too, and only marks the idle lines once a running one is picked.
+    const note = page.locator(".line-filter-note__routes");
+    await expect(note).toHaveText("SIM1Not running");
+    await live.click();
+    await expect(note).toHaveText("SIM22Not runningSIM1");
     // With nothing picked, idle lines go back to grey.
     await panel.getByRole("button", { name: "Show all lines" }).click();
     await expect.poll(() => mapLineColors(page)).toContain(INACTIVE_LINE_COLOR);
