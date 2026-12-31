@@ -54,16 +54,16 @@ async function lngLatAt(page: Page, x: number, y: number) {
   );
 }
 
-/** Where the pin's tip points (bottom center), which is the spot it saves. */
-async function pinScreenPosition(page: Page) {
+/** The center of the dot is the spot it saves. */
+async function dotScreenPosition(page: Page) {
   const box = await page.locator(".network-location-pick").boundingBox();
-  return box ? { x: box.x + box.width / 2, y: box.y + box.height } : null;
+  return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
 }
 
 test.describe("custom location: tap to set, sheet out of the way", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test("tapping the map moves the pin and the sheet collapses, then comes back on confirm", async ({
+  test("tapping the map moves the dot and the sheet collapses, then comes back on confirm", async ({
     page,
   }) => {
     await setup(page);
@@ -72,18 +72,27 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
 
     await openCustomPicker(page);
     await expect(sheet).toHaveAttribute("data-snap", "peek");
-    await expect(page.getByText("Tap the map or drag the pin, then confirm.")).toBeVisible();
+    await expect(page.getByText("Tap the map or drag the blue dot, then confirm.")).toBeVisible();
     await expect(page.locator(".network-location-pick")).toBeVisible();
 
-    // Let the map settle on the seed point before tapping.
-    await page.waitForTimeout(800);
+    await expect(page.locator(".network-location-pick .network-user-location__halo"))
+      .toHaveCSS("animation-name", "user-location-halo");
+    // Measure the tap once the sheet and the camera have both stopped moving.
+    await expect(page.locator("[data-sheet-moving]")).toHaveCount(0);
+    await page.waitForFunction(() => {
+      const host = document.querySelector(".network-map-host") as HTMLElement & {
+        __maplibreMap?: import("maplibre-gl").Map;
+      };
+      const map = host.__maplibreMap;
+      return map && !map.isMoving() && Math.abs(map.getZoom() - 14) < 0.01;
+    });
     const tap = { x: 90, y: 520 };
     const expected = await lngLatAt(page, tap.x, tap.y);
     await page.mouse.click(tap.x, tap.y);
 
     await expect
       .poll(async () => {
-        const pos = await pinScreenPosition(page);
+        const pos = await dotScreenPosition(page);
         return pos ? Math.hypot(pos.x - tap.x, pos.y - tap.y) : Infinity;
       })
       .toBeLessThan(2);
@@ -135,6 +144,14 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     });
     await expect(page.locator(".bus-marker.probe")).toHaveCSS("pointer-events", "none");
     await page.mouse.click(260, 420);
+    await expect(old.locator(".network-user-location__halo")).toBeHidden();
+    await expect.poll(async () => (await dotScreenPosition(page))?.x).toBeCloseTo(260, 0);
+    // Grab just outside the visible dot, within its larger touch target.
+    await page.mouse.move(276, 420);
+    await page.mouse.down();
+    await page.mouse.move(236, 460, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await dotScreenPosition(page))?.x).toBeCloseTo(220, 0);
     await expect(old).toHaveCount(1);
     await useSpot();
     await expect(page.locator(".network-location-pick")).toHaveCount(0);

@@ -465,7 +465,7 @@ export function LocationMenuControl({
           </li>
         ))}
       </ul>
-      <p class="locate-custom__hint">Tap the map or drag the pin, then confirm.</p>
+      <p class="locate-custom__hint">Tap the map or drag the blue dot, then confirm.</p>
       <div class="locate-custom__actions">
         <Button variant="secondary" onClick={closeCustomPicker}>
           Cancel

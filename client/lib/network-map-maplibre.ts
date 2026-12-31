@@ -22,9 +22,9 @@ import {
   LOCATION_RING_SOURCES,
   LOWEST_LOCATION_RING_LAYER,
   setGpsAccuracyRing,
-  setNearbyRadiusRing,
 } from "./location-rings";
 import { ensureMaplibreCss } from "./maplibre-css";
+import { createNearbyWave } from "./nearby-wave";
 import {
   MAX_STRIPES,
   activityFor,
@@ -733,8 +733,7 @@ export function createNetworkMaplibre(
     whenStyleReady(applyLines);
   };
 
-  const setNearbyRadius: NetworkMaplibreHandle["setNearbyRadius"] = (center, nearMiles) =>
-    whenStyleReady(() => setNearbyRadiusRing(map, center, nearMiles));
+  const setNearbyRadius: NetworkMaplibreHandle["setNearbyRadius"] = createNearbyWave(map);
 
   const setGpsAccuracy: NetworkMaplibreHandle["setGpsAccuracy"] = (fix) =>
     whenStyleReady(() => setGpsAccuracyRing(map, fix));
