@@ -13,7 +13,7 @@ const RETRY_MS = 60_000;
 const BOAT_Z_INDEX = "500000";
 
 /** Double-ended hull from above, bow up. */
-const BOAT_SVG = `<svg class="ferry-boat__hull" viewBox="0 0 18 38" aria-hidden="true" focusable="false"><rect class="ferry-boat__hit" x="-2" y="-7" width="36" height="52"/><path d="M9 1.5C13 5 16 9.5 16 14v10c0 4.5-3 9-7 12.5C5 33 2 28.5 2 24V14C2 9.5 5 5 9 1.5Z"/><rect class="ferry-boat__cabin" x="5.5" y="11" width="7" height="16" rx="2"/><path class="ferry-boat__bow" d="M9 4.5 11.6 8.5H6.4Z"/></svg>`;
+const BOAT_SVG = `<svg class="ferry-boat__hull" viewBox="0 0 18 38" aria-hidden="true" focusable="false"><rect class="ferry-boat__hit" x="-9" y="-7" width="36" height="52"/><path d="M9 1.5C13 5 16 9.5 16 14v10c0 4.5-3 9-7 12.5C5 33 2 28.5 2 24V14C2 9.5 5 5 9 1.5Z"/><rect class="ferry-boat__cabin" x="5.5" y="11" width="7" height="16" rx="2"/><path class="ferry-boat__bow" d="M9 4.5 11.6 8.5H6.4Z"/></svg>`;
 
 function destination(boat: FerryBoat): string {
   return siferryTerminalByStopId(boat.departure.destinationStopId)?.shortName ?? "the other terminal";
