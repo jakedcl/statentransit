@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { STATIC_DATA_MANIFEST } from "../../../config/static-data-manifest.ts";
 import { waitForMapSettled } from "./network-map-ready";
 import { waitE2eMapPaddingReady } from "./map-viewport-padding";
+import { openLayersPanel } from "./layers-panel";
 
 export const SIFERRY_ST_GEORGE = { latitude: 40.644169, longitude: -74.072201 };
 export const NYCFERRY_ST_GEORGE = { latitude: 40.646072, longitude: -74.074231 };
@@ -170,9 +171,20 @@ export async function waitForFerryLayers(page: Page) {
   const host = page.locator(".network-map-host");
   await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
   await expect(host).toHaveAttribute("data-ferry-layer", "on", { timeout: 20_000 });
-  await expect(host).toHaveAttribute("data-nyc-ferry-layer", "on", { timeout: 20_000 });
+  await expect(host).toHaveAttribute("data-nyc-ferry-layer", "off", { timeout: 20_000 });
   await waitE2eMapPaddingReady(page);
   await waitForMapSettled(page);
+}
+
+export async function showNycFerryLayer(page: Page) {
+  const panel = await openLayersPanel(page);
+  const toggle = panel.getByRole("switch", { name: "Show NYC Ferry" });
+  if ((await toggle.getAttribute("aria-checked")) !== "true") {
+    await toggle.click();
+  }
+  await expect(page.locator(".network-map-host")).toHaveAttribute("data-nyc-ferry-layer", "on");
+  await panel.getByRole("button", { name: "Close layers" }).click();
+  await expect(panel).toHaveCount(0);
 }
 
 export async function tapFerryAt(page: Page, lat: number, lon: number) {

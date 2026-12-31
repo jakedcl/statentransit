@@ -62,7 +62,7 @@ test.describe("Staten Island Ferry", () => {
     await expect(ferry).toContainText("St. George Ferry Terminal");
     await expect(ferry).toContainText("Scheduled");
     await expect(ferry).toContainText("Free");
-    await expect(page.getByRole("region", { name: "Nearby NYC Ferry" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Nearby NYC Ferry" })).toHaveCount(0);
     await expect(page.locator(".stop-card--arrivals").first()).toBeVisible();
   });
 
@@ -233,7 +233,7 @@ test.describe("Staten Island Ferry", () => {
     await expect(host).toHaveAttribute("data-ferry-layer", "off");
     await expect.poll(() => ferryLayerIsVisible(page, "siferry-route-line")).toBe(false);
     await expect.poll(() => ferryLayerIsVisible(page, "siferry-terminal-circles")).toBe(false);
-    await expect(host).toHaveAttribute("data-nyc-ferry-layer", "on");
+    await expect(host).toHaveAttribute("data-nyc-ferry-layer", "off");
   });
 
   test("buses still load when the ferry endpoint 500s", async ({ page }) => {

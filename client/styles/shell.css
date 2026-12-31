@@ -1073,15 +1073,8 @@ body:has(.shell) {
 
 .layers-panel__ferry-switches {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 var(--s-2);
 }
 
-.layers-panel__ferry-switches .ui-switch__label {
-  font-size: var(--fs-2);
-}
-
-/* Ferry switches share one row so every line chip stays on screen. */
 @media (max-width: 1023px) {
   .layers-panel {
     gap: 2px;
@@ -1094,7 +1087,13 @@ body:has(.shell) {
   }
 
   .layers-panel .ui-switch {
-    min-height: 28px;
+    min-height: 22px;
+  }
+}
+
+@media (max-height: 620px) and (max-width: 1023px) {
+  .layers-panel .ui-switch {
+    min-height: 21px;
   }
 }
 

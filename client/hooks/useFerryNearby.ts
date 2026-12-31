@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { agencyShownOnMap, type MapAgencyToggles } from "@config/agencies";
 import {
   NYCFERRY_AGENCY_ID,
   ferryLandingByStopId,
@@ -30,9 +31,14 @@ export type FerryNearbyRow = {
 export function useFerryNearby(
   coords: { lat: number; lon: number } | null,
   enabled: boolean,
+  toggles: MapAgencyToggles,
 ): FerryNearbyRow[] {
   const landings =
-    enabled && coords ? nearbyFerryLandings(coords.lat, coords.lon) : [];
+    enabled && coords
+      ? nearbyFerryLandings(coords.lat, coords.lon).filter((landing) =>
+          agencyShownOnMap(landing.agencyId, toggles),
+        )
+      : [];
   const landingKey = landings.map((landing) => landing.stopId).join("|");
   const [rows, setRows] = useState<Record<string, FerryDeparture[] | null>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});

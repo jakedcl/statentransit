@@ -111,7 +111,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
   const { desktop } = useSheet();
   const dropdown = useRef<HTMLDivElement>(null);
   useSheetScrollAtHalf();
-  const { setFocus, setScene, userLocationIsCustom } = useScene();
+  const { setFocus, setScene, userLocationIsCustom, showFerry, showNycFerry } = useScene();
   const { saved } = useSavedStops();
   const { active: lineFilterOn, clear: clearLineFilter } = useLineFilter();
   const {
@@ -141,6 +141,7 @@ function NearbyBoard({ setAt }: { setAt: (at?: Date) => void }) {
   const ferryNearby = useFerryNearby(
     geoPhase === "ready" ? coords : null,
     geoPhase === "ready",
+    { showFerry, showNycFerry },
   );
 
   // The hub list is Staten Island-bound, so the map and its direction button start there too.
