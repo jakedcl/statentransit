@@ -574,6 +574,10 @@ export function createNetworkMaplibre(
     minZoom: NETWORK_MAP_MIN_ZOOM,
     maxZoom: MAX_ZOOM,
     maxBounds: networkMapMaxBoundsLngLat(),
+    // Always flat: no tilt from any gesture, key or saved view. Turning still works.
+    maxPitch: 0,
+    pitchWithRotate: false,
+    touchPitch: false,
     interactive: options?.interactive !== false,
     attributionControl: options?.attributionControl === false ? false : { compact: true },
     fadeDuration: 0,

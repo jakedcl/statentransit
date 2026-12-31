@@ -114,6 +114,37 @@ test.describe("map controls column", () => {
       .toBe(0);
   });
 
+  test("the map turns but never tilts", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          (document.querySelector(".network-map-host") as MapHost | null)?.__maplibreMap
+            ?.loaded(),
+        ),
+      { timeout: 20_000 },
+    );
+    const view = () =>
+      page.evaluate(() => {
+        const map = (document.querySelector(".network-map-host") as MapHost).__maplibreMap!;
+        return { turned: Math.abs(map.getBearing()) > 5, pitch: map.getPitch() };
+      });
+
+    // Right-drag sideways and up: the usual turn-and-tilt gesture.
+    await page.mouse.move(800, 500);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(950, 300, { steps: 10 });
+    await page.mouse.up({ button: "right" });
+    await expect.poll(view).toEqual({ turned: true, pitch: 0 });
+
+    // Shift+Up tilts by default.
+    await page.locator(".network-map-host canvas").focus();
+    await page.keyboard.press("Shift+ArrowUp");
+    await page.waitForTimeout(500);
+    expect((await view()).pitch).toBe(0);
+  });
+
   test("home sheet chrome keeps location and layers beside search at every snap", async ({
     page,
   }) => {

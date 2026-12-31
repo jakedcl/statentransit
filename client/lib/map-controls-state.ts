@@ -1,11 +1,10 @@
 import type { SheetSnap } from "../shell/BottomSheet";
 
-/** Bearing/pitch thresholds for showing the north-reset compass control. */
+/** Bearing threshold for showing the north-reset compass control. */
 const BEARING_EPS_DEG = 0.5;
-const PITCH_EPS_DEG = 0.5;
 
-export function mapNeedsCompassControl(bearing: number, pitch: number): boolean {
-  return Math.abs(bearing) > BEARING_EPS_DEG || Math.abs(pitch) > PITCH_EPS_DEG;
+export function mapNeedsCompassControl(bearing: number): boolean {
+  return Math.abs(bearing) > BEARING_EPS_DEG;
 }
 
 /**
