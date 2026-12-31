@@ -1361,6 +1361,8 @@ body:has(.shell) {
   }
 
   .sheet__content {
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
     /* No rubber-banding: it would open a gap above the blue header. */
     overscroll-behavior: none;
@@ -1372,6 +1374,9 @@ body:has(.shell) {
   }
 
   .sheet__inner {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
     max-width: none;
   }
 
@@ -1481,8 +1486,9 @@ body:has(.shell) {
   }
 
   .sheet .arrivals-page {
+    flex: 1 0 auto;
     height: auto;
-    padding-bottom: var(--s-6);
+    padding-bottom: 0;
   }
 
   .sheet .arrivals-panel,
@@ -1501,8 +1507,14 @@ body:has(.shell) {
   }
 
   .sheet .arrivals-panel-body {
+    flex: 1 0 auto;
     overflow-x: clip;
     padding: 0;
+  }
+
+  .sheet .home-footer {
+    margin-top: auto;
+    padding-top: var(--s-4);
   }
 
   .sheet .plan-map-host {
