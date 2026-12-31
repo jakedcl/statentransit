@@ -21,7 +21,6 @@ import { routeVehicleToCompact } from "../lib/route-vehicle-compact";
 import { computeActiveRoutes, sameRouteSet } from "../lib/active-routes";
 import {
   compassFromMtaBearing,
-  directionShapesFromLines,
   pointerBearingFromRouteShape,
   type RouteDirectionShapes,
 } from "../lib/bus-route-bearing";
@@ -103,6 +102,7 @@ import type { DeviceGps } from "./scene";
 import { DESKTOP_QUERY, useSheet } from "./BottomSheet";
 import { LinePicker } from "../components/LinePicker";
 import { pop, reduceMotionPreferred, useLingering } from "../lib/motion";
+import { addLineOverlaps, type OverlapLineFeature } from "@config/line-overlaps";
 import { effectiveLineFilter, lineFilterPredicate } from "@config/line-filter";
 import { useScene, type SceneState } from "./scene";
 import { overlayTripFromScene } from "../lib/plan-trip-overlay";
@@ -120,11 +120,7 @@ import {
   withRouteDropOffs,
 } from "../lib/map-travel-direction";
 import { mapDirectionFilter } from "../lib/travel-direction-layer";
-import {
-  filterLineFeaturesByRoutes,
-  filterOverlapSetsByRoutes,
-  filterStopFeaturesByRoutes,
-} from "../lib/map-line-filter";
+import { filterStopFeaturesByRoutes } from "../lib/map-line-filter";
 import { attachFerryBoats } from "./ferry-boats-overlay";
 import {
   attachTripOverlay,
@@ -374,19 +370,21 @@ export default function MapCanvas() {
     () =>
       routeDisplayContext(
         scene.activeRoutes,
-        scene.showInactiveLines,
+        scene.showAllRouteColors,
         scene.showFavoritesOnly,
         favoriteSet,
         scene.selectedRoute,
         scene.embedShowcase,
+        scene.lineFilter,
       ),
     [
       scene.activeRoutes,
-      scene.showInactiveLines,
+      scene.showAllRouteColors,
       scene.showFavoritesOnly,
       favoriteSet,
       scene.selectedRoute,
       scene.embedShowcase,
+      scene.lineFilter,
     ],
   );
   const sheet = useSheet();
@@ -480,7 +478,6 @@ export default function MapCanvas() {
   const [planTripBusCount, setPlanTripBusCount] = useState<number | null>(null);
   /** False until the first good vehicles payload (an empty feed is a real answer, not "unknown"). */
   const [vehiclesKnown, setVehiclesKnown] = useState(false);
-  const [routeStatus, setRouteStatus] = useState<string[] | null>(null);
   const [travelGeo, setTravelGeo] = useState<GtfsGeoBundle | null>(null);
   const [ferryVehicles, setFerryVehicles] = useState<FerryVehicle[]>([]);
   const [busFailures, setBusFailures] = useState(0);
@@ -499,32 +496,42 @@ export default function MapCanvas() {
     () => effectiveLineFilter(scene.lineFilter, scene.selectedRoute),
     [scene.lineFilter, scene.selectedRoute],
   );
-  const linesPicked = mapLineFilter.length > 0;
+  const favoritesActive = scene.showFavoritesOnly && !scene.lineFilter.length;
   const mapRouteAllowed = useMemo(() => lineFilterPredicate(mapLineFilter), [mapLineFilter]);
 
   // Favorites mode as stops see it (activity does not matter here, so it is kept apart
   // from `lineDisplay` to avoid rebuilding geometry on every activity poll).
   const favoritesFocusRoute =
-    scene.showFavoritesOnly && favoriteSet.size > 0 ? scene.selectedRoute : null;
+    favoritesActive && favoriteSet.size > 0 ? scene.selectedRoute : null;
   const stopMuteDisplay = useMemo(
     () =>
-      routeDisplayContext(null, false, scene.showFavoritesOnly, favoriteSet, favoritesFocusRoute),
-    [scene.showFavoritesOnly, favoriteSet, favoritesFocusRoute],
+      routeDisplayContext(null, false, favoritesActive, favoriteSet, favoritesFocusRoute),
+    [favoritesActive, favoriteSet, favoritesFocusRoute],
   );
 
   // Same value as the map's direction button (and, on a line's page, its direction switch).
   const mapDirection = mapDirectionFilter(scene);
 
+  // Opposite-direction lines stay visible and tappable, even when their stops are filtered.
+  const lineGeometry = useMemo(() => {
+    if (!linesData) return null;
+    const { lines, overlapSets } = linesData;
+    if (mapDirection === "all") return { lines, overlapSets };
+    const wanted = filterNetworkLineFeatures(lines, mapDirection, travelGeo ?? undefined);
+    const foreground = new Set(wanted.features);
+    const background = lines.features.filter((f) => !foreground.has(f)).map((f) => ({
+      ...f, properties: { route: f.properties?.route, dir: f.properties?.dir, opposite: true },
+    }));
+    // The static overlap owner can be on the opposite side of the street.
+    const shared = addLineOverlaps(wanted.features as OverlapLineFeature[]);
+    return {
+      lines: { ...lines, features: [...background, ...shared.features] },
+      overlapSets: shared.overlapSets,
+    };
+  }, [linesData, mapDirection, travelGeo]);
+
   const linesForMap = useMemo(() => {
     if (!linesData || !mapData) return null;
-    const lines = filterLineFeaturesByRoutes(
-      filterNetworkLineFeatures(
-        linesData.lines,
-        mapDirection,
-        travelGeo ?? undefined,
-      ),
-      mapRouteAllowed,
-    );
     const directed = withDirectionDropOffs(
       filterNetworkStopFeatures(
         linesData,
@@ -554,13 +561,12 @@ export default function MapCanvas() {
       : stops;
     return {
       ...linesData,
-      lines,
-      overlapSets: filterOverlapSetsByRoutes(linesData.overlapSets, mapRouteAllowed),
+      ...lineGeometry,
       stops: stopsShown,
-      directionShapes: directionShapesFromLines(lines),
     };
   }, [
     linesData,
+    lineGeometry,
     mapData,
     scene.selectedRoute,
     mapDirection,
@@ -730,10 +736,10 @@ export default function MapCanvas() {
   useEffect(() => {
     if (scene.liveBoardPolling && scene.networkVehicles) {
       setVehicles(scene.networkVehicles);
-      setVehiclesKnown(true);
+      setVehiclesKnown(!scene.networkVehiclesFeedFailed);
       setBusFailures(0);
     }
-  }, [scene.liveBoardPolling, scene.networkVehicles, scene.networkVehiclesFetchedAt]);
+  }, [scene.liveBoardPolling, scene.networkVehicles, scene.networkVehiclesFetchedAt, scene.networkVehiclesFeedFailed]);
 
   useAdaptiveInterval(() => {
     const route = scene.selectedRoute;
@@ -761,17 +767,14 @@ export default function MapCanvas() {
   const refreshRouteStatusRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    if (scene.liveBoardPolling) {
-      if (scene.activeRoutes) {
-        setRouteStatus([...scene.activeRoutes]);
-      }
-      return;
-    }
+    if (scene.liveBoardPolling) return;
     let cancelled = false;
     const load = () => {
       void fetchActiveRoutes(mapDirection)
         .then((payload) => {
-          if (!cancelled && Array.isArray(payload.routes)) setRouteStatus(payload.routes);
+          if (!cancelled && Array.isArray(payload.routes)) {
+            sceneRef.current.setScene({ scheduledRoutes: { ...payload, filter: mapDirection } });
+          }
         })
         .catch(() => undefined);
     };
@@ -780,14 +783,15 @@ export default function MapCanvas() {
     return () => {
       cancelled = true;
     };
-  }, [mapDirection, scene.liveBoardPolling, scene.activeRoutes]);
+  }, [mapDirection, scene.liveBoardPolling]);
 
   useAdaptiveInterval(() => {
     if (sceneRef.current.liveBoardPolling) return;
     refreshRouteStatusRef.current();
   }, ROUTE_STATUS_POLL_MS, [mapDirection, scene.liveBoardPolling]);
 
-  // Which lines are running: lines that are not stay grey. Unknown yet means draw normally.
+  const schedule = scene.scheduledRoutes?.filter === mapDirection ? scene.scheduledRoutes : null;
+  const routeStatus = schedule?.routes ?? null;
   useEffect(() => {
     const next = computeActiveRoutes(
       vehiclesKnown ? vehicles : null,
@@ -1306,6 +1310,19 @@ export default function MapCanvas() {
     camera.framePoint(lon, lat, { minZoom, duration: cameraEaseMs() });
   }, []);
 
+  // In Both, keep a one-way service from lighting up its return branch.
+  const byDirection = useMemo(() => {
+    if (mapDirection !== "all" || !schedule?.byDirection) return undefined;
+    const sets = schedule.byDirection.map((routes) => new Set(routes));
+    for (const bus of vehicles) {
+      if (bus.directionId !== 1) sets[0].add(bus.route);
+      if (bus.directionId !== 0) sets[1].add(bus.route);
+    }
+    return sets;
+  }, [mapDirection, schedule, vehicles]);
+
+  const lastDisplay = useRef<{ display: typeof lineDisplay; byDirection: typeof byDirection } | null>(null);
+
   // Selected route: draw it and frame it once per route.
   useEffect(() => {
     if (!mapReady) return;
@@ -1316,22 +1333,13 @@ export default function MapCanvas() {
 
   useEffect(() => {
     if (!mapReady) return;
-    handleRef.current?.setActiveRoutes(scene.activeRoutes, {
-      // Picked lines keep their color on the map even when they aren't running.
-      showInactiveLines: scene.showInactiveLines || linesPicked,
-      showFavoritesOnly: scene.showFavoritesOnly,
-      favoriteRoutes: favoriteSet,
-      focusRoute: favoritesFocusRoute,
-    });
-  }, [
-    scene.activeRoutes,
-    scene.showInactiveLines,
-    linesPicked,
-    scene.showFavoritesOnly,
-    favoriteSet,
-    favoritesFocusRoute,
-    mapReady,
-  ]);
+    const previous = lastDisplay.current;
+    if (previous?.display === lineDisplay &&
+        sameRouteSet(previous.byDirection?.[0] ?? null, byDirection?.[0] ?? null) &&
+        sameRouteSet(previous.byDirection?.[1] ?? null, byDirection?.[1] ?? null)) return;
+    lastDisplay.current = { display: lineDisplay, byDirection };
+    handleRef.current?.setLineDisplay({ ...lineDisplay, byDirection });
+  }, [mapReady, lineDisplay, byDirection]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -1342,12 +1350,12 @@ export default function MapCanvas() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    if (scene.showFavoritesOnly && favoriteSet.size > 0) {
+    if (favoritesActive && favoriteSet.size > 0) {
       host.dataset.favoritesFilter = [...favoriteSet].sort().join(",");
     } else {
       delete host.dataset.favoritesFilter;
     }
-  }, [scene.showFavoritesOnly, favoriteSet]);
+  }, [favoritesActive, favoriteSet]);
 
   useEffect(() => {
     const camera = cameraRef.current;
@@ -1783,7 +1791,7 @@ export default function MapCanvas() {
 
     const visibleBuses: CompactNetworkVehicle[] = [];
     for (const v of distinctVehicles(busFeed)) {
-      if (selectedRoute !== null && v.route !== selectedRoute) continue;
+      if (selectedRoute !== null && v.route !== selectedRoute && !scene.lineFilter.includes(v.route)) continue;
       visibleBuses.push(v);
     }
     const feedIndex = new Map<string, number>();
@@ -1895,7 +1903,7 @@ export default function MapCanvas() {
     scene.showBuses,
     scene.trip,
     scene.activeRoutes,
-    scene.showInactiveLines,
+    scene.showAllRouteColors,
     scene.showFavoritesOnly,
     favoriteSet,
     mapReady,
@@ -2190,8 +2198,7 @@ export default function MapCanvas() {
           display={lineDisplay}
           isSelected={(route) => scene.selectedRoute === route}
           onChip={(route) => {
-            setLineChoice(null);
-            navigateRef.current(`/route/${encodeURIComponent(route)}`);
+            pickRoutes([route], shownLineChoice);
           }}
           onClose={() => setLineChoice(null)}
           closeLabel="Close line picker"

@@ -1,4 +1,4 @@
-/** Routes that are not running (default map + legend): cool grey, quiet on the white boroughs. */
+/** Neutral background for routes outside the current selection. */
 export const INACTIVE_LINE_COLOR = "#bcc7d8";
 
 function parseColor(color: string): [number, number, number] | null {
@@ -53,10 +53,8 @@ function rgbToHsl([r, g, b]: [number, number, number]): [number, number, number]
 
 const MUTE_SATURATION = 0.42;
 const MUTE_LIGHTEN = 0.5;
-const INACTIVE_ROUTE_SATURATION = 0.58;
-const INACTIVE_ROUTE_LIGHTEN = 0.32;
 
-/** Running lines while another route is highlighted (never neutral grey). */
+/** Secondary route bullets on stop cards. */
 export function mutedColor(color: string): string {
   const rgb = parseColor(color);
   if (!rgb) return color;
@@ -65,15 +63,11 @@ export function mutedColor(color: string): string {
   return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Idle lines when the Route colors pill is on (hue-visible, not selection-wash). */
+/** Mix toward one grey so idle routes retain a hint of their MTA color. */
 export function inactiveRouteColor(color: string): string {
   const rgb = parseColor(color);
   if (!rgb) return color;
-  const [h, s, l] = rgbToHsl(rgb);
-  const [r, g, b] = hslToRgb(
-    h,
-    s * INACTIVE_ROUTE_SATURATION,
-    l + (0.72 - l) * INACTIVE_ROUTE_LIGHTEN,
-  );
+  const grey = parseColor(INACTIVE_LINE_COLOR)!;
+  const [r, g, b] = rgb.map((channel, i) => Math.round((channel + 3 * grey[i]) / 4));
   return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }

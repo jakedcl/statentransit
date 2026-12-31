@@ -25,7 +25,7 @@ async function mapLineColors(page: Page): Promise<string[]> {
   });
 }
 
-const IDLE_CHIP_BG = "rgb(188, 199, 216)";
+const IDLE_CHIP_BG = "rgb(146, 179, 211)";
 
 async function jumpToLineTap(page: Page, lon: number, lat: number, zoom = 16) {
   await waitE2eMapPaddingReady(page);
@@ -90,8 +90,8 @@ async function openLayers(page: Page) {
   await page.goto("/");
   const host = page.locator(".network-map-host");
   await expect(host).toHaveAttribute("data-map-init", /.+/, { timeout: 20_000 });
-  await page.getByRole("button", { name: "Choose lines" }).click();
-  return { host, panel: page.getByRole("group", { name: "Choose lines" }) };
+  await page.getByRole("button", { name: "Highlight lines" }).click();
+  return { host, panel: page.getByRole("group", { name: "Highlight lines" }) };
 }
 
 /** Layers panel with inline line chips (same color states as the old nested picker). */
@@ -113,35 +113,37 @@ test.describe("line colors by service", () => {
     await expect(host).toHaveAttribute("data-active-routes", "SIM22,SIM8");
     const idle = panel.getByRole("button", { name: "SIM1", exact: true });
     const live = panel.getByRole("button", { name: "SIM22", exact: true });
-    await expect(idle).toHaveClass(/layers-line--idle/);
+    await expect(idle).toHaveClass(/layers-line--faded/);
     await expect(idle).toHaveCSS("background-color", IDLE_CHIP_BG);
-    await expect(live).not.toHaveClass(/layers-line--idle/);
+    await expect(live).not.toHaveClass(/layers-line--faded/);
     await expect(live).not.toHaveCSS("background-color", IDLE_CHIP_BG);
     // Grey chips stay pickable.
     await idle.click();
     await expect(idle).toHaveAttribute("aria-pressed", "true");
     await expect(host).toHaveAttribute("data-line-filter", "SIM1");
-    // The picked line is colored on the map, while its chip stays grey.
-    await expect.poll(() => mapLineColors(page)).toEqual([inactiveRouteColor(routeMapColor("SIM1"))]);
-    await expect(idle).toHaveClass(/layers-line--idle/);
+    // Manual selection lifts idle routes to full color and keeps the network in grey.
+    await expect.poll(async () => (await mapLineColors(page)).sort()).toEqual(
+      [INACTIVE_LINE_COLOR, routeMapColor("SIM1")].sort(),
+    );
+    await expect(idle).toHaveCSS("background-color", "rgb(21, 117, 197)");
     // The list says so too, and only marks the idle lines once a running one is picked.
     const note = page.locator(".line-filter-note__routes");
     await expect(note).toHaveText("SIM1Not running");
     await live.click();
     await expect(note).toHaveText("SIM22Not runningSIM1");
     // With nothing picked, idle lines go back to grey.
-    await panel.getByRole("button", { name: "Show all lines" }).click();
-    await expect.poll(() => mapLineColors(page)).toContain(INACTIVE_LINE_COLOR);
+    await panel.getByRole("button", { name: "Clear selection" }).click();
+    await expect.poll(() => mapLineColors(page)).toContain(inactiveRouteColor(routeMapColor("SIM1")));
   });
 
   test("with both feeds unknown, nothing is grey", async ({ page }) => {
     await mockFeeds(page, { vehicles: "fail", status: "fail" });
     const { panel } = await openLineChipPanel(page);
     await expect(panel.getByRole("button", { name: "SIM1", exact: true })).toBeVisible();
-    await expect(panel.locator(".layers-line--idle")).toHaveCount(0);
+    await expect(panel.locator(".layers-line--faded")).toHaveCount(0);
   });
 
-  test("the Which line? chooser greys lines that are not running", async ({ page }) => {
+  test("Show all route colors applies to the shared street chooser", async ({ page }) => {
     await mockFeeds(page, {
       vehicles: [busAt("b22", "SIM22"), busAt("b8", "SIM8")],
       status: "none-running",
@@ -158,9 +160,9 @@ test.describe("line colors by service", () => {
     const running = chooser.getByRole("button", { name: "Highlight SIM22 on the map" });
     const idle = chooser.getByRole("button", { name: "Highlight SIM25 on the map" });
     await expect(running).not.toHaveCSS("background-color", IDLE_CHIP_BG);
-    await expect(idle).toHaveAttribute("class", /layers-line--faded/, { timeout: 10_000 });
+    await expect(idle).toHaveCSS("background-color", "rgb(249, 167, 13)");
     await expect(idle).not.toHaveCSS("background-color", IDLE_CHIP_BG);
-    await expect(idle).not.toHaveClass(/layers-line--idle/);
+    await expect(idle).not.toHaveClass(/layers-line--faded/);
     await idle.click();
     await expect(page).toHaveURL(/\/route\/SIM25$/);
   });

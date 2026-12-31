@@ -140,7 +140,7 @@ test.describe("map controls column", () => {
       name: "Location options",
     });
     const layers = page.locator(".where-to-row__tools").getByRole("button", {
-      name: "Choose lines",
+      name: "Highlight lines",
       exact: true,
     });
 

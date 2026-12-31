@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { MAP_FILTER_SHOW_ALL_LABEL } from "@config/map-filter-ui";
 import { IconStar } from "./ui/Icons";
+import { useLineFilter } from "../lib/line-filter";
 import { useFavoritesOnly } from "../lib/favorites-only";
 import { LineFilterNote } from "./LineFilterNote";
 
@@ -30,7 +31,8 @@ function FilterNote({
 
 function FavoritesOnlyFilterNote() {
   const { active, clear } = useFavoritesOnly();
-  if (!active) return null;
+  const { active: comparing } = useLineFilter();
+  if (!active || comparing) return null;
   return (
     <FilterNote
       testId="favorites-only-filter-note"

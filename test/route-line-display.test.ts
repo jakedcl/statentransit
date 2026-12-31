@@ -32,8 +32,8 @@ describe("routeLineDisplayKind with favorites mode", () => {
   it("leaves activity alone when favorites mode is off", () => {
     const ctx = routeDisplayContext(active, false, false, new Set(["SIM1"]));
     expect(routeLineDisplayKind("SIM8", ctx)).toBe("running");
-    expect(routeLineDisplayKind("SIM1", ctx)).toBe("idle-grey");
-    expect(routeLineDisplayKind("SIM34", ctx)).toBe("idle-grey");
+    expect(routeLineDisplayKind("SIM1", ctx)).toBe("idle-colored");
+    expect(routeLineDisplayKind("SIM34", ctx)).toBe("idle-colored");
   });
 
   it("does nothing with no favorites saved", () => {
@@ -44,7 +44,7 @@ describe("routeLineDisplayKind with favorites mode", () => {
 
   it("never greys the opened route", () => {
     const ctx = routeDisplayContext(active, false, true, new Set(["SIM8"]), "SIM22");
-    expect(routeLineDisplayKind("SIM22", ctx)).toBe("running");
+    expect(routeLineDisplayKind("SIM22", ctx)).toBe("emphasized");
     expect(routeLineDisplayKind("SIM34", ctx)).toBe("idle-grey");
   });
 });
@@ -53,13 +53,13 @@ describe("mapRouteFocus: line filter and favorites mode together", () => {
   const active = new Set(["SIM1", "SIM3C", "SIM8"]);
   const favorites = new Set(["SIM1", "SIM8"]);
 
-  it("filter hides, then favorites mode greys what is left", () => {
+  it("manual picks override favorites and leave all other routes muted", () => {
     const ctx = routeDisplayContext(active, false, true, favorites);
     const filter = ["SIM1", "SIM3C"];
     expect(mapRouteFocus("SIM1", filter, ctx)).toBe("shown");
-    expect(mapRouteFocus("SIM3C", filter, ctx)).toBe("muted");
-    expect(mapRouteFocus("SIM8", filter, ctx)).toBe("hidden");
-    expect(mapRouteFocus("SIM34", filter, ctx)).toBe("hidden");
+    expect(mapRouteFocus("SIM3C", filter, ctx)).toBe("shown");
+    expect(mapRouteFocus("SIM8", filter, ctx)).toBe("muted");
+    expect(mapRouteFocus("SIM34", filter, ctx)).toBe("muted");
   });
 
   it("favorites mode alone never hides", () => {

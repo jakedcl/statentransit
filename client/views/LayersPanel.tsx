@@ -14,15 +14,14 @@ export const LAYERS_PANEL_ID = "layers-panel";
 export const LAYERS_TOGGLE_ID = "layers-toggle";
 const LINES_LEGEND_ID = "layers-lines-legend";
 
-/** "All lines", "SIM1 only", "3 lines": what the legend badge says. */
 export function lineFilterSummary(filter: readonly string[]): string {
   if (filter.length === 0) return "All lines";
-  if (filter.length === 1) return `${filter[0]} only`;
-  return `${filter.length} lines`;
+  if (filter.length === 1) return `${filter[0]} highlighted`;
+  return `${filter.length} highlighted`;
 }
 
 /**
- * Choose lines: a compact card floating over the map (not a route). It only edits what the
+ * Highlight lines: a compact card floating over the map (not a route). It only edits what the
  * map shows (lines, buses), so it never navigates and closing it
  * leaves the current view exactly as it was. Each SIM line chip toggles the shared line
  * filter in place (no second picker).
@@ -33,8 +32,8 @@ export function LayersPanel() {
     setLayersOpen,
     networkRoutes,
     activeRoutes,
-    showInactiveLines,
-    showFavoritesOnly,
+    showAllRouteColors,
+    selectedRoute,
     showBuses,
     showFerry,
     showNycFerry,
@@ -42,7 +41,7 @@ export function LayersPanel() {
     setScene,
   } = useScene();
   const { favoriteSet, toggle: toggleFavorite } = useRouteFavorites();
-  const { filter, active: filterActive, toggle, clear: clearFilter } = useLineFilter();
+  const { filter, active: filterActive, set, toggle, clear: clearFilter } = useLineFilter();
   const panel = useLingering(layersOpen || null);
   const panelRef = useRef<HTMLElement>(null);
   const picked = useMemo(() => new Set(filter), [filter]);
@@ -66,12 +65,19 @@ export function LayersPanel() {
   );
   const lineDisplay = routeDisplayContext(
     activeRoutes,
-    showInactiveLines,
-    showFavoritesOnly,
+    showAllRouteColors,
+    false,
     favoriteSet,
+    selectedRoute,
+    embedShowcase,
+    filter,
   );
 
   if (!panel.shown) return null;
+  const idle = activeRoutes && filter.filter((route) => !activeRoutes.has(route));
+  const hint = filterActive
+    ? lineFilterSummary(filter) + (idle?.length ? ` · ${idle.length} not running` : "")
+    : "Tap lines to compare. Other lines stay gray.";
 
   return (
     <section
@@ -79,13 +85,23 @@ export function LayersPanel() {
       ref={panelRef}
       class="layers-panel"
       role="group"
-      aria-label="Choose lines"
+      aria-label="Highlight lines"
       tabIndex={-1}
       data-closing={panel.closing ? "" : undefined}
       inert={panel.closing}
     >
       <div class="layers-panel__head">
-        <h2 class="layers-panel__title">Choose lines</h2>
+        <h2 class="layers-panel__title">Highlight lines</h2>
+        {routes.length > 0 && !routes.every((route) => picked.has(route)) ? (
+          <button type="button" class="layers-panel__clear" onClick={() => set(networkRoutes)}>
+            Select all
+          </button>
+        ) : null}
+        {filterActive ? (
+          <button type="button" class="layers-panel__clear" aria-label="Clear selection" onClick={clearFilter}>
+            Clear
+          </button>
+        ) : null}
         <button
           type="button"
           class="icon-btn layers-panel__close"
@@ -102,13 +118,8 @@ export function LayersPanel() {
       <div class="layers-panel__lines">
         <div class="layers-panel__subhead">
           <h3 class="layers-panel__label" id={`${LINES_LEGEND_ID}-label`}>
-            Tap lines to show only those. Gray ones aren’t running now.
+            {hint}
           </h3>
-          {filterActive ? (
-            <button type="button" class="layers-panel__clear" onClick={clearFilter}>
-              Show all lines
-            </button>
-          ) : null}
         </div>
         {routes.length ? (
           <div
@@ -116,14 +127,13 @@ export function LayersPanel() {
             class="layers-panel__routes"
             role="group"
             aria-labelledby={`${LINES_LEGEND_ID}-label`}
-            aria-label={`Lines, ${lineFilterSummary(filter).toLowerCase()} shown`}
           >
             {routes.map((route) => (
               <LineChip
                 key={route}
                 route={route}
                 selected={picked.has(route)}
-                dimmed={filterActive && !picked.has(route)}
+                dimmed={(filterActive || !!selectedRoute) && !picked.has(route) && selectedRoute !== route}
                 display={lineDisplay}
                 starred={favoriteSet.has(route)}
                 label={route}
@@ -144,9 +154,9 @@ export function LayersPanel() {
           onToggle={() => setScene({ showBuses: !showBuses })}
         />
         <Switch
-          label="Show buses not running now"
-          checked={showInactiveLines}
-          onToggle={() => setScene({ showInactiveLines: !showInactiveLines })}
+          label="Show all route colors"
+          checked={showAllRouteColors}
+          onToggle={() => setScene({ showAllRouteColors: !showAllRouteColors })}
         />
         {(siferryEnabled() || nycferryEnabled()) && !embedShowcase ? (
           <div class="layers-panel__ferry-switches">

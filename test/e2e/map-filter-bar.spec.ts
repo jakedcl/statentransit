@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockNetworkMapApi, stubLiveBoardVehicles } from "./helpers/mock-network-map-api";
 import { directionButton } from "./helpers/filters";
 
-const ARTIFACT_DIR = "/opt/cursor/artifacts";
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "test-results";
 
 async function rectsOverlap(
   a: { x: number; y: number; width: number; height: number },
@@ -82,10 +82,10 @@ test.describe("map filter bar", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await page.locator("#layers-toggle").click();
-    const panel = page.getByRole("group", { name: "Choose lines" });
+    const panel = page.getByRole("group", { name: "Highlight lines" });
     await expect(page.getByTestId("map-filter-bar").getByRole("switch")).toHaveCount(0);
     await expect(panel.getByRole("switch", { name: "Show buses", exact: true })).toBeVisible();
-    await expect(panel.getByRole("switch", { name: "Show buses not running now" })).toBeVisible();
+    await expect(panel.getByRole("switch", { name: "Show all route colors" })).toBeVisible();
   });
 });
 

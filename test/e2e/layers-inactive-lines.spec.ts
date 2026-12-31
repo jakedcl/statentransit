@@ -2,9 +2,9 @@ import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { mockNetworkMapApi } from "./helpers/mock-network-map-api";
 
-const ARTIFACT_DIR = "/opt/cursor/artifacts";
+const ARTIFACT_DIR = process.env.ARTIFACT_DIR ?? "test-results";
 
-test("Show buses not running now switch works and idle lines stay pickable in layers", async ({
+test("Show all route colors switch works and idle lines stay pickable in layers", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -31,9 +31,9 @@ test("Show buses not running now switch works and idle lines stay pickable in la
   await expect(page.locator(".network-map-host")).toHaveAttribute("data-map-init", /.+/, {
     timeout: 20_000,
   });
-  await page.getByRole("button", { name: "Choose lines" }).click();
-  const panel = page.getByRole("group", { name: "Choose lines" });
-  const inactiveToggle = panel.getByRole("switch", { name: "Show buses not running now" });
+  await page.getByRole("button", { name: "Highlight lines" }).click();
+  const panel = page.getByRole("group", { name: "Highlight lines" });
+  const inactiveToggle = panel.getByRole("switch", { name: "Show all route colors" });
   await expect(inactiveToggle).toHaveAttribute("aria-checked", "false");
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   await page.screenshot({
@@ -42,10 +42,10 @@ test("Show buses not running now switch works and idle lines stay pickable in la
   });
 
   const idle = panel.getByRole("button", { name: "SIM1", exact: true });
-  await expect(idle).toHaveClass(/layers-line--idle/);
+  await expect(idle).toHaveClass(/layers-line--faded/);
   await idle.click();
   await expect(idle).toHaveAttribute("aria-pressed", "true");
-  await panel.getByRole("button", { name: "Show all lines" }).click();
+  await panel.getByRole("button", { name: "Clear selection" }).click();
   await expect(idle).toHaveAttribute("aria-pressed", "false");
 
   await inactiveToggle.click();

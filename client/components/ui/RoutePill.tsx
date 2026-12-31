@@ -131,7 +131,7 @@ export function RoutePillLink({
   "aria-label"?: string;
 }) {
   const text = routeLabel(route, markerLabel);
-  const resolvedTone: RoutePillTone = running ? tone : "muted";
+  const resolvedTone: RoutePillTone = running ? tone : "idle-colored";
   const classes = inlinePillClass(size, resolvedTone, text, className);
   const style = pillStyle(route, resolvedTone);
   const pageHref = href ?? routePageHref(routeLabel(route));
@@ -232,6 +232,7 @@ export function RoutePillButton({
       aria-pressed={selected}
       aria-label={ariaLabel ?? `Highlight ${route} on the map`}
       title={title}
+      aria-description={title}
       onClick={(e) => {
         if (longPressFiredRef.current) {
           longPressFiredRef.current = false;

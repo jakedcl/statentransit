@@ -150,10 +150,17 @@ export function RouteStopsList({
 
   const crossing = sections?.passing.flatMap((index) => byStop.get(index) ?? []) ?? [];
   const toStatenIsland = direction.directionId === 1;
-  const noScheduledService = Boolean(nextTimes && !nextTimes.any);
+  const noBus = !byStop.size && !unplaced.length;
+  const noScheduledService = noBus && nextTimes && !nextTimes.any;
+  const nextDeparture = noBus && nextTimes?.any ? Math.min(...nextTimes.byStop.values()) : null;
 
   return (
     <div class="route-stops" ref={listRef}>
+      {nextDeparture !== null ? (
+        <p class="route-stops__none" role="status">
+          Next scheduled departure in this direction at {formatScheduledAt(new Date(nextDeparture).toISOString())}.
+        </p>
+      ) : null}
       {noScheduledService ? (
         <p class="route-stops__none" role="status">
           No buses in the next 3 hours.

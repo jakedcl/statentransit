@@ -10,9 +10,9 @@ import { IconStar } from "./ui/Icons";
  * so a favorite with no service right now is called out rather than just looking grey.
  */
 export function FavoritesModeStrip() {
-  const { showFavoritesOnly, activeRoutes } = useScene();
+  const { showFavoritesOnly, activeRoutes, lineFilter } = useScene();
   const { favorites } = useRouteFavorites();
-  if (!showFavoritesOnly) return null;
+  if (!showFavoritesOnly || lineFilter.length) return null;
 
   if (favorites.length === 0) {
     const { lead, nowrap } = favoritesModeEmptyLinesDisplayParts();

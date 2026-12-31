@@ -21,7 +21,7 @@ export function busMarkerIsIdle(route: string, ctx: RouteLineDisplayContext): bo
 
 export function busMarkerDisplayContext(
   activeRoutes: ReadonlySet<string> | null,
-  showInactiveLines: boolean,
+  showAllRouteColors: boolean,
 ): RouteLineDisplayContext {
-  return routeDisplayContext(activeRoutes, showInactiveLines);
+  return routeDisplayContext(activeRoutes, showAllRouteColors);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeActiveRoutes } from "../client/lib/active-routes.ts";
 import { filterNetworkVehicles } from "../client/lib/map-travel-direction.ts";
-import { activeRoutesSoonForTravelFilter } from "../src/gtfs/timetable-active-travel.ts";
+import { activeRoutesSoonForTravelFilter, activeServiceForTravelFilter } from "../src/gtfs/timetable-active-travel.ts";
 import { gtfsSchedule } from "../src/gtfs/schedule-data.ts";
 import { gtfsTimetable } from "../src/gtfs/timetable-data.ts";
 
@@ -83,6 +83,13 @@ describe("activeRoutesSoonForTravelFilter", () => {
     );
     expect(all.length).toBeGreaterThan(0);
     expect(again.length).toBeLessThanOrEqual(all.length);
+  });
+
+  it("keeps the two raw shape directions alongside the combined service list", () => {
+    const { routes, byDirection } = activeServiceForTravelFilter(gtfsTimetable, geoSource, "all", morning);
+    expect([...new Set(byDirection.flat())].sort()).toEqual(routes);
+    expect(byDirection[0].sort()).not.toEqual(byDirection[1].sort());
+    for (const direction of byDirection) expect(new Set(direction).size).toBe(direction.length);
   });
 
   it("returns different route sets for Manhattan vs Staten Island", () => {

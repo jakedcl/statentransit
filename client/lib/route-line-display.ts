@@ -1,18 +1,13 @@
 import { dedupeDistinctColorsInOrder, MAX_STRIPES } from "@config/line-overlaps";
-import { effectiveLineFilter, lineFilterAllows } from "@config/line-filter";
 import { routeColorForTone, routeLabel } from "./route-display";
-import {
-  INACTIVE_LINE_COLOR,
-  mutedColor,
-} from "./route-line-colors";
-
-export type LineActivity = (route: string) => boolean;
 
 /** How inactive (not running) routes are drawn on the map and in the legend. */
 export type RouteLineDisplayContext = {
   activeRoutes: ReadonlySet<string> | null;
-  /** Layers “Inactive lines” pill: idle lines use faded route hues instead of grey. */
-  showInactiveRouteColors: boolean;
+  picked: readonly string[];
+  byDirection?: ReadonlySet<string>[];
+  /** Show every eligible route at full color, independent of service. */
+  showAllRouteColors: boolean;
   /** Map “Favorites” button: non-favorite lines, stops and buses are greyed. */
   showFavoritesOnly: boolean;
   favoriteRoutes: ReadonlySet<string>;
@@ -24,29 +19,27 @@ export type RouteLineDisplayContext = {
 
 export function routeDisplayContext(
   activeRoutes: ReadonlySet<string> | null,
-  showInactiveRouteColors: boolean,
+  showAllRouteColors: boolean,
   showFavoritesOnly = false,
   favoriteRoutes: ReadonlySet<string> = new Set(),
   focusRoute: string | null = null,
   embedShowcase = false,
+  picked: readonly string[] = [],
 ): RouteLineDisplayContext {
   return {
     activeRoutes,
-    showInactiveRouteColors,
+    showAllRouteColors,
     showFavoritesOnly,
     favoriteRoutes,
     focusRoute,
     embedShowcase,
+    picked,
   };
-}
-
-function idleKind(ctx: RouteLineDisplayContext): "idle-grey" | "idle-colored" {
-  return ctx.showInactiveRouteColors ? "idle-colored" : "idle-grey";
 }
 
 /** Favorites mode is on and there is at least one favorite to show. */
 export function favoritesModeActive(ctx: RouteLineDisplayContext): boolean {
-  return ctx.showFavoritesOnly && ctx.favoriteRoutes.size > 0;
+  return !ctx.picked.length && ctx.showFavoritesOnly && ctx.favoriteRoutes.size > 0;
 }
 
 /** Favorites mode greys this route (lines, stops and buses). */
@@ -58,30 +51,15 @@ export function routeMutedByFavorites(route: string, ctx: RouteLineDisplayContex
   );
 }
 
-export type MapRouteFocus = "hidden" | "muted" | "shown";
-
-/**
- * How the map shows one route when the line filter and favorites mode are both on.
- * This is the only place the two are combined:
- *
- * 1. Line filter (Layers → SIM lines): routes you did not pick are **hidden**. The route
- *    you opened (`focusRoute`) always passes, see `effectiveLineFilter`.
- * 2. Favorites mode (map star button): of the routes still shown, non-favorites are
- *    **muted** (grey lines, faded stops, grey buses), never hidden. The route you opened
- *    is not muted.
- * 3. Everything else is **shown**. Activity then picks the color: running routes use their
- *    own color, an idle favorite in favorites mode uses its faded own color, and other
- *    idle routes follow the “Inactive lines” pill (see `routeLineDisplayKind`).
- */
+/** A focus temporarily lifts one route above the rider's saved comparison. */
 export function mapRouteFocus(
   route: string,
   lineFilter: readonly string[],
   ctx: RouteLineDisplayContext,
-): MapRouteFocus {
-  if (!lineFilterAllows(effectiveLineFilter(lineFilter, ctx.focusRoute), route)) {
-    return "hidden";
-  }
-  if (routeMutedByFavorites(route, ctx)) return "muted";
+): "muted" | "shown" {
+  if (route === ctx.focusRoute) return "shown";
+  if (lineFilter.length) return lineFilter.includes(route) ? "shown" : "muted";
+  if (ctx.focusRoute || routeMutedByFavorites(route, ctx)) return "muted";
   return "shown";
 }
 
@@ -97,6 +75,7 @@ export function stopMutedByFavorites(
 export type RouteLineDisplayKind =
   | "unknown"
   | "running"
+  | "emphasized"
   | "idle-grey"
   | "idle-colored";
 
@@ -104,13 +83,11 @@ export function routeLineDisplayKind(
   route: string,
   ctx: RouteLineDisplayContext,
 ): RouteLineDisplayKind {
-  if (routeMutedByFavorites(route, ctx)) return "idle-grey";
-  if (ctx.embedShowcase) return "running";
+  if (mapRouteFocus(route, ctx.picked, ctx) === "muted") return "idle-grey";
+  if (ctx.embedShowcase || ctx.focusRoute === route || ctx.picked.includes(route)) return "emphasized";
   if (!ctx.activeRoutes) return "unknown";
   if (ctx.activeRoutes.has(route)) return "running";
-  // An idle favorite keeps its own (faded) hue so it reads as "no service", not "not a favorite".
-  if (favoritesModeActive(ctx) && ctx.favoriteRoutes.has(route)) return "idle-colored";
-  return idleKind(ctx);
+  return ctx.showAllRouteColors ? "emphasized" : "idle-colored";
 }
 
 /** Legend chips, line picker, and overlap color lists read this. */
@@ -121,25 +98,15 @@ export function routeLineBaseColor(route: string, ctx: RouteLineDisplayContext):
     kind === "idle-colored" ? "idle-colored" : "default");
 }
 
-/** GeoJSON `lc` / `lm` on base line features (selection uses `lm`). */
-export function routeLineMapColors(
-  route: string,
-  ctx: RouteLineDisplayContext,
-): { lc: string; lm: string } {
-  const lc = routeLineBaseColor(route, ctx);
-  if (lc === INACTIVE_LINE_COLOR) return { lc, lm: lc };
-  return { lc, lm: mutedColor(lc) };
-}
-
 export function routeLineDisplayFromActivity(
   activeRoutes: ReadonlySet<string> | null,
-  showInactiveRouteColors: boolean,
+  showAllRouteColors: boolean,
   showFavoritesOnly = false,
   favoriteRoutes: ReadonlySet<string> = new Set(),
 ): RouteLineDisplayContext {
   return routeDisplayContext(
     activeRoutes,
-    showInactiveRouteColors,
+    showAllRouteColors,
     showFavoritesOnly,
     favoriteRoutes,
   );
@@ -156,8 +123,15 @@ export function distinctOverlapDisplayColors(
   ctx: RouteLineDisplayContext,
   maxStripes: number = MAX_STRIPES,
 ): string[] {
-  const colored = routes.filter((route) => routeLineDisplayKind(route, ctx) !== "idle-grey");
-  const drawn = colored.length > 0 ? colored : routes;
+  // Prefer full colors over idle tints, then fall back to a single neutral stroke.
+  const full: string[] = [];
+  const idle: string[] = [];
+  for (const route of routes) {
+    const kind = routeLineDisplayKind(route, ctx);
+    if (kind === "idle-colored") idle.push(route);
+    else if (kind !== "idle-grey") full.push(route);
+  }
+  const drawn = full.length ? full : idle.length ? idle : routes.slice(0, 1);
   const resolved = drawn.map((route) => routeLineBaseColor(route, ctx));
   return dedupeDistinctColorsInOrder(resolved, maxStripes);
 }

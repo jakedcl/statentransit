@@ -216,7 +216,7 @@ export function useArrivalsFeed(at?: Date) {
   useEffect(() => {
     if (at) {
       setScene({ liveBoardPolling: true, networkVehicles: [], networkVehiclesFeedFailed: false,
-        activeRoutes: null });
+        scheduledRoutes: null });
     } else {
       setScene({ liveBoardPolling: Boolean(coords && geo) });
     }
@@ -267,8 +267,16 @@ export function useArrivalsFeed(at?: Date) {
 
       const ids = payload.stops.map((stop) => stop.stopId);
       setMonitoringLoading(ids.length > 0);
+      // Without nearby stops there is no board request to supply map service or buses.
+      setScene({ liveBoardPolling: !!at || ids.length > 0 });
       if (ids.length === 0) {
         setMonitoring({});
+        if (at) {
+          const active = await fetchActiveRoutes(travelDirectionFilter, at);
+          if (request === latestNearbyRequest.current) {
+            setScene({ scheduledRoutes: { ...active, filter: travelDirectionFilter } });
+          }
+        }
         return;
       }
       if (at) {
@@ -277,7 +285,7 @@ export function useArrivalsFeed(at?: Date) {
           fetchActiveRoutes(travelDirectionFilter, at),
         ]);
         if (request !== latestNearbyRequest.current) return;
-        setScene({ activeRoutes: new Set(active.routes) });
+        setScene({ scheduledRoutes: { ...active, filter: travelDirectionFilter } });
         setMonitoring(rows);
         setLastFetchedAt(at.toISOString());
         return;
@@ -293,7 +301,9 @@ export function useArrivalsFeed(at?: Date) {
           networkVehiclesFetchedAt: fetchedAt,
           networkVehiclesFeedFailed: failed,
         });
-      setScene({ activeRoutes: board.activeRoutes ? new Set(board.activeRoutes) : null });
+      setScene({ scheduledRoutes: board.activeRoutes ? {
+        filter: travelDirectionFilter, routes: board.activeRoutes, byDirection: board.byDirection,
+      } : null });
       if (board.feedStatus === "pending") {
         // Keep any buses already on the map, and ask again before the next full poll.
         pendingBusesTimer.current = window.setTimeout(() => {

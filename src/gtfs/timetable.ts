@@ -275,7 +275,7 @@ export function nextScheduledDepartures(
  * Routes with a scheduled stop departure in [now - graceMin, now + windowMin] at any stop,
  * i.e. a trip is on the road or about to leave. Covers every route in the timetable.
  */
-export function activeRoutesSoon(
+export function activeServiceSoon(
   timetable: Timetable,
   now: Date,
   windowMin = SERVICE_WINDOW_MINUTES,
@@ -284,7 +284,8 @@ export function activeRoutesSoon(
     routeShortName: string,
     gtfsDirectionId: 0 | 1,
   ) => boolean,
-): string[] {
+) {
+  const byDirection: [string[], string[]] = [[], []];
   const nowMs = now.getTime();
   const from = nowMs - graceMin * MINUTE_MS;
   const to = nowMs + windowMin * MINUTE_MS;
@@ -301,7 +302,7 @@ export function activeRoutesSoon(
         const gtfsDirectionId = (rd & 1) as 0 | 1;
         const routeShortName = timetable.r[routeIdx]!;
         if (acceptTrip && !acceptTrip(routeShortName, gtfsDirectionId)) continue;
-        if (active.has(routeIdx)) continue;
+        if (active.has(rd)) continue;
         let ok = running.get(entry[1]);
         if (ok === undefined) {
           const group = timetable.g[entry[1]];
@@ -320,14 +321,20 @@ export function activeRoutesSoon(
             return;
           }
           if (at >= from) {
-            active.add(routeIdx);
+            active.add(rd);
+            byDirection[gtfsDirectionId].push(routeShortName);
             matched = true;
           }
         });
       }
     }
   }
-  return [...active].map((i) => timetable.r[i]).sort();
+  const routes = [...new Set(byDirection.flat())].sort();
+  return { routes, byDirection };
+}
+
+export function activeRoutesSoon(...args: Parameters<typeof activeServiceSoon>): string[] {
+  return activeServiceSoon(...args).routes;
 }
 
 /** Routes with a scheduled pickup (boardable) at `stopId` per compact timetable. */

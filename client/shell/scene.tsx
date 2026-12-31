@@ -72,8 +72,8 @@ export type SceneState = {
   showNycFerry: boolean;
   /** NYC Ferry vehicle id shown as selected. */
   selectedFerryVehicleId: string | null;
-  /** When true, idle lines use faded route colors; default grey via `route-line-display`. */
-  showInactiveLines: boolean;
+  /** Show all route colors at full strength, even outside service hours. */
+  showAllRouteColors: boolean;
   /** When true, only favorite routes keep full line colors on the map and SIM grid. */
   showFavoritesOnly: boolean;
   /** Map + nearby travel-direction filter. Starts from the rider's location (`followLocation`). */
@@ -98,6 +98,12 @@ export type SceneState = {
    * MapCanvas. `null` while unknown: lines are drawn normally, never grey.
    */
   activeRoutes: Set<string> | null;
+  /** Keep the schedule separate from live vehicles so a past bus cannot keep a route active. */
+  scheduledRoutes: {
+    filter: TravelDirectionFilter;
+    routes: string[];
+    byDirection?: [string[], string[]];
+  } | null;
   /** Latest `/api/vehicles` payload for the map (route sheet reuses this instead of per-route polls). */
   networkVehicles: CompactNetworkVehicle[] | null;
   networkVehiclesFetchedAt: string | null;
@@ -142,7 +148,7 @@ export const EMPTY_SCENE: SceneState = {
   showFerry: defaultMapAgencyToggles().showFerry,
   showNycFerry: defaultMapAgencyToggles().showNycFerry,
   selectedFerryVehicleId: null,
-  showInactiveLines: false,
+  showAllRouteColors: false,
   showFavoritesOnly: false,
   travelDirectionFilter: "all",
   locationDirection: null,
@@ -150,6 +156,7 @@ export const EMPTY_SCENE: SceneState = {
   lineFilter: [],
   networkRoutes: [],
   activeRoutes: null,
+  scheduledRoutes: null,
   networkVehicles: null,
   networkVehiclesFetchedAt: null,
   networkVehiclesFeedFailed: false,
@@ -176,7 +183,7 @@ function embedShowcaseInitialScene(): SceneState {
     userLocationAtHub: true,
     travelDirectionFilter: "all",
     lineFilter: [],
-    showInactiveLines: true,
+    showAllRouteColors: true,
     showFavoritesOnly: false,
     showFerry: false,
     showNycFerry: false,
