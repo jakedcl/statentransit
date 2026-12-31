@@ -115,6 +115,26 @@ test.describe("custom location: tap to set, sheet out of the way", () => {
     expect(stored.lon).toBeCloseTo(expected.lon, 4);
   });
 
+  for (const height of [812, 667]) {
+    test(`the dot starts in the clear between the card and the sheet (375x${height})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height });
+      await setup(page);
+      await openCustomPicker(page);
+      await expect(customPickerDialog(page).getByRole("button", { name: /Downtown/ })).toBeVisible();
+      await expect
+        .poll(async () => {
+          const dot = await dotScreenPosition(page);
+          const card = await customPickerDialog(page).boundingBox();
+          const sheet = await page.locator(".sheet").boundingBox();
+          if (!dot || !card || !sheet) return -1;
+          return Math.min(dot.y - (card.y + card.height), sheet.y - dot.y);
+        })
+        .toBeGreaterThan(22);
+    });
+  }
+
   test("the old spot goes gray while picking a new one, and is back to normal after", async ({
     page,
   }) => {

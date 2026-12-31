@@ -17,14 +17,15 @@ import { MANHATTAN_LAND, STATEN_ISLAND_LAND } from "./focus-land";
 /** SimBus map colors: brand blues, with the two boroughs SIM buses serve in white. */
 export const MAP_COLORS = {
   land: "#ffffff",
-  /** Everywhere the buses only pass through. */
-  dimLand: "#e3eaf4",
+  /** Everywhere the buses only pass through: dark enough that the two boroughs stand out. */
+  dimLand: "#cdd8e8",
   water: "#bcd5f0",
   shore: "#8fb0dc",
   park: "#d9eed9",
   street: "#e6ebf3",
   majorStreet: "#dbe3ef",
-  highway: "#ffffff",
+  /** Not white: on the dim land, white highways stand out more than the bus lines. */
+  highway: "#e4ebf5",
   highwayEdge: "#c3cfe0",
   ferry: "#1f5fbf",
   boroughLabel: "#1f5fbf",

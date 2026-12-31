@@ -704,7 +704,7 @@ body:has(.shell) {
 }
 
 .locate-dock__float--pick-mobile .locate-custom {
-  max-height: min(46vh, 18.5rem);
+  max-height: min(52vh, 22rem);
   overflow: auto;
   box-shadow: var(--elev-float);
 }
@@ -882,6 +882,10 @@ body:has(.shell) {
 
 .locate-custom__suggestion:hover {
   background: var(--c-surface-muted);
+}
+
+.locate-custom__suggested {
+  margin-top: var(--s-1);
 }
 
 .locate-custom__hint {
