@@ -1244,7 +1244,14 @@ body:has(.shell) {
   flex-direction: column;
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--s-2));
   overflow: hidden;
-  background: var(--c-surface);
+  /* Handle and sticky brand chrome are separate blue boxes. Their join can land
+     on a fractional pixel, and a hairline of this sheet would otherwise show
+     the light surface. Paint the handle band the same chrome blue. */
+  background-color: var(--c-surface);
+  background-image: linear-gradient(var(--c-chrome), var(--c-chrome));
+  background-size: 100% 3rem;
+  background-repeat: no-repeat;
+  background-position: top left;
   border-radius: var(--r-sheet-top) var(--r-sheet-top) 0 0;
   box-shadow: var(--elev-sheet);
   touch-action: none;
