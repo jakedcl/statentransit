@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import preact from "@preact/preset-vite";
+import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 import { defineConfig, type Plugin } from "vite";
 import {
   SECURITY_HEADERS,
@@ -35,9 +36,30 @@ function emitSecurityHeaders(): Plugin {
   };
 }
 
+/**
+ * Sends source maps to Sentry so stack traces show real code, then deletes them from the build.
+ * Only Workers Builds has the token; without it nothing is uploaded and no maps are made.
+ */
+function uploadSourceMaps() {
+  const authToken = process.env.SENTRY_AUTH_TOKEN;
+  if (!authToken) return [];
+  const commit = process.env.WORKERS_CI_COMMIT_SHA;
+  return sentryVitePlugin({
+    org: "dcldev",
+    project: "statentransit",
+    authToken,
+    telemetry: false,
+    ...(commit ? { release: { name: commit } } : {}),
+    // A Sentry outage must not block a deploy.
+    errorHandler: (error) => console.warn("Sentry source maps not uploaded:", error.message),
+  });
+}
+
 export default defineConfig({
-  plugins: [injectShareMeta(), emitSecurityHeaders(), preact()],
+  plugins: [injectShareMeta(), emitSecurityHeaders(), preact(), uploadSourceMaps()],
   root: "client",
+  // Lets the build drop the parts of Sentry this app never uses.
+  define: { __SENTRY_TRACING__: false, __SENTRY_DEBUG__: false },
   resolve: {
     alias: {
       "@config": path.resolve(__dirname, "config"),

@@ -1,9 +1,12 @@
 import { Hono } from "hono";
 import { applySecurityHeaders } from "../config/security-headers";
+import { handleWorkerError } from "./error-reporting";
 import { api, type AppEnv } from "./routes/api";
 import { isSpaAppPath, isStaticAssetPath, ROBOTS_TXT } from "./spa-routes";
 
 const app = new Hono<AppEnv>();
+
+app.onError(handleWorkerError);
 
 app.route("/api", api);
 

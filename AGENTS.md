@@ -23,6 +23,7 @@ Phone-friendly Staten Island buses and ferries on Cloudflare Workers. The browse
 - Browser page loads skip the Worker (`not_found_handling: single-page-application`), so security headers belong in the generated `_headers`.
 - Workers Free: 100k requests a day, 10 ms CPU, 50 fetch and cache calls per request.
 - Only call a time live when a live feed says so. Bus stop IDs are bare numbers; ferry IDs are `sif:` and `nycf:`.
+- Errors go to Sentry (`dcldev/statentransit`), from the live hosts only, and every event passes `scrubEvent` in `config/error-reporting.ts`. Riders’ locations are in URLs, so don’t add breadcrumbs, tracing or replay without scrubbing them and updating `/privacy`.
 - One camera controller: opening a stop moves the map only when the stop is hidden; closing restores the view.
 - `config/static-data-manifest.ts` is generated. Rebuild it after a rebase; never merge it by hand.
 - A new page goes in `App.tsx`, `spa-routes.ts`, and `isClientPath`. SIM schedules can end days after a refresh; check `/api/health`.

@@ -4,6 +4,8 @@ import {
   looksLikeEmail,
   type FeedbackPayload,
 } from "../../config/feedback";
+import { SITE_HOSTS } from "../../config/site-hosts";
+import { reportWorkerError } from "../error-reporting";
 import type { AppEnv } from "./api";
 
 const BODY_MAX_BYTES = 20_000;
@@ -12,8 +14,6 @@ const HOUR_MS = 3_600_000;
 /** A reservation this old with nothing sent means the Worker died mid-send: allow a retry. */
 const STALE_SEND_MS = 60_000;
 const TOO_FAST_MS = 3_000;
-
-const SITE_HOSTS = new Set(["simbus.app", "www.simbus.app", "statentransit.dcldev.com"]);
 
 /** Browsers send Origin on every POST: it must be this site, whatever host it is running on. */
 function isOwnOrigin(request: Request): boolean {
@@ -115,6 +115,7 @@ export async function feedbackHandler(c: Context<AppEnv>) {
     }
   } catch (err) {
     console.error("feedback: reserve failed", err);
+    reportWorkerError(c, err);
     return fail(502, "That didn’t send. Try again in a minute.");
   }
 
@@ -135,6 +136,7 @@ export async function feedbackHandler(c: Context<AppEnv>) {
     });
   } catch (err) {
     console.error("feedback: send failed", err);
+    reportWorkerError(c, err);
     await db
       .prepare("DELETE FROM feedback_submits WHERE id = ?1")
       .bind(id)

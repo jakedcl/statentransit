@@ -80,6 +80,12 @@ wrangler d1 migrations apply simbus-feedback --remote       # only when migratio
 npx wrangler deploy
 ```
 
+## Error reports
+
+Browser and Worker errors on the live site go to Sentry. Both load it only when needed, and [config/error-reporting.ts](config/error-reporting.ts) strips locations, searches and emails first. Nothing is sent from local runs, tests or previews.
+
+`SENTRY_AUTH_TOKEN` is an optional Workers Builds build secret. With it, each deploy uploads browser source maps to Sentry and removes them from the public build. `/?e2e_throw=1` on the live site sends a test error.
+
 ## Scripts
 
 | Command | Purpose |
