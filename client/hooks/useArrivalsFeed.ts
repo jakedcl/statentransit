@@ -31,6 +31,7 @@ import {
   saveNearMeWalkContext,
 } from "../lib/user-location";
 import { mergeMonitoringBatch } from "../lib/monitoring-merge";
+import { nearbyLocationMovedEnough } from "../lib/nearby-location-move";
 import { useOnlineStatus } from "./useOnlineStatus";
 import { useVisiblePolling } from "./useVisiblePolling";
 
@@ -105,6 +106,8 @@ export function useArrivalsFeed(at?: Date) {
       ? { lat: initial.lat, lon: initial.lon }
       : null);
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(initialCoords);
+  const coordsRef = useRef(coords);
+  coordsRef.current = coords;
   const [geoPhase, setGeoPhase] = useState<ArrivalsGeoPhase>(coords ? "ready" : "locating");
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
   const [snapshot] = useState(() =>
@@ -122,6 +125,9 @@ export function useArrivalsFeed(at?: Date) {
   const [monitoringLoading, setMonitoringLoading] = useState(false);
   const [beyondRange, setBeyondRange] = useState(snapshot?.beyondRange ?? false);
   const [lastFetchedAt, setLastFetchedAt] = useState<string | null>(snapshot?.lastFetchedAt ?? null);
+  const lastFetchedAtRef = useRef(lastFetchedAt);
+  lastFetchedAtRef.current = lastFetchedAt;
+  const refreshRequestedRef = useRef(false);
   const latestNearbyRequest = useRef(0);
   const pendingBusesTimer = useRef(0);
   useEffect(() => () => {
@@ -145,12 +151,32 @@ export function useArrivalsFeed(at?: Date) {
       .catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (!userLocation) return;
-    setCoords({ lat: userLocation.lat, lon: userLocation.lon });
+  const applyNearbyCoords = (
+    next: { lat: number; lon: number },
+    force = false,
+  ) => {
+    if (
+      !force &&
+      !customLocationRef.current &&
+      !nearbyLocationMovedEnough(coordsRef.current, next)
+    ) {
+      setGeoPhase("ready");
+      setGeoMessage(null);
+      return;
+    }
+    coordsRef.current = next;
+    setCoords(next);
     setGeoPhase("ready");
     setGeoMessage(null);
-  }, [userLocation?.lat, userLocation?.lon]);
+  };
+
+  useEffect(() => {
+    if (!userLocation) return;
+    applyNearbyCoords(
+      { lat: userLocation.lat, lon: userLocation.lon },
+      userLocationIsCustom,
+    );
+  }, [userLocation?.lat, userLocation?.lon, userLocationIsCustom]);
 
   // Ask the device where it is: on first load with no saved spot, and from the "use my location" button.
   const refreshRef = useRef<() => void>(() => undefined);
@@ -169,16 +195,17 @@ export function useArrivalsFeed(at?: Date) {
               applyDeviceGpsFix(setScene, fix, {
                 updateUserLocation: opts.fresh || !customLocationRef.current,
               });
-              setCoords({ lat: fix.lat, lon: fix.lon });
+              applyNearbyCoords({ lat: fix.lat, lon: fix.lon }, opts.fresh);
             } else {
               const shouldFallback = opts.fresh || !customLocationRef.current;
               if (shouldFallback) {
                 applyOutOfAreaGpsFallback(setScene);
-                setCoords({ lat: DOWNTOWN_HUB.lat, lon: DOWNTOWN_HUB.lon });
+                applyNearbyCoords(
+                  { lat: DOWNTOWN_HUB.lat, lon: DOWNTOWN_HUB.lon },
+                  true,
+                );
               }
             }
-            setGeoPhase("ready");
-            setGeoMessage(null);
             // Pressing the button at the same spot still reloads; a later precise fix just moves coords.
             if (opts.fresh && !applied) refreshRef.current();
             applied = true;
@@ -216,7 +243,8 @@ export function useArrivalsFeed(at?: Date) {
       setScene({ liveBoardPolling: true, networkVehicles: [], networkVehiclesFeedFailed: false,
         scheduledRoutes: null });
     } else {
-      setScene({ liveBoardPolling: Boolean(coords && geo) });
+      // Coords are enough: the map can wait for the nearby board instead of racing it.
+      setScene({ liveBoardPolling: Boolean(coords) });
     }
     return () => setScene({ liveBoardPolling: false });
   }, [coords, geo, setScene, at]);
@@ -264,7 +292,9 @@ export function useArrivalsFeed(at?: Date) {
       if (offlineRef.current) return;
 
       const ids = payload.stops.map((stop) => stop.stopId);
-      setMonitoringLoading(ids.length > 0);
+      const showRefresh = refreshRequestedRef.current || lastFetchedAtRef.current == null;
+      refreshRequestedRef.current = false;
+      if (showRefresh) setMonitoringLoading(ids.length > 0);
       // Without nearby stops there is no board request to supply map service or buses.
       setScene({ liveBoardPolling: !!at || ids.length > 0 });
       if (ids.length === 0) {
@@ -347,7 +377,11 @@ export function useArrivalsFeed(at?: Date) {
     lineFilterKey,
   ]);
 
-  refreshRef.current = refresh;
+  refreshRef.current = () => {
+    refreshRequestedRef.current = true;
+    refresh();
+  };
+  const refreshArrivals = refreshRef.current;
 
   useEffect(() => {
     setNearestMode(false);
@@ -424,7 +458,7 @@ export function useArrivalsFeed(at?: Date) {
       ? nearbyLoading || geo === null
       : geoPhase === "locating",
     nearbyError,
-    refresh,
+    refresh: refreshArrivals,
     requestLocation,
     locating: geoPhase === "locating",
     nearestMode,

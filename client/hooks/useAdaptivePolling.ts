@@ -13,6 +13,9 @@ export type AdaptivePollingResult = {
   refresh: () => void;
 };
 
+/** Coming back on screen sooner than this keeps the times already on the page. */
+const RESUME_FRESH_MS = 5_000;
+
 function idleTiersForBase(baseMs: number): number[] {
   if (baseMs === POLL_IDLE_TIERS_MS[0]) return [...POLL_IDLE_TIERS_MS];
   return [baseMs, baseMs * 2, baseMs * 4];
@@ -43,6 +46,9 @@ export function useAdaptivePolling(
   const idleTierRef = useRef(0);
   const lastInteractionRef = useRef(Date.now());
   const timerRef = useRef<number | null>(null);
+  const inFlightRef = useRef<Promise<void> | null>(null);
+  const lastSuccessRef = useRef(0);
+  const queuedForceRef = useRef(false);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current != null) {
@@ -56,20 +62,36 @@ export function useAdaptivePolling(
     return tiers[Math.min(idleTierRef.current, tiers.length - 1)] ?? baseIntervalMs;
   }, [baseIntervalMs]);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (opts?: { force?: boolean }) => {
     if (isPollingSuspended() || frozenRef.current) return;
     if (Date.now() < backoffUntil.current) return;
-    try {
-      setError(null);
-      await loadRef.current();
-      setLastUpdated(Date.now());
-      backoffUntil.current = 0;
-    } catch (e) {
-      setError(userMessageForApiError(e));
-      backoffUntil.current = Date.now() + pollBackoffMs(e, intervalMs());
-    } finally {
-      setLoading(false);
+    if (inFlightRef.current) {
+      if (opts?.force) queuedForceRef.current = true;
+      return inFlightRef.current;
     }
+    const work = (async () => {
+      try {
+        setError(null);
+        await loadRef.current();
+        const now = Date.now();
+        setLastUpdated(now);
+        lastSuccessRef.current = now;
+        backoffUntil.current = 0;
+      } catch (e) {
+        setError(userMessageForApiError(e));
+        backoffUntil.current = Date.now() + pollBackoffMs(e, intervalMs());
+      } finally {
+        setLoading(false);
+      }
+    })();
+    inFlightRef.current = work.finally(() => {
+      inFlightRef.current = null;
+      if (queuedForceRef.current) {
+        queuedForceRef.current = false;
+        void run({ force: true });
+      }
+    });
+    return inFlightRef.current;
   }, [intervalMs]);
 
   const scheduleNext = useCallback(() => {
@@ -86,7 +108,7 @@ export function useAdaptivePolling(
     idleTierRef.current = 0;
     lastInteractionRef.current = Date.now();
     clearTimer();
-    void run().finally(scheduleNext);
+    void run({ force: true }).finally(scheduleNext);
   }, [clearTimer, run, scheduleNext]);
 
   useEffect(() => {
@@ -104,6 +126,11 @@ export function useAdaptivePolling(
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
+        // Load often fires both focus and visibility; skip a second fetch while the first is fresh.
+        if (Date.now() - lastSuccessRef.current < RESUME_FRESH_MS) {
+          scheduleNext();
+          return;
+        }
         void run().finally(scheduleNext);
       } else {
         clearTimer();
@@ -143,6 +170,8 @@ export function useAdaptivePolling(
 
     return () => {
       mounted.current = false;
+      inFlightRef.current = null;
+      queuedForceRef.current = false;
       clearTimer();
       window.clearInterval(idleCheck);
       window.removeEventListener("pointerdown", onInteraction);
