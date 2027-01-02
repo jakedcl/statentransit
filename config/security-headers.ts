@@ -1,3 +1,5 @@
+import { SENTRY_INGEST_ORIGIN } from "./error-reporting.ts";
+
 /**
  * Browser security headers. One definition generates Cloudflare `_headers`,
  * the Worker's HTML responses, and `vite preview`.
@@ -15,7 +17,10 @@ const CSP_DIRECTIVES: ReadonlyArray<readonly [string, string]> = [
   ["script-src", "'self' https://static.cloudflareinsights.com"],
   ["style-src", "'self' 'unsafe-inline'"],
   ["img-src", "'self' data: blob: https://server.arcgisonline.com"],
-  ["connect-src", "'self' https://tiles.openfreemap.org https://server.arcgisonline.com"],
+  [
+    "connect-src",
+    `'self' https://tiles.openfreemap.org https://server.arcgisonline.com ${SENTRY_INGEST_ORIGIN}`,
+  ],
   ["worker-src", "'self' blob:"],
   ["child-src", "'self' blob:"],
   ["font-src", "'self'"],

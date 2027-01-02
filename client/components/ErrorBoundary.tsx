@@ -1,4 +1,5 @@
 import { Component, type ComponentChildren } from "preact";
+import { reportError } from "../lib/error-reporting";
 import { Button } from "./ui/Button";
 import { StateBlock } from "./ui/StateBlock";
 
@@ -16,6 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error): void {
     this.setState({ error });
+    reportError(error);
   }
 
   private reload = () => {

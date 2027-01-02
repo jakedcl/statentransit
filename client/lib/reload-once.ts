@@ -1,3 +1,5 @@
+import { isDownloadingReporter } from "./error-reporting";
+
 export const CHUNK_RELOAD_KEY_PREFIX = "st.chunkReload:";
 
 /** True the first time this tab sees `version`; later calls stay false so a bad chunk cannot loop. */
@@ -46,6 +48,7 @@ export function installChunkReloadGuard(): void {
     reloadOnceForNewVersion(currentClientVersion());
   };
   window.addEventListener("vite:preloadError", (event) => {
+    if (isDownloadingReporter()) return;
     event.preventDefault();
     reload();
   });

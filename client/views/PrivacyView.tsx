@@ -43,6 +43,16 @@ export function PrivacyView() {
           Messages you send from the feedback form go to the maintainer by email. Your
           IP address is kept about an hour for rate limiting, then deleted.
         </p>
+        <h2 class="privacy-heading">Error reports</h2>
+        <p>
+          If something breaks, the app sends a report to{" "}
+          <a href="https://sentry.io/privacy/" rel="noopener noreferrer">
+            Sentry
+          </a>{" "}
+          with what failed, the page it happened on, and your browser version.
+          Your location, searches, and feedback messages are left out, and your IP
+          address is not saved with the report.
+        </p>
         <h2 class="privacy-heading">Analytics</h2>
         <p>
           We use{" "}
